@@ -1,0 +1,102 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
+
+// Layouts
+import PublicLayout from '../layouts/PublicLayout.jsx';
+import StudentLayout from '../layouts/StudentLayout.jsx';
+import AdminLayout from '../layouts/AdminLayout.jsx';
+
+// Guards
+import ProtectedRoute from './ProtectedRoute.jsx';
+import RoleRoute from './RoleRoute.jsx';
+
+// Public Pages
+import LandingPage from '../pages/public/LandingPage.jsx';
+import LoginPage from '../pages/public/LoginPage.jsx';
+import RegisterPage from '../pages/public/RegisterPage.jsx';
+
+
+// Student Pages
+import DashboardPage from '../pages/student/DashboardPage.jsx';
+import SubjectsPage from '../pages/student/SubjectsPage.jsx';
+import SubjectDetailPage from '../pages/student/SubjectDetailPage.jsx';
+import TopicDetailPage from '../pages/student/TopicDetailPage.jsx';
+import ResourceViewerPage from '../pages/student/ResourceViewerPage.jsx';
+import QuizPage from '../pages/student/QuizPage.jsx';
+import QuizResultPage from '../pages/student/QuizResultPage.jsx';
+import ProgressPage from '../pages/student/ProgressPage.jsx';
+import ProfilePage from '../pages/student/ProfilePage.jsx';
+import SettingsPage from '../pages/student/SettingsPage.jsx';
+
+import AdminDashboardPage from '../pages/admin/AdminDashboardPage.jsx';
+import AdminSubjectsPage from '../pages/admin/AdminSubjectsPage.jsx';
+import AdminTopicsPage from '../pages/admin/AdminTopicsPage.jsx';
+import AdminResourcesPage from '../pages/admin/AdminResourcesPage.jsx';
+import AdminQuizzesPage from '../pages/admin/AdminQuizzesPage.jsx';
+import AdminQuestionsPage from '../pages/admin/AdminQuestionsPage.jsx';
+import AdminStudentsPage from '../pages/admin/AdminStudentsPage.jsx';
+
+const NotFound = () => (
+  <div className="min-h-screen flex flex-col items-center justify-center p-4 text-center bg-slate-50 dark:bg-slate-900">
+    <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white mb-2">404</h1>
+    <p className="text-slate-600 dark:text-slate-400 mb-6">Oops! The page you are looking for does not exist.</p>
+    <Navigate to="/" replace />
+  </div>
+);
+
+const AppRouter = () => {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public Routes */}
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+        
+        {/* Ecosystem Demo Route (No Layout) */}
+
+
+        {/* Protected Student Routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<RoleRoute requiredRole="STUDENT" />}>
+            <Route element={<StudentLayout />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/subjects" element={<SubjectsPage />} />
+              <Route path="/subjects/:subjectId" element={<SubjectDetailPage />} />
+              <Route path="/topics/:topicId" element={<TopicDetailPage />} />
+              <Route path="/resources/:resourceId" element={<ResourceViewerPage />} />
+              <Route path="/quizzes/:id" element={<QuizPage />} />
+              <Route path="/quizzes/attempts/:id" element={<QuizResultPage />} />
+              <Route path="/progress" element={<ProgressPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
+          </Route>
+        </Route>
+
+        {/* Protected Admin Routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<RoleRoute requiredRole="ADMIN" />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
+              <Route path="dashboard" element={<AdminDashboardPage />} />
+              <Route path="subjects" element={<AdminSubjectsPage />} />
+              <Route path="topics" element={<AdminTopicsPage />} />
+              <Route path="resources" element={<AdminResourcesPage />} />
+              <Route path="quizzes" element={<AdminQuizzesPage />} />
+              <Route path="questions" element={<AdminQuestionsPage />} />
+              <Route path="students" element={<AdminStudentsPage />} />
+            </Route>
+          </Route>
+        </Route>
+
+        {/* Fallback */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </BrowserRouter>
+  );
+};
+
+export default AppRouter;

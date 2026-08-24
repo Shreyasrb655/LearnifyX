@@ -1,0 +1,66 @@
+# LearnifyX
+
+LearnifyX is an intelligent, scalable learning management platform designed with a robust foundational architecture to support future AI, ML, NLP, and IoT integrations. The platform provides secure role-based access, interactive learning resources, dynamic quiz taking, and a rule-based recommendation engine.
+
+## Core Architecture
+*   **Frontend**: React 18, Vite, React Router v6, Tailwind CSS v4, Recharts (Data Visualization).
+*   **Backend**: Node.js, Express, Express-Validator, JSON Web Tokens (JWT).
+*   **Database**: MySQL 8+ with strict relational integrity (Cascade Deletions).
+*   **Design Pattern**: Layered Architecture (Controllers -> Services -> Data Access), with swappable Service Interfaces.
+
+## Features
+*   **Role-Based Access Control**: Strict isolation between ADMIN and STUDENT contexts.
+*   **Curriculum Hierarchy**: Subjects -> Topics -> Learning Resources & Quizzes.
+*   **Analytics Dashboard**: Visual performance tracking, score aggregation, and active session monitoring via 
+avigator.sendBeacon.
+*   **Recommendation Engine**: A RuleBasedRecommendationService that calculates real-time topic weaknesses and surfaces BEGINNER/INTERMEDIATE/ADVANCED learning resources. Built on a swappable interface to allow future drop-in of a KNNRecommendationService.
+*   **Accessibility**: Full Dark Mode support and global adherence to prefers-reduced-motion media queries.
+
+## Setup Instructions
+
+### 1. Database Configuration
+Ensure MySQL is running on your local machine.
+\\\ash
+# Log into MySQL and create the database
+mysql -u root -p
+CREATE DATABASE learnifyx;
+\\\
+
+### 2. Backend Setup
+\\\ash
+cd backend
+npm install
+
+# Seed the database with the core curriculum
+npm run seed
+
+# Start the server (Runs on Port 5000)
+npm start
+\\\
+
+### 3. Frontend Setup
+\\\ash
+cd frontend
+npm install
+
+# Start the development server (Runs on Port 5173)
+npm run dev
+\\\
+
+## Seed Data Accounts
+To log into the platform, use the following pre-seeded accounts:
+
+**Admin Account**
+*   Email: \dmin@learnifyx.com\
+*   Password: \Admin@123\
+
+**Student Account**
+*   Email: \student@learnifyx.com\
+*   Password: \Student@123\
+
+## Extension Points for Literature Implementations
+This base platform was explicitly architected to support future literature-survey extensions without requiring rewrites of the core application:
+1.  **Machine Learning**: \RecommendationService\ is an interface. A Python/Flask microservice or TensorFlow.js adapter can be swapped in for ML-driven content delivery.
+2.  **Adaptive Learning**: Quiz generation logic in \QuizService\ can be extended to dynamically alter subsequent question difficulty based on real-time answer correctness.
+3.  **NLP**: \QuestionService\ can be integrated with NLP pipelines to auto-generate distractors (wrong options) from source text.
+4.  **IoT Integration**: Session duration tracking (\AnalyticsService\) can be mapped to external hardware presence sensors.

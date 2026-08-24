@@ -1,0 +1,28 @@
+import { Router } from 'express';
+import authRoutes from './authRoutes.js';
+import studentRoutes from './studentRoutes.js';
+import subjectRoutes from './subjectRoutes.js';
+import topicRoutes from './topicRoutes.js';
+import resourceRoutes from './resourceRoutes.js';
+import quizRoutes from './quizRoutes.js';
+import performanceRoutes from './performanceRoutes.js';
+import progressRoutes from './progressRoutes.js';
+import recommendationRoutes from './recommendationRoutes.js';
+import sessionRoutes from './sessionRoutes.js';
+import adminRoutes from './adminRoutes.js';
+
+const router = Router();
+
+router.use('/auth', authRoutes);
+router.use('/students', studentRoutes);
+router.use('/subjects', subjectRoutes);
+router.use('/topics', topicRoutes);
+router.use('/resources', resourceRoutes);
+router.use('/quizzes', quizRoutes);
+router.use('/performance', performanceRoutes);
+router.use('/progress', progressRoutes);
+router.use('/recommendations', recommendationRoutes);
+router.use('/sessions', sessionRoutes);
+router.use('/admin', adminRoutes);
+
+export default router;

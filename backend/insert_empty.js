@@ -1,0 +1,1 @@
+const mysql = require('mysql2/promise'); require('dotenv').config(); (async () => { const pool = mysql.createPool(process.env.DB_URI); await pool.execute('INSERT INTO topics (subject_id, name, description, difficulty) VALUES (1, "Test Empty Topic", "A topic with literally nothing", "BEGINNER")'); console.log('Inserted empty topic'); process.exit(0); })();
