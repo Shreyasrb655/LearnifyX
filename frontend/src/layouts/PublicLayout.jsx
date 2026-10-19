@@ -1,6 +1,7 @@
 import React from 'react';
-import { Outlet, Link } from 'react-router';
+import { Link } from 'react-router';
 import { BookOpen } from 'lucide-react';
+import PageTransition from '../components/design/PageTransition.jsx';
 
 const PublicLayout = () => {
   return (
@@ -28,7 +29,7 @@ const PublicLayout = () => {
         </div>
       </header>
       <main className="flex-1 flex flex-col">
-        <Outlet />
+        <PageTransition />
       </main>
       <footer className="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 mt-auto py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
