@@ -47,6 +47,28 @@ export const subjectService = {
   },
 
   /**
+   * Get the subjects for a branch + semester selection.
+   * Semesters 1-2 are stored per cycle (semester IS NULL); 3-8 per semester (cycle IS NULL).
+   */
+  async getBySelection({ branch, semester, cycle }) {
+    const [subjects] = semester <= 2
+      ? await pool.execute(
+          `SELECT id, name, is_elective FROM subjects
+           WHERE branch = ? AND semester IS NULL AND cycle = ?
+           ORDER BY is_elective, name`,
+          [branch, cycle]
+        )
+      : await pool.execute(
+          `SELECT id, name, is_elective FROM subjects
+           WHERE branch = ? AND semester = ? AND cycle IS NULL
+           ORDER BY is_elective, name`,
+          [branch, semester]
+        );
+
+    return subjects;
+  },
+
+  /**
    * Get a subject by ID with its topics and optional user progress.
    */
   async getById(id, userId = null) {

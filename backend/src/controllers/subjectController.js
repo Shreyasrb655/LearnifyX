@@ -8,6 +8,12 @@ export const getAll = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Subjects fetched successfully');
 });
 
+export const getBySelection = catchAsync(async (req, res) => {
+  const { branch, semester, cycle } = req.query;
+  const data = await subjectService.getBySelection({ branch, semester, cycle });
+  ApiResponse.success(res, data, 'Subjects fetched successfully');
+});
+
 export const getById = catchAsync(async (req, res) => {
   const userId = req.user?.role === 'STUDENT' ? req.user.id : null;
   const data = await subjectService.getById(req.params.id, userId);
