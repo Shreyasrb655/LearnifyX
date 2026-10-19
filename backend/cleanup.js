@@ -1,3 +1,11 @@
+// SAFETY GUARD added 19 Oct: this script can modify or destroy database data.
+// It will refuse to run unless you explicitly set I_UNDERSTAND_THIS_DELETES_DATA=yes
+if (process.env.I_UNDERSTAND_THIS_DELETES_DATA !== 'yes') {
+  console.error('Refusing to run: this script can delete database data. ' +
+    'Set I_UNDERSTAND_THIS_DELETES_DATA=yes to override.');
+  process.exit(1);
+}
+
 import pool from './src/config/database.js';
 
 async function cleanup() {
