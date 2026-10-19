@@ -21,8 +21,16 @@ function sanitizeUser(user) {
   return safe;
 }
 
+const USER_PROFILE_SELECT = `
+  SELECT u.id, u.name, u.first_name, u.last_name, u.email, u.role, u.created_at,
+         u.age, u.usn, u.branch, u.semester, u.cycle,
+         sp.education_level, sp.profile_image, sp.bio
+  FROM users u
+  LEFT JOIN student_profiles sp ON sp.user_id = u.id
+  WHERE u.id = ?`;
+
 export const authService = {
-  async register({ name, email, password, interests }) {
+  async register({ first_name, last_name, email, password, age, usn, branch, semester, cycle }) {
     // Check duplicate email
     const [existing] = await pool.execute(
       'SELECT id FROM users WHERE email = ?', [email]
@@ -31,8 +39,21 @@ export const authService = {
       throw ApiError.conflict('An account with this email already exists');
     }
 
+    // Check duplicate USN
+    const [existingUsn] = await pool.execute(
+      'SELECT id FROM users WHERE usn = ?', [usn]
+    );
+    if (existingUsn.length > 0) {
+      throw ApiError.conflict('This USN is already registered');
+    }
+
     // Hash password
     const password_hash = await bcrypt.hash(password, SALT_ROUNDS);
+
+    // Keep the legacy single-name column populated for code that still reads it
+    const name = `${first_name} ${last_name}`;
+    // Cycle only applies to semesters 1-2
+    const userCycle = semester <= 2 ? cycle : null;
 
     const connection = await pool.getConnection();
     try {
@@ -40,29 +61,24 @@ export const authService = {
 
       // Insert user
       const [result] = await connection.execute(
-        'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-        [name, email, password_hash, 'STUDENT']
+        `INSERT INTO users
+           (name, first_name, last_name, email, password_hash, role, age, usn, branch, semester, cycle)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [name, first_name, last_name, email, password_hash, 'STUDENT', age, usn, branch, semester, userCycle]
       );
 
       const userId = result.insertId;
 
-      // Create student profile with interests
+      // Create an empty student profile (profile endpoints read it via JOIN)
       await connection.execute(
-        'INSERT INTO student_profiles (user_id, interests) VALUES (?, ?)',
-        [userId, interests ? JSON.stringify(interests) : null]
+        'INSERT INTO student_profiles (user_id) VALUES (?)',
+        [userId]
       );
 
       await connection.commit();
 
       // Fetch the created user
-      const [users] = await pool.execute(
-        `SELECT u.id, u.name, u.email, u.role, u.created_at,
-                sp.education_level, sp.profile_image, sp.bio
-         FROM users u
-         LEFT JOIN student_profiles sp ON sp.user_id = u.id
-         WHERE u.id = ?`,
-        [userId]
-      );
+      const [users] = await pool.execute(USER_PROFILE_SELECT, [userId]);
 
       if (users.length === 0) {
         throw ApiError.notFound('User not found');
@@ -103,14 +119,7 @@ export const authService = {
   },
 
   async getMe(userId) {
-    const [users] = await pool.execute(
-      `SELECT u.id, u.name, u.email, u.role, u.created_at,
-              sp.education_level, sp.profile_image, sp.bio
-       FROM users u
-       LEFT JOIN student_profiles sp ON sp.user_id = u.id
-       WHERE u.id = ?`,
-      [userId]
-    );
+    const [users] = await pool.execute(USER_PROFILE_SELECT, [userId]);
 
     if (users.length === 0) {
       throw ApiError.notFound('User not found');

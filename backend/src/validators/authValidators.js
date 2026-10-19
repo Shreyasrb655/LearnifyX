@@ -1,34 +1,66 @@
 import { body } from 'express-validator';
-import pool from '../config/database.js';
+
+export const BRANCHES = ['CSE', 'CSAI', 'CSDS', 'CSBS', 'ISE', 'CE', 'CSE-AIML', 'CSE-IOT', 'CV', 'ECE', 'ME'];
+export const CYCLES = ['physics', 'chemistry'];
 
 export const registerValidator = [
+  // Legacy single-name field, still sent by the old RegisterPage. Ignored by the service.
   body('name')
+    .optional()
     .trim()
-    .notEmpty().withMessage('Name is required')
-    .isLength({ min: 2, max: 100 }).withMessage('Name must be 2-100 characters'),
+    .isLength({ max: 100 }).withMessage('Name must be at most 100 characters'),
+  body('first_name')
+    .trim()
+    .notEmpty().withMessage('First name is required').bail()
+    .isLength({ min: 1, max: 100 }).withMessage('First name must be 1-100 characters'),
+  body('last_name')
+    .trim()
+    .notEmpty().withMessage('Last name is required').bail()
+    .isLength({ min: 1, max: 100 }).withMessage('Last name must be 1-100 characters'),
   body('email')
     .trim()
-    .notEmpty().withMessage('Email is required')
+    .notEmpty().withMessage('Email is required').bail()
     .isEmail().withMessage('Please provide a valid email')
     .normalizeEmail(),
-  body('password')
-    .notEmpty().withMessage('Password is required')
-    .isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
-    .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
-    .matches(/[a-z]/).withMessage('Password must contain at least one lowercase letter')
-    .matches(/[0-9]/).withMessage('Password must contain at least one number'),
-  body('interests')
-    .optional()
-    .isArray().withMessage('Interests must be an array of subject names')
-    .custom(async (interests) => {
-      if (!interests || interests.length === 0) return true;
-      const [subjects] = await pool.query('SELECT name FROM subjects');
-      const validNames = subjects.map(s => s.name);
-      for (const interest of interests) {
-        if (!validNames.includes(interest)) {
-          throw new Error(`Invalid interest: ${interest}. Must be a valid subject name.`);
-        }
+  body('age')
+    .notEmpty().withMessage('Age is required').bail()
+    .isInt({ min: 1 }).withMessage('Age must be a whole number of at least 1')
+    .toInt(),
+  body('branch')
+    .trim()
+    .notEmpty().withMessage('Branch is required').bail()
+    .isIn(BRANCHES).withMessage(`Branch must be one of: ${BRANCHES.join(', ')}`),
+  body('usn')
+    .trim()
+    .notEmpty().withMessage('USN is required').bail()
+    .isLength({ min: 1, max: 20 }).withMessage('USN must be 1-20 characters'),
+  body('semester')
+    .notEmpty().withMessage('Semester is required').bail()
+    .isInt({ min: 1, max: 8 }).withMessage('Semester must be a whole number from 1 to 8')
+    .toInt(),
+  // Cycle is required for semesters 1-2 and rejected (not ignored) for semesters 3-8.
+  body('cycle')
+    .custom((cycle, { req }) => {
+      const semester = Number(req.body.semester);
+      const hasCycle = cycle !== undefined && cycle !== null && cycle !== '';
+      if (semester === 1 || semester === 2) {
+        if (!hasCycle) throw new Error('Cycle is required for semesters 1 and 2');
+        if (!CYCLES.includes(cycle)) throw new Error(`Cycle must be one of: ${CYCLES.join(', ')}`);
+      } else if (hasCycle) {
+        throw new Error('Cycle only applies to semesters 1 and 2');
       }
+      return true;
+    }),
+  body('password')
+    .notEmpty().withMessage('Password is required').bail()
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+    .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
+    .matches(/[0-9]/).withMessage('Password must contain at least one number')
+    .matches(/[^A-Za-z0-9]/).withMessage('Password must contain at least one special character'),
+  body('confirmPassword')
+    .optional()
+    .custom((value, { req }) => {
+      if (value !== req.body.password) throw new Error('Passwords do not match');
       return true;
     }),
 ];
