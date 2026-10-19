@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Mail, Lock, AlertCircle, Eye, EyeOff, Globe, Command } from 'lucide-react';
+import { Mail, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { AuthCard } from '../../components/design/AuthCard';
-import { SocialAuthButton } from '../../components/design/SocialAuthButton';
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -36,7 +35,7 @@ export default function LoginPage() {
       footerLinkText="Create an Account"
       footerLinkTo="/register"
     >
-      <form onSubmit={handleSubmit} className="space-y-6 mt-8">
+      <form onSubmit={handleSubmit} className="space-y-6">
         {error && (
           <div className="bg-red-500/10 border border-red-500/50 text-red-400 p-3 rounded-xl flex items-start gap-2 text-sm">
             <AlertCircle className="h-5 w-5 shrink-0" />
@@ -102,20 +101,7 @@ export default function LoginPage() {
         >
           {loading ? 'Signing in...' : 'Sign In'}
         </button>
-        
-        <div className="relative my-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-card-border"></div>
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="px-2 bg-card-bg text-text-muted">Or sign in with</span>
-          </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <SocialAuthButton provider="Google" icon={Globe} />
-          <SocialAuthButton provider="GitHub" icon={Command} />
-        </div>
       </form>
     </AuthCard>
   );

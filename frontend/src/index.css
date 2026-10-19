@@ -51,6 +51,39 @@ body {
   }
 }
 
+/* Auth pages: focus glow on fields, hover lift on primary actions */
+.auth-scope input,
+.auth-scope select {
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.auth-scope input:hover:not(:focus):not([class*="border-red"]),
+.auth-scope select:hover:not(:focus):not([class*="border-red"]) {
+  border-color: color-mix(in srgb, var(--color-sage-accent) 35%, var(--color-card-border));
+}
+.auth-scope .relative:has(> input, > select) {
+  border-radius: 0.75rem;
+  transition: box-shadow 0.25s ease;
+}
+.auth-scope .relative:has(> input:focus, > select:focus) {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-sage-accent) 18%, transparent),
+    0 0 24px -4px color-mix(in srgb, var(--color-sage-accent) 35%, transparent);
+}
+.auth-scope .relative:has(> input[class*="border-red"]:focus, > select[class*="border-red"]:focus) {
+  box-shadow: 0 0 0 4px rgb(239 68 68 / 0.15);
+}
+.auth-scope button[type="submit"] {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-scope button[type="submit"]:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--color-btn-primary) 55%, transparent);
+  }
+  .auth-scope button[type="submit"]:not(:disabled):active {
+    transform: translateY(0);
+  }
+}
+
 /* Scrollbar customizations */
 ::-webkit-scrollbar {
   width: 8px;
