@@ -9,8 +9,28 @@
   --color-brand-500: #22c55e;
   --color-brand-600: #16a34a;
   --color-brand-700: #15803d;
+  --color-brand-800: #166534;
+  --color-brand-900: #14532d;
+  --color-brand-950: #052e16;
+
+  /* LearnifyX Redesign Variables */
+  --color-app-bg: #0D1210;
+  --color-sidebar-bg: #12180F;
+  --color-card-bg: #1A231C;
+  --color-card-border: #2A342A;
+  --color-sage-accent: #9CAF88;
+  --color-btn-primary: #F0EDE4;
+  --color-btn-primary-text: #161A14;
+  --color-text-main: #F5F5F0;
+  --color-text-muted: #8A9086;
 
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply antialiased bg-app-bg text-text-main selection:bg-sage-accent/30 selection:text-text-main;
+  }
 }
 
 /* Base structural fixes */

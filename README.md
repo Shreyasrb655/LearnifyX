@@ -38,6 +38,20 @@ npm run seed
 npm start
 \\\
 
+### Forgot Password Email Setup
+Add SMTP settings to `backend/.env` so registered users can receive their 6-digit reset code by email:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_email_app_password
+MAIL_FROM="LearnifyX <your_email@gmail.com>"
+```
+
+For Gmail, create an app password and use it as `SMTP_PASS`; your normal Gmail password will not work.
+
 ### 3. Frontend Setup
 \\\ash
 cd frontend

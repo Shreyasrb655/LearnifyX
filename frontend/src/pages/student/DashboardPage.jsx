@@ -19,21 +19,25 @@ const DashboardPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const [overviewRes, topicsRes, trendsRes, recsRes] = await Promise.all([
+      const [overviewRes, topicsRes, trendsRes, recsRes, progRes] = await Promise.all([
         api.get('/performance/overview'),
         api.get('/performance/topics'),
         api.get('/performance/trends'),
-        api.get('/recommendations')
+        api.get('/recommendations'),
+        api.get('/progress')
       ]);
 
       const overview = overviewRes.data.data || { overall_average: 0, best_score: 0, quizzes_completed: 0, total_learning_time: 0 };
       const topicsData = topicsRes.data.data || [];
       const trendsData = trendsRes.data.data || [];
       const recsData = recsRes.data.data || [];
+      
+      const subjects = progRes.data.data || [];
+      const avgCompletion = subjects.length > 0 ? subjects.reduce((a, b) => a + b.overall_completion, 0) / subjects.length : 0;
 
       setData({
         metrics: {
-          progress: Math.round(overview.overall_average) || 0,
+          progress: Math.round(avgCompletion) || 0,
           avgScore: Math.round(overview.overall_average) || 0,
           quizzes: overview.quizzes_completed || 0,
           studyTime: overview.total_learning_time 
@@ -114,11 +118,11 @@ const DashboardPage = () => {
     return (
       <div className="p-6 flex flex-col items-center justify-center min-h-[50vh] text-center">
         <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
-        <h2 className="text-xl font-semibold mb-2 dark:text-white">Oops! Something went wrong</h2>
-        <p className="text-slate-600 dark:text-slate-400 mb-6">{error}</p>
+        <h2 className="text-xl font-semibold mb-2 text-text-main">Oops! Something went wrong</h2>
+        <p className="text-text-muted mb-6">{error}</p>
         <button 
           onClick={loadData}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 text-white rounded-lg hover:bg-brand-700 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-sage-accent text-btn-primary-text rounded-full font-medium"
         >
           <RefreshCcw className="h-4 w-4" /> Try Again
         </button>
@@ -129,48 +133,60 @@ const DashboardPage = () => {
   if (!data) return null;
 
   return (
-    <div className="p-6 space-y-8 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between ">
-        <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">Welcome Back!</h1>
+    <div className="p-6 space-y-8 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-extrabold text-text-main tracking-tight">Welcome Back!</h1>
       </div>
 
       {/* Metrics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard title="Overall Progress" value={`${data.metrics.progress}%`} icon={<Activity />} color="text-blue-600" />
-        <MetricCard title="Average Score" value={`${data.metrics.avgScore}%`} icon={<Award />} color="text-green-600" />
-        <MetricCard title="Quizzes Completed" value={data.metrics.quizzes} icon={<BookOpen />} color="text-purple-600" />
-        <MetricCard title="Study Time" value={data.metrics.studyTime} icon={<Clock />} color="text-orange-600" />
+        <MetricCard title="Overall Progress" value={`${data.metrics.progress}%`} icon={<Activity />} color="text-blue-500" />
+        <MetricCard title="Average Score" value={`${data.metrics.avgScore}%`} icon={<Award />} color="text-sage-accent" />
+        <MetricCard title="Quizzes Completed" value={data.metrics.quizzes} icon={<BookOpen />} color="text-purple-500" />
+        <MetricCard title="Study Time" value={data.metrics.studyTime} icon={<Clock />} color="text-orange-500" />
       </div>
 
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 p-6 rounded-2xl   ">
-          <h2 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white">Quiz Score Trends</h2>
+        <div className="bg-card-bg border border-card-border p-6 rounded-2xl">
+          <h2 className="text-lg font-semibold mb-4 text-text-main">Quiz Score Trends</h2>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.performance}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.2} />
-                <XAxis dataKey="name" stroke="#6B7280" />
-                <YAxis stroke="#6B7280" />
-                <RechartsTooltip />
-                <Line type="monotone" dataKey="score" stroke="#0284c7" strokeWidth={3} dot={{r: 4}} />
-              </LineChart>
-            </ResponsiveContainer>
+            {data.performance.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={data.performance}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A342A" vertical={false} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} />
+                  <RechartsTooltip contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }} />
+                  <Line type="monotone" dataKey="score" stroke="#9CAF88" strokeWidth={3} dot={{r: 4, fill: '#9CAF88', strokeWidth: 0}} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-text-muted">
+                Not enough data yet. Complete some quizzes!
+              </div>
+            )}
           </div>
         </div>
         
-        <div className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 p-6 rounded-2xl   ">
-          <h2 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white">Topic Performance</h2>
+        <div className="bg-card-bg border border-card-border p-6 rounded-2xl">
+          <h2 className="text-lg font-semibold mb-4 text-text-main">Topic Performance</h2>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.topicPerformance}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.2} />
-                <XAxis dataKey="topic" stroke="#6B7280" />
-                <YAxis stroke="#6B7280" />
-                <RechartsTooltip />
-                <Bar dataKey="score" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {data.topicPerformance.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.topicPerformance}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2A342A" vertical={false} />
+                  <XAxis dataKey="topic" axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} />
+                  <RechartsTooltip contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }} />
+                  <Bar dataKey="score" fill="#9CAF88" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-text-muted">
+                No topic data available. Complete some topics!
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -178,32 +194,32 @@ const DashboardPage = () => {
       {/* Bottom Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recommendations */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 p-6 rounded-2xl   ">
-          <h2 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white flex items-center gap-2">
-            <Award className="h-5 w-5 text-brand-600 dark:text-brand-400" /> Recommended For You
+        <div className="lg:col-span-2 bg-card-bg border border-card-border p-6 rounded-2xl">
+          <h2 className="text-lg font-semibold mb-4 text-text-main flex items-center gap-2">
+            <Award className="h-5 w-5 text-sage-accent" /> Recommended For You
           </h2>
           {data.recommendations.length === 0 ? (
-            <p className="text-slate-500 text-sm">No recommendations at this time.</p>
+            <p className="text-text-muted text-sm">No recommendations at this time.</p>
           ) : (
             <div className="space-y-4">
               {data.recommendations.map(rec => (
-                <div key={rec.id} className="flex items-center justify-between p-4 rounded-xl border border-slate-200/50 dark:border-white/10 bg-white/50 dark:bg-slate-800 hover:border-brand-500 hover:-translate-y-1 transition-all">
+                <div key={rec.id} className="flex items-center justify-between p-4 rounded-xl border border-card-border hover:border-sage-accent/50 hover:-translate-y-1 transition-all group">
                   <div className="flex items-center gap-3">
                     {rec.type === 'RESOURCE' ? <PlayCircle className="text-blue-500" /> : <BookOpen className="text-purple-500" />}
                     <div>
-                      <h4 className="font-medium text-slate-900 dark:text-white">{rec.title}</h4>
-                      <p className="text-sm text-slate-500 dark:text-slate-400 capitalize">{rec.type.toLowerCase().replace('_', ' ')} - {rec.difficulty}</p>
-                      <p className="text-xs text-slate-400 italic">{rec.reason}</p>
+                      <h4 className="font-medium text-text-main">{rec.title}</h4>
+                      <p className="text-sm text-text-muted capitalize">{rec.type.toLowerCase().replace('_', ' ')} - {rec.difficulty}</p>
+                      <p className="text-xs text-text-muted opacity-70 italic">{rec.reason}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <Link to={`/topics/${rec.topicId}`} className="text-brand-600 hover:text-brand-700 text-sm font-medium flex items-center">
+                    <Link to={`/topics/${rec.topicId}`} className="text-sage-accent hover:text-btn-primary text-sm font-medium flex items-center">
                       Start <ChevronRight className="h-4 w-4 ml-1" />
                     </Link>
                     <button 
                       onClick={() => handleDismiss(rec.id)}
                       aria-label="Dismiss recommendation"
-                      className="text-slate-400 hover:text-red-500 transition-colors"
+                      className="text-text-muted hover:text-red-500 transition-colors"
                     >
                       Dismiss
                     </button>
@@ -215,23 +231,23 @@ const DashboardPage = () => {
         </div>
 
         {/* Recent Activity */}
-        <div className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 p-6 rounded-2xl   ">
-          <h2 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white flex items-center gap-2">
-            <Clock className="h-5 w-5 text-brand-600 dark:text-brand-400" /> Recent Activity
+        <div className="bg-card-bg border border-card-border p-6 rounded-2xl">
+          <h2 className="text-lg font-semibold mb-4 text-text-main flex items-center gap-2">
+            <Clock className="h-5 w-5 text-sage-accent" /> Recent Activity
           </h2>
           {data.recent.length === 0 ? (
-            <p className="text-slate-500 text-sm">No recent activity.</p>
+            <p className="text-text-muted text-sm">No recent activity.</p>
           ) : (
-            <div className="space-y-6 relative before:absolute before:inset-0 before:ml-2 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
+            <div className="space-y-6 relative before:absolute before:inset-0 before:ml-2 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-card-border">
               {data.recent.map((item, idx) => (
                 <div key={item.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                  <div className="flex items-center justify-center w-4 h-4 rounded-full border-2 border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-500 shadow-sm shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2"></div>
-                  <div className="w-[calc(100%-2rem)] md:w-[calc(50%-1.5rem)] p-3 rounded-lg border border-slate-200/50 dark:border-white/10 bg-white/50 dark:bg-slate-800 hover:-translate-y-1 transition-all shadow-sm">
+                  <div className="flex items-center justify-center w-4 h-4 rounded-full border-2 border-sage-accent bg-app-bg shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2"></div>
+                  <div className="w-[calc(100%-2rem)] md:w-[calc(50%-1.5rem)] p-3 rounded-lg border border-card-border bg-app-bg/50 hover:-translate-y-1 transition-all shadow-sm">
                     <div className="flex items-center justify-between mb-1">
-                      <div className="font-bold text-slate-900 dark:text-white text-sm">{item.title}</div>
-                      <time className="text-xs font-medium text-brand-600">{item.date}</time>
+                      <div className="font-bold text-text-main text-sm">{item.title}</div>
+                      <time className="text-xs font-medium text-sage-accent">{item.date}</time>
                     </div>
-                    <div className="text-slate-500 dark:text-slate-400 text-xs capitalize">{item.type}</div>
+                    <div className="text-text-muted text-xs capitalize">{item.type}</div>
                   </div>
                 </div>
               ))}
@@ -244,16 +260,16 @@ const DashboardPage = () => {
 };
 
 const MetricCard = ({ title, value, icon, color }) => (
-  <div className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 p-6 rounded-2xl flex items-center gap-4 hover:-translate-y-1   relative overflow-hidden group">
+  <div className="bg-card-bg border border-card-border p-6 rounded-2xl flex items-center gap-4 hover:-translate-y-1 relative overflow-hidden group transition-all">
     {/* Decorative gradient blob */}
     <div className={`absolute -right-6 -top-6 w-24 h-24 bg-current opacity-5 blur-2xl rounded-full ${color}`} />
     
-    <div className={`p-4 rounded-xl bg-white/60 dark:bg-slate-800/60 shadow-sm ${color} transition-transform group-hover:scale-110`}>
+    <div className={`p-4 rounded-xl bg-app-bg/50 shadow-sm ${color} transition-transform group-hover:scale-110`}>
       {icon}
     </div>
     <div>
-      <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{title}</p>
-      <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{value}</h3>
+      <p className="text-sm text-text-muted font-medium">{title}</p>
+      <h3 className="text-2xl font-bold text-text-main">{value}</h3>
     </div>
   </div>
 );

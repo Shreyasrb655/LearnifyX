@@ -1,119 +1,140 @@
-import React, { useState } from 'react';
-import { Settings, Cpu, Atom, Microchip, Network, Database, ChevronRight } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { BookOpen, AlertCircle, RefreshCcw, ChevronDown, Check } from 'lucide-react';
+import api from '../../services/api';
+import { SubjectCard } from '../../components/design/SubjectCard';
 
-const mockSubjects = [
-  { id: 1, name: 'Mathematics', progress: 45, icon: Settings },
-  { id: 2, name: 'Computer Science', progress: 85, icon: Cpu },
-  { id: 3, name: 'Physics', progress: 20, icon: Atom },
-  { id: 4, name: 'Digital Logic', progress: 10, icon: Microchip },
-  { id: 5, name: 'Algorithms', progress: 27, icon: Network },
-  { id: 6, name: 'Database Systems', progress: 65, icon: Database },
-];
+export default function SubjectsPage() {
+  const [subjects, setSubjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  
+  const [filter, setFilter] = useState('ALL'); // ALL, IN_PROGRESS, COMPLETED, NOT_STARTED
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
 
-const SubjectsPage = ({ subjects = mockSubjects }) => {
-  const [activeSubject, setActiveSubject] = useState(1);
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const loadSubjects = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.get('/subjects');
+      setSubjects(res.data.data);
+    } catch (err) {
+      setError('Failed to load subjects. Please try again later.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSubjects();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto space-y-6">
+        <div className="h-8 w-48 bg-card-bg animate-pulse rounded-lg" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="h-64 bg-card-bg border border-card-border animate-pulse rounded-3xl" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center">
+        <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
+        <h2 className="text-xl font-semibold mb-2 text-text-main">Oops! Something went wrong</h2>
+        <p className="text-text-muted mb-6">{error}</p>
+        <button onClick={loadSubjects} className="flex items-center gap-2 px-4 py-2 bg-sage-accent text-btn-primary-text rounded-full font-medium transition-colors">
+          <RefreshCcw className="h-4 w-4" /> Try Again
+        </button>
+      </div>
+    );
+  }
+
+  const filteredSubjects = subjects.filter(sub => {
+    const progress = sub.progress?.avg_completion || 0;
+    if (filter === 'COMPLETED') return progress === 100;
+    if (filter === 'IN_PROGRESS') return progress > 0 && progress < 100;
+    if (filter === 'NOT_STARTED') return progress === 0;
+    return true; // ALL
+  });
+
+  const filterOptions = [
+    { id: 'ALL', label: 'All Subjects' },
+    { id: 'IN_PROGRESS', label: 'In Progress' },
+    { id: 'COMPLETED', label: 'Completed' },
+    { id: 'NOT_STARTED', label: 'Not Started' }
+  ];
 
   return (
-    <div className="flex h-full w-full bg-transparent text-slate-200">
-      {/* Sidebar */}
-      <div className="w-64 glass-card p-5 flex flex-col gap-2 shrink-0 h-full overflow-y-auto hidden sm:flex border-r border-slate-700/30 relative z-20">
-        <div className="flex items-center gap-3 mb-8 px-2 mt-2">
-          <div className="w-10 h-10 btn-gradient rounded-xl flex items-center justify-center font-extrabold text-[#111827] text-lg shadow-[0_0_15px_rgba(221,239,187,0.3)]">L</div>
-          <span className="font-extrabold text-white text-xl tracking-tight">LearnifyX</span>
-        </div>
-        <div className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 px-3 mt-4">Menu</div>
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all w-full text-left">
-          Dashboard
-        </button>
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-[rgba(221,239,187,0.1)] to-transparent text-[#ddefbb] font-bold border-l-2 border-[#ddefbb] transition-all w-full text-left">
-          Subjects
-        </button>
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all w-full text-left">
-          Progress Report
-        </button>
-        <button className="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all w-full text-left">
-          Profile
-        </button>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 p-8 overflow-y-auto custom-scrollbar relative z-10">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-extrabold text-white tracking-tight mb-1">My Subjects</h1>
-            <p className="text-slate-400 text-sm font-medium">Continue where you left off</p>
-          </div>
-          <button className="px-5 py-2.5 glass-card rounded-xl text-sm font-bold hover:bg-slate-800/80 hover:text-white transition-all shadow-sm">
-            View All
+    <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-extrabold text-text-main tracking-tight">My Subjects</h1>
+        
+        <div className="relative" ref={dropdownRef}>
+          <button 
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+            className="flex items-center gap-2 bg-card-bg border border-card-border hover:border-sage-accent/50 px-4 py-2 rounded-full text-sm font-medium text-text-main transition-colors"
+          >
+            {filterOptions.find(o => o.id === filter)?.label}
+            <ChevronDown className={`h-4 w-4 text-text-muted transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
           </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-6">
-          {subjects.map((subject) => {
-            const Icon = subject.icon || Settings;
-            const isActive = activeSubject === subject.id;
-            return (
-              <div 
-                key={subject.id} 
-                className={`p-6 rounded-2xl transition-all duration-500 relative overflow-hidden group cursor-pointer border ${
-                  isActive 
-                    ? 'border-[#ddefbb]/40 bg-slate-900/60 shadow-[0_0_30px_rgba(221,239,187,0.05)] transform scale-[1.02]' 
-                    : 'border-slate-700/30 glass-card hover:bg-slate-800/40 hover:border-slate-600/50'
-                }`}
-                onClick={() => setActiveSubject(subject.id)}
-              >
-                {isActive && (
-                  <div className="absolute -top-10 -right-10 w-48 h-48 bg-[#ddefbb] opacity-10 blur-[50px] rounded-full pointer-events-none" />
-                )}
-                
-                <div className="flex justify-between items-start mb-8 relative z-10">
-                  <div className={`p-3.5 rounded-xl transition-all ${
-                    isActive 
-                      ? 'bg-[#ddefbb]/20 text-[#ddefbb] shadow-inner' 
-                      : 'bg-[#0f1522] text-slate-400 group-hover:text-slate-200 shadow-inner'
-                  }`}>
-                    <Icon size={28} strokeWidth={isActive ? 2 : 1.5} />
-                  </div>
-                  <div className="text-right">
-                    <span className={`text-2xl font-extrabold tracking-tight ${isActive ? 'text-white' : 'text-slate-400'}`}>
-                      {subject.progress}%
-                    </span>
-                  </div>
-                </div>
-                
-                <h3 className={`text-xl font-bold mb-6 relative z-10 tracking-tight ${isActive ? 'text-white' : 'text-slate-300'}`}>
-                  {subject.name}
-                </h3>
-                
-                <div className="mb-8 relative z-10">
-                  <div className="flex justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
-                    <span>Course Progress</span>
-                  </div>
-                  <div className="h-2 w-full bg-[#0f1522] rounded-full overflow-hidden shadow-inner">
-                    <div 
-                      className={`h-full transition-all duration-1000 ease-out ${isActive ? 'btn-gradient' : 'bg-slate-600'}`}
-                      style={{ width: `${subject.progress}%` }}
-                    />
-                  </div>
-                </div>
-
-                <button className={`w-full py-3.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 relative z-10 ${
-                  isActive 
-                    ? 'btn-gradient shadow-[0_4px_20px_rgba(221,239,187,0.2)] transform hover:-translate-y-0.5' 
-                    : 'bg-[#0f1522] text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}>
-                  Continue Lesson <ChevronRight size={18} strokeWidth={2.5} />
+          
+          {dropdownOpen && (
+            <div className="absolute right-0 mt-2 w-48 bg-card-bg border border-card-border rounded-xl shadow-lg overflow-hidden z-10 animate-in fade-in slide-in-from-top-2">
+              {filterOptions.map(opt => (
+                <button
+                  key={opt.id}
+                  onClick={() => {
+                    setFilter(opt.id);
+                    setDropdownOpen(false);
+                  }}
+                  className="w-full text-left px-4 py-3 text-sm text-text-main hover:bg-app-bg flex items-center justify-between"
+                >
+                  {opt.label}
+                  {filter === opt.id && <Check className="h-4 w-4 text-sage-accent" />}
                 </button>
-              </div>
-            );
-          })}
+              ))}
+            </div>
+          )}
         </div>
       </div>
+
+      {filteredSubjects.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredSubjects.map((sub) => (
+            <SubjectCard 
+              key={sub.id} 
+              id={sub.id} 
+              name={sub.name} 
+              progress={sub.progress?.avg_completion || 0} 
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-16 bg-card-bg border border-card-border rounded-3xl">
+          <BookOpen className="h-12 w-12 text-text-muted mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-text-main">No Subjects Found</h3>
+          <p className="text-text-muted mt-2">No subjects match this filter.</p>
+        </div>
+      )}
     </div>
   );
-};
-
-export default SubjectsPage;
+}
 
 
 

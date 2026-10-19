@@ -245,3 +245,15 @@ CREATE TABLE resource_completions (
   CONSTRAINT fk_resource_completions_resource
     FOREIGN KEY (resource_id) REFERENCES learning_resources(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- ============================================================
+-- 14. PASSWORD RESETS
+-- ============================================================
+CREATE TABLE password_resets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(255) NOT NULL,
+  reset_code VARCHAR(6) NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_password_resets_email (email)
+) ENGINE=InnoDB;

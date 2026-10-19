@@ -11,8 +11,9 @@ const app = express();
 app.use(helmet());
 
 // ─── CORS ────────────────────────────────────────────────
+const origins = env.CORS_ORIGIN.split(',').map(o => o.trim());
 app.use(cors({
-  origin: env.CORS_ORIGIN,
+  origin: origins.length === 1 ? origins[0] : origins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],

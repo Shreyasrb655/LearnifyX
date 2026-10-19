@@ -36,8 +36,8 @@ export const AuthProvider = ({ children }) => {
     return userObj;
   };
 
-  const register = async (name, email, password) => {
-    const res = await authService.register({ name, email, password });
+  const register = async (userData) => {
+    const res = await authService.register(userData);
     const { token: userToken, user: userObj } = res.data;
     localStorage.setItem('token', userToken);
     setToken(userToken);

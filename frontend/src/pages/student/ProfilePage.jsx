@@ -56,15 +56,15 @@ const ProfilePage = () => {
 
   if (loading) {
     return (
-      <div className="p-6 max-w-3xl mx-auto space-y-6">
-        <div className="h-8 w-48 bg-slate-200 dark:bg-slate-700 animate-pulse rounded mb-8" />
-        <div className="bg-white dark:bg-slate- rounded-2xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
-          <div className="flex items-center gap-4">
-            <div className="w-20 h-20 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-full" />
-            <div className="h-6 w-32 bg-slate-200 dark:bg-slate-700 animate-pulse rounded" />
+      <div className="max-w-3xl mx-auto space-y-8">
+        <div className="h-8 w-48 bg-card-bg animate-pulse rounded-lg mb-8" />
+        <div className="bg-card-bg rounded-3xl p-8 border border-card-border space-y-8">
+          <div className="flex items-center gap-6 border-b border-card-border pb-8">
+            <div className="w-24 h-24 bg-card-border animate-pulse rounded-full" />
+            <div className="h-8 w-48 bg-card-border animate-pulse rounded-lg" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {[1,2,3,4].map(i => <div key={i} className="h-12 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-lg" />)}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {[1,2,3,4].map(i => <div key={i} className="h-12 bg-card-border animate-pulse rounded-xl" />)}
           </div>
         </div>
       </div>
@@ -72,65 +72,65 @@ const ProfilePage = () => {
   }
 
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-8">
+    <div className="max-w-3xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">My Profile</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">Manage your personal information</p>
+        <h1 className="text-3xl font-extrabold text-text-main tracking-tight">My Profile</h1>
+        <p className="text-text-muted mt-1">Manage your personal information</p>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden ">
-        <div className="p-6 sm:p-8 flex items-center gap-6 border-b border-slate-100 dark:border-slate-800">
-          <div className="w-20 h-20 bg-brand-100 dark:bg-brand-900/30 text-brand-600 rounded-full flex items-center justify-center text-3xl font-bold">
+      <div className="bg-card-bg border border-card-border rounded-3xl overflow-hidden shadow-sm">
+        <div className="p-8 flex items-center gap-6 border-b border-card-border">
+          <div className="w-24 h-24 bg-sage-accent/10 text-sage-accent rounded-full flex items-center justify-center text-3xl font-bold shadow-inner">
             {profile.firstName.charAt(0)}{profile.lastName.charAt(0)}
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white">{profile.firstName} {profile.lastName}</h2>
-            <span className="text-sm text-slate-500 flex items-center gap-1 mt-1">
+            <h2 className="text-2xl font-bold text-text-main">{profile.firstName} {profile.lastName}</h2>
+            <span className="text-sm font-medium text-text-muted flex items-center gap-1.5 mt-1.5">
               <Shield className="w-4 h-4" /> Student Account
             </span>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <form onSubmit={handleSubmit} className="p-8 space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">First Name</label>
+              <label className="text-sm font-semibold text-text-main">First Name</label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <input 
                   type="text" name="firstName" value={profile.firstName} onChange={handleChange} required
-                  className="w-full pl-10 pr-4 py-2.5 data-crystal rounded-lg focus:ring-2 focus:ring-brand-400 outline-none transition-all"
+                  className="w-full pl-12 pr-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
                 />
               </div>
             </div>
             
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Last Name</label>
+              <label className="text-sm font-semibold text-text-main">Last Name</label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <input 
                   type="text" name="lastName" value={profile.lastName} onChange={handleChange} required
-                  className="w-full pl-10 pr-4 py-2.5 data-crystal rounded-lg focus:ring-2 focus:ring-brand-400 outline-none transition-all"
+                  className="w-full pl-12 pr-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Email Address</label>
+              <label className="text-sm font-semibold text-text-main">Email Address</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <input 
                   type="email" name="email" value={profile.email} onChange={handleChange} required
-                  className="w-full pl-10 pr-4 py-2.5 data-crystal rounded-lg focus:ring-2 focus:ring-brand-400 outline-none transition-all"
+                  className="w-full pl-12 pr-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Grade / Level</label>
+              <label className="text-sm font-semibold text-text-main">Grade / Level</label>
               <input 
                 type="text" name="grade" value={profile.grade} onChange={handleChange}
-                className="w-full px-4 py-2.5 data-crystal rounded-lg focus:ring-2 focus:ring-brand-400 outline-none transition-all"
+                className="w-full px-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
               />
             </div>
           </div>
@@ -138,7 +138,7 @@ const ProfilePage = () => {
           <div className="flex justify-end pt-4">
             <button 
               type="submit" disabled={saving}
-              className="flex items-center gap-2 px-6 py-2.5 data-crystal font-bold rounded-lg hover:-translate-y-1 disabled:opacity-70"
+              className="flex items-center gap-2 px-6 py-3 bg-btn-primary text-btn-primary-text font-bold rounded-full hover:bg-btn-primary/90 disabled:opacity-70 transition-all shadow-sm"
             >
               {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
               Save Changes

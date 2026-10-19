@@ -2,6 +2,16 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+const smtpPort = parseInt(process.env.SMTP_PORT || '587', 10);
+
+function parseBoolean(value, fallback = false) {
+  if (value === undefined) {
+    return fallback;
+  }
+
+  return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+}
+
 function requireEnv(name) {
   const value = process.env[name];
   if (value === undefined) {
@@ -34,4 +44,12 @@ export const env = {
 
   // Quiz Timer
   QUIZ_TIMER_GRACE_SECONDS: parseInt(process.env.QUIZ_TIMER_GRACE_SECONDS || '30', 10),
+
+  // Email
+  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_PORT: smtpPort,
+  SMTP_SECURE: parseBoolean(process.env.SMTP_SECURE, smtpPort === 465),
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  MAIL_FROM: process.env.MAIL_FROM || process.env.SMTP_USER || '',
 };

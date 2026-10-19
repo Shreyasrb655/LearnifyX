@@ -1,192 +1,201 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { Mail, Lock, User, Loader2, AlertCircle } from 'lucide-react';
-import { useAuth } from '../../hooks/useAuth.js';
+import { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router';
+import { Mail, Lock, User, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import api from '../../services/api';
+import { AuthCard } from '../../components/design/AuthCard';
+import { StepIndicator } from '../../components/design/StepIndicator';
+import { InterestCheckbox } from '../../components/design/InterestCheckbox';
 
-const RegisterPage = () => {
-  const [formData, setFormData] = useState({
-    name: 'Shreyas R B',
-    email: 'shreyasrb498@gmail.com',
-    password: ''
-  });
+export default function RegisterPage() {
+  const [step, setStep] = useState(1);
+  const [formData, setFormData] = useState({ name: '', email: '', password: '', interests: [] });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-
-  const auth = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [availableSubjects, setAvailableSubjects] = useState([]);
+  const { register } = useAuth();
   const navigate = useNavigate();
 
-  const handleChange = (e) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  useEffect(() => {
+    // Fetch real taxonomy dynamically for step 2
+    api.get('/auth/subjects')
+      .then(res => setAvailableSubjects(res.data.data))
+      .catch(err => console.error('Failed to load subjects', err));
+  }, []);
+
+  const handleNextStep = (e) => {
+    e.preventDefault();
+    if (!formData.name || !formData.email || formData.password.length < 6) {
+      setError('Please fill in all fields with a valid password (min 6 chars, 1 uppercase, 1 lowercase, 1 number)');
+      return;
+    }
+    setError('');
+    setStep(2);
   };
 
-  const getPasswordStrength = (pass) => {
-    let score = 0;
-    if (pass.length > 5) score += 1;
-    if (pass.length > 8) score += 1;
-    if (/[A-Z]/.test(pass)) score += 1;
-    if (/[0-9]/.test(pass)) score += 1;
-    if (/[^A-Za-z0-9]/.test(pass)) score += 1;
-    return score;
-  };
-
-  const strength = getPasswordStrength(formData.password);
-
-  const getStrengthColor = () => {
-    if (strength === 0) return 'bg-slate-200 dark:bg-slate-700';
-    if (strength < 3) return 'bg-red-500';
-    if (strength < 5) return 'bg-yellow-500';
-    return 'bg-green-500';
+  const toggleInterest = (subjectName) => {
+    setFormData(prev => ({
+      ...prev,
+      interests: prev.interests.includes(subjectName)
+        ? prev.interests.filter(i => i !== subjectName)
+        : [...prev.interests, subjectName]
+    }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setLoading(true);
 
-    if (strength < 3) {
-      setError('Password is too weak. Must be at least 6 characters with letters and numbers.');
-      return;
-    }
-
-    setIsLoading(true);
     try {
-      if (auth?.register) {
-        await auth.register(formData.name, formData.email, formData.password);
-      }
-      navigate('/dashboard');
+      const user = await register({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+        interests: formData.interests
+      });
+      navigate(user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard');
     } catch (err) {
-      if (err?.response?.status === 409) {
-        setError('Email is already registered.');
-      } else {
-        setError(err?.response?.data?.message || 'Registration failed. Please try again.');
-      }
+      setStep(1); // Go back to show error
+      setError(err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Registration failed');
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col justify-center py-6 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-slate-900 dark:text-white">
-          Create your account
-        </h2>
-        <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-400">
-          Already have an account?{' '}
-          <Link to="/login" className="font-medium text-[#22c55e] hover:text-[#16a34a]">
-            Sign in
-          </Link>
-        </p>
-      </div>
+    <AuthCard
+      title="Create Account"
+      subtitle={step === 1 ? "Let's get you set up." : "What do you want to learn?"}
+      footerText="Already have an account?"
+      footerLinkText="Sign In"
+      footerLinkTo="/login"
+    >
+      <StepIndicator currentStep={step} totalSteps={2} />
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="panel-dark py-8 px-4 shadow-xl sm:rounded-2xl sm:px-10">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            {error && (
-              <div className="p-3 bg-red-50 dark:bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-200 dark:border-red-800 rounded-lg flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-                <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
-              </div>
-            )}
+      <form onSubmit={step === 1 ? handleNextStep : handleSubmit} className="space-y-6">
+        {error && (
+          <div className="bg-red-500/10 border border-red-500/50 text-red-400 p-3 rounded-xl flex items-start gap-2 text-sm">
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            <p>{error}</p>
+          </div>
+        )}
 
+        {step === 1 && (
+          <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                Full Name
-              </label>
-              <div className="mt-1 relative">
+              <label className="block text-sm font-medium text-text-muted mb-1">Full Name</label>
+              <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-slate-400" />
+                  <User className="h-5 w-5 text-text-muted" />
                 </div>
                 <input
-                  id="name"
-                  name="name"
                   type="text"
                   required
-                  disabled={isLoading}
-                  value={formData.name}
-                  onChange={handleChange}
-                  className="appearance-none block w-full pl-10 pr-3 py-2.5 border border-gray-700 rounded-lg shadow-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#22c55e] focus:border-[#22c55e] sm:text-sm bg-[#242731] text-gray-200 disabled:opacity-50 transition-all"
+                  className="block w-full pl-10 pr-3 py-2.5 border border-card-border rounded-xl bg-app-bg text-text-main placeholder-text-muted/50 focus:outline-none focus:ring-1 focus:ring-sage-accent focus:border-sage-accent"
                   placeholder="John Doe"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                Email address
-              </label>
-              <div className="mt-1 relative">
+              <label className="block text-sm font-medium text-text-muted mb-1">Email</label>
+              <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-slate-400" />
+                  <Mail className="h-5 w-5 text-text-muted" />
                 </div>
                 <input
-                  id="email"
-                  name="email"
                   type="email"
-                  autoComplete="email"
                   required
-                  disabled={isLoading}
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="appearance-none block w-full pl-10 pr-3 py-2.5 border border-gray-700 rounded-lg shadow-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#22c55e] focus:border-[#22c55e] sm:text-sm bg-[#242731] text-gray-200 disabled:opacity-50 transition-all"
+                  className="block w-full pl-10 pr-3 py-2.5 border border-card-border rounded-xl bg-app-bg text-text-main placeholder-text-muted/50 focus:outline-none focus:ring-1 focus:ring-sage-accent focus:border-sage-accent"
                   placeholder="you@example.com"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                Password
-              </label>
-              <div className="mt-1 relative">
+              <label className="block text-sm font-medium text-text-muted mb-1">Password</label>
+              <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-slate-400" />
+                  <Lock className="h-5 w-5 text-text-muted" />
                 </div>
                 <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
+                  type={showPassword ? "text" : "password"}
                   required
-                  disabled={isLoading}
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="appearance-none block w-full pl-10 pr-3 py-2.5 border border-gray-700 rounded-lg shadow-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#22c55e] focus:border-[#22c55e] sm:text-sm bg-[#242731] text-gray-200 disabled:opacity-50 transition-all"
+                  className="block w-full pl-10 pr-10 py-2.5 border border-card-border rounded-xl bg-app-bg text-text-main placeholder-text-muted/50 focus:outline-none focus:ring-1 focus:ring-sage-accent focus:border-sage-accent"
                   placeholder="••••••••"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 />
+                <button
+                  type="button"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-text-muted hover:text-text-main transition-colors"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
               </div>
+              <p className="mt-1.5 text-xs text-text-muted">Must contain 6+ chars, 1 uppercase, 1 lowercase, 1 number.</p>
+            </div>
 
-              {formData.password && (
-                <div className="mt-2 flex gap-1 h-1.5 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                  <div className={`h-full transition-all duration-300 ${strength >= 1 ? getStrengthColor() : ''}`} style={{ width: '20%' }} />
-                  <div className={`h-full transition-all duration-300 ${strength >= 2 ? getStrengthColor() : ''}`} style={{ width: '20%' }} />
-                  <div className={`h-full transition-all duration-300 ${strength >= 3 ? getStrengthColor() : ''}`} style={{ width: '20%' }} />
-                  <div className={`h-full transition-all duration-300 ${strength >= 4 ? getStrengthColor() : ''}`} style={{ width: '20%' }} />
-                  <div className={`h-full transition-all duration-300 ${strength >= 5 ? getStrengthColor() : ''}`} style={{ width: '20%' }} />
+            <button
+              type="submit"
+              className="w-full flex justify-center py-2.5 px-4 mt-6 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg transition-colors"
+            >
+              Next
+            </button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4 animate-in fade-in slide-in-from-right-4">
+            <p className="text-sm text-text-muted mb-4">Select the topics you are most interested in learning right now.</p>
+            
+            <div className="space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+              {availableSubjects.map((sub) => (
+                <InterestCheckbox
+                  key={sub.id}
+                  label={sub.name}
+                  isSelected={formData.interests.includes(sub.name)}
+                  onClick={() => toggleInterest(sub.name)}
+                />
+              ))}
+              {availableSubjects.length === 0 && (
+                <div className="text-center py-4 text-text-muted text-sm border border-card-border border-dashed rounded-xl">
+                  Loading subjects...
                 </div>
               )}
             </div>
 
-            <div>
+            <div className="flex gap-3 pt-4 border-t border-card-border mt-6">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="flex-1 flex justify-center py-2.5 px-4 border border-card-border rounded-full shadow-sm text-sm font-medium text-text-main bg-card-bg hover:bg-card-bg/80 transition-colors"
+              >
+                Back
+              </button>
               <button
                 type="submit"
-                disabled={isLoading}
-                className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                disabled={loading}
+                className="flex-[2] flex justify-center py-2.5 px-4 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Creating account...
-                  </>
-                ) : (
-                  'Sign up'
-                )}
+                {loading ? 'Creating...' : 'Create My Account'}
               </button>
             </div>
-          </form>
-        </div>
-      </div>
-    </div>
+          </div>
+        )}
+      </form>
+    </AuthCard>
   );
-};
+}
 
-export default RegisterPage;
+
+
+
+

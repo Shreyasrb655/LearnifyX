@@ -24,6 +24,7 @@ export const errorHandler = (err, req, res, next) => {
 
   // Handle MySQL duplicate entry
   if (err.code === 'ER_DUP_ENTRY') {
+    console.error('ER_DUP_ENTRY details:', err.message);
     return res.status(409).json({
       success: false,
       message: 'A record with this information already exists.',

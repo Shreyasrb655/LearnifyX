@@ -27,3 +27,7 @@ npm-debug.log*
 # Database dumps
 *.sql.bak
 *.dump
+
+# Local machine junk (added 19 Oct)
+Microsoft/
+*.err

@@ -33,7 +33,18 @@ export class RuleBasedRecommendationService extends RecommendationService {
 
     const newRecommendations = [];
 
-    // 3. Evaluate each topic
+    // 3. Pre-fetch all learning resources to avoid N+1 query problem
+    const [allResources] = await pool.execute(
+      `SELECT id, title, difficulty, topic_id FROM learning_resources`
+    );
+    const resourceLookup = {};
+    for (const r of allResources) {
+      if (!resourceLookup[r.topic_id]) resourceLookup[r.topic_id] = {};
+      resourceLookup[r.topic_id][r.difficulty] = r;
+      if (!resourceLookup[r.topic_id]['FALLBACK']) resourceLookup[r.topic_id]['FALLBACK'] = r;
+    }
+
+    // 4. Evaluate each topic
     for (const perf of topicPerformance) {
       let avgScore = perf.average_score !== null ? parseFloat(perf.average_score) : null;
       
@@ -59,27 +70,15 @@ export class RuleBasedRecommendationService extends RecommendationService {
         basePriority = 25 - (avgScore - 75);
       }
 
-      let [resources] = await pool.execute(
-        `SELECT id, title, difficulty FROM learning_resources 
-         WHERE topic_id = ? AND difficulty = ?
-         LIMIT 1`,
-        [perf.topic_id, intentDifficulty]
-      );
-
       let isFallback = false;
-      if (resources.length === 0) {
-        [resources] = await pool.execute(
-          `SELECT id, title, difficulty FROM learning_resources 
-           WHERE topic_id = ?
-           LIMIT 1`,
-          [perf.topic_id]
-        );
+      let actualResource = resourceLookup[perf.topic_id]?.[intentDifficulty];
+      
+      if (!actualResource) {
+        actualResource = resourceLookup[perf.topic_id]?.['FALLBACK'];
         isFallback = true;
       }
 
-      if (resources.length > 0) {
-        const actualResource = resources[0];
-        
+      if (actualResource) {
         // Skip if the user has already dismissed this exact resource recommendation
         if (dismissedSet.has(`${perf.topic_id}-${actualResource.id}`)) {
           continue;
