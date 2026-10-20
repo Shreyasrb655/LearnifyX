@@ -6,7 +6,7 @@ import PageTransition from '../components/design/PageTransition.jsx';
 // Auth pages are full-bleed split layouts with their own brand panel, so they skip the top nav.
 const AUTH_ROUTES = ['/login', '/register'];
 // Routes restyled to the navy public palette (see .theme-public in index.css).
-const NAVY_ROUTES = ['/login'];
+const NAVY_ROUTES = ['/login', '/register'];
 
 const PublicLayout = () => {
   const { pathname } = useLocation();

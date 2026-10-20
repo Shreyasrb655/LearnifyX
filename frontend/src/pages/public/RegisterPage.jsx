@@ -306,8 +306,8 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-card-border bg-app-bg/60 p-4">
-            <h4 className="text-sm font-semibold text-text-main mb-2">Your details</h4>
+          <div className="rounded-2xl border border-card-border bg-app-bg/60 p-4 sm:p-5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-2">Your details</h4>
             <dl className="text-sm divide-y divide-card-border">
               <SummaryRow label="Name" value={`${form.first_name.trim()} ${form.last_name.trim()}`} />
               <SummaryRow label="Email" value={form.email.trim()} />
@@ -321,9 +321,9 @@ export default function RegisterPage() {
             </dl>
           </div>
 
-          <div className="rounded-2xl border border-card-border bg-app-bg/60 p-4">
-            <h4 className="text-sm font-semibold text-text-main mb-3 flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-sage-accent" /> Your subjects
+          <div className="rounded-2xl border border-card-border bg-app-bg/60 p-4 sm:p-5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3 flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-accent-2" /> Your subjects
             </h4>
 
             {subjectsState === 'loading' && (
@@ -355,10 +355,13 @@ export default function RegisterPage() {
             {subjectsState === 'ready' && subjects.length > 0 && (
               <ul className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
                 {subjects.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-3 text-sm text-text-main border border-card-border rounded-xl px-3 py-2">
-                    <span>{s.name}</span>
+                  <li key={s.id} className="flex items-center justify-between gap-3 text-sm text-text-main bg-card-bg border border-card-border rounded-xl px-3 py-2.5 hover:border-sage-accent/50 transition-colors">
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span aria-hidden="true" className="shrink-0 h-2 w-2 rounded-full bg-gradient-to-br from-sage-accent to-accent-2" />
+                      <span>{s.name}</span>
+                    </span>
                     {!!s.is_elective && (
-                      <span className="shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-sage-accent/15 text-sage-accent border border-sage-accent/30">
+                      <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-2/15 text-accent-2 border border-accent-2/35">
                         Elective
                       </span>
                     )}
@@ -381,7 +384,7 @@ export default function RegisterPage() {
               type="button"
               onClick={handleCreate}
               disabled={submitting}
-              className="flex-[2] flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="btn-gradient flex-[2] flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitting ? 'Creating...' : 'Create Account'}
