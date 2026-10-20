@@ -31,9 +31,9 @@ const ROTATE_MS = 4500;
 // Slow-drifting blurred shapes behind the brand panel.
 function FloatingShapes({ still }) {
   const shapes = [
-    { className: 'w-72 h-72 -top-16 -left-20 bg-sage-accent/20', x: [0, 30, 0], y: [0, 24, 0], d: 18 },
-    { className: 'w-56 h-56 bottom-10 -right-16 bg-brand-500/15', x: [0, -24, 0], y: [0, -30, 0], d: 22 },
-    { className: 'w-40 h-40 top-1/2 left-1/3 bg-btn-primary/5', x: [0, 18, 0], y: [0, -16, 0], d: 16 },
+    { className: 'w-80 h-80 -top-20 -left-24 bg-sage-accent/25', x: [0, 30, 0], y: [0, 24, 0], d: 18 },
+    { className: 'w-72 h-72 bottom-0 -right-20 bg-accent-2/25', x: [0, -24, 0], y: [0, -30, 0], d: 22 },
+    { className: 'w-40 h-40 top-1/2 left-1/3 bg-accent-2/10', x: [0, 18, 0], y: [0, -16, 0], d: 16 },
   ];
   return shapes.map((s, i) => (
     <motion.div
@@ -46,11 +46,15 @@ function FloatingShapes({ still }) {
   ));
 }
 
-function Mark() {
+// Logo mark + wordmark; links home since auth pages have no top nav.
+function Brand({ compact = false }) {
   return (
-    <span className="inline-flex p-2.5 rounded-xl bg-sage-accent/15 border border-sage-accent/25">
-      <BookOpen className="w-6 h-6 text-sage-accent" />
-    </span>
+    <Link to="/" className="inline-flex items-center gap-3 group" aria-label="LearnifyX home">
+      <span className={`inline-flex bg-gradient-to-br from-sage-accent to-accent-2 shadow-lg shadow-sage-accent/20 transition-transform group-hover:scale-105 ${compact ? 'p-1.5 rounded-lg' : 'p-2.5 rounded-xl'}`}>
+        <BookOpen className={`${compact ? 'w-4 h-4' : 'w-6 h-6'} text-white`} />
+      </span>
+      <span className={`${compact ? 'text-lg' : 'text-2xl'} font-extrabold text-text-main tracking-tight`}>LearnifyX</span>
+    </Link>
   );
 }
 
@@ -64,7 +68,7 @@ function SamplePreview() {
       <p className="text-xs text-text-muted">Data Structures · Quiz 3</p>
       <p className="mt-1 text-lg font-semibold text-text-main">8 / 10 correct</p>
       <div className="mt-3 h-2 rounded-full bg-app-bg overflow-hidden">
-        <div className="h-full w-4/5 rounded-full bg-sage-accent" />
+        <div className="h-full w-4/5 rounded-full bg-gradient-to-r from-sage-accent to-accent-2" />
       </div>
       <p className="mt-3 text-xs text-text-muted">
         Next up: <span className="text-text-main font-medium">Binary search trees</span>
@@ -85,18 +89,16 @@ function BrandPanel() {
 
   return (
     <aside className="hidden lg:block relative overflow-clip bg-sidebar-bg border-r border-card-border">
+      <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-60 pointer-events-none" />
       <FloatingShapes still={reduceMotion} />
-      <div className="sticky top-16 min-h-[calc(100vh-4rem)] flex flex-col justify-center gap-8 px-12 xl:px-16 py-10">
+      <div className="sticky top-0 min-h-screen flex flex-col justify-center gap-9 px-12 xl:px-16 py-12">
         <div>
-          <div className="flex items-center gap-3">
-            <Mark />
-            <span className="text-2xl font-bold text-text-main tracking-tight">LearnifyX</span>
-          </div>
-          <h2 className="mt-6 text-4xl font-extrabold text-text-main leading-tight tracking-tight">
+          <Brand />
+          <h2 className="mt-8 text-5xl xl:text-6xl font-black text-text-main leading-[1.02] tracking-tight">
             Learn smarter,<br />
-            <span className="text-sage-accent">not longer.</span>
+            <span className="bg-gradient-to-r from-sage-accent to-accent-2 bg-clip-text text-transparent">not longer.</span>
           </h2>
-          <p className="mt-4 max-w-md text-text-muted leading-relaxed">
+          <p className="mt-5 max-w-md text-lg text-text-muted leading-relaxed">
             Study plans that adapt to you, quizzes that show what to revise, and progress you can actually see.
           </p>
         </div>
@@ -111,13 +113,13 @@ function BrandPanel() {
                   {on && (
                     <motion.div
                       layoutId="highlight-bg"
-                      className="absolute inset-0 rounded-2xl bg-card-bg border border-sage-accent/30"
+                      className="absolute inset-0 rounded-2xl bg-card-bg/90 border border-accent-2/40 shadow-lg shadow-black/20"
                       transition={{ type: 'spring', stiffness: 260, damping: 30 }}
                     />
                   )}
                 </AnimatePresence>
                 <div className="relative flex gap-4 px-3.5 py-3">
-                  <span className={`shrink-0 h-10 w-10 rounded-xl flex items-center justify-center transition-colors duration-500 ${on ? 'bg-sage-accent text-btn-primary-text' : 'bg-card-bg text-sage-accent border border-card-border'}`}>
+                  <span className={`shrink-0 h-10 w-10 rounded-xl flex items-center justify-center transition-colors duration-500 ${on ? 'bg-gradient-to-br from-sage-accent to-accent-2 text-white' : 'bg-card-bg text-sage-accent border border-card-border'}`}>
                     <Icon className="h-5 w-5" />
                   </span>
                   <div>
@@ -143,21 +145,21 @@ export function AuthCard({ title, subtitle, children, footerText, footerLinkText
     <div className="flex-1 w-full grid lg:grid-cols-2 bg-app-bg">
       <BrandPanel />
 
-      <div className="relative flex flex-col items-center justify-start lg:justify-center px-4 py-6 sm:px-8 lg:py-12">
+      <div className="relative flex flex-col items-center justify-start lg:justify-center px-4 py-6 sm:px-8 lg:py-12 overflow-clip">
+        <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-30 pointer-events-none lg:hidden" />
+        <div aria-hidden="true" className="absolute -top-24 right-0 w-64 h-64 rounded-full bg-accent-2/15 blur-3xl pointer-events-none" />
         {/* Mobile / tablet: brand panel collapses to a slim tagline strip */}
-        <div className="lg:hidden w-full max-w-md mb-4 flex items-center gap-3 rounded-2xl border border-card-border bg-sidebar-bg px-4 py-3">
-          <span className="shrink-0 h-8 w-8 rounded-lg bg-sage-accent/15 flex items-center justify-center">
-            <Sparkles className="h-4 w-4 text-sage-accent" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-text-main leading-tight">Learn smarter, not longer.</p>
-            <p className="text-xs text-text-muted truncate">Adaptive paths, quizzes and progress tracking</p>
-          </div>
+        <div className="lg:hidden relative w-full max-w-md mb-5">
+          <Brand compact />
+          <p className="mt-3 text-2xl font-black text-text-main leading-[1.05] tracking-tight">
+            Learn smarter,{' '}
+            <span className="bg-gradient-to-r from-sage-accent to-accent-2 bg-clip-text text-transparent">not longer.</span>
+          </p>
         </div>
 
-        <div className="auth-scope relative w-full max-w-md bg-card-bg border border-card-border p-6 sm:p-8 rounded-3xl shadow-2xl shadow-black/40">
+        <div className="auth-scope relative w-full max-w-md bg-card-bg border border-card-border p-6 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 ring-1 ring-white/5">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-text-main tracking-tight">{title}</h1>
+            <h1 className="text-3xl font-extrabold text-text-main tracking-tight">{title}</h1>
             {subtitle && <p className="mt-2 text-sm text-text-muted">{subtitle}</p>}
           </div>
 

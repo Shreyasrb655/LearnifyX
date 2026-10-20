@@ -1,11 +1,21 @@
 import React from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { BookOpen } from 'lucide-react';
 import PageTransition from '../components/design/PageTransition.jsx';
 
+// Auth pages are full-bleed split layouts with their own brand panel, so they skip the top nav.
+const AUTH_ROUTES = ['/login', '/register'];
+// Routes restyled to the navy public palette (see .theme-public in index.css).
+const NAVY_ROUTES = ['/login'];
+
 const PublicLayout = () => {
+  const { pathname } = useLocation();
+  const isAuth = AUTH_ROUTES.includes(pathname);
+  const isNavy = NAVY_ROUTES.includes(pathname);
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col font-sans transition-colors duration-200">
+    <div className={`min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col font-sans transition-colors duration-200 ${isNavy ? 'theme-public' : ''}`}>
+      {!isAuth && (
       <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
@@ -28,12 +38,13 @@ const PublicLayout = () => {
           </div>
         </div>
       </header>
+      )}
       <main className="flex-1 flex flex-col">
         <PageTransition />
       </main>
-      <footer className="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 mt-auto py-8">
+      <footer className={isAuth ? 'bg-app-bg border-t border-card-border mt-auto py-6' : 'bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 mt-auto py-8'}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className={isAuth ? 'text-sm text-text-muted' : 'text-sm text-slate-500 dark:text-slate-400'}>
             © {new Date().getFullYear()} LearnifyX. All rights reserved.
           </p>
         </div>

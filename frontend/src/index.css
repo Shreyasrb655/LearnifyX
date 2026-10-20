@@ -24,6 +24,22 @@
   --color-text-main: #F5F5F0;
   --color-text-muted: #8A9086;
 
+  /* Public pages (navy) palette - only consumed under .theme-public */
+  --color-pub-navy-950: #0B1026;
+  --color-pub-navy-900: #10162F;
+  --color-pub-navy-800: #1A2140;
+  --color-pub-navy-700: #232B4D;
+  --color-pub-navy-600: #2E3866;
+  --color-pub-blue: #3B82F6;
+  --color-pub-blue-bright: #60A5FA;
+  --color-pub-violet: #8B5CF6;
+  --color-pub-violet-bright: #A78BFA;
+  --color-pub-heading: #F5F7FF;
+  --color-pub-body: #A9B2D0;
+
+  /* Second accent; green theme falls back to sage, public theme overrides to violet */
+  --color-accent-2: #9CAF88;
+
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 }
 
@@ -49,6 +65,38 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Public pages theme: re-points the shared semantic tokens to the navy palette
+   for everything inside .theme-public. Logged-in pages never get this class, so
+   their green theme is untouched. */
+.theme-public {
+  --color-app-bg: var(--color-pub-navy-900);
+  --color-sidebar-bg: var(--color-pub-navy-950);
+  --color-card-bg: var(--color-pub-navy-800);
+  --color-card-border: var(--color-pub-navy-600);
+  --color-sage-accent: var(--color-pub-blue);
+  --color-accent-2: var(--color-pub-violet);
+  --color-btn-primary: var(--color-pub-blue);
+  --color-btn-primary-text: #FFFFFF;
+  --color-text-main: var(--color-pub-heading);
+  --color-text-muted: var(--color-pub-body);
+  background-color: var(--color-app-bg);
+  color: var(--color-text-main);
+}
+
+/* Faint dotted grid used as texture on dark public surfaces */
+.bg-dot-grid {
+  background-image: radial-gradient(color-mix(in srgb, var(--color-text-muted) 22%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Blue -> violet gradient for primary CTAs on public pages */
+.theme-public .auth-scope button[type="submit"] {
+  background-image: linear-gradient(90deg, var(--color-pub-blue), var(--color-pub-violet));
+}
+.theme-public .auth-scope button[type="submit"]:not(:disabled):hover {
+  filter: brightness(1.12);
 }
 
 /* Auth pages: focus glow on fields, hover lift on primary actions */
