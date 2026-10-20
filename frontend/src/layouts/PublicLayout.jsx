@@ -5,46 +5,42 @@ import PageTransition from '../components/design/PageTransition.jsx';
 
 // Auth pages are full-bleed split layouts with their own brand panel, so they skip the top nav.
 const AUTH_ROUTES = ['/login', '/register'];
-// Routes restyled to the navy public palette (see .theme-public in index.css).
-const NAVY_ROUTES = ['/login', '/register'];
 
+// All public routes use the navy palette (see .theme-public in index.css).
 const PublicLayout = () => {
   const { pathname } = useLocation();
   const isAuth = AUTH_ROUTES.includes(pathname);
-  const isNavy = NAVY_ROUTES.includes(pathname);
 
   return (
-    <div className={`min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col font-sans transition-colors duration-200 ${isNavy ? 'theme-public' : ''}`}>
+    <div className="theme-public min-h-screen flex flex-col font-sans">
       {!isAuth && (
-      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2 group">
-              <div className="bg-brand-100 dark:bg-brand-900/30 p-2 rounded-lg group-hover:bg-brand-200 dark:group-hover:bg-brand-900/50 transition-colors">
-                <BookOpen className="w-6 h-6 text-brand-600 dark:text-brand-400" />
-              </div>
-              <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-brand-800 dark:from-brand-400 dark:to-brand-600">
-                LearnifyX
-              </span>
-            </Link>
-            <nav className="flex items-center gap-4">
-              <Link to="/login" className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
-                Log in
+        <header className="sticky top-0 z-50 bg-app-bg/75 backdrop-blur-md border-b border-card-border/70">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-between items-center h-16">
+              <Link to="/" className="flex items-center gap-2.5 group">
+                <span className="inline-flex p-2 rounded-lg bg-gradient-to-br from-sage-accent to-accent-2 shadow-lg shadow-sage-accent/20 transition-transform motion-safe:group-hover:scale-105">
+                  <BookOpen className="w-5 h-5 text-white" />
+                </span>
+                <span className="text-xl font-extrabold tracking-tight text-text-main">LearnifyX</span>
               </Link>
-              <Link to="/register" className="text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg transition-colors shadow-sm shadow-brand-600/20">
-                Sign up
-              </Link>
-            </nav>
+              <nav className="flex items-center gap-2 sm:gap-4">
+                <Link to="/login" className="text-sm font-semibold text-text-muted hover:text-text-main px-2 py-2 transition-colors">
+                  Log in
+                </Link>
+                <Link to="/register" className="text-sm font-bold text-white px-4 py-2 rounded-lg bg-gradient-to-r from-sage-accent to-accent-2 shadow-md shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-px">
+                  Sign up
+                </Link>
+              </nav>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
       )}
       <main className="flex-1 flex flex-col">
         <PageTransition />
       </main>
-      <footer className={isAuth ? 'bg-app-bg border-t border-card-border mt-auto py-6' : 'bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 mt-auto py-8'}>
+      <footer className={`bg-sidebar-bg border-t border-card-border mt-auto ${isAuth ? 'py-6' : 'py-8'}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className={isAuth ? 'text-sm text-text-muted' : 'text-sm text-slate-500 dark:text-slate-400'}>
+          <p className="text-sm text-text-muted">
             © {new Date().getFullYear()} LearnifyX. All rights reserved.
           </p>
         </div>

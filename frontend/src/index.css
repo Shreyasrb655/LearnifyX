@@ -85,6 +85,11 @@ body {
   color: var(--color-text-main);
 }
 
+/* Smooth in-page anchor scrolling on public pages (the reduced-motion rule above resets it) */
+html:has(.theme-public) {
+  scroll-behavior: smooth;
+}
+
 /* Native dropdown lists follow the navy surface */
 .theme-public select option {
   background-color: var(--color-card-bg);

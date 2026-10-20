@@ -147,7 +147,9 @@ export function AuthCard({ title, subtitle, children, footerText, footerLinkText
 
       <div className="relative flex flex-col items-center justify-start lg:justify-center px-4 py-6 sm:px-8 lg:py-12 overflow-clip">
         <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-30 pointer-events-none lg:hidden" />
-        <div aria-hidden="true" className="absolute -top-24 right-0 w-64 h-64 rounded-full bg-accent-2/15 blur-3xl pointer-events-none" />
+        <div aria-hidden="true" className="absolute -top-24 right-0 w-72 h-72 rounded-full bg-accent-2/15 blur-3xl pointer-events-none" />
+        <div aria-hidden="true" className="absolute -bottom-32 -left-24 w-80 h-80 rounded-full bg-sage-accent/10 blur-3xl pointer-events-none" />
+        <div aria-hidden="true" className="absolute top-1/2 right-[-6rem] w-56 h-56 rounded-full bg-sage-accent/[0.07] blur-3xl pointer-events-none" />
         {/* Mobile / tablet: brand panel collapses to a slim tagline strip */}
         <div className="lg:hidden relative w-full max-w-md mb-5">
           <Brand compact />
