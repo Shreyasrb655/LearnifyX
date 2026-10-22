@@ -101,7 +101,12 @@ export default function AssessmentPage({ kind }) {
               </Link>
             </div>
           )}
-          <div className="flex justify-center">
+          <div className="flex flex-wrap justify-center gap-6">
+            {kind === 'topic' && (
+              <Link to={`/topics/${topicId}`} className="inline-flex items-center gap-2 text-sm font-medium text-sage-accent hover:underline">
+                Back to the lesson
+              </Link>
+            )}
             <button type="button" onClick={() => { setAttempt(null); setResult(null); setPhase('intro'); }}
               className="inline-flex items-center gap-2 text-sm text-text-muted hover:text-text-main">
               <RotateCw className="h-4 w-4" /> Take another {kind === 'evaluation' ? 'evaluation' : 'topic test'}
