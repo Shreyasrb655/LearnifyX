@@ -9,6 +9,7 @@ import {
   BarChart, Bar
 } from 'recharts';
 import api from '../../services/api.js';
+import EvaluationGateCard from '../../components/assessment/EvaluationGateCard';
 
 const DashboardPage = () => {
   const [loading, setLoading] = useState(true);
@@ -137,6 +138,8 @@ const DashboardPage = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold text-text-main tracking-tight">Welcome Back!</h1>
       </div>
+
+      <EvaluationGateCard />
 
       {/* Metrics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

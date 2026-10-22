@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { BookOpen, Target, User, Home, LogOut, ChevronRight } from 'lucide-react';
+import { BookOpen, Target, User, Home, LogOut, ChevronRight, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 export function StudentSidebar({ isOpen, setIsOpen }) {
@@ -9,6 +9,7 @@ export function StudentSidebar({ isOpen, setIsOpen }) {
   const navItems = [
     { name: 'Dashboard', icon: Home, path: '/dashboard' },
     { name: 'Subjects', icon: BookOpen, path: '/subjects' },
+    { name: 'Evaluation', icon: ClipboardCheck, path: '/assessments/evaluation' },
     { name: 'Progress Report', icon: Target, path: '/progress' },
     { name: 'Profile', icon: User, path: '/profile' }
   ];
