@@ -10,6 +10,7 @@ import progressRoutes from './progressRoutes.js';
 import recommendationRoutes from './recommendationRoutes.js';
 import sessionRoutes from './sessionRoutes.js';
 import adminRoutes from './adminRoutes.js';
+import kojiRoutes from './kojiRoutes.js';
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use('/progress', progressRoutes);
 router.use('/recommendations', recommendationRoutes);
 router.use('/sessions', sessionRoutes);
 router.use('/admin', adminRoutes);
+router.use('/koji', kojiRoutes);
 
 export default router;

@@ -52,4 +52,7 @@ export const env = {
   SMTP_USER: process.env.SMTP_USER || '',
   SMTP_PASS: process.env.SMTP_PASS || '',
   MAIL_FROM: process.env.MAIL_FROM || process.env.SMTP_USER || '',
+
+  // Gemini (Koji assistant)
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
 };
