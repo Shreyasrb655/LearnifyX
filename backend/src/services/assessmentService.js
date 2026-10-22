@@ -1,0 +1,485 @@
+import pool from '../config/database.js';
+import { ApiError } from '../utils/ApiError.js';
+import { gradeAnswer } from './grading.js';
+
+/**
+ * Evaluation tests, end-of-topic tests and topic mastery
+ * (assessment_attempts / assessment_answers / topic_mastery).
+ */
+
+const EVAL_PER_TOPIC = 2;
+const EVAL_MAX_QUESTIONS = 24;
+const TOPIC_TEST_QUESTIONS = 5;
+
+// Mastery thresholds (0-100) and blend weights.
+const WEAK_BELOW = 50;
+const STRONG_FROM = 80;
+const TOPIC_TEST_WEIGHT = 0.6;
+const EVALUATION_WEIGHT = 0.4;
+
+const parseJson = (v) => (v === null || v === undefined ? null : typeof v === 'string' ? JSON.parse(v) : v);
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// ---------- deterministic selection ----------
+
+// mulberry32: small seeded PRNG so an attempt's question choice is reproducible.
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffled(items, rand) {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Order one topic's questions so the first k are as varied as possible:
+ * each pick prefers a qtype not yet used (so no 2nd mcq while a non-mcq remains),
+ * then a difficulty not yet used. Ties fall back to the seeded shuffle order.
+ */
+function rankTopicQuestions(questions, rand) {
+  const pool = shuffled(questions, rand);
+  const picked = [];
+  const types = new Set();
+  const difficulties = new Set();
+  while (pool.length) {
+    let best = 0;
+    let bestScore = -1;
+    pool.forEach((q, i) => {
+      const score = (types.has(q.qtype) ? 0 : 2) + (difficulties.has(q.difficulty) ? 0 : 1);
+      if (score > bestScore) { best = i; bestScore = score; }
+    });
+    const [q] = pool.splice(best, 1);
+    picked.push(q);
+    types.add(q.qtype);
+    difficulties.add(q.difficulty);
+  }
+  return picked;
+}
+
+/**
+ * Pick up to perTopic questions from each topic, capped at max overall.
+ * Round-robin (every topic's 1st pick before any 2nd) so the cap trims depth, not coverage.
+ * Result keeps topic order, then pick order within a topic.
+ */
+function selectQuestions(topics, questionsByTopic, { perTopic, max, seed }) {
+  const rand = seededRandom(seed);
+  const ranked = new Map(topics.map((t) => [t.id, rankTopicQuestions(questionsByTopic.get(t.id) ?? [], rand)]));
+  const chosen = new Map(topics.map((t) => [t.id, []]));
+  let total = 0;
+  for (let round = 0; round < perTopic && total < max; round++) {
+    for (const t of topics) {
+      const q = ranked.get(t.id)[round];
+      if (q && total < max) { chosen.get(t.id).push(q); total++; }
+    }
+  }
+  return topics.flatMap((t) => chosen.get(t.id));
+}
+
+// ---------- question loading / serving ----------
+
+async function loadActiveQuestions(conn, topicIds) {
+  if (!topicIds.length) return [];
+  const [rows] = await conn.query(
+    `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.correct, q.explanation,
+            t.name AS topic_name, t.order_index, s.id AS subject_id, s.name AS subject_name
+     FROM assessment_questions q
+     JOIN topics t ON t.id = q.topic_id
+     JOIN subjects s ON s.id = t.subject_id
+     WHERE q.is_active = 1 AND q.topic_id IN (?)
+     ORDER BY q.id`,
+    [topicIds]
+  );
+  return rows;
+}
+
+/**
+ * Question as sent to the learner: no correct / explanation. Ordering options are shuffled
+ * (seeded by attempt) because their stored order is usually the answer.
+ */
+function toPublicQuestion(q, attemptId, position) {
+  let options = parseJson(q.options);
+  if (q.qtype === 'ordering' && options) {
+    const rand = seededRandom(attemptId * 1000 + q.id);
+    const original = options.map((o) => o.key).join();
+    for (let i = 0; i < 5 && options.map((o) => o.key).join() === original; i++) options = shuffled(options, rand);
+  }
+  return {
+    position,
+    question_id: q.id,
+    topic_id: q.topic_id,
+    topic_name: q.topic_name,
+    subject_name: q.subject_name,
+    difficulty: q.difficulty,
+    qtype: q.qtype,
+    prompt: q.prompt,
+    options,
+  };
+}
+
+async function servedQuestions(conn, attempt) {
+  const ids = parseJson(attempt.served_question_ids) ?? [];
+  if (!ids.length) return [];
+  const [rows] = await conn.query(
+    `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.correct, q.explanation,
+            t.name AS topic_name, s.id AS subject_id, s.name AS subject_name
+     FROM assessment_questions q
+     JOIN topics t ON t.id = q.topic_id
+     JOIN subjects s ON s.id = t.subject_id
+     WHERE q.id IN (?)`,
+    [ids]
+  );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function attemptPayload(attempt, questions, resumed) {
+  return {
+    attempt_id: attempt.id,
+    kind: attempt.kind,
+    topic_id: attempt.topic_id,
+    status: attempt.status,
+    resumed,
+    started_at: attempt.started_at,
+    total_questions: questions.length,
+    questions: questions.map((q, i) => toPublicQuestion(q, attempt.id, i)),
+  };
+}
+
+// ---------- 1. evaluation blueprint ----------
+
+/**
+ * Topics in the user's branch + semester that have at least one active question,
+ * plus those questions. Throws if the profile or the content isn't there.
+ */
+async function evaluationPool(conn, userId) {
+  const [[user]] = await conn.execute('SELECT branch, semester FROM users WHERE id = ?', [userId]);
+  if (!user) throw ApiError.notFound('User not found');
+  if (!user.branch || !user.semester) {
+    throw ApiError.badRequest('Set your branch and semester in your profile before taking the evaluation test');
+  }
+  const [topics] = await conn.execute(
+    `SELECT t.id, t.name, t.order_index, s.name AS subject_name
+     FROM topics t
+     JOIN subjects s ON s.id = t.subject_id
+     WHERE s.branch = ? AND s.semester = ?
+       AND EXISTS (SELECT 1 FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1)
+     ORDER BY s.name, t.order_index, t.id`,
+    [user.branch, user.semester]
+  );
+  if (!topics.length) {
+    throw ApiError.notFound(`No evaluation content for ${user.branch} semester ${user.semester} yet`);
+  }
+  const questions = await loadActiveQuestions(conn, topics.map((t) => t.id));
+  const byTopic = new Map();
+  for (const q of questions) byTopic.set(q.topic_id, [...(byTopic.get(q.topic_id) ?? []), q]);
+  return { user, topics, byTopic };
+}
+
+/**
+ * Choose the evaluation questions for a user: up to 2 per topic in their branch/semester,
+ * max 24, varied qtype/difficulty, deterministic for a given seed (the attempt id).
+ */
+export async function buildEvaluationBlueprint(userId, seed = userId, conn = pool) {
+  const { topics, byTopic } = await evaluationPool(conn, userId);
+  return selectQuestions(topics, byTopic, { perTopic: EVAL_PER_TOPIC, max: EVAL_MAX_QUESTIONS, seed });
+}
+
+async function buildTopicTestBlueprint(topicId, seed, conn = pool) {
+  const questions = await loadActiveQuestions(conn, [topicId]);
+  if (!questions.length) throw ApiError.notFound('This topic has no test questions yet');
+  return selectQuestions([{ id: topicId }], new Map([[topicId, questions]]), {
+    perTopic: TOPIC_TEST_QUESTIONS, max: TOPIC_TEST_QUESTIONS, seed,
+  });
+}
+
+/**
+ * Start (or resume) an attempt. An in-progress attempt of the same kind/topic is returned as-is,
+ * so a refresh doesn't reshuffle. New attempts are inserted first so the attempt id seeds selection.
+ */
+async function startAttempt(userId, kind, topicId = null) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[existing]] = await conn.execute(
+      `SELECT * FROM assessment_attempts
+       WHERE user_id = ? AND kind = ? AND status = 'in_progress' AND topic_id <=> ?
+       ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+      [userId, kind, topicId]
+    );
+    if (existing) {
+      const questions = await servedQuestions(conn, existing);
+      await conn.commit();
+      return attemptPayload(existing, questions, true);
+    }
+
+    if (kind === 'topic') {
+      const [[topic]] = await conn.execute('SELECT id FROM topics WHERE id = ?', [topicId]);
+      if (!topic) throw ApiError.notFound('Topic not found');
+    } else {
+      await evaluationPool(conn, userId); // fail fast on missing profile/content before inserting
+    }
+
+    const [ins] = await conn.execute(
+      `INSERT INTO assessment_attempts (user_id, kind, topic_id, status) VALUES (?, ?, ?, 'in_progress')`,
+      [userId, kind, topicId]
+    );
+    const attemptId = ins.insertId;
+    const questions = kind === 'evaluation'
+      ? await buildEvaluationBlueprint(userId, attemptId, conn)
+      : await buildTopicTestBlueprint(topicId, attemptId, conn);
+    await conn.execute(
+      'UPDATE assessment_attempts SET total_questions = ?, served_question_ids = ? WHERE id = ?',
+      [questions.length, JSON.stringify(questions.map((q) => q.id)), attemptId]
+    );
+    const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
+    await conn.commit();
+    return attemptPayload(attempt, questions, false);
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export const startEvaluation = (userId) => startAttempt(userId, 'evaluation');
+export const startTopicTest = (userId, topicId) => startAttempt(userId, 'topic', topicId);
+
+// ---------- 3. mastery (KT drop-in seam) ----------
+
+/**
+ * Pure mastery model: scores (0-100 or null) in, { mastery_score, state } out.
+ * Swap this for a knowledge-tracing model later without touching the I/O around it.
+ */
+export function computeMastery({ evaluationScore = null, bestTopicTestScore = null }) {
+  let mastery;
+  if (bestTopicTestScore !== null && evaluationScore !== null) {
+    mastery = TOPIC_TEST_WEIGHT * bestTopicTestScore + EVALUATION_WEIGHT * evaluationScore;
+  } else {
+    mastery = bestTopicTestScore ?? evaluationScore;
+  }
+  if (mastery === null) return { mastery_score: 0, state: 'unassessed' };
+  mastery = round2(mastery);
+  const state = mastery >= STRONG_FROM ? 'strong' : mastery >= WEAK_BELOW ? 'developing' : 'weak';
+  return { mastery_score: mastery, state };
+}
+
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+
+/**
+ * Fold a new evaluation and/or topic-test score into topic_mastery and upsert the row.
+ */
+export async function recomputeMastery(userId, topicId, { evaluationScore, topicTestScore, attemptId = null } = {}, conn = pool) {
+  const [[row]] = await conn.execute(
+    'SELECT * FROM topic_mastery WHERE user_id = ? AND topic_id = ? FOR UPDATE',
+    [userId, topicId]
+  );
+  const evaluation = evaluationScore ?? num(row?.evaluation_score);
+  const lastTopic = topicTestScore ?? num(row?.last_topic_test_score);
+  const prevBest = num(row?.best_topic_test_score);
+  const bestTopic = topicTestScore === undefined || topicTestScore === null
+    ? prevBest
+    : Math.max(prevBest ?? -Infinity, topicTestScore);
+  const scored = evaluationScore != null || topicTestScore != null;
+
+  const { mastery_score, state } = computeMastery({ evaluationScore: evaluation, bestTopicTestScore: bestTopic });
+  const attemptsCount = (row?.attempts_count ?? 0) + (scored ? 1 : 0);
+
+  await conn.execute(
+    `INSERT INTO topic_mastery
+       (user_id, topic_id, mastery_score, state, evaluation_score, best_topic_test_score,
+        last_topic_test_score, attempts_count, last_attempt_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       mastery_score = VALUES(mastery_score), state = VALUES(state),
+       evaluation_score = VALUES(evaluation_score), best_topic_test_score = VALUES(best_topic_test_score),
+       last_topic_test_score = VALUES(last_topic_test_score), attempts_count = VALUES(attempts_count),
+       last_attempt_id = COALESCE(VALUES(last_attempt_id), last_attempt_id)`,
+    [userId, topicId, mastery_score, state, evaluation, bestTopic, lastTopic, attemptsCount, attemptId ?? row?.last_attempt_id ?? null]
+  );
+  return { topic_id: topicId, mastery_score, state, evaluation_score: evaluation, best_topic_test_score: bestTopic };
+}
+
+// ---------- 2. grading ----------
+
+/**
+ * Grade a submitted attempt. answers: [{ question_id, response, time_taken? }].
+ * Every served question gets an assessment_answers row; unanswered ones score 0.
+ * Must run inside the caller's transaction with the attempt row locked.
+ */
+export async function gradeAttempt(attemptId, answers, conn = pool) {
+  const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
+  const questions = await servedQuestions(conn, attempt);
+  const served = new Set(questions.map((q) => q.id));
+
+  const unseen = answers.map((a) => a.question_id).filter((id) => !served.has(id));
+  if (unseen.length) {
+    throw ApiError.badRequest('Answers include questions that were not served in this attempt',
+      unseen.map((id) => ({ field: 'question_id', message: `Question ${id} was not served in this attempt` })));
+  }
+  const ids = answers.map((a) => a.question_id);
+  if (new Set(ids).size !== ids.length) throw ApiError.badRequest('Each question can only be answered once');
+
+  const byQuestion = new Map(answers.map((a) => [a.question_id, a]));
+  const perTopic = new Map();
+  let correctCount = 0;
+  let partialSum = 0;
+
+  for (const [position, q] of questions.entries()) {
+    const answer = byQuestion.get(q.id);
+    const response = answer?.response ?? null;
+    const { is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response);
+    if (is_correct) correctCount++;
+    partialSum += partial_score;
+
+    const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0 };
+    t.sum += partial_score;
+    t.count++;
+    perTopic.set(q.topic_id, t);
+
+    await conn.execute(
+      `INSERT INTO assessment_answers
+         (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [attemptId, q.id, q.topic_id, position, answer ? JSON.stringify(response) : null, is_correct ? 1 : 0,
+        Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null]
+    );
+  }
+
+  return {
+    totalQuestions: questions.length,
+    correctCount,
+    overallPct: questions.length ? round2((partialSum / questions.length) * 100) : 0,
+    topics: [...perTopic.values()].map(({ sum, count, ...t }) => ({ ...t, score: round2((sum / count) * 100) })),
+  };
+}
+
+/**
+ * Validate ownership + state, grade, close the attempt and update mastery, all in one transaction.
+ */
+export async function submitAttempt(userId, attemptId, answers) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
+    if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
+    if (attempt.status !== 'in_progress') throw ApiError.conflict(`This attempt is already ${attempt.status}`);
+
+    const graded = await gradeAttempt(attemptId, answers, conn);
+    await conn.execute(
+      `UPDATE assessment_attempts
+       SET status = 'completed', correct_count = ?, score_pct = ?, completed_at = NOW(),
+           time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW())
+       WHERE id = ?`,
+      [graded.correctCount, graded.overallPct, attemptId]
+    );
+
+    const topics = [];
+    for (const t of graded.topics) {
+      const scores = attempt.kind === 'evaluation' ? { evaluationScore: t.score } : { topicTestScore: t.score };
+      const m = await recomputeMastery(userId, t.topic_id, { ...scores, attemptId }, conn);
+      topics.push({ ...t, state: m.state, mastery_score: m.mastery_score });
+    }
+    await conn.commit();
+
+    const pick = (state) => topics.filter((t) => t.state === state).map(({ topic_id, name, subject, score }) => ({ topic_id, name, subject, score }));
+    // TODO: award XP for completed topic tests once the XP model exists.
+    return {
+      attempt_id: attempt.id,
+      kind: attempt.kind,
+      overall_pct: graded.overallPct,
+      correct_count: graded.correctCount,
+      total_questions: graded.totalQuestions,
+      topics,
+      weak: pick('weak'),
+      developing: pick('developing'),
+      strong: pick('strong'),
+    };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+// ---------- mastery overview ----------
+
+export async function getMasteryOverview(userId) {
+  const [rows] = await pool.execute(
+    `SELECT tm.topic_id, t.name AS topic_name, t.order_index, s.id AS subject_id, s.name AS subject_name,
+            tm.mastery_score, tm.state, tm.evaluation_score, tm.best_topic_test_score,
+            tm.last_topic_test_score, tm.attempts_count, tm.lesson_completed_at, tm.updated_at
+     FROM topic_mastery tm
+     JOIN topics t ON t.id = tm.topic_id
+     JOIN subjects s ON s.id = t.subject_id
+     WHERE tm.user_id = ?
+     ORDER BY s.name, t.order_index, t.id`,
+    [userId]
+  );
+  const subjects = new Map();
+  for (const r of rows) {
+    if (!subjects.has(r.subject_id)) subjects.set(r.subject_id, { subject_id: r.subject_id, subject: r.subject_name, topics: [] });
+    subjects.get(r.subject_id).topics.push({
+      topic_id: r.topic_id,
+      name: r.topic_name,
+      order_index: r.order_index,
+      mastery_score: num(r.mastery_score),
+      state: r.state,
+      evaluation_score: num(r.evaluation_score),
+      best_topic_test_score: num(r.best_topic_test_score),
+      last_topic_test_score: num(r.last_topic_test_score),
+      attempts_count: r.attempts_count,
+      lesson_completed_at: r.lesson_completed_at,
+      updated_at: r.updated_at,
+    });
+  }
+
+  // Answered (non-skipped) questions from completed attempts, by qtype.
+  const [byType] = await pool.execute(
+    `SELECT q.qtype, COUNT(*) AS answered, SUM(a.is_correct) AS correct
+     FROM assessment_answers a
+     JOIN assessment_attempts at ON at.id = a.attempt_id
+     JOIN assessment_questions q ON q.id = a.question_id
+     WHERE at.user_id = ? AND at.status = 'completed' AND a.response IS NOT NULL
+     GROUP BY q.qtype`,
+    [userId]
+  );
+  const [[totals]] = await pool.execute(
+    `SELECT SUM(kind = 'evaluation') AS evaluations, SUM(kind = 'topic') AS topic_tests,
+            COALESCE(SUM(time_taken), 0) AS seconds
+     FROM assessment_attempts WHERE user_id = ? AND status = 'completed'`,
+    [userId]
+  );
+
+  return {
+    subjects: [...subjects.values()],
+    tests_completed: { evaluation: Number(totals.evaluations ?? 0), topic: Number(totals.topic_tests ?? 0) },
+    questions_by_qtype: Object.fromEntries(byType.map((r) => [r.qtype, { answered: Number(r.answered), correct: Number(r.correct) }])),
+    // Time spent in completed tests only (start -> submit). Lesson/Koji study time isn't tracked yet.
+    study_time_seconds: Number(totals.seconds),
+  };
+}
+
+export const assessmentService = {
+  buildEvaluationBlueprint,
+  startEvaluation,
+  startTopicTest,
+  gradeAttempt,
+  submitAttempt,
+  computeMastery,
+  recomputeMastery,
+  getMasteryOverview,
+};
