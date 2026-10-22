@@ -1,27 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { motion, useReducedMotion } from 'framer-motion';
-import {
-  ArrowRight, Brain, Target, Sparkles, CheckCircle2, GraduationCap, ListChecks, TrendingUp, ChevronDown,
-} from 'lucide-react';
-
-const FEATURES = [
-  {
-    title: 'Adaptive Learning',
-    description: 'Content adjusts to your performance, so you spend time on what you have not mastered yet.',
-    icon: Brain,
-  },
-  {
-    title: 'Goal Oriented',
-    description: 'Recommendations point you to the next topic worth studying, one clear step at a time.',
-    icon: Target,
-  },
-  {
-    title: 'Real-time Progress',
-    description: 'Instant quiz feedback and progress tracking show how far you have come in every subject.',
-    icon: CheckCircle2,
-  },
-];
+import { ArrowRight, GraduationCap, ListChecks, TrendingUp } from 'lucide-react';
+import LandingSlides from '../../components/landing/LandingSlides.jsx';
 
 const STEPS = [
   {
@@ -87,131 +68,26 @@ function FloatingShapes() {
   ));
 }
 
-// Static mock of the student view, clearly labelled as a sample.
-function HeroPreview() {
-  return (
-    <div className="relative mx-auto w-full max-w-sm">
-      <div aria-hidden="true" className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-sage-accent/30 to-accent-2/30 blur-2xl" />
-      <div className="relative rounded-3xl border border-card-border bg-card-bg p-6 shadow-2xl shadow-black/40 ring-1 ring-white/5">
-        <span className="absolute top-4 right-4 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-app-bg/70 text-text-muted border border-card-border">
-          Sample
-        </span>
-        <p className="text-xs font-bold uppercase tracking-wider text-text-muted">Database Management Systems</p>
-        <p className="mt-2 text-xl font-extrabold text-text-main">Quiz 2 · Normalization</p>
-        <div className="mt-5 space-y-2.5">
-          {[
-            { label: '3NF removes transitive dependencies', ok: true },
-            { label: 'BCNF allows partial dependencies', ok: false },
-            { label: 'A candidate key is minimal', ok: true },
-          ].map((q) => (
-            <div key={q.label} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${q.ok ? 'border-sage-accent/40 bg-sage-accent/10 text-text-main' : 'border-card-border bg-app-bg/60 text-text-muted'}`}>
-              <span className={`h-5 w-5 shrink-0 rounded-full flex items-center justify-center ${q.ok ? 'bg-sage-accent text-white' : 'border border-card-border'}`}>
-                {q.ok && <CheckCircle2 className="h-3.5 w-3.5" />}
-              </span>
-              {q.label}
-            </div>
-          ))}
-        </div>
-        <div className="mt-5">
-          <div className="flex justify-between text-xs text-text-muted">
-            <span>Subject progress</span><span className="font-semibold text-text-main">68%</span>
-          </div>
-          <div className="mt-2 h-2 rounded-full bg-app-bg overflow-hidden">
-            <div className="h-full w-[68%] rounded-full bg-gradient-to-r from-sage-accent to-accent-2" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const LandingPage = () => {
   const fadeUp = useFadeUp();
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)]">
-      {/* Hero */}
-      <section className="relative overflow-hidden flex-1 flex items-center py-16 sm:py-20 lg:py-28 bg-gradient-to-b from-sidebar-bg via-app-bg to-app-bg">
+      {/* Slides */}
+      <section className="relative overflow-hidden flex-1 flex items-center py-14 sm:py-20 lg:py-24 bg-gradient-to-b from-sidebar-bg via-app-bg to-app-bg">
         <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-50 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_80%)]" />
         <div aria-hidden="true" className="absolute -top-40 -left-32 w-[32rem] h-[32rem] rounded-full bg-sage-accent/20 blur-3xl" />
         <div aria-hidden="true" className="absolute top-1/4 right-[-8rem] w-[34rem] h-[34rem] rounded-full bg-accent-2/20 blur-3xl" />
         <div aria-hidden="true" className="absolute bottom-[-12rem] left-1/3 w-[26rem] h-[26rem] rounded-full bg-sage-accent/10 blur-3xl" />
         <FloatingShapes />
 
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[1.15fr_1fr] gap-14 lg:gap-12 items-center">
-          <div className="text-center lg:text-left">
-            <motion.div {...fadeUp(0)} className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-accent-2/40 bg-accent-2/10 text-sm font-semibold text-text-main mb-7">
-              <Sparkles className="w-4 h-4 text-accent-2" />
-              Welcome to the future of learning
-            </motion.div>
-
-            <motion.h1 {...fadeUp(0.08)} className="text-5xl sm:text-6xl lg:text-7xl font-black text-text-main tracking-tight leading-[0.98] mb-7">
-              Learn smarter.<br />
-              <span className="bg-gradient-to-r from-sage-accent to-accent-2 bg-clip-text text-transparent">Learn your way.</span>
-            </motion.h1>
-
-            <motion.p {...fadeUp(0.16)} className="max-w-xl mx-auto lg:mx-0 text-lg sm:text-xl text-text-muted mb-10 leading-relaxed">
-              Personalized learning that adapts to your pace. Master your semester through intelligent quizzes, focused materials and real-time feedback.
-            </motion.p>
-
-            <motion.div {...fadeUp(0.24)} className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-start items-stretch sm:items-center">
-              <Link
-                to="/register"
-                className="group inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-bold text-white rounded-xl bg-gradient-to-r from-sage-accent to-accent-2 shadow-lg shadow-accent-2/25 transition-all hover:brightness-110 hover:shadow-xl hover:shadow-accent-2/30 motion-safe:hover:-translate-y-0.5"
-              >
-                Start Learning Free
-                <ArrowRight className="w-5 h-5 transition-transform motion-safe:group-hover:translate-x-1" />
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex items-center justify-center px-8 py-4 text-base font-semibold text-text-main rounded-xl border border-card-border bg-card-bg/60 backdrop-blur hover:bg-card-bg hover:border-sage-accent/50 transition-colors"
-              >
-                Sign In
-              </Link>
-            </motion.div>
-
-            <motion.div {...fadeUp(0.3)} className="mt-7">
-              <a href="#how-it-works" className="group inline-flex items-center gap-1.5 text-sm font-semibold text-text-muted hover:text-text-main transition-colors">
-                See how it works
-                <ChevronDown className="w-4 h-4 text-accent-2 transition-transform motion-safe:group-hover:translate-y-0.5" />
-              </a>
-            </motion.div>
-          </div>
-
-          <motion.div {...fadeUp(0.2)}>
-            <HeroPreview />
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Benefits */}
-      <section className="relative py-20 sm:py-28 bg-sidebar-bg border-y border-card-border overflow-hidden">
-        <div aria-hidden="true" className="absolute -top-24 right-1/4 w-96 h-64 rounded-full bg-accent-2/10 blur-3xl" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div {...fadeUp(0, true)} className="max-w-2xl mb-14">
-            <p className="text-sm font-bold uppercase tracking-widest text-accent-2">Why LearnifyX</p>
-            <h2 className="mt-3 text-4xl sm:text-5xl font-black text-text-main tracking-tight leading-[1.05]">Platform Benefits</h2>
-            <p className="mt-4 text-lg text-text-muted">Everything you need to accelerate your learning journey.</p>
-          </motion.div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {FEATURES.map((feature, i) => (
-              <motion.div key={feature.title} {...fadeUp(i * 0.1, true)}>
-                <div className="group relative h-full p-7 rounded-2xl bg-card-bg border border-card-border shadow-lg shadow-black/20 transition-all duration-300 hover:border-sage-accent/50 hover:shadow-xl hover:shadow-sage-accent/10 motion-safe:hover:-translate-y-1">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-6 bg-gradient-to-br from-sage-accent to-accent-2 shadow-lg shadow-accent-2/20">
-                  <feature.icon className="w-6 h-6 text-white" />
-                </div>
-                <h3 className="text-xl font-extrabold text-text-main mb-3">{feature.title}</h3>
-                <p className="text-text-muted leading-relaxed">{feature.description}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
+        <motion.div {...fadeUp(0)} className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <LandingSlides />
+        </motion.div>
       </section>
 
       {/* How it works */}
-      <section id="how-it-works" className="relative py-20 sm:py-28 scroll-mt-20 overflow-hidden">
+      <section id="how-it-works" className="relative py-20 sm:py-28 scroll-mt-20 overflow-hidden bg-sidebar-bg border-y border-card-border">
         <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-30" />
         <div aria-hidden="true" className="absolute top-1/3 -left-40 w-[28rem] h-[28rem] rounded-full bg-sage-accent/10 blur-3xl" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -239,7 +115,7 @@ const LandingPage = () => {
       </section>
 
       {/* Final call to action */}
-      <section className="px-4 sm:px-6 lg:px-8 pb-20 sm:pb-28">
+      <section className="px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
         <motion.div
           {...fadeUp(0, true)}
           className="relative max-w-5xl mx-auto overflow-hidden rounded-3xl p-[1px] bg-gradient-to-r from-sage-accent to-accent-2"
@@ -253,13 +129,21 @@ const LandingPage = () => {
             <p className="relative mt-4 max-w-xl mx-auto text-lg text-text-muted">
               Create your free account and get your subjects, quizzes and progress in one place.
             </p>
-            <Link
-              to="/register"
-              className="group relative mt-8 inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-bold text-white rounded-xl bg-gradient-to-r from-sage-accent to-accent-2 shadow-lg shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-0.5"
-            >
-              Start Learning Free
-              <ArrowRight className="w-5 h-5 transition-transform motion-safe:group-hover:translate-x-1" />
-            </Link>
+            <div className="relative mt-8 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-stretch sm:items-center">
+              <Link
+                to="/register"
+                className="group inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-bold text-white rounded-xl bg-gradient-to-r from-sage-accent to-accent-2 shadow-lg shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-0.5"
+              >
+                Create account
+                <ArrowRight className="w-5 h-5 transition-transform motion-safe:group-hover:translate-x-1" />
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center px-8 py-4 text-base font-semibold text-text-main rounded-xl border border-card-border bg-app-bg/60 hover:bg-app-bg hover:border-sage-accent/50 transition-colors"
+              >
+                Sign in
+              </Link>
+            </div>
           </div>
         </motion.div>
       </section>
