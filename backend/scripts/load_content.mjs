@@ -1,0 +1,277 @@
+// Idempotent content loader: topics + lessons + assessment_questions for one or more subjects.
+// Usage (from backend/): node scripts/load_content.mjs <file.json> [--dry-run]
+// The file holds one subject object or an array of them:
+//   { branch, semester, cycle?, subject, topics: [{ name, order, difficulty, lesson?, questions? }] }
+// Rules:
+//   - subject resolved by (branch, semester, name); sem 3-8 require cycle IS NULL. Not found or
+//     ambiguous -> stop with an error, never guess.
+//   - topic upserted by (subject_id, name), setting order_index + difficulty.
+//   - lesson upserted (one per topic), source='ai_reviewed', is_published=1.
+//   - questions inserted (source='ai_reviewed', is_active=1) unless the same prompt already exists
+//     for that topic.
+//   - everything is validated before any DB work; one transaction per subject.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import pool from '../src/config/database.js';
+
+const TOPIC_DIFFICULTIES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+const Q_DIFFICULTIES = ['easy', 'medium', 'hard'];
+const OPTION_TYPES = ['mcq', 'multi', 'ordering'];
+const NO_OPTION_TYPES = ['fill_blank', 'numeric', 'code_output'];
+
+const isStr = (v) => typeof v === 'string' && v.trim() !== '';
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const samePrompt = (a, b) => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
+
+// ---------- validation ----------
+
+function validateQuestion(q, where, errors) {
+  const err = (msg) => errors.push(`${where}: ${msg}`);
+  if (!Q_DIFFICULTIES.includes(q.difficulty)) err(`difficulty must be one of ${Q_DIFFICULTIES.join('|')}`);
+  if (!isStr(q.prompt)) err('prompt is required');
+
+  const qtype = q.qtype;
+  if (![...OPTION_TYPES, ...NO_OPTION_TYPES].includes(qtype)) return err(`unknown qtype "${qtype}"`);
+
+  let keys = [];
+  if (OPTION_TYPES.includes(qtype)) {
+    if (!Array.isArray(q.options) || q.options.length < 2) return err(`${qtype} needs at least 2 options`);
+    if (!q.options.every((o) => o && isStr(o.key) && isStr(o.text))) return err('each option needs a key and text');
+    keys = q.options.map((o) => o.key);
+    if (new Set(keys).size !== keys.length) return err('option keys must be unique');
+  } else if (q.options !== undefined && q.options !== null) {
+    return err(`${qtype} must not have options`);
+  }
+
+  const c = q.correct;
+  switch (qtype) {
+    case 'mcq':
+      if (!isStr(c) || !keys.includes(c)) err(`correct must be one option key (${keys.join(',')})`);
+      break;
+    case 'multi':
+      if (!Array.isArray(c) || c.length === 0 || new Set(c).size !== c.length || !c.every((k) => keys.includes(k)))
+        err('correct must be a non-empty array of distinct option keys');
+      break;
+    case 'ordering':
+      if (!Array.isArray(c) || c.length !== keys.length || new Set(c).size !== c.length || !c.every((k) => keys.includes(k)))
+        err('correct must list every option key exactly once');
+      break;
+    case 'fill_blank':
+      if (!Array.isArray(c) || c.length === 0 || !c.every(isStr)) err('correct must be a non-empty array of accepted answers');
+      break;
+    case 'numeric':
+      if (!c || typeof c !== 'object' || Array.isArray(c) || !isNum(c.value) || !isNum(c.tolerance) || c.tolerance < 0
+        || !(c.unit === undefined || c.unit === null || typeof c.unit === 'string'))
+        err('correct must be {value:number, tolerance:number>=0, unit?:string|null}');
+      break;
+    case 'code_output':
+      if (!isStr(c)) err('correct must be the expected output string');
+      break;
+  }
+}
+
+function validateLesson(l, where, errors) {
+  const err = (msg) => errors.push(`${where}: ${msg}`);
+  if (!isStr(l.title)) err('lesson.title is required');
+  if (l.sections !== undefined && !(Array.isArray(l.sections) && l.sections.every((s) => isStr(s?.heading) && isStr(s?.body_md))))
+    err('lesson.sections must be [{heading, body_md}]');
+  if (l.worked_examples !== undefined && !(Array.isArray(l.worked_examples)
+    && l.worked_examples.every((w) => isStr(w?.title) && isStr(w?.problem) && isStr(w?.solution_md))))
+    err('lesson.worked_examples must be [{title, problem, solution_md}]');
+  if (l.key_points !== undefined && !(Array.isArray(l.key_points) && l.key_points.every(isStr)))
+    err('lesson.key_points must be an array of strings');
+}
+
+function validateSubject(s, where) {
+  const errors = [];
+  const err = (msg) => errors.push(`${where}: ${msg}`);
+  if (!isStr(s.branch)) err('branch is required');
+  if (!Number.isInteger(s.semester) || s.semester < 1 || s.semester > 8) err('semester must be 1-8');
+  if (s.semester <= 2 && !['physics', 'chemistry'].includes(s.cycle)) err('semester 1-2 needs cycle physics|chemistry');
+  if (!isStr(s.subject)) err('subject is required');
+  if (!Array.isArray(s.topics) || s.topics.length === 0) err('topics must be a non-empty array');
+
+  const names = new Set();
+  (s.topics ?? []).forEach((t, ti) => {
+    const tw = `${where} topic[${ti}] "${t?.name ?? '?'}"`;
+    if (!isStr(t?.name)) return errors.push(`${tw}: name is required`);
+    if (names.has(t.name.trim().toLowerCase())) errors.push(`${tw}: duplicate topic name in file`);
+    names.add(t.name.trim().toLowerCase());
+    if (!Number.isInteger(t.order) || t.order < 0) errors.push(`${tw}: order must be an integer >= 0`);
+    if (!TOPIC_DIFFICULTIES.includes(t.difficulty)) errors.push(`${tw}: difficulty must be one of ${TOPIC_DIFFICULTIES.join('|')}`);
+    if (t.lesson !== undefined) validateLesson(t.lesson, tw, errors);
+    if (t.questions !== undefined && !Array.isArray(t.questions)) errors.push(`${tw}: questions must be an array`);
+    (t.questions ?? []).forEach((q, qi) => validateQuestion(q ?? {}, `${tw} question[${qi}]`, errors));
+  });
+  return errors;
+}
+
+// ---------- DB ----------
+
+async function resolveSubject(conn, s) {
+  const params = [s.branch, s.semester, s.subject];
+  let sql = 'SELECT id, name, branch, semester, cycle FROM subjects WHERE branch = ? AND semester = ? AND name = ?';
+  if (s.semester >= 3) sql += ' AND cycle IS NULL';
+  else { sql += ' AND cycle = ?'; params.push(s.cycle); }
+  const [rows] = await conn.execute(sql, params);
+  const label = `${s.branch} sem ${s.semester}${s.cycle ? ` (${s.cycle})` : ''} "${s.subject}"`;
+  if (rows.length === 0) throw new Error(`Subject not found: ${label}. Nothing loaded.`);
+  if (rows.length > 1) throw new Error(`Subject is ambiguous: ${label} matches ids ${rows.map((r) => r.id).join(', ')}. Nothing loaded.`);
+  return rows[0];
+}
+
+const parseJson = (v) => (v === null || v === undefined ? null : typeof v === 'string' ? JSON.parse(v) : v);
+const jsonOrNull = (v) => (v === undefined || v === null ? null : JSON.stringify(v));
+
+async function loadSubject(conn, s, dry, counts, log) {
+  const subject = await resolveSubject(conn, s);
+  log(`Subject #${subject.id} ${subject.branch} sem ${subject.semester} "${subject.name}"`);
+
+  const [existingTopics] = await conn.execute('SELECT id, name, order_index FROM topics WHERE subject_id = ?', [subject.id]);
+
+  for (const t of s.topics) {
+    // --- topic ---
+    const [[found]] = await conn.execute(
+      'SELECT id, order_index, difficulty FROM topics WHERE subject_id = ? AND name = ?', [subject.id, t.name.trim()]);
+    let topicId = found?.id ?? null;
+    if (!found) {
+      counts.topics.created++;
+      log(`  topic "${t.name}": CREATE (order ${t.order}, ${t.difficulty})`);
+      if (!dry) {
+        const [r] = await conn.execute(
+          'INSERT INTO topics (subject_id, name, order_index, difficulty) VALUES (?, ?, ?, ?)',
+          [subject.id, t.name.trim(), t.order, t.difficulty]);
+        topicId = r.insertId;
+      }
+    } else if (found.order_index !== t.order || found.difficulty !== t.difficulty) {
+      counts.topics.updated++;
+      log(`  topic "${t.name}" #${found.id}: UPDATE order ${found.order_index} -> ${t.order}, difficulty ${found.difficulty} -> ${t.difficulty}`);
+      if (!dry) await conn.execute('UPDATE topics SET order_index = ?, difficulty = ? WHERE id = ?', [t.order, t.difficulty, found.id]);
+    } else {
+      counts.topics.unchanged++;
+      log(`  topic "${t.name}" #${found.id}: unchanged`);
+    }
+    const clash = existingTopics.find((e) => e.id !== topicId && e.order_index === t.order);
+    if (clash) log(`    WARNING: order ${t.order} is also used by topic #${clash.id} "${clash.name}"`);
+
+    // --- lesson ---
+    if (t.lesson) {
+      const l = t.lesson;
+      const wanted = {
+        title: l.title.trim(), summary: l.summary ?? null,
+        sections: l.sections ?? null, worked_examples: l.worked_examples ?? null, key_points: l.key_points ?? null,
+      };
+      const [[lesson]] = topicId
+        ? await conn.execute('SELECT id, title, summary, sections, worked_examples, key_points, source, is_published, version FROM lessons WHERE topic_id = ?', [topicId])
+        : [[undefined]];
+      if (!lesson) {
+        counts.lessons.created++;
+        log(`    lesson "${wanted.title}": CREATE (${wanted.sections?.length ?? 0} sections, ${wanted.worked_examples?.length ?? 0} worked examples, ${wanted.key_points?.length ?? 0} key points)`);
+        if (!dry) {
+          await conn.execute(
+            `INSERT INTO lessons (topic_id, title, summary, sections, worked_examples, key_points, source, is_published)
+             VALUES (?, ?, ?, ?, ?, ?, 'ai_reviewed', 1)`,
+            [topicId, wanted.title, wanted.summary, jsonOrNull(wanted.sections), jsonOrNull(wanted.worked_examples), jsonOrNull(wanted.key_points)]);
+        }
+      } else {
+        const current = {
+          title: lesson.title, summary: lesson.summary, sections: parseJson(lesson.sections),
+          worked_examples: parseJson(lesson.worked_examples), key_points: parseJson(lesson.key_points),
+        };
+        const contentChanged = JSON.stringify(current) !== JSON.stringify(wanted);
+        if (contentChanged || lesson.source !== 'ai_reviewed' || lesson.is_published !== 1) {
+          counts.lessons.updated++;
+          log(`    lesson #${lesson.id}: UPDATE${contentChanged ? ` (content changed, version ${lesson.version} -> ${lesson.version + 1})` : ' (source/published flags)'}`);
+          if (!dry) {
+            await conn.execute(
+              `UPDATE lessons SET title = ?, summary = ?, sections = ?, worked_examples = ?, key_points = ?,
+                 source = 'ai_reviewed', is_published = 1, version = version + ? WHERE id = ?`,
+              [wanted.title, wanted.summary, jsonOrNull(wanted.sections), jsonOrNull(wanted.worked_examples),
+                jsonOrNull(wanted.key_points), contentChanged ? 1 : 0, lesson.id]);
+          }
+        } else {
+          counts.lessons.unchanged++;
+          log(`    lesson #${lesson.id}: unchanged`);
+        }
+      }
+    }
+
+    // --- questions ---
+    const [existing] = topicId
+      ? await conn.execute('SELECT prompt FROM assessment_questions WHERE topic_id = ?', [topicId])
+      : [[]];
+    const prompts = existing.map((r) => r.prompt);
+    for (const q of t.questions ?? []) {
+      const label = `${q.qtype}/${q.difficulty} "${q.prompt.slice(0, 60)}${q.prompt.length > 60 ? '…' : ''}"`;
+      if (prompts.some((p) => samePrompt(p, q.prompt))) {
+        counts.questions.skipped++;
+        log(`    question ${label}: SKIP (same prompt exists)`);
+        continue;
+      }
+      counts.questions.inserted++;
+      prompts.push(q.prompt);
+      log(`    question ${label}: INSERT`);
+      if (!dry) {
+        await conn.execute(
+          `INSERT INTO assessment_questions (topic_id, difficulty, qtype, prompt, options, correct, explanation, source, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'ai_reviewed', 1)`,
+          [topicId, q.difficulty, q.qtype, q.prompt.trim(), OPTION_TYPES.includes(q.qtype) ? JSON.stringify(q.options) : null,
+            JSON.stringify(q.correct), q.explanation ?? null]);
+      }
+    }
+  }
+}
+
+// ---------- main ----------
+
+const args = process.argv.slice(2);
+const dry = args.includes('--dry-run');
+const file = args.find((a) => !a.startsWith('--'));
+if (!file) {
+  console.error('Usage: node scripts/load_content.mjs <file.json> [--dry-run]');
+  process.exit(1);
+}
+
+let exitCode = 0;
+try {
+  const data = JSON.parse(readFileSync(path.resolve(file), 'utf8'));
+  const subjects = Array.isArray(data) ? data : [data];
+
+  const errors = subjects.flatMap((s, i) => validateSubject(s ?? {}, `subject[${i}] "${s?.subject ?? '?'}"`));
+  if (errors.length) {
+    console.error(`Validation failed (${errors.length} problem${errors.length > 1 ? 's' : ''}); nothing loaded:`);
+    errors.forEach((e) => console.error(`  - ${e}`));
+    exitCode = 1;
+  } else {
+    console.log(`${dry ? 'DRY RUN (no changes will be written)' : 'LOADING'}: ${path.basename(file)}, ${subjects.length} subject(s)\n`);
+    const counts = {
+      topics: { created: 0, updated: 0, unchanged: 0 },
+      lessons: { created: 0, updated: 0, unchanged: 0 },
+      questions: { inserted: 0, skipped: 0 },
+    };
+    for (const s of subjects) {
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        await loadSubject(conn, s, dry, counts, console.log);
+        if (dry) await conn.rollback();
+        else await conn.commit();
+      } catch (e) {
+        await conn.rollback();
+        throw e;
+      } finally {
+        conn.release();
+      }
+    }
+    console.log(`\n${dry ? 'Would do' : 'Done'}:`);
+    console.log(`  topics    created ${counts.topics.created}, updated ${counts.topics.updated}, unchanged ${counts.topics.unchanged}`);
+    console.log(`  lessons   created ${counts.lessons.created}, updated ${counts.lessons.updated}, unchanged ${counts.lessons.unchanged}`);
+    console.log(`  questions inserted ${counts.questions.inserted}, skipped ${counts.questions.skipped}`);
+  }
+} catch (e) {
+  console.error(`ERROR: ${e.message}`);
+  exitCode = 1;
+} finally {
+  await pool.end();
+}
+process.exit(exitCode);
