@@ -1,0 +1,25 @@
+import { catchAsync } from '../utils/catchAsync.js';
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { assessmentService } from '../services/assessmentService.js';
+
+export const startEvaluation = catchAsync(async (req, res) => {
+  const data = await assessmentService.startEvaluation(req.user.id);
+  const send = data.resumed ? ApiResponse.success : ApiResponse.created;
+  send(res, data, data.resumed ? 'Evaluation test resumed' : 'Evaluation test started');
+});
+
+export const startTopicTest = catchAsync(async (req, res) => {
+  const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId);
+  const send = data.resumed ? ApiResponse.success : ApiResponse.created;
+  send(res, data, data.resumed ? 'Topic test resumed' : 'Topic test started');
+});
+
+export const submitAttempt = catchAsync(async (req, res) => {
+  const data = await assessmentService.submitAttempt(req.user.id, req.params.attemptId, req.body.answers);
+  ApiResponse.success(res, data, 'Attempt graded');
+});
+
+export const getMastery = catchAsync(async (req, res) => {
+  const data = await assessmentService.getMasteryOverview(req.user.id);
+  ApiResponse.success(res, data, 'Mastery fetched successfully');
+});
