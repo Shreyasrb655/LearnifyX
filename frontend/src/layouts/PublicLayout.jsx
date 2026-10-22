@@ -25,10 +25,10 @@ const PublicLayout = () => {
               </Link>
               <nav className="flex items-center gap-2 sm:gap-4">
                 <Link to="/login" className="text-sm font-semibold text-text-muted hover:text-text-main px-2 py-2 transition-colors">
-                  Log in
+                  Sign in
                 </Link>
                 <Link to="/register" className="text-sm font-bold text-white px-4 py-2 rounded-lg bg-gradient-to-r from-sage-accent to-accent-2 shadow-md shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-px">
-                  Sign up
+                  Create account
                 </Link>
               </nav>
             </div>
