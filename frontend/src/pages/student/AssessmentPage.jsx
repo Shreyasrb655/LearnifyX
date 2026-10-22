@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { AlertCircle, ClipboardCheck, Loader2, RotateCw, Sparkles } from 'lucide-react';
+import { assessmentService } from '../../services/assessmentService';
+import AssessmentRunner from '../../components/assessment/AssessmentRunner';
+import AssessmentResults from '../../components/assessment/AssessmentResults';
+
+const COPY = {
+  evaluation: {
+    title: 'Evaluation test',
+    blurb: 'A short mixed test across your semester\'s topics. It finds your weak and strong topics so Koji knows where to start. Stuck? Ask Koji for a hint on any question.',
+  },
+  topic: {
+    title: 'Topic test',
+    blurb: 'Five questions on this topic. Your score updates your mastery for the topic. Koji can give you a hint on any question, never the answer.',
+  },
+};
+
+/**
+ * Hosts both test types: /assessments/evaluation and /assessments/topic/:topicId.
+ * Phases: intro -> running -> results. Starting is an explicit click so a page view never creates an attempt.
+ */
+export default function AssessmentPage({ kind }) {
+  const { topicId } = useParams();
+  const [phase, setPhase] = useState('intro');
+  const [attempt, setAttempt] = useState(null);
+  const [result, setResult] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  const start = async () => {
+    setPhase('starting');
+    setError('');
+    try {
+      const res = kind === 'evaluation'
+        ? await assessmentService.startEvaluation()
+        : await assessmentService.startTopicTest(topicId);
+      setAttempt(res.data);
+      setPhase('running');
+    } catch (err) {
+      setError(err.response?.data?.message ?? 'Could not start the test. Please try again.');
+      setPhase('intro');
+    }
+  };
+
+  const handleComplete = (data, { alreadySubmitted = false } = {}) => {
+    setResult(data);
+    setNotice(alreadySubmitted ? 'This test was already submitted.' : '');
+    setPhase('results');
+  };
+
+  const copy = COPY[kind];
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div className="flex items-center gap-3">
+        <ClipboardCheck className="h-7 w-7 text-sage-accent" />
+        <div>
+          <h1 className="text-2xl font-bold text-text-main">{copy.title}</h1>
+          {attempt?.questions?.[0] && kind === 'topic' && <p className="text-sm text-text-muted">{attempt.questions[0].topic_name}</p>}
+        </div>
+      </div>
+
+      {(phase === 'intro' || phase === 'starting') && (
+        <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8">
+          <p className="text-text-muted leading-relaxed">{copy.blurb}</p>
+          <p className="flex items-center gap-2 text-sm text-text-muted mt-4">
+            <Sparkles className="h-4 w-4 text-sage-accent" /> If you left a test unfinished, you'll pick up where you stopped.
+          </p>
+          {error && (
+            <p className="flex items-center gap-2 text-sm text-red-400 mt-4" role="alert"><AlertCircle className="h-4 w-4" /> {error}</p>
+          )}
+          <button type="button" onClick={start} disabled={phase === 'starting'}
+            className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
+            {phase === 'starting' && <Loader2 className="h-4 w-4 animate-spin" />}
+            {phase === 'starting' ? 'Starting…' : 'Start test'}
+          </button>
+        </div>
+      )}
+
+      {phase === 'running' && attempt && (
+        <>
+          {attempt.resumed && (
+            <p className="text-sm text-sage-accent">Welcome back - your test is resumed where you left it.</p>
+          )}
+          <AssessmentRunner attempt={attempt} onComplete={handleComplete} />
+        </>
+      )}
+
+      {phase === 'results' && (
+        <>
+          {notice && <p className="text-sm text-text-muted">{notice}</p>}
+          {result ? (
+            <AssessmentResults result={result} />
+          ) : (
+            <div className="bg-card-bg border border-card-border rounded-2xl p-6 text-center">
+              <p className="text-text-main font-medium">Your answers for this test are already in.</p>
+              <p className="text-sm text-text-muted mt-1">See your updated topic mastery on the Progress page.</p>
+              <Link to="/progress" className="mt-4 inline-flex px-5 py-2 rounded-full bg-sage-accent text-btn-primary-text font-medium">
+                Go to Progress
+              </Link>
+            </div>
+          )}
+          <div className="flex justify-center">
+            <button type="button" onClick={() => { setAttempt(null); setResult(null); setPhase('intro'); }}
+              className="inline-flex items-center gap-2 text-sm text-text-muted hover:text-text-main">
+              <RotateCw className="h-4 w-4" /> Take another {kind === 'evaluation' ? 'evaluation' : 'topic test'}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

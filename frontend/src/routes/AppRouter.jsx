@@ -27,6 +27,7 @@ import QuizResultPage from '../pages/student/QuizResultPage.jsx';
 import ProgressPage from '../pages/student/ProgressPage.jsx';
 import ProfilePage from '../pages/student/ProfilePage.jsx';
 import SettingsPage from '../pages/student/SettingsPage.jsx';
+import AssessmentPage from '../pages/student/AssessmentPage.jsx';
 
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage.jsx';
 import AdminSubjectsPage from '../pages/admin/AdminSubjectsPage.jsx';
@@ -69,6 +70,8 @@ const AppRouter = () => {
               <Route path="/resources/:resourceId" element={<ResourceViewerPage />} />
               <Route path="/quizzes/:id" element={<QuizPage />} />
               <Route path="/quizzes/attempts/:id" element={<QuizResultPage />} />
+              <Route path="/assessments/evaluation" element={<AssessmentPage kind="evaluation" />} />
+              <Route path="/assessments/topic/:topicId" element={<AssessmentPage key="topic" kind="topic" />} />
               <Route path="/progress" element={<ProgressPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
