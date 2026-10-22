@@ -1,0 +1,165 @@
+{
+  "branch": "CV",
+  "semester": 3,
+  "subject": "Strength of Materials",
+  "_review_note": "DRAFT — generated content for CV Sem 3. Must be reviewed by a civil/mechanics-side teammate before it is trusted in the demo. Formulas and worked numbers should be checked against the MIT Mysore scheme.",
+  "topics": [
+    {
+      "name": "Simple Stresses and Strains",
+      "order": 1,
+      "difficulty": "BEGINNER",
+      "lesson": {
+        "title": "Simple Stresses and Strains",
+        "summary": "When a body carries a load it develops internal resistance (stress) and deforms (strain). Within the elastic range these are proportional, a relationship captured by Hooke's law and the elastic constants.",
+        "sections": [
+          {"heading": "Stress and strain", "body_md": "**Stress** is internal resisting force per unit area, σ = P / A (units N/mm² = MPa). **Strain** is deformation per unit length, ε = δL / L (dimensionless). **Normal** stress acts perpendicular to a surface (tensile or compressive); **shear** stress acts along it."},
+          {"heading": "Hooke's law and Young's modulus", "body_md": "Within the elastic (proportional) limit, stress is proportional to strain: **σ = Eε**, where **E** is **Young's modulus** (modulus of elasticity). A stress-strain curve for mild steel shows a proportional limit, elastic limit, yield point, ultimate stress and breaking point."},
+          {"heading": "Lateral strain and Poisson's ratio", "body_md": "An axial load also causes strain at right angles. **Poisson's ratio ν = lateral strain / longitudinal strain**, typically about 0.25–0.33 for metals. The three elastic constants E, bulk modulus K and modulus of rigidity G are related through ν."},
+          {"heading": "Working stress and factor of safety", "body_md": "Structures are designed to stay well within the elastic range. **Factor of safety = ultimate (or yield) stress / permissible working stress.** A higher factor gives a larger safety margin at the cost of heavier, more expensive members."}
+        ],
+        "worked_examples": [
+          {"title": "Axial stress in a bar", "problem": "A bar of cross-sectional area 500 mm² carries an axial pull of 50 kN. Find the tensile stress.", "solution_md": "σ = P / A = 50×10³ N / 500 mm² = **100 N/mm² = 100 MPa**. If this bar's ultimate stress were 400 MPa, the factor of safety at this load would be 400 / 100 = 4."}
+        ],
+        "key_points": [
+          "Stress sigma = P/A (MPa); strain epsilon = deltaL/L (dimensionless)",
+          "Hooke's law: sigma = E*epsilon within the elastic limit; E is Young's modulus",
+          "Poisson's ratio = lateral strain / longitudinal strain (~0.25-0.33 for metals)",
+          "Factor of safety = ultimate stress / permissible working stress"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Stress is defined as:", "options": [{"key": "A", "text": "Force × area"}, {"key": "B", "text": "Internal resisting force per unit area"}, {"key": "C", "text": "Deformation per unit length"}, {"key": "D", "text": "Load × length"}], "correct": "B", "explanation": "Stress = internal resisting force per unit area, σ = P/A; deformation per unit length is strain."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "The ratio of lateral strain to longitudinal strain is called ___ ratio.", "correct": ["Poisson's", "poisson", "Poisson"], "explanation": "Poisson's ratio ν = lateral strain / longitudinal strain."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A bar of area 500 mm² carries an axial load of 50 kN. What is the stress in N/mm² (MPa)?", "correct": {"value": 100, "tolerance": 0.5, "unit": "MPa"}, "explanation": "σ = P/A = 50000 N / 500 mm² = 100 MPa."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Hooke's law (σ = Eε) is valid only up to the:", "options": [{"key": "A", "text": "Breaking point"}, {"key": "B", "text": "Ultimate stress"}, {"key": "C", "text": "Proportional (elastic) limit"}, {"key": "D", "text": "Fracture"}], "correct": "C", "explanation": "Stress is proportional to strain only up to the proportional/elastic limit."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A material has stress 200 MPa at a strain of 0.001. What is Young's modulus in GPa?", "correct": {"value": 200, "tolerance": 1, "unit": "GPa"}, "explanation": "E = σ/ε = 200 MPa / 0.001 = 200000 MPa = 200 GPa."},
+        {"difficulty": "hard", "qtype": "multi", "prompt": "Select all that are genuine types of direct/normal or shear stress.", "options": [{"key": "A", "text": "Tensile stress"}, {"key": "B", "text": "Compressive stress"}, {"key": "C", "text": "Shear stress"}, {"key": "D", "text": "Elastic stress"}], "correct": ["A", "B", "C"], "explanation": "Tensile, compressive and shear are real stress types; 'elastic stress' is not a category."}
+      ]
+    },
+    {
+      "name": "Shear Force and Bending Moment",
+      "order": 2,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Shear Force and Bending Moment",
+        "summary": "Transverse loads on a beam produce an internal shear force and bending moment that vary along its length. Shear force and bending moment diagrams (SFD and BMD) show this variation and locate the critical section for design.",
+        "sections": [
+          {"heading": "Definitions and sign convention", "body_md": "**Shear force (SF)** at a section is the algebraic sum of transverse forces on one side of it. **Bending moment (BM)** is the algebraic sum of moments of those forces about the section. A common convention: upward forces to the left are positive shear; sagging (concave-up) bending is positive."},
+          {"heading": "Beam and load types", "body_md": "Beams include **simply supported**, **cantilever**, and **overhanging**. Loads include **point (concentrated)** loads and **uniformly distributed loads (UDL)** of intensity w per unit length. Each produces a characteristic SFD/BMD shape."},
+          {"heading": "Key relationships", "body_md": "The slope of the shear diagram equals minus the load intensity (dV/dx = −w) and the slope of the moment diagram equals the shear (dM/dx = V). **The bending moment is maximum where the shear force is zero (or changes sign)** — the critical section for bending."},
+          {"heading": "Standard results", "body_md": "Simply supported beam, central point load W, span L: max BM = **WL/4** at mid-span, max SF = W/2 at the supports. Simply supported beam, UDL w over span L: max BM = **wL²/8** at mid-span, max SF = wL/2 at the supports."}
+        ],
+        "worked_examples": [
+          {"title": "Max bending moment, central point load", "problem": "A simply supported beam of span 4 m carries a central point load of 20 kN. Find the maximum bending moment.", "solution_md": "For a central point load, max BM = WL/4 = (20 kN × 4 m)/4 = **20 kN·m** at mid-span. The maximum shear force is W/2 = 10 kN at each support."}
+        ],
+        "key_points": [
+          "Shear force = algebraic sum of transverse forces on one side of a section",
+          "Bending moment = algebraic sum of moments about the section",
+          "Bending moment is maximum where the shear force is zero / changes sign",
+          "Simply supported: central point load -> BM_max = WL/4; UDL -> BM_max = wL^2/8"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "The bending moment along a beam is maximum where the shear force:", "options": [{"key": "A", "text": "Is maximum"}, {"key": "B", "text": "Is zero or changes sign"}, {"key": "C", "text": "Equals the load"}, {"key": "D", "text": "Is negative"}], "correct": "B", "explanation": "Since dM/dx = V, the bending moment is stationary (maximum) where the shear force is zero or changes sign."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "A load spread uniformly along a beam at w per unit length is called a uniformly ___ load (UDL).", "correct": ["distributed"], "explanation": "A uniformly distributed load (UDL) has constant intensity w per unit length."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A simply supported beam of span 4 m carries a central point load of 20 kN. What is the maximum bending moment in kN·m?", "correct": {"value": 20, "tolerance": 0.1, "unit": "kN.m"}, "explanation": "Max BM = WL/4 = 20×4/4 = 20 kN·m."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A simply supported beam of span 6 m carries a UDL of 10 kN/m over its whole length. What is the maximum bending moment in kN·m?", "correct": {"value": 45, "tolerance": 0.1, "unit": "kN.m"}, "explanation": "Max BM = wL²/8 = 10×6²/8 = 360/8 = 45 kN·m."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "For a simply supported beam with a central point load W, the maximum shear force is:", "options": [{"key": "A", "text": "W"}, {"key": "B", "text": "W/2"}, {"key": "C", "text": "WL/4"}, {"key": "D", "text": "2W"}], "correct": "B", "explanation": "Each support reaction is W/2, which is the maximum shear force."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the steps to draw a shear force and bending moment diagram.", "options": [{"key": "A", "text": "Find the support reactions"}, {"key": "B", "text": "Compute shear force at key sections and plot the SFD"}, {"key": "C", "text": "Compute bending moment at key sections and plot the BMD"}, {"key": "D", "text": "Locate the maximum bending moment where shear is zero"}], "correct": ["A", "B", "C", "D"], "explanation": "Reactions first, then the SFD, then the BMD, then identify the maximum BM where shear crosses zero."}
+      ]
+    },
+    {
+      "name": "Bending Stresses in Beams",
+      "order": 3,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Bending Stresses in Beams",
+        "summary": "A bending moment produces longitudinal stresses that vary linearly across a beam's depth — tension on one face, compression on the other, zero at the neutral axis. The flexure (bending) formula relates these stresses to the moment and the section geometry.",
+        "sections": [
+          {"heading": "The theory of simple bending", "body_md": "Under pure bending, plane sections remain plane. Stress varies linearly from the **neutral axis** (zero stress, passing through the centroid) to maximum at the extreme fibres. The top fibres shorten (compression) and the bottom fibres lengthen (tension) for a sagging beam."},
+          {"heading": "The flexure formula", "body_md": "**M / I = σ / y = E / R**, where M = bending moment, I = second moment of area about the neutral axis, σ = bending stress at distance y from the neutral axis, E = Young's modulus, R = radius of curvature. Maximum stress occurs at the largest y (extreme fibre)."},
+          {"heading": "Section modulus", "body_md": "**Section modulus Z = I / y_max**, so maximum bending stress σ_max = M / Z. A larger Z carries more moment for the same stress. For a rectangle of width b and depth d: **I = bd³/12** and **Z = bd²/6** — depth matters far more than width, which is why beams are deep."}
+        ],
+        "worked_examples": [
+          {"title": "Section modulus of a rectangle", "problem": "A rectangular beam section is 30 mm wide and 60 mm deep. Find its section modulus about the neutral axis.", "solution_md": "Z = bd²/6 = (30 × 60²)/6 = (30 × 3600)/6 = 108000/6 = **18000 mm³**. The maximum bending stress for a moment M would then be σ_max = M / 18000."}
+        ],
+        "key_points": [
+          "Bending stress is zero at the neutral axis (centroid) and maximum at the extreme fibres",
+          "Flexure formula: M/I = sigma/y = E/R",
+          "Section modulus Z = I/y_max, so sigma_max = M/Z",
+          "Rectangle: I = bd^3/12, Z = bd^2/6 — depth dominates strength"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "In a beam under bending, the bending stress is zero at the:", "options": [{"key": "A", "text": "Top fibre"}, {"key": "B", "text": "Bottom fibre"}, {"key": "C", "text": "Neutral axis"}, {"key": "D", "text": "Support"}], "correct": "C", "explanation": "Stress varies linearly and is zero at the neutral axis, which passes through the centroid."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "In the flexure formula M/I = σ/y = E/R, the symbol I is the second moment of ___ of the section.", "correct": ["area"], "explanation": "I is the second moment of area (area moment of inertia) about the neutral axis."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A rectangular section is 30 mm wide and 60 mm deep. What is its section modulus Z = bd²/6 in mm³?", "correct": {"value": 18000, "tolerance": 1, "unit": "mm^3"}, "explanation": "Z = bd²/6 = 30×60²/6 = 18000 mm³."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "For a rectangular section, the second moment of area about the neutral axis is:", "options": [{"key": "A", "text": "bd²/6"}, {"key": "B", "text": "bd³/12"}, {"key": "C", "text": "bd/2"}, {"key": "D", "text": "πd⁴/64"}], "correct": "B", "explanation": "I = bd³/12 for a rectangle; bd²/6 is the section modulus and πd⁴/64 is for a circle."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "The ratio I / y_max, used as σ_max = M / Z, is called the section ___.", "correct": ["modulus"], "explanation": "Section modulus Z = I / y_max."},
+        {"difficulty": "hard", "qtype": "mcq", "prompt": "Beams are made deep rather than wide mainly because section modulus Z = bd²/6 depends on depth:", "options": [{"key": "A", "text": "Linearly, like width"}, {"key": "B", "text": "As the square of depth"}, {"key": "C", "text": "Inversely"}, {"key": "D", "text": "Not at all"}], "correct": "B", "explanation": "Z is proportional to d² but only to b¹, so increasing depth raises strength far more than widening."}
+      ]
+    },
+    {
+      "name": "Torsion of Circular Shafts",
+      "order": 4,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Torsion of Circular Shafts",
+        "summary": "A twisting moment (torque) on a circular shaft produces shear stress that varies linearly from zero at the axis to a maximum at the surface. The torsion equation links torque, shear stress and the angle of twist.",
+        "sections": [
+          {"heading": "Shear stress under torsion", "body_md": "When a shaft transmits torque T, every cross-section experiences shear stress τ that is zero at the centre and maximum at the outer radius. Plane sections remain plane and radii remain straight (for circular sections)."},
+          {"heading": "The torsion equation", "body_md": "**T / J = τ / r = Gθ / L**, where T = torque, J = polar moment of inertia, τ = shear stress at radius r, G = modulus of rigidity, θ = angle of twist (radians), L = length. For a solid circular shaft **J = πd⁴/32**; for a hollow shaft J = π(D⁴ − d⁴)/32."},
+          {"heading": "Power transmitted", "body_md": "A rotating shaft transmits power **P = 2πNT/60** (N in rpm, T in N·m, P in watts). Hollow shafts are often preferred: for the same weight they carry more torque because material far from the axis contributes most to J."}
+        ],
+        "worked_examples": [
+          {"title": "Maximum shear stress location", "problem": "Where in a solid circular shaft under torsion is the shear stress greatest, and where is it zero?", "solution_md": "From τ/r = T/J, τ is proportional to r. So shear stress is **zero at the centre (r = 0)** and **maximum at the outer surface (r = d/2)**. This is why hollow shafts are efficient — the lightly stressed core can be removed."}
+        ],
+        "key_points": [
+          "Torsional shear stress is zero at the axis and maximum at the outer surface",
+          "Torsion equation: T/J = tau/r = G*theta/L",
+          "Solid shaft J = pi*d^4/32; hollow shaft J = pi*(D^4 - d^4)/32",
+          "Power transmitted P = 2*pi*N*T/60"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "In a solid circular shaft under torsion, the shear stress is maximum at:", "options": [{"key": "A", "text": "The centre"}, {"key": "B", "text": "The outer surface"}, {"key": "C", "text": "Mid-radius"}, {"key": "D", "text": "It is uniform"}], "correct": "B", "explanation": "τ is proportional to radius, so it is zero at the axis and maximum at the outer surface."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "In the torsion equation T/J = τ/r = Gθ/L, the symbol J is the ___ moment of inertia.", "correct": ["polar"], "explanation": "J is the polar moment of inertia of the cross-section."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "The polar moment of inertia of a solid circular shaft of diameter d is:", "options": [{"key": "A", "text": "πd⁴/64"}, {"key": "B", "text": "πd⁴/32"}, {"key": "C", "text": "bd³/12"}, {"key": "D", "text": "πd²/4"}], "correct": "B", "explanation": "J = πd⁴/32 for a solid circular section; πd⁴/64 is the rectangular-axis I for a circle and πd²/4 is its area."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all quantities that appear in the torsion equation T/J = τ/r = Gθ/L.", "options": [{"key": "A", "text": "Torque T"}, {"key": "B", "text": "Modulus of rigidity G"}, {"key": "C", "text": "Angle of twist θ"}, {"key": "D", "text": "Young's modulus E"}], "correct": ["A", "B", "C"], "explanation": "The torsion equation uses G (rigidity), not E; T, G and θ all appear."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Hollow shafts are often preferred over solid ones of the same weight because:", "options": [{"key": "A", "text": "They are cheaper to cast only"}, {"key": "B", "text": "Material far from the axis contributes most to J, so they carry more torque per unit weight"}, {"key": "C", "text": "They cannot twist"}, {"key": "D", "text": "Shear stress is zero everywhere"}], "correct": "B", "explanation": "Since τ and the torque capacity depend on material far from the axis, removing the lightly stressed core saves weight efficiently."},
+        {"difficulty": "hard", "qtype": "fill_blank", "prompt": "The power transmitted by a shaft at N rpm and torque T is P = 2πN___/60.", "correct": ["T"], "explanation": "P = 2πNT/60, with N in rpm and T in N·m giving P in watts."}
+      ]
+    },
+    {
+      "name": "Columns and Struts",
+      "order": 5,
+      "difficulty": "ADVANCED",
+      "lesson": {
+        "title": "Columns and Struts",
+        "summary": "Slender members under axial compression can fail by buckling long before the material is crushed. Euler's theory predicts the critical buckling load as a function of stiffness, length and end conditions.",
+        "sections": [
+          {"heading": "Buckling vs crushing", "body_md": "A **column** (or strut) under axial compression can fail two ways: **crushing** (short, stocky members reach the compressive strength) or **buckling** (long, slender members deflect sideways and collapse at a load below the crushing load). Slenderness decides which governs."},
+          {"heading": "Euler's critical load", "body_md": "For an ideal slender column, the critical buckling load is **P_cr = π²EI / L_e²**, where EI is the flexural rigidity and **L_e** is the **effective length**, which depends on end conditions: both ends pinned L_e = L; both ends fixed L_e = L/2; one fixed, one free L_e = 2L; one fixed, one pinned L_e = L/√2."},
+          {"heading": "Slenderness ratio", "body_md": "The **slenderness ratio = L_e / k**, where k = √(I/A) is the least radius of gyration. A high slenderness ratio means a buckling-governed, less stable column. Euler's formula is valid only for long columns above a limiting slenderness ratio; below it, empirical formulas (e.g. Rankine's) are used."}
+        ],
+        "worked_examples": [
+          {"title": "Effective length for fixed ends", "problem": "A 4 m long column is fixed at both ends. What effective length should be used in Euler's formula?", "solution_md": "For both ends fixed, L_e = L/2 = 4/2 = **2 m**. Using a smaller effective length gives a higher critical load — fixed ends make a column roughly four times stronger against buckling than pinned ends (since P_cr ∝ 1/L_e²)."}
+        ],
+        "key_points": [
+          "Short columns crush; long slender columns buckle below the crushing load",
+          "Euler critical load P_cr = pi^2*E*I / L_e^2",
+          "Effective length: pinned-pinned L_e=L, fixed-fixed L_e=L/2, fixed-free L_e=2L, fixed-pinned L_e=L/sqrt(2)",
+          "Slenderness ratio = L_e/k, k = sqrt(I/A); Euler valid only above a limiting slenderness"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A long, slender column under axial load typically fails by:", "options": [{"key": "A", "text": "Crushing"}, {"key": "B", "text": "Buckling"}, {"key": "C", "text": "Melting"}, {"key": "D", "text": "Torsion"}], "correct": "B", "explanation": "Slender columns buckle sideways at a load below the crushing load; short columns crush."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "In Euler's formula P_cr = π²EI/L_e², L_e is the ___ length, which depends on the end conditions.", "correct": ["effective"], "explanation": "L_e is the effective length, set by how the column ends are restrained."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A column of actual length 4 m is fixed at both ends. What effective length (in m) is used in Euler's formula?", "correct": {"value": 2, "tolerance": 0.01, "unit": "m"}, "explanation": "Both ends fixed -> L_e = L/2 = 4/2 = 2 m."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "For a column with one end fixed and the other free, the effective length is:", "options": [{"key": "A", "text": "L"}, {"key": "B", "text": "L/2"}, {"key": "C", "text": "2L"}, {"key": "D", "text": "L/√2"}], "correct": "C", "explanation": "One end fixed, one free gives L_e = 2L — the weakest case against buckling."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "The ratio of effective length to the least radius of gyration is called the ___ ratio.", "correct": ["slenderness"], "explanation": "Slenderness ratio = L_e / k, where k = √(I/A)."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order these end conditions from strongest to weakest against buckling (smallest to largest effective length).", "options": [{"key": "A", "text": "Both ends fixed (L_e = L/2)"}, {"key": "B", "text": "One fixed, one pinned (L_e = L/√2)"}, {"key": "C", "text": "Both ends pinned (L_e = L)"}, {"key": "D", "text": "One fixed, one free (L_e = 2L)"}], "correct": ["A", "B", "C", "D"], "explanation": "Effective length rises L/2 < L/√2 < L < 2L, so strength against buckling falls in that order."}
+      ]
+    }
+  ]
+}

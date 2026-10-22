@@ -1,13 +1,15 @@
 // Idempotent content loader: topics + lessons + assessment_questions for one or more subjects.
-// Usage (from backend/): node scripts/load_content.mjs <file.json> [--dry-run]
+// Usage (from backend/): node scripts/load_content.mjs <file.json> [--dry-run] [--source ai_reviewed|ai_generated|manual]
+//   --source sets lessons.source and assessment_questions.source (default ai_reviewed). Use ai_generated
+//   for drafts that haven't been reviewed yet.
 // The file holds one subject object or an array of them:
 //   { branch, semester, cycle?, subject, topics: [{ name, order, difficulty, lesson?, questions? }] }
 // Rules:
 //   - subject resolved by (branch, semester, name); sem 3-8 require cycle IS NULL. Not found or
 //     ambiguous -> stop with an error, never guess.
 //   - topic upserted by (subject_id, name), setting order_index + difficulty.
-//   - lesson upserted (one per topic), source='ai_reviewed', is_published=1.
-//   - questions inserted (source='ai_reviewed', is_active=1) unless the same prompt already exists
+//   - lesson upserted (one per topic), source=<--source>, is_published=1.
+//   - questions inserted (source=<--source>, is_active=1) unless the same prompt already exists
 //     for that topic.
 //   - everything is validated before any DB work; one transaction per subject.
 import { readFileSync } from 'node:fs';
@@ -123,7 +125,7 @@ async function resolveSubject(conn, s) {
 const parseJson = (v) => (v === null || v === undefined ? null : typeof v === 'string' ? JSON.parse(v) : v);
 const jsonOrNull = (v) => (v === undefined || v === null ? null : JSON.stringify(v));
 
-async function loadSubject(conn, s, dry, counts, log) {
+async function loadSubject(conn, s, { dry, source }, counts, log) {
   const subject = await resolveSubject(conn, s);
   log(`Subject #${subject.id} ${subject.branch} sem ${subject.semester} "${subject.name}"`);
 
@@ -170,8 +172,8 @@ async function loadSubject(conn, s, dry, counts, log) {
         if (!dry) {
           await conn.execute(
             `INSERT INTO lessons (topic_id, title, summary, sections, worked_examples, key_points, source, is_published)
-             VALUES (?, ?, ?, ?, ?, ?, 'ai_reviewed', 1)`,
-            [topicId, wanted.title, wanted.summary, jsonOrNull(wanted.sections), jsonOrNull(wanted.worked_examples), jsonOrNull(wanted.key_points)]);
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+            [topicId, wanted.title, wanted.summary, jsonOrNull(wanted.sections), jsonOrNull(wanted.worked_examples), jsonOrNull(wanted.key_points), source]);
         }
       } else {
         const current = {
@@ -179,15 +181,15 @@ async function loadSubject(conn, s, dry, counts, log) {
           worked_examples: parseJson(lesson.worked_examples), key_points: parseJson(lesson.key_points),
         };
         const contentChanged = JSON.stringify(current) !== JSON.stringify(wanted);
-        if (contentChanged || lesson.source !== 'ai_reviewed' || lesson.is_published !== 1) {
+        if (contentChanged || lesson.source !== source || lesson.is_published !== 1) {
           counts.lessons.updated++;
           log(`    lesson #${lesson.id}: UPDATE${contentChanged ? ` (content changed, version ${lesson.version} -> ${lesson.version + 1})` : ' (source/published flags)'}`);
           if (!dry) {
             await conn.execute(
               `UPDATE lessons SET title = ?, summary = ?, sections = ?, worked_examples = ?, key_points = ?,
-                 source = 'ai_reviewed', is_published = 1, version = version + ? WHERE id = ?`,
+                 source = ?, is_published = 1, version = version + ? WHERE id = ?`,
               [wanted.title, wanted.summary, jsonOrNull(wanted.sections), jsonOrNull(wanted.worked_examples),
-                jsonOrNull(wanted.key_points), contentChanged ? 1 : 0, lesson.id]);
+                jsonOrNull(wanted.key_points), source, contentChanged ? 1 : 0, lesson.id]);
           }
         } else {
           counts.lessons.unchanged++;
@@ -214,9 +216,9 @@ async function loadSubject(conn, s, dry, counts, log) {
       if (!dry) {
         await conn.execute(
           `INSERT INTO assessment_questions (topic_id, difficulty, qtype, prompt, options, correct, explanation, source, is_active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'ai_reviewed', 1)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           [topicId, q.difficulty, q.qtype, q.prompt.trim(), OPTION_TYPES.includes(q.qtype) ? JSON.stringify(q.options) : null,
-            JSON.stringify(q.correct), q.explanation ?? null]);
+            JSON.stringify(q.correct), q.explanation ?? null, source]);
       }
     }
   }
@@ -224,11 +226,27 @@ async function loadSubject(conn, s, dry, counts, log) {
 
 // ---------- main ----------
 
+const SOURCES = ['ai_reviewed', 'ai_generated', 'manual'];
+const USAGE = `Usage: node scripts/load_content.mjs <file.json> [--dry-run] [--source ${SOURCES.join('|')}]`;
+
 const args = process.argv.slice(2);
-const dry = args.includes('--dry-run');
-const file = args.find((a) => !a.startsWith('--'));
+let dry = false;
+let source = 'ai_reviewed';
+let file;
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a === '--dry-run') dry = true;
+  else if (a === '--source') source = args[++i];
+  else if (a.startsWith('--source=')) source = a.slice('--source='.length);
+  else if (!a.startsWith('--') && !file) file = a;
+  else { console.error(`Unknown argument: ${a}\n${USAGE}`); process.exit(1); }
+}
 if (!file) {
-  console.error('Usage: node scripts/load_content.mjs <file.json> [--dry-run]');
+  console.error(USAGE);
+  process.exit(1);
+}
+if (!SOURCES.includes(source)) {
+  console.error(`--source must be one of ${SOURCES.join(', ')} (got "${source}")`);
   process.exit(1);
 }
 
@@ -243,7 +261,7 @@ try {
     errors.forEach((e) => console.error(`  - ${e}`));
     exitCode = 1;
   } else {
-    console.log(`${dry ? 'DRY RUN (no changes will be written)' : 'LOADING'}: ${path.basename(file)}, ${subjects.length} subject(s)\n`);
+    console.log(`${dry ? 'DRY RUN (no changes will be written)' : 'LOADING'}: ${path.basename(file)}, ${subjects.length} subject(s), source=${source}\n`);
     const counts = {
       topics: { created: 0, updated: 0, unchanged: 0 },
       lessons: { created: 0, updated: 0, unchanged: 0 },
@@ -253,7 +271,7 @@ try {
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
-        await loadSubject(conn, s, dry, counts, console.log);
+        await loadSubject(conn, s, { dry, source }, counts, console.log);
         if (dry) await conn.rollback();
         else await conn.commit();
       } catch (e) {

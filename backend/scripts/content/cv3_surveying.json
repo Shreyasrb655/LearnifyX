@@ -1,0 +1,168 @@
+{
+  "branch": "CV",
+  "semester": 3,
+  "subject": "Surveying",
+  "_review_note": "DRAFT — generated content for CV Sem 3. Must be reviewed by a civil-side teammate before it is trusted in the demo. Definitions, conventions and worked numbers should be checked against the MIT Mysore scheme.",
+  "topics": [
+    {
+      "name": "Introduction and Principles of Surveying",
+      "order": 1,
+      "difficulty": "BEGINNER",
+      "lesson": {
+        "title": "Introduction and Principles of Surveying",
+        "summary": "Surveying is the art of determining the relative positions of points on, above or below the earth's surface by measuring distances, angles and directions. Two guiding principles and a clear classification underpin all survey work.",
+        "sections": [
+          {"heading": "What surveying is", "body_md": "**Surveying** measures and represents the relative positions of points to produce maps and plans; **levelling** adds the vertical (height) dimension. Results are drawn to a chosen **scale**. Accurate surveys are the basis of all civil works — roads, buildings, dams and layouts."},
+          {"heading": "The two fundamental principles", "body_md": "**1. Work from the whole to the part.** Establish a framework of a few high-accuracy control points first, then fix details within it — this prevents errors from accumulating. **2. Fix a point by at least two independent measurements** (two distances, two angles, or one of each) from already-fixed reference points."},
+          {"heading": "Plane vs geodetic surveying", "body_md": "**Plane surveying** treats the earth's surface as flat and ignores its curvature; it is accurate enough for small areas (roughly under 250 km²). **Geodetic surveying** accounts for the earth's curvature and is used for large areas and high precision."},
+          {"heading": "Classification by instrument", "body_md": "Surveys are also classified by the main instrument used: **chain/tape** surveying (distances only), **compass** surveying (directions), **levelling** (heights), **plane table** surveying (plotting in the field), **theodolite** surveying (precise angles), and **tacheometric** surveying (distances and heights by stadia)."}
+        ],
+        "worked_examples": [
+          {"title": "Applying 'whole to part'", "problem": "Why establish a few control points before measuring details?", "solution_md": "Because errors in a survey accumulate. Fixing a small number of **high-accuracy control points first** (the 'whole') and then surveying details within that framework (the 'part') confines any error to the detail stage, rather than letting it propagate across the entire survey."}
+        ],
+        "key_points": [
+          "Surveying fixes relative positions; levelling adds the vertical dimension",
+          "Principle 1: work from the whole to the part (control framework first)",
+          "Principle 2: fix a point by at least two independent measurements",
+          "Plane surveying ignores earth curvature (small areas); geodetic accounts for it"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Which is a fundamental principle of surveying?", "options": [{"key": "A", "text": "Work from the part to the whole"}, {"key": "B", "text": "Work from the whole to the part"}, {"key": "C", "text": "Measure only angles"}, {"key": "D", "text": "Ignore reference points"}], "correct": "B", "explanation": "Working from the whole to the part sets up a control framework first so errors do not accumulate."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "To avoid accumulating errors, a survey should work from the whole to the ___.", "correct": ["part"], "explanation": "Principle 1: work from the whole to the part."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Plane surveying is distinguished from geodetic surveying because it:", "options": [{"key": "A", "text": "Accounts for the earth's curvature"}, {"key": "B", "text": "Treats the earth's surface as flat (ignores curvature)"}, {"key": "C", "text": "Is used only for very large areas"}, {"key": "D", "text": "Measures only heights"}], "correct": "B", "explanation": "Plane surveying ignores the earth's curvature and suits small areas; geodetic surveying accounts for curvature."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "At least how many independent measurements are needed to fix the position of a new point?", "correct": {"value": 2, "tolerance": 0, "unit": null}, "explanation": "A point is fixed by at least two independent measurements from fixed reference points."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all genuine classifications of surveying by instrument.", "options": [{"key": "A", "text": "Chain/tape surveying"}, {"key": "B", "text": "Compass surveying"}, {"key": "C", "text": "Theodolite surveying"}, {"key": "D", "text": "Gravity surveying of stresses"}], "correct": ["A", "B", "C"], "explanation": "Chain, compass and theodolite surveying are real instrument-based classes; the last option is not a surveying class."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the typical stages of a survey.", "options": [{"key": "A", "text": "Reconnaissance of the area"}, {"key": "B", "text": "Marking and fixing control stations"}, {"key": "C", "text": "Taking field measurements"}, {"key": "D", "text": "Plotting and preparing the plan"}], "correct": ["A", "B", "C", "D"], "explanation": "Reconnaissance, then establishing control, then measurement, then plotting."}
+      ]
+    },
+    {
+      "name": "Linear Measurement and Chaining",
+      "order": 2,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Linear Measurement and Chaining",
+        "summary": "Chaining is the direct measurement of horizontal distances using a chain or tape along a line, with intermediate points set out by ranging. Measurements must be corrected for systematic errors.",
+        "sections": [
+          {"heading": "Chains and tapes", "body_md": "A **metric chain** is commonly 20 m or 30 m long. A 20 m chain has **100 links**, so each link is **0.2 m**. Tapes (steel, metric) give finer measurement. The older **Gunter's chain** is 66 ft with 100 links."},
+          {"heading": "Ranging", "body_md": "**Ranging** is establishing intermediate points on a straight line between its end stations so the chain is laid along the true line. **Direct ranging** is used when the end stations are intervisible; **indirect (reciprocal) ranging** is used when they are not, e.g. across a hill."},
+          {"heading": "Errors and corrections", "body_md": "**Cumulative (systematic) errors** always act in the same sense and grow with the number of chain lengths — e.g. a chain of wrong length, slope, temperature, or sag. **Compensating (random) errors** are equally likely + or − and tend to cancel. If a chain is **too long**, measured distances come out **too short**, so a positive correction is applied."},
+          {"heading": "The slope correction idea", "body_md": "Distances must be reduced to the **horizontal**. A length L measured along a slope of angle θ gives a horizontal distance L·cosθ. Slope always makes the measured (along-ground) distance larger than the horizontal, so the slope correction is subtractive."}
+        ],
+        "worked_examples": [
+          {"title": "Length of one link", "problem": "A 20 m metric chain has 100 links. What is the length of one link?", "solution_md": "Each link = total length / number of links = 20 m / 100 = **0.2 m** (200 mm). A 30 m chain with 150 links would also give 0.2 m per link."}
+        ],
+        "key_points": [
+          "A 20 m metric chain has 100 links, each 0.2 m",
+          "Ranging establishes intermediate points on a line; direct when stations are intervisible",
+          "Cumulative errors grow with length (wrong chain length, slope, temperature); compensating errors cancel",
+          "A chain that is too long makes measured distances too short (positive correction)"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Ranging in chain surveying means:", "options": [{"key": "A", "text": "Measuring angles"}, {"key": "B", "text": "Establishing intermediate points on a straight line"}, {"key": "C", "text": "Levelling the ground"}, {"key": "D", "text": "Computing area"}], "correct": "B", "explanation": "Ranging fixes intermediate points along the line so the chain follows the true alignment."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "A standard 20 m metric chain is divided into 100 ___.", "correct": ["links"], "explanation": "A 20 m metric chain has 100 links, each 0.2 m."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "What is the length of one link of a 20 m metric chain with 100 links, in metres?", "correct": {"value": 0.2, "tolerance": 0.001, "unit": "m"}, "explanation": "20 m / 100 links = 0.2 m per link."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "If a chain is longer than its standard length, the measured distance will be:", "options": [{"key": "A", "text": "Too long"}, {"key": "B", "text": "Too short"}, {"key": "C", "text": "Exactly correct"}, {"key": "D", "text": "Zero"}], "correct": "B", "explanation": "A too-long chain spans more ground per 'chain length', so fewer chain lengths are counted and the measured distance reads too short; a positive correction is added."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all sources of cumulative (systematic) chaining error.", "options": [{"key": "A", "text": "Erroneous chain length"}, {"key": "B", "text": "Slope not corrected to horizontal"}, {"key": "C", "text": "Temperature variation"}, {"key": "D", "text": "Purely random marking error"}], "correct": ["A", "B", "C"], "explanation": "Wrong length, slope and temperature are systematic/cumulative; random marking error is compensating."},
+        {"difficulty": "hard", "qtype": "mcq", "prompt": "A distance L is measured along a slope of angle θ. The horizontal distance is:", "options": [{"key": "A", "text": "L · sinθ"}, {"key": "B", "text": "L · cosθ"}, {"key": "C", "text": "L · tanθ"}, {"key": "D", "text": "L / cosθ"}], "correct": "B", "explanation": "Horizontal distance = L·cosθ; the slope correction (L − L·cosθ) is subtractive."}
+      ]
+    },
+    {
+      "name": "Compass Surveying",
+      "order": 3,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Compass Surveying",
+        "summary": "A compass measures the direction of a line as a bearing relative to a meridian. Understanding bearing systems, the fore/back-bearing relationship, magnetic declination and local attraction is essential to reduce compass observations correctly.",
+        "sections": [
+          {"heading": "Meridians and bearings", "body_md": "A **bearing** is the horizontal angle a line makes with a reference **meridian**. The **true meridian** points to geographic north; the **magnetic meridian** is where a freely suspended needle settles. A **magnetic bearing** is measured from the magnetic meridian."},
+          {"heading": "Bearing systems", "body_md": "**Whole Circle Bearing (WCB)** is measured clockwise from north, 0° to 360°. **Quadrantal (Reduced) Bearing (QB/RB)** is measured 0° to 90° from north or south, toward east or west, e.g. N 30° E. The two systems are interconvertible."},
+          {"heading": "Fore and back bearings", "body_md": "The **fore bearing (FB)** of a line is taken in the direction of progress; the **back bearing (BB)** in the reverse direction. For a correct line, **FB and BB differ by exactly 180°** (BB = FB ± 180°)."},
+          {"heading": "Declination and local attraction", "body_md": "**Magnetic declination** is the horizontal angle between the true and magnetic meridians; true bearing = magnetic bearing ± declination (east +, west −). **Local attraction** is deflection of the needle by nearby iron/magnetic material; it is detected when the FB and BB of a line differ by an amount other than 180°."}
+        ],
+        "worked_examples": [
+          {"title": "Back bearing from fore bearing", "problem": "The fore bearing of a line is 45° (WCB). What is its back bearing?", "solution_md": "Since FB < 180°, BB = FB + 180° = 45° + 180° = **225°**. (If FB were greater than 180°, we would subtract 180° instead.)"}
+        ],
+        "key_points": [
+          "Bearing = horizontal angle of a line from a meridian",
+          "WCB: 0-360 clockwise from north; Quadrantal/Reduced: 0-90 from N or S toward E or W",
+          "FB and BB of a line differ by exactly 180 degrees",
+          "Declination = angle between true and magnetic meridians; local attraction shows as FB~BB not 180 apart"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A Whole Circle Bearing (WCB) is measured:", "options": [{"key": "A", "text": "0° to 90° from north or south"}, {"key": "B", "text": "Clockwise from north, 0° to 360°"}, {"key": "C", "text": "Anticlockwise from east"}, {"key": "D", "text": "From the magnetic needle tip only"}], "correct": "B", "explanation": "WCB is measured clockwise from north through a full 0°–360° circle."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "The fore bearing and back bearing of a line differ by exactly ___ degrees.", "correct": ["180"], "explanation": "BB = FB ± 180° for a correctly observed line."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "The fore bearing of a line is 45° (WCB). What is its back bearing in degrees?", "correct": {"value": 225, "tolerance": 0.1, "unit": "degrees"}, "explanation": "FB < 180°, so BB = 45 + 180 = 225°."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Magnetic declination is the angle between the:", "options": [{"key": "A", "text": "Two ends of a survey line"}, {"key": "B", "text": "True meridian and the magnetic meridian"}, {"key": "C", "text": "Fore bearing and back bearing"}, {"key": "D", "text": "Horizontal and vertical planes"}], "correct": "B", "explanation": "Declination is the horizontal angle between the true (geographic) and magnetic meridians."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A line's magnetic bearing is 45° and the magnetic declination is 2° East. What is the true bearing in degrees?", "correct": {"value": 47, "tolerance": 0.1, "unit": "degrees"}, "explanation": "True bearing = magnetic bearing + easterly declination = 45 + 2 = 47°."},
+        {"difficulty": "hard", "qtype": "multi", "prompt": "Select all true statements about local attraction.", "options": [{"key": "A", "text": "It is caused by nearby magnetic/iron material"}, {"key": "B", "text": "It is detected when FB and BB differ by other than 180°"}, {"key": "C", "text": "It deflects the compass needle"}, {"key": "D", "text": "It is the same thing as magnetic declination"}], "correct": ["A", "B", "C"], "explanation": "Local attraction is a local needle deflection detected via the FB–BB discrepancy; declination is a separate, regional quantity."}
+      ]
+    },
+    {
+      "name": "Levelling",
+      "order": 4,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Levelling",
+        "summary": "Levelling determines the relative heights (reduced levels) of points using a level and a graduated staff. Staff readings are reduced to levels by the height-of-instrument or rise-and-fall method, with arithmetic checks.",
+        "sections": [
+          {"heading": "Terms", "body_md": "A **benchmark (BM)** is a point of known reduced level. **Reduced level (RL)** is the height of a point above the chosen datum. **Backsight (BS)** is the first staff reading taken on a point of known RL after setting up; **foresight (FS)** is the last reading before shifting the instrument; **intermediate sight (IS)** is any reading between them."},
+          {"heading": "Height of instrument (HI) method", "body_md": "The **height of the instrument** is the RL of the line of collimation: **HI = RL of known point + BS.** Then the RL of any other point is **RL = HI − (IS or FS)**. This method is quick for many intermediate sights."},
+          {"heading": "Rise and fall method", "body_md": "Here consecutive staff readings are differenced: a **rise** (ground higher) = previous reading − current reading when positive; a **fall** when negative. RL of a point = RL of previous point ± rise/fall. It gives a check on every reading, unlike the HI method."},
+          {"heading": "Arithmetic checks", "body_md": "HI method: **ΣBS − ΣFS = last RL − first RL.** Rise-and-fall method: **ΣBS − ΣFS = Σrise − Σfall = last RL − first RL.** These confirm the reductions are consistent (but do not detect reading mistakes in the field)."}
+        ],
+        "worked_examples": [
+          {"title": "RL by the HI method", "problem": "A backsight of 1.500 m is taken on a benchmark of RL 100.000 m. A foresight of 0.800 m is then read on point B. Find the HI and the RL of B.", "solution_md": "HI = RL + BS = 100.000 + 1.500 = **101.500 m**. RL of B = HI − FS = 101.500 − 0.800 = **100.700 m**."}
+        ],
+        "key_points": [
+          "Benchmark (BM) = known RL; RL = height above datum",
+          "Backsight = first reading on a known point; foresight = last reading before moving",
+          "HI method: HI = RL + BS; RL = HI - (IS or FS)",
+          "Check: Sum(BS) - Sum(FS) = last RL - first RL"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A benchmark (BM) in levelling is:", "options": [{"key": "A", "text": "A point of known reduced level"}, {"key": "B", "text": "The last staff reading"}, {"key": "C", "text": "The angle of a line"}, {"key": "D", "text": "A type of chain"}], "correct": "A", "explanation": "A benchmark is a reference point of known reduced level (RL)."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "In the height-of-instrument method, HI = RL of the known point + ___.", "correct": ["BS", "backsight", "back sight"], "explanation": "HI = RL + Backsight (BS)."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A backsight of 1.500 m is taken on a benchmark of RL 100.000 m. What is the height of instrument (HI) in metres?", "correct": {"value": 101.5, "tolerance": 0.001, "unit": "m"}, "explanation": "HI = RL + BS = 100.000 + 1.500 = 101.500 m."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "With a height of instrument of 101.500 m, a foresight of 0.800 m is read on point B. What is the RL of B in metres?", "correct": {"value": 100.7, "tolerance": 0.001, "unit": "m"}, "explanation": "RL = HI − FS = 101.500 − 0.800 = 100.700 m."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "The first staff reading taken on a point of known RL after setting up the level is the:", "options": [{"key": "A", "text": "Foresight"}, {"key": "B", "text": "Intermediate sight"}, {"key": "C", "text": "Backsight"}, {"key": "D", "text": "Change point"}], "correct": "C", "explanation": "The backsight is the first reading, taken on a point of known RL."},
+        {"difficulty": "hard", "qtype": "fill_blank", "prompt": "The arithmetic check for a level line is ΣBS − ΣFS = last RL − ___ RL.", "correct": ["first", "first RL"], "explanation": "ΣBS − ΣFS should equal (last RL − first RL)."}
+      ]
+    },
+    {
+      "name": "Theodolite Surveying and Traversing",
+      "order": 5,
+      "difficulty": "ADVANCED",
+      "lesson": {
+        "title": "Theodolite Surveying and Traversing",
+        "summary": "A theodolite measures horizontal and vertical angles precisely. After its temporary adjustments, it is used to measure angles and to run traverses — connected lines whose lengths and directions fix a series of stations.",
+        "sections": [
+          {"heading": "The theodolite", "body_md": "A **theodolite** measures **horizontal and vertical angles** with high precision and can also be used for prolonging lines, measuring bearings and tacheometry. Transit theodolites can rotate the telescope through a full vertical circle."},
+          {"heading": "Temporary adjustments", "body_md": "Before each set of observations the theodolite needs **temporary adjustments** at every station: **setting up and centring** over the station mark (plumb bob/optical plummet), **levelling up** with the foot screws and plate bubble, and **elimination of parallax** by focusing the eyepiece and objective. These are repeated at each setup."},
+          {"heading": "Measuring horizontal angles", "body_md": "Horizontal angles can be measured by the **method of repetition** (the angle is turned several times and the total divided, improving accuracy) and the **method of reiteration** (several angles measured successively around a point from a common reference)."},
+          {"heading": "Traversing", "body_md": "A **traverse** is a framework of connected survey lines whose lengths and directions are measured. A **closed traverse** starts and ends at the same point (or known points), allowing a check on error of closure; an **open traverse** does not return and cannot be checked internally."}
+        ],
+        "worked_examples": [
+          {"title": "Why centre and level before reading", "problem": "Why must the theodolite be centred and levelled at each station before measuring an angle?", "solution_md": "**Centring** puts the instrument's vertical axis exactly over the station mark, so the measured angle belongs to that station; **levelling** makes that axis truly vertical, so the horizontal circle is horizontal. Skipping either introduces systematic angular error into every reading from that setup."}
+        ],
+        "key_points": [
+          "A theodolite measures horizontal and vertical angles precisely",
+          "Temporary adjustments at each station: setting up/centring, levelling up, eliminating parallax",
+          "Horizontal angles by method of repetition or reiteration",
+          "Closed traverse returns to a known point (checkable); open traverse does not"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A theodolite is primarily used to measure:", "options": [{"key": "A", "text": "Only distances"}, {"key": "B", "text": "Horizontal and vertical angles"}, {"key": "C", "text": "Only reduced levels"}, {"key": "D", "text": "Soil strength"}], "correct": "B", "explanation": "The theodolite measures horizontal and vertical angles with precision."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "Eliminating parallax by focusing is one of the ___ adjustments of a theodolite.", "correct": ["temporary"], "explanation": "Setting up/centring, levelling and eliminating parallax are the temporary adjustments made at each station."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all temporary adjustments of a theodolite.", "options": [{"key": "A", "text": "Setting up and centring over the station"}, {"key": "B", "text": "Levelling up"}, {"key": "C", "text": "Elimination of parallax (focusing)"}, {"key": "D", "text": "Permanent collimation adjustment"}], "correct": ["A", "B", "C"], "explanation": "The first three are temporary (done each setup); collimation is a permanent adjustment."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "A closed traverse is one that:", "options": [{"key": "A", "text": "Never returns to its start"}, {"key": "B", "text": "Starts and ends at the same or known points, allowing a closure check"}, {"key": "C", "text": "Measures only one line"}, {"key": "D", "text": "Uses no angles"}], "correct": "B", "explanation": "A closed traverse returns to a known point, so the error of closure can be checked; an open traverse cannot be checked internally."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Measuring a horizontal angle several times and dividing by the number of repetitions is the method of:", "options": [{"key": "A", "text": "Reiteration"}, {"key": "B", "text": "Repetition"}, {"key": "C", "text": "Ranging"}, {"key": "D", "text": "Levelling"}], "correct": "B", "explanation": "The method of repetition turns the angle multiple times to improve accuracy; reiteration measures several angles around a point."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the temporary adjustments of a theodolite at a station.", "options": [{"key": "A", "text": "Setting up and centring over the station mark"}, {"key": "B", "text": "Levelling up with foot screws"}, {"key": "C", "text": "Eliminating parallax by focusing"}, {"key": "D", "text": "Reading the angle"}], "correct": ["A", "B", "C", "D"], "explanation": "Centre over the station, level up, remove parallax, then take the reading."}
+      ]
+    }
+  ]
+}
