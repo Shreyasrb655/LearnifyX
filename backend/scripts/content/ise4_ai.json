@@ -1,0 +1,199 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "topics": [
+    {
+      "name": "Intelligent Agents",
+      "order": 1,
+      "difficulty": "BEGINNER",
+      "lesson": {
+        "title": "Introduction to AI and Intelligent Agents",
+        "summary": "Artificial Intelligence studies how to build systems that act rationally — choosing actions expected to achieve their goals. The central abstraction is the intelligent agent: something that perceives its environment through sensors and acts on it through actuators.",
+        "sections": [
+          {"heading": "Four views of AI", "body_md": "AI has been defined along two axes — thought vs. behaviour, and human-like vs. rational. This gives four schools: **thinking humanly** (cognitive modelling), **acting humanly** (the Turing Test), **thinking rationally** (logic/laws of thought), and **acting rationally** (the rational-agent approach). Modern AI mostly pursues the *rational agent*: do the right thing given what you know."},
+          {"heading": "Agents and PEAS", "body_md": "An **agent** perceives its **environment** through **sensors** and acts through **actuators**. To design one, specify its task with **PEAS**: **P**erformance measure, **E**nvironment, **A**ctuators, **S**ensors. A rational agent selects the action that maximises its expected performance measure given its percept sequence and knowledge."},
+          {"heading": "Types of agents", "body_md": "In increasing sophistication: **simple reflex** (acts on the current percept via condition-action rules), **model-based reflex** (keeps internal state to handle partial observability), **goal-based** (chooses actions that move toward an explicit goal), **utility-based** (weighs how good each outcome is), and **learning** agents (improve from experience)."},
+          {"heading": "Environment properties", "body_md": "Environments are classified as: fully vs. partially observable; deterministic vs. stochastic; episodic vs. sequential; static vs. dynamic; discrete vs. continuous; and single- vs. multi-agent. Harder combinations (partially observable, stochastic, dynamic, continuous, multi-agent) demand more capable agents."}
+        ],
+        "worked_examples": [
+          {"title": "PEAS for a self-driving taxi", "problem": "Describe an automated taxi using PEAS.", "solution_md": "**Performance**: safe, fast, legal, comfortable trips, maximising profit. **Environment**: roads, traffic, pedestrians, weather. **Actuators**: steering, accelerator, brake, signals, display. **Sensors**: cameras, LIDAR, GPS, speedometer. The taxi's environment is partially observable, stochastic, sequential, dynamic, continuous and multi-agent — the hardest kind."}
+        ],
+        "key_points": [
+          "The modern view of AI is building rational agents that act to maximise an expected performance measure",
+          "PEAS = Performance, Environment, Actuators, Sensors",
+          "Agent sophistication rises: simple reflex -> model-based -> goal-based -> utility-based -> learning",
+          "A model-based agent keeps internal state to cope with partial observability"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "The Turing Test is associated with which view of AI?", "options": [{"key": "A", "text": "Thinking humanly"}, {"key": "B", "text": "Acting humanly"}, {"key": "C", "text": "Thinking rationally"}, {"key": "D", "text": "Acting rationally"}], "correct": "B", "explanation": "The Turing Test judges whether a machine's behaviour is indistinguishable from a human's, so it falls under 'acting humanly'."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "In PEAS, the 'P' stands for the ___ measure used to judge an agent's success.", "correct": ["performance"], "explanation": "PEAS = Performance measure, Environment, Actuators, Sensors."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Which agent keeps internal state to handle a partially observable environment?", "options": [{"key": "A", "text": "Simple reflex agent"}, {"key": "B", "text": "Model-based reflex agent"}, {"key": "C", "text": "Table-driven agent"}, {"key": "D", "text": "Random agent"}], "correct": "B", "explanation": "A model-based reflex agent maintains internal state from percept history to reason about the unobserved parts of the world."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "How many components does the PEAS task description have?", "correct": {"value": 4, "tolerance": 0, "unit": null}, "explanation": "Performance, Environment, Actuators, Sensors — four components."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all properties that make an environment harder for an agent.", "options": [{"key": "A", "text": "Partially observable"}, {"key": "B", "text": "Stochastic"}, {"key": "C", "text": "Fully observable"}, {"key": "D", "text": "Multi-agent"}], "correct": ["A", "B", "D"], "explanation": "Partial observability, stochasticity and multiple agents all increase difficulty; full observability makes it easier."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order these agent types from least to most sophisticated.", "options": [{"key": "A", "text": "Simple reflex"}, {"key": "B", "text": "Model-based reflex"}, {"key": "C", "text": "Goal-based"}, {"key": "D", "text": "Utility-based"}], "correct": ["A", "B", "C", "D"], "explanation": "Sophistication rises from simple reflex, to model-based, to goal-based, to utility-based agents."}
+      ]
+    },
+    {
+      "name": "Problem Solving and Search",
+      "order": 2,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Problem Solving and Uninformed Search",
+        "summary": "Many AI tasks are solved by formulating them as a search for a path from an initial state to a goal state, then applying a search strategy. Uninformed (blind) strategies use no domain knowledge beyond the problem definition and are judged on completeness, optimality, time and space.",
+        "sections": [
+          {"heading": "Problem formulation", "body_md": "A search problem is defined by five parts: the **initial state**, a set of **actions**, a **transition model** (what each action does), a **goal test**, and a **path cost**. A **solution** is a sequence of actions leading from the initial state to a goal; an **optimal** solution has the lowest path cost."},
+          {"heading": "State space and the search tree", "body_md": "The **state space** is the set of all reachable states. Search builds a **search tree** of nodes; the **frontier** is the set of leaf nodes waiting to be expanded, and the **explored set** records states already seen. **Graph search** keeps an explored set to avoid revisiting states; **tree search** does not and can loop."},
+          {"heading": "Uninformed search strategies", "body_md": "**BFS** expands the shallowest node — complete, and optimal when step costs are equal. **Uniform-cost search (UCS)** expands the lowest path-cost node — optimal for any non-negative costs. **DFS** expands the deepest node — memory-cheap but not optimal and incomplete on infinite paths. **Iterative deepening (IDS)** runs depth-limited DFS with growing limits, combining DFS's low memory with BFS's completeness."},
+          {"heading": "Measuring a strategy", "body_md": "Strategies are compared on four criteria: **completeness** (always finds a solution if one exists), **optimality** (finds the lowest-cost one), **time complexity**, and **space complexity**, usually expressed with branching factor **b** and solution depth **d**. BFS needs O(b^d) memory; DFS needs only O(b·d)."}
+        ],
+        "worked_examples": [
+          {"title": "Why uniform-cost beats BFS with varying costs", "problem": "Edges have different costs. Is plain BFS still optimal?", "solution_md": "No. BFS returns the **shallowest** goal, which need not be the **cheapest** when step costs differ. Uniform-cost search expands nodes in order of path cost g(n), so it returns the lowest-cost solution for any non-negative edge costs — that is the right blind strategy here."}
+        ],
+        "key_points": [
+          "A search problem = initial state, actions, transition model, goal test, path cost",
+          "The frontier is the set of leaf nodes waiting to be expanded; graph search keeps an explored set to avoid loops",
+          "BFS is optimal with equal step costs; uniform-cost search is optimal for any non-negative costs",
+          "BFS uses O(b^d) memory, DFS only O(b*d)"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Breadth-first search is guaranteed optimal when:", "options": [{"key": "A", "text": "Step costs are all equal"}, {"key": "B", "text": "The graph has cycles"}, {"key": "C", "text": "A heuristic is used"}, {"key": "D", "text": "The tree is infinite"}], "correct": "A", "explanation": "BFS finds the shallowest goal first, which is optimal only when every step costs the same."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "In a search tree, the set of leaf nodes waiting to be expanded is called the ___.", "correct": ["frontier", "fringe"], "explanation": "The frontier (or fringe) holds the generated-but-not-yet-expanded nodes."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Which uninformed strategy is optimal for any non-negative step costs?", "options": [{"key": "A", "text": "Depth-first search"}, {"key": "B", "text": "Breadth-first search"}, {"key": "C", "text": "Uniform-cost search"}, {"key": "D", "text": "Greedy best-first search"}], "correct": "C", "explanation": "Uniform-cost search expands the lowest path-cost node and is optimal for non-negative costs; greedy best-first is an informed search."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all uninformed (blind) search strategies.", "options": [{"key": "A", "text": "Breadth-first search"}, {"key": "B", "text": "Depth-first search"}, {"key": "C", "text": "Iterative deepening search"}, {"key": "D", "text": "A* search"}], "correct": ["A", "B", "C"], "explanation": "BFS, DFS and iterative deepening use no heuristic; A* is informed."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "In a tree with branching factor b = 2, how many nodes are at depth d = 3?", "correct": {"value": 8, "tolerance": 0, "unit": null}, "explanation": "The number of nodes at depth d is b^d = 2^3 = 8."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the steps of formulating a search problem.", "options": [{"key": "A", "text": "Define the initial state"}, {"key": "B", "text": "Define the actions and transition model"}, {"key": "C", "text": "Define the goal test"}, {"key": "D", "text": "Define the path cost"}], "correct": ["A", "B", "C", "D"], "explanation": "You specify the initial state, then actions/transitions, then the goal test, then the path-cost function."}
+      ]
+    },
+    {
+      "name": "Informed Search and Heuristics",
+      "order": 3,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Informed Search and Heuristics",
+        "summary": "Informed search uses problem-specific knowledge — a heuristic h(n) estimating the cost from a node to the goal — to reach the goal faster than blind search. A* is the central algorithm; its optimality depends on the quality of the heuristic.",
+        "sections": [
+          {"heading": "Heuristics", "body_md": "A **heuristic** h(n) estimates the cheapest cost from node n to a goal. A good heuristic is cheap to compute yet close to the true cost. For route-finding, straight-line distance is a classic admissible heuristic."},
+          {"heading": "Greedy best-first search", "body_md": "**Greedy best-first** expands the node with the smallest h(n) — it heads straight for what looks closest to the goal. It is fast but **not optimal** and not complete in general, because it ignores the cost already spent getting to n."},
+          {"heading": "A* search", "body_md": "**A\\*** expands the node with the smallest **f(n) = g(n) + h(n)**, where g(n) is the cost from the start to n and h(n) is the heuristic estimate to the goal. It balances cost-so-far against estimated cost-to-go, and is the most widely used informed search."},
+          {"heading": "Admissibility, consistency and dominance", "body_md": "A\\* is **optimal** when h is **admissible** (never overestimates the true remaining cost) for tree search, and **consistent** (h(n) <= cost(n,n') + h(n')) for graph search. Heuristic h1 **dominates** h2 if h1(n) >= h2(n) everywhere while staying admissible — a dominating heuristic expands fewer nodes, so it is preferred."}
+        ],
+        "worked_examples": [
+          {"title": "Computing A* f-values", "problem": "A node n has path cost so far g(n) = 7 and heuristic estimate h(n) = 4. What f-value does A* use?", "solution_md": "A\\* uses f(n) = g(n) + h(n) = 7 + 4 = **11**. A\\* always expands the frontier node with the smallest f-value next."}
+        ],
+        "key_points": [
+          "A heuristic h(n) estimates the remaining cost from n to the goal",
+          "Greedy best-first expands min h(n) and is fast but not optimal",
+          "A* expands min f(n) = g(n) + h(n) and is optimal with an admissible (tree) / consistent (graph) heuristic",
+          "An admissible heuristic never overestimates; a dominating admissible heuristic expands fewer nodes"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "A* orders the frontier by f(n) = g(n) + ___(n), the heuristic estimate to the goal.", "correct": ["h", "h(n)"], "explanation": "f(n) = g(n) + h(n), where h(n) estimates the remaining cost to a goal."},
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "An admissible heuristic is one that:", "options": [{"key": "A", "text": "Always overestimates the remaining cost"}, {"key": "B", "text": "Never overestimates the remaining cost"}, {"key": "C", "text": "Ignores the goal"}, {"key": "D", "text": "Equals the path cost so far"}], "correct": "B", "explanation": "Admissibility means h(n) never exceeds the true cost to reach the goal, which makes A* optimal."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "In A*, a node has g(n) = 12 and h(n) = 5. What is f(n)?", "correct": {"value": 17, "tolerance": 0, "unit": null}, "explanation": "f(n) = g(n) + h(n) = 12 + 5 = 17."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Greedy best-first search expands the node with the smallest:", "options": [{"key": "A", "text": "g(n), cost so far"}, {"key": "B", "text": "h(n), estimated cost to the goal"}, {"key": "C", "text": "f(n) = g(n) + h(n)"}, {"key": "D", "text": "depth"}], "correct": "B", "explanation": "Greedy best-first uses only h(n); because it ignores g(n) it is not optimal."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all true statements about A* and heuristics.", "options": [{"key": "A", "text": "A* uses f(n) = g(n) + h(n)"}, {"key": "B", "text": "An admissible heuristic never overestimates the true cost"}, {"key": "C", "text": "A dominating admissible heuristic expands fewer nodes"}, {"key": "D", "text": "Greedy best-first search is always optimal"}], "correct": ["A", "B", "C"], "explanation": "The first three are correct; greedy best-first is not optimal because it ignores cost-so-far."},
+        {"difficulty": "hard", "qtype": "numeric", "prompt": "Node n has g(n) = 9 and an admissible h(n) = 6. What f-value does A* assign to n?", "correct": {"value": 15, "tolerance": 0, "unit": null}, "explanation": "f(n) = g(n) + h(n) = 9 + 6 = 15."}
+      ]
+    },
+    {
+      "name": "Knowledge Representation and Logic",
+      "order": 4,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Knowledge Representation and Logic",
+        "summary": "Knowledge-based agents represent what they know in a formal language and derive new facts by inference. Propositional and first-order logic give precise syntax and semantics for this, letting an agent reason soundly about its world.",
+        "sections": [
+          {"heading": "Propositional logic", "body_md": "Propositional logic combines atomic statements (true/false) with connectives: **NOT (¬)**, **AND (∧)**, **OR (∨)**, **IMPLIES (→)** and **IFF (↔)**. A sentence is **valid** if true in every model, **satisfiable** if true in some model, and **unsatisfiable** if true in none. Its weakness: it cannot talk about objects or relations, only whole facts."},
+          {"heading": "First-order logic (FOL)", "body_md": "FOL adds **objects**, **predicates** (relations/properties such as Student(x)), **functions**, and **quantifiers**: the **universal quantifier ∀** ('for all') and the **existential quantifier ∃** ('there exists'). This lets us state general rules, e.g. ∀x Student(x) → Person(x)."},
+          {"heading": "Inference rules", "body_md": "**Modus ponens**: from P and P → Q, infer Q. Inference should be **sound** (derives only true conclusions) and ideally **complete** (can derive every entailed conclusion). **Resolution** is a single, complete inference rule for clauses in conjunctive normal form, used widely in automated theorem proving."},
+          {"heading": "Representation schemes", "body_md": "Besides logic, knowledge is also captured with **semantic networks** (nodes = concepts, links = relations), **frames** (slots and fillers describing stereotyped situations), and **rules** (if-then). These trade formal rigour for intuitive structure."}
+        ],
+        "worked_examples": [
+          {"title": "English to first-order logic", "problem": "Translate 'Every student takes some course.'", "solution_md": "**∀x (Student(x) → ∃y (Course(y) ∧ Takes(x, y)))**. The universal quantifier ranges over all students; for each, an existential quantifier asserts at least one course they take."}
+        ],
+        "key_points": [
+          "Propositional logic reasons over whole true/false facts; FOL adds objects, predicates and quantifiers",
+          "∀ means 'for all'; ∃ means 'there exists'",
+          "Modus ponens: from P and P -> Q infer Q",
+          "Resolution is a single complete inference rule for clauses in CNF"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "The quantifier ∀ in first-order logic means:", "options": [{"key": "A", "text": "There exists"}, {"key": "B", "text": "For all"}, {"key": "C", "text": "Not"}, {"key": "D", "text": "Implies"}], "correct": "B", "explanation": "∀ is the universal quantifier, read 'for all'."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "The inference rule that derives Q from P and P → Q is called modus ___.", "correct": ["ponens"], "explanation": "Modus ponens: given P and P -> Q, conclude Q."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Which statement about propositional logic is correct?", "options": [{"key": "A", "text": "It can quantify over objects"}, {"key": "B", "text": "It represents relations between objects"}, {"key": "C", "text": "It reasons only over whole true/false facts"}, {"key": "D", "text": "It requires first-order predicates"}], "correct": "C", "explanation": "Propositional logic handles atomic facts and connectives but cannot refer to objects or relations — that needs FOL."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all elements that first-order logic adds beyond propositional logic.", "options": [{"key": "A", "text": "Objects"}, {"key": "B", "text": "Predicates"}, {"key": "C", "text": "Quantifiers"}, {"key": "D", "text": "The AND connective"}], "correct": ["A", "B", "C"], "explanation": "FOL adds objects, predicates/relations and quantifiers; the AND connective already exists in propositional logic."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "A sentence that is true in every possible model is called ___.", "correct": ["valid"], "explanation": "Validity means the sentence holds in all models; satisfiable means it holds in at least one."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the steps of a resolution-based proof.", "options": [{"key": "A", "text": "Convert sentences to conjunctive normal form (CNF)"}, {"key": "B", "text": "Negate the goal and add it to the clause set"}, {"key": "C", "text": "Repeatedly resolve pairs of clauses"}, {"key": "D", "text": "Derive the empty clause to prove the goal"}], "correct": ["A", "B", "C", "D"], "explanation": "Resolution: convert to CNF, negate the goal, resolve clauses, and derive the empty clause (a contradiction) to confirm entailment."}
+      ]
+    },
+    {
+      "name": "Reasoning under Uncertainty",
+      "order": 5,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Reasoning under Uncertainty",
+        "summary": "Real agents act with incomplete and noisy information, so they reason with probabilities rather than certainties. Probability theory, Bayes' rule and Bayesian networks let an agent update beliefs as evidence arrives and make decisions that maximise expected utility.",
+        "sections": [
+          {"heading": "Why probability", "body_md": "Logic forces every fact to be true or false, but agents rarely know enough for that. **Probability** assigns a degree of belief between 0 and 1 to propositions, summarising uncertainty from partial observability and noisy sensors. A **probability distribution** gives the probabilities of all outcomes of a variable and sums to 1."},
+          {"heading": "Conditional probability", "body_md": "**P(A | B)** is the probability of A given that B is known, defined as P(A ∧ B) / P(B). Two events are **independent** if P(A | B) = P(A). **Conditional independence** — independence once some other variable is known — is the key property that makes large probabilistic models tractable."},
+          {"heading": "Bayes' theorem", "body_md": "Bayes' rule reverses conditional probabilities: **P(H | E) = P(E | H) · P(H) / P(E)**. Here P(H) is the **prior**, P(E | H) the **likelihood**, and P(H | E) the **posterior** belief in hypothesis H after seeing evidence E. It is the engine of belief updating in AI."},
+          {"heading": "Bayesian networks", "body_md": "A **Bayesian network** is a directed acyclic graph whose nodes are random variables and whose edges express direct dependence. Each node stores a conditional probability table given its parents. By exploiting conditional independence, the network represents a full joint distribution compactly and supports efficient inference."}
+        ],
+        "worked_examples": [
+          {"title": "Applying Bayes' rule", "problem": "A test is 90% likely to be positive when a disease is present: P(E|H) = 0.9. The disease prior is P(H) = 0.1, and the overall chance of a positive test is P(E) = 0.3. Find P(H | E).", "solution_md": "P(H | E) = P(E | H) · P(H) / P(E) = (0.9 × 0.1) / 0.3 = 0.09 / 0.3 = **0.3**. Seeing the positive test raises the belief in the disease from 0.1 to 0.3."}
+        ],
+        "key_points": [
+          "Probability assigns a degree of belief in [0,1]; a distribution over a variable sums to 1",
+          "P(A | B) = P(A and B) / P(B); independence means P(A | B) = P(A)",
+          "Bayes' rule: P(H|E) = P(E|H) * P(H) / P(E), updating a prior into a posterior",
+          "Bayesian networks exploit conditional independence to represent a joint distribution compactly"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Bayes' theorem is primarily used to:", "options": [{"key": "A", "text": "Sort data in order"}, {"key": "B", "text": "Update a prior belief into a posterior given evidence"}, {"key": "C", "text": "Prove logical validity"}, {"key": "D", "text": "Find the shortest path"}], "correct": "B", "explanation": "Bayes' rule converts a prior P(H) into a posterior P(H|E) after observing evidence E."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "In Bayes' rule P(H|E) = P(E|H)·P(H)/P(E), the term P(H) is called the ___.", "correct": ["prior"], "explanation": "P(H) is the prior probability of the hypothesis before evidence is seen."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "Given P(E|H) = 0.8, P(H) = 0.25 and P(E) = 0.4, compute the posterior P(H|E).", "correct": {"value": 0.5, "tolerance": 0.001, "unit": null}, "explanation": "P(H|E) = (0.8 × 0.25) / 0.4 = 0.2 / 0.4 = 0.5."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "A Bayesian network is formally a:", "options": [{"key": "A", "text": "Directed acyclic graph of random variables"}, {"key": "B", "text": "Undirected cyclic graph"}, {"key": "C", "text": "Decision tree"}, {"key": "D", "text": "Sorted list of priors"}], "correct": "A", "explanation": "A Bayesian network is a directed acyclic graph with a conditional probability table at each node."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all true statements about probability in AI.", "options": [{"key": "A", "text": "A probability lies between 0 and 1"}, {"key": "B", "text": "A distribution over a variable sums to 1"}, {"key": "C", "text": "Conditional independence helps models stay tractable"}, {"key": "D", "text": "Probabilities must always be exactly 0 or 1"}], "correct": ["A", "B", "C"], "explanation": "Probabilities range over [0,1] and distributions sum to 1; forcing values to 0/1 is logic, not probability."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the steps of a Bayesian belief update.", "options": [{"key": "A", "text": "Start with the prior P(H)"}, {"key": "B", "text": "Observe evidence E"}, {"key": "C", "text": "Apply the likelihood P(E|H)"}, {"key": "D", "text": "Obtain the posterior P(H|E)"}], "correct": ["A", "B", "C", "D"], "explanation": "Begin with the prior, observe evidence, weight by the likelihood, and arrive at the posterior."}
+      ]
+    },
+    {
+      "name": "Introduction to Machine Learning",
+      "order": 6,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Introduction to Machine Learning",
+        "summary": "Machine learning lets an agent improve its performance from data instead of being explicitly programmed. The main paradigms are supervised, unsupervised and reinforcement learning, and a model is judged by how well it generalises to unseen data.",
+        "sections": [
+          {"heading": "The three paradigms", "body_md": "**Supervised learning** trains on labelled examples (input → known output) to predict labels for new inputs; tasks are **classification** (discrete labels) or **regression** (continuous values). **Unsupervised learning** finds structure in unlabelled data (e.g. clustering). **Reinforcement learning** learns a policy from rewards and penalties through interaction."},
+          {"heading": "Training, test and generalisation", "body_md": "Data is split into a **training set** (used to fit the model) and a **test set** (used only to estimate performance on unseen data). The goal is **generalisation**. **Overfitting** is fitting noise in the training data so that training accuracy is high but test accuracy is poor; **underfitting** is a model too simple to capture the pattern."},
+          {"heading": "Evaluating a classifier", "body_md": "From the confusion matrix (TP, TN, FP, FN): **accuracy = (TP + TN) / total**, **precision = TP / (TP + FP)** (how many predicted positives are correct), and **recall = TP / (TP + FN)** (how many actual positives were found). Accuracy alone can mislead on imbalanced data."},
+          {"heading": "Two simple algorithms", "body_md": "**k-Nearest Neighbours (KNN)** classifies a point by the majority label among its k closest training points — simple, no explicit training, but slow at prediction. A **decision tree** splits data by feature tests to maximise purity and is easy to interpret. Both appear again in LearnifyX's recommendation and at-risk modules."}
+        ],
+        "worked_examples": [
+          {"title": "Computing accuracy", "problem": "A classifier on 100 test cases gives TP = 40, TN = 45, FP = 10, FN = 5. What is its accuracy?", "solution_md": "accuracy = (TP + TN) / total = (40 + 45) / 100 = 85 / 100 = **0.85**, i.e. 85%. Precision would be 40/(40+10) = 0.8 and recall 40/(40+5) ≈ 0.89."}
+        ],
+        "key_points": [
+          "Supervised learning uses labelled data; unsupervised finds structure; reinforcement learns from rewards",
+          "Classification predicts discrete labels; regression predicts continuous values",
+          "Overfitting = high training accuracy but poor test accuracy; the real goal is generalisation",
+          "accuracy = (TP+TN)/total, precision = TP/(TP+FP), recall = TP/(TP+FN)"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Supervised learning is characterised by training on:", "options": [{"key": "A", "text": "Labelled examples"}, {"key": "B", "text": "Rewards only"}, {"key": "C", "text": "Unlabelled data only"}, {"key": "D", "text": "No data at all"}], "correct": "A", "explanation": "Supervised learning learns a mapping from inputs to known output labels."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "A model with high training accuracy but poor test accuracy is said to be ___.", "correct": ["overfitting", "overfit"], "explanation": "Overfitting means the model memorised training noise and fails to generalise."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Predicting a continuous value (such as a house price) is an example of:", "options": [{"key": "A", "text": "Classification"}, {"key": "B", "text": "Regression"}, {"key": "C", "text": "Clustering"}, {"key": "D", "text": "Reinforcement learning"}], "correct": "B", "explanation": "Regression predicts continuous numeric outputs; classification predicts discrete labels."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A classifier has TP = 30, TN = 60, FP = 5, FN = 5 over 100 cases. What is its accuracy (as a decimal)?", "correct": {"value": 0.9, "tolerance": 0.001, "unit": null}, "explanation": "accuracy = (TP + TN)/total = (30 + 60)/100 = 0.9."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all genuine machine-learning paradigms.", "options": [{"key": "A", "text": "Supervised learning"}, {"key": "B", "text": "Unsupervised learning"}, {"key": "C", "text": "Reinforcement learning"}, {"key": "D", "text": "Compiled learning"}], "correct": ["A", "B", "C"], "explanation": "Supervised, unsupervised and reinforcement learning are the three paradigms; 'compiled learning' is not a term."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the stages of a basic supervised-learning pipeline.", "options": [{"key": "A", "text": "Collect and label data"}, {"key": "B", "text": "Split into training and test sets"}, {"key": "C", "text": "Train the model on the training set"}, {"key": "D", "text": "Evaluate on the test set"}], "correct": ["A", "B", "C", "D"], "explanation": "Gather labelled data, split it, train on the training portion, then evaluate generalisation on the held-out test set."}
+      ]
+    }
+  ]
+}
