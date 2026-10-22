@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Mail, Lock, User, AlertCircle, Eye, EyeOff, Hash, IdCard, GraduationCap,
-  Layers, FlaskConical, Check, X, Loader2, BookOpen, Info, RotateCw,
+  Layers, FlaskConical, Check, X, Loader2, BookOpen, Info, RotateCw, ClipboardCheck, ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { subjectService } from '../../services/subjectService';
@@ -166,7 +166,9 @@ export default function RegisterPage() {
         password: form.password,
         confirmPassword: form.confirmPassword,
       });
-      navigate(user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard');
+      if (user.role === 'ADMIN') navigate('/admin/dashboard');
+      // Students land on a confirmation step whose main action is the evaluation test.
+      else setStep(3);
     } catch (err) {
       const status = err.response?.status;
       const message = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Registration failed. Please try again.';
@@ -182,15 +184,73 @@ export default function RegisterPage() {
     }
   };
 
+  const subjectsPanel = (
+    <div className="rounded-2xl border border-card-border bg-app-bg/60 p-4 sm:p-5">
+      <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3 flex items-center gap-2">
+        <BookOpen className="h-4 w-4 text-accent-2" /> Your subjects
+      </h4>
+
+      {subjectsState === 'loading' && (
+        <div className="flex items-center justify-center gap-2 py-6 text-sm text-text-muted">
+          <Loader2 className="h-5 w-5 animate-spin" /> Loading subjects...
+        </div>
+      )}
+
+      {subjectsState === 'error' && (
+        <div className="space-y-3 text-sm">
+          <p className="text-red-400 flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+            {step === 3
+              ? "We couldn't load your subjects. You can retry, or see them later on your dashboard."
+              : "We couldn't load your subjects. You can retry, or create your account anyway and see them later."}
+          </p>
+          <button type="button" onClick={loadSubjects}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-card-border text-text-main hover:bg-card-bg transition-colors">
+            <RotateCw className="h-4 w-4" /> Retry
+          </button>
+        </div>
+      )}
+
+      {subjectsState === 'ready' && subjects.length === 0 && (
+        <p className="text-sm text-text-muted flex items-start gap-2">
+          <Info className="h-4 w-4 mt-0.5 shrink-0 text-sage-accent" />
+          No subjects are available for this selection yet. They'll be added soon.
+        </p>
+      )}
+
+      {subjectsState === 'ready' && subjects.length > 0 && (
+        <ul className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+          {subjects.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 text-sm text-text-main bg-card-bg border border-card-border rounded-xl px-3 py-2.5 hover:border-sage-accent/50 transition-colors">
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span aria-hidden="true" className="shrink-0 h-2 w-2 rounded-full bg-gradient-to-br from-sage-accent to-accent-2" />
+                <span>{s.name}</span>
+              </span>
+              {!!s.is_elective && (
+                <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-2/15 text-accent-2 border border-accent-2/35">
+                  Elective
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  const SUBTITLES = {
+    1: "Let's get you set up.",
+    2: 'Check your details before we create your account.',
+    3: `Welcome, ${form.first_name.trim()}! These are your ${form.branch} semester ${form.semester} subjects.`,
+  };
+
   return (
     <AuthCard
-      title="Create Account"
-      subtitle={step === 1 ? "Let's get you set up." : 'Check your details before we create your account.'}
-      footerText="Already have an account?"
-      footerLinkText="Sign In"
-      footerLinkTo="/login"
+      title={step === 3 ? "You're in!" : 'Create Account'}
+      subtitle={SUBTITLES[step]}
+      {...(step === 3 ? {} : { footerText: 'Already have an account?', footerLinkText: 'Sign In', footerLinkTo: '/login' })}
     >
-      <StepIndicator currentStep={step} totalSteps={2} />
+      <StepIndicator currentStep={step} totalSteps={3} />
 
       {step === 1 && (
         <form onSubmit={handleContinue} noValidate className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
@@ -321,55 +381,7 @@ export default function RegisterPage() {
             </dl>
           </div>
 
-          <div className="rounded-2xl border border-card-border bg-app-bg/60 p-4 sm:p-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3 flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-accent-2" /> Your subjects
-            </h4>
-
-            {subjectsState === 'loading' && (
-              <div className="flex items-center justify-center gap-2 py-6 text-sm text-text-muted">
-                <Loader2 className="h-5 w-5 animate-spin" /> Loading subjects...
-              </div>
-            )}
-
-            {subjectsState === 'error' && (
-              <div className="space-y-3 text-sm">
-                <p className="text-red-400 flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                  We couldn't load your subjects. You can retry, or create your account anyway and see them later.
-                </p>
-                <button type="button" onClick={loadSubjects}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-card-border text-text-main hover:bg-card-bg transition-colors">
-                  <RotateCw className="h-4 w-4" /> Retry
-                </button>
-              </div>
-            )}
-
-            {subjectsState === 'ready' && subjects.length === 0 && (
-              <p className="text-sm text-text-muted flex items-start gap-2">
-                <Info className="h-4 w-4 mt-0.5 shrink-0 text-sage-accent" />
-                No subjects are available for this selection yet. They'll be added soon.
-              </p>
-            )}
-
-            {subjectsState === 'ready' && subjects.length > 0 && (
-              <ul className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
-                {subjects.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-3 text-sm text-text-main bg-card-bg border border-card-border rounded-xl px-3 py-2.5 hover:border-sage-accent/50 transition-colors">
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span aria-hidden="true" className="shrink-0 h-2 w-2 rounded-full bg-gradient-to-br from-sage-accent to-accent-2" />
-                      <span>{s.name}</span>
-                    </span>
-                    {!!s.is_elective && (
-                      <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-2/15 text-accent-2 border border-accent-2/35">
-                        Elective
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          {subjectsPanel}
 
           <div className="flex gap-3 pt-4 border-t border-card-border">
             <button
@@ -388,6 +400,36 @@ export default function RegisterPage() {
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitting ? 'Creating...' : 'Create Account'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="space-y-5 animate-in fade-in slide-in-from-right-4">
+          {subjectsPanel}
+
+          <div className="rounded-2xl border border-sage-accent/40 bg-sage-accent/10 p-4 sm:p-5 flex gap-3">
+            <ClipboardCheck className="h-5 w-5 shrink-0 text-sage-accent mt-0.5" />
+            <p className="text-sm text-text-main">
+              Next, take a short evaluation. It finds your weak and strong topics so Koji can build your personalized learning path.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 pt-4 border-t border-card-border">
+            <button
+              type="button"
+              onClick={() => navigate('/assessments/evaluation')}
+              className="btn-gradient w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg transition-colors"
+            >
+              Start your evaluation <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="w-full py-2 text-sm font-medium text-text-muted hover:text-text-main transition-colors"
+            >
+              Skip for now, go to dashboard
             </button>
           </div>
         </div>
