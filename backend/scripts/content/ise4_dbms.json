@@ -1,0 +1,157 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "topics": [
+    {
+      "name": "Introduction to DBMS and Data Models",
+      "order": 1,
+      "difficulty": "BEGINNER",
+      "lesson": {
+        "title": "Introduction to DBMS and Data Models",
+        "summary": "A Database Management System (DBMS) is software that stores, manages and retrieves data while enforcing integrity, security and controlled sharing. It overcomes the redundancy, inconsistency and poor concurrency of plain file systems.",
+        "sections": [
+          {"heading": "Why not just files?", "body_md": "File-based storage repeats the same data in many places (redundancy), lets copies disagree (inconsistency), and offers no central integrity, concurrency control or recovery. A DBMS centralises data with controlled redundancy, constraints, multi-user access and backup/recovery."},
+          {"heading": "Three-schema architecture (ANSI-SPARC)", "body_md": "Databases are described at three levels. **External (view)**: what each user/application sees. **Conceptual**: the logical structure of the whole database (entities, relationships, constraints). **Internal (physical)**: how data is actually stored (files, indexes). Separating them gives *data independence*."},
+          {"heading": "Data independence", "body_md": "**Logical data independence**: change the conceptual schema (add an attribute) without changing external views. **Physical data independence**: change the internal schema (add an index, change storage) without changing the conceptual schema."}
+        ],
+        "worked_examples": [
+          {"title": "Redundancy causing an anomaly", "problem": "A college keeps each student's department name in every enrolment row of a file.", "solution_md": "If the department is renamed, every row must be updated; miss one and the data is inconsistent (update anomaly). A DBMS stores the department once and references it, removing the redundancy."}
+        ],
+        "key_points": [
+          "A DBMS gives controlled redundancy, integrity, concurrency and recovery that file systems lack",
+          "Three-schema architecture: External, Conceptual, Internal",
+          "Logical data independence insulates views from conceptual changes; physical from storage changes"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Which is a primary advantage of a DBMS over a plain file system?", "options": [{"key": "A", "text": "More data redundancy"}, {"key": "B", "text": "Controlled redundancy and enforced integrity"}, {"key": "C", "text": "No need for backups"}, {"key": "D", "text": "Guaranteed single user only"}], "correct": "B", "explanation": "A DBMS centralises data with controlled redundancy and enforces integrity constraints."},
+        {"difficulty": "easy", "qtype": "numeric", "prompt": "How many levels are in the ANSI-SPARC three-schema architecture?", "correct": {"value": 3, "tolerance": 0, "unit": null}, "explanation": "External, Conceptual and Internal — three levels."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Which level of the three-schema architecture describes how data is physically stored?", "options": [{"key": "A", "text": "External"}, {"key": "B", "text": "Conceptual"}, {"key": "C", "text": "Internal"}, {"key": "D", "text": "View"}], "correct": "C", "explanation": "The internal (physical) schema describes actual storage: files and indexes."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "Changing the storage/index structure without altering the conceptual schema is called ___ data independence.", "correct": ["physical", "physical data independence"], "explanation": "Physical data independence insulates the conceptual schema from storage changes."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all that are DBMS data models.", "options": [{"key": "A", "text": "Relational"}, {"key": "B", "text": "Hierarchical"}, {"key": "C", "text": "Network"}, {"key": "D", "text": "Spreadsheet"}], "correct": ["A", "B", "C"], "explanation": "Relational, hierarchical and network are data models; a spreadsheet is not a database data model."},
+        {"difficulty": "medium", "qtype": "ordering", "prompt": "Order the three-schema levels from the user-facing view down to physical storage.", "options": [{"key": "A", "text": "External"}, {"key": "B", "text": "Conceptual"}, {"key": "C", "text": "Internal"}], "correct": ["A", "B", "C"], "explanation": "External (views) sits on top, Conceptual in the middle, Internal (storage) at the bottom."}
+      ]
+    },
+    {
+      "name": "The Relational Model and ER Modelling",
+      "order": 2,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "The Relational Model and ER Modelling",
+        "summary": "The relational model stores data as relations (tables) of tuples (rows) over attributes (columns). ER modelling is a design tool that captures entities, their attributes and the relationships between them, which then map to relational tables.",
+        "sections": [
+          {"heading": "Relational terms", "body_md": "A **relation** is a table; a **tuple** is a row; an **attribute** is a column; a **domain** is the set of allowed values for an attribute. A **superkey** uniquely identifies a tuple; a **candidate key** is a minimal superkey; the chosen candidate key is the **primary key**. A **foreign key** references a candidate/primary key of another relation."},
+          {"heading": "ER model", "body_md": "An **entity** is a real-world object (Student); an **entity set** is a collection of them. **Attributes** describe entities. A **relationship** connects entities (Student *enrols in* Course) and has a **cardinality** (1:1, 1:N, M:N). A **weak entity** cannot be identified by its own attributes alone and depends on an owner."},
+          {"heading": "ER to relational mapping", "body_md": "Strong entity → table. Each attribute → column. 1:N relationship → put the 'one' side's key as a foreign key on the 'many' side. **M:N relationship → a new table** holding both keys. Multivalued attribute → a separate table."}
+        ],
+        "worked_examples": [
+          {"title": "Mapping an M:N relationship", "problem": "Student (M) enrols in Course (N).", "solution_md": "Create Student and Course tables, then an Enrolment table with (StudentID, CourseID) as foreign keys and typically a composite primary key of both — one new table represents the M:N relationship."}
+        ],
+        "key_points": [
+          "Relation = table, tuple = row, attribute = column, domain = allowed values",
+          "Candidate key = minimal superkey; primary key is the chosen candidate key",
+          "An M:N relationship maps to its own table holding both foreign keys"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "In the relational model, a row of a table is formally called a:", "options": [{"key": "A", "text": "Attribute"}, {"key": "B", "text": "Tuple"}, {"key": "C", "text": "Domain"}, {"key": "D", "text": "Relation"}], "correct": "B", "explanation": "A row is a tuple; the table itself is the relation."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "A minimal set of attributes that uniquely identifies each tuple is called a ___ key.", "correct": ["candidate"], "explanation": "A candidate key is a minimal superkey; the one chosen becomes the primary key."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "A foreign key value in relation R must either be NULL or match a:", "options": [{"key": "A", "text": "Foreign key in R"}, {"key": "B", "text": "Candidate/primary key value in the referenced relation"}, {"key": "C", "text": "Any attribute value in R"}, {"key": "D", "text": "Domain name"}], "correct": "B", "explanation": "Referential integrity requires a foreign key to match an existing primary/candidate key value in the referenced relation, or be NULL."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all correct ER-to-relational mappings.", "options": [{"key": "A", "text": "An entity set becomes a table"}, {"key": "B", "text": "An M:N relationship becomes its own table"}, {"key": "C", "text": "An attribute becomes a tuple"}, {"key": "D", "text": "A multivalued attribute becomes a separate table"}], "correct": ["A", "B", "D"], "explanation": "An attribute becomes a column, not a tuple; the others are correct."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "How many extra tables (beyond the two entity tables) are needed to represent one M:N relationship?", "correct": {"value": 1, "tolerance": 0, "unit": null}, "explanation": "One junction/bridge table holds the two foreign keys."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order these ER-to-relational mapping steps.", "options": [{"key": "A", "text": "Map strong entities"}, {"key": "B", "text": "Map weak entities"}, {"key": "C", "text": "Map 1:N relationships"}, {"key": "D", "text": "Map M:N relationships"}], "correct": ["A", "B", "C", "D"], "explanation": "Strong entities first, then weak entities, then 1:N, then M:N relationships."}
+      ]
+    },
+    {
+      "name": "SQL and Relational Algebra",
+      "order": 3,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "SQL and Relational Algebra",
+        "summary": "Relational algebra is the formal, procedural query language behind SQL. SQL is the practical declarative language for defining and querying relational data. Understanding the mapping between them explains how queries are evaluated.",
+        "sections": [
+          {"heading": "Core relational algebra", "body_md": "**Selection (σ)** picks rows matching a condition (SQL WHERE). **Projection (π)** picks columns (SQL SELECT list). **Join (⋈)** combines related tuples across relations. **Union (∪)**, **Intersection (∩)**, **Difference (−)** are set operations on union-compatible relations."},
+          {"heading": "SQL clauses", "body_md": "`SELECT` chooses columns, `FROM` the tables, `WHERE` filters rows *before* grouping, `GROUP BY` forms groups, `HAVING` filters groups *after* aggregation, `ORDER BY` sorts the result."},
+          {"heading": "Logical evaluation order", "body_md": "Even though you write SELECT first, SQL is logically evaluated as: **FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY**. This is why a column alias from SELECT cannot be used in WHERE."}
+        ],
+        "worked_examples": [
+          {"title": "WHERE vs HAVING", "problem": "List departments whose average salary exceeds 50000.", "solution_md": "`SELECT dept, AVG(sal) FROM emp GROUP BY dept HAVING AVG(sal) > 50000;` — the filter is on an aggregate over groups, so it belongs in HAVING, not WHERE."}
+        ],
+        "key_points": [
+          "Selection (σ) = WHERE row filter; Projection (π) = SELECT column list",
+          "WHERE filters rows before grouping; HAVING filters groups after aggregation",
+          "Logical order: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Which SQL clause filters rows BEFORE grouping?", "options": [{"key": "A", "text": "HAVING"}, {"key": "B", "text": "WHERE"}, {"key": "C", "text": "GROUP BY"}, {"key": "D", "text": "ORDER BY"}], "correct": "B", "explanation": "WHERE filters individual rows before any grouping; HAVING filters groups afterwards."},
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Which relational algebra operation corresponds to SQL's row filtering in WHERE?", "options": [{"key": "A", "text": "Projection (π)"}, {"key": "B", "text": "Selection (σ)"}, {"key": "C", "text": "Join (⋈)"}, {"key": "D", "text": "Union (∪)"}], "correct": "B", "explanation": "Selection (σ) chooses rows satisfying a predicate, like WHERE."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "The SQL clause that filters groups after aggregation is ___.", "correct": ["HAVING"], "explanation": "HAVING applies conditions to groups produced by GROUP BY."},
+        {"difficulty": "medium", "qtype": "code_output", "prompt": "Table emp(dept) holds: HR, IT, HR, Finance, IT, HR. What does SELECT COUNT(*) FROM emp WHERE dept = 'HR'; return?", "correct": "3", "explanation": "HR appears three times."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "Table sales(amt) holds 10, 20, 30. What does SELECT AVG(amt) FROM sales; return?", "correct": {"value": 20, "tolerance": 0, "unit": null}, "explanation": "(10+20+30)/3 = 20."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order the logical evaluation of these SQL clauses.", "options": [{"key": "A", "text": "FROM"}, {"key": "B", "text": "WHERE"}, {"key": "C", "text": "GROUP BY"}, {"key": "D", "text": "SELECT"}], "correct": ["A", "B", "C", "D"], "explanation": "FROM, then WHERE, then GROUP BY, then SELECT (ORDER BY would follow)."}
+      ]
+    },
+    {
+      "name": "Normalization",
+      "order": 4,
+      "difficulty": "INTERMEDIATE",
+      "lesson": {
+        "title": "Normalization",
+        "summary": "Normalization organizes relations to reduce redundancy and avoid anomalies by decomposing tables based on functional dependencies.",
+        "sections": [
+          {"heading": "Why normalize", "body_md": "Redundant data causes insertion, update and deletion anomalies. Normalization decomposes relations so each fact is stored once."},
+          {"heading": "The normal forms", "body_md": "**1NF**: atomic values. **2NF**: 1NF + no partial dependency on part of a composite key. **3NF**: 2NF + no transitive dependency. **BCNF**: every determinant is a candidate key."}
+        ],
+        "worked_examples": [
+          {"title": "Reaching 2NF", "problem": "R(StudentID, Course, StudentName) with key {StudentID, Course} and FD StudentID->StudentName.", "solution_md": "StudentName depends on only part of the key (partial dependency), so split into R1(StudentID, StudentName) and R2(StudentID, Course). Both are now 2NF."}
+        ],
+        "key_points": [
+          "Normalization removes redundancy and anomalies",
+          "2NF removes partial dependencies",
+          "3NF removes transitive dependencies",
+          "BCNF: every determinant is a candidate key"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Which normal form eliminates partial dependencies?", "options": [{"key": "A", "text": "1NF"}, {"key": "B", "text": "2NF"}, {"key": "C", "text": "3NF"}, {"key": "D", "text": "BCNF"}], "correct": "B", "explanation": "2NF removes partial dependencies (non-key attributes depending on only part of a composite key)."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "A relation is in ___ if every determinant is a candidate key.", "correct": ["BCNF", "Boyce-Codd Normal Form", "Boyce Codd Normal Form"], "explanation": "BCNF requires every determinant to be a candidate key."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all anomalies that normalization helps reduce.", "options": [{"key": "A", "text": "Insertion anomaly"}, {"key": "B", "text": "Update anomaly"}, {"key": "C", "text": "Deletion anomaly"}, {"key": "D", "text": "Syntax error"}], "correct": ["A", "B", "C"], "explanation": "Normalization reduces insertion, update and deletion anomalies; syntax errors are unrelated."},
+        {"difficulty": "hard", "qtype": "numeric", "prompt": "R(A,B,C) with FDs A->B, B->A, B->C. How many candidate keys does R have?", "correct": {"value": 2, "tolerance": 0, "unit": null}, "explanation": "Both {A} and {B} determine all attributes, so there are 2 candidate keys."},
+        {"difficulty": "medium", "qtype": "ordering", "prompt": "Arrange the normal forms from least to most strict.", "options": [{"key": "A", "text": "1NF"}, {"key": "B", "text": "2NF"}, {"key": "C", "text": "3NF"}, {"key": "D", "text": "BCNF"}], "correct": ["A", "B", "C", "D"], "explanation": "Order of increasing strictness: 1NF, 2NF, 3NF, BCNF."},
+        {"difficulty": "hard", "qtype": "code_output", "prompt": "dept column holds: HR, IT, HR, IT, Finance. What does SELECT COUNT(DISTINCT dept) FROM emp; return?", "correct": "3", "explanation": "Distinct departments are HR, IT, Finance = 3."}
+      ]
+    },
+    {
+      "name": "Transactions and Concurrency Control",
+      "order": 5,
+      "difficulty": "ADVANCED",
+      "lesson": {
+        "title": "Transactions and Concurrency Control",
+        "summary": "A transaction is a logical unit of work that must execute completely or not at all. The ACID properties and concurrency-control techniques keep the database correct when many transactions run at once.",
+        "sections": [
+          {"heading": "ACID properties", "body_md": "**Atomicity**: all-or-nothing. **Consistency**: a transaction moves the DB from one valid state to another. **Isolation**: concurrent transactions do not interfere; the result matches some serial order. **Durability**: once committed, changes survive crashes."},
+          {"heading": "Concurrency problems", "body_md": "Without control, concurrent access causes a **dirty read** (reading uncommitted data), a **lost update** (one write overwrites another), and an **unrepeatable read** (a row's value changes between two reads in the same transaction)."},
+          {"heading": "Serializability and locking", "body_md": "A schedule is **serializable** if it is equivalent to some serial execution — the correctness goal. **Two-phase locking (2PL)** guarantees serializability using a growing phase (acquire locks) and a shrinking phase (release locks), with no lock acquired after the first release."}
+        ],
+        "worked_examples": [
+          {"title": "Lost update", "problem": "T1 and T2 both read balance=100, each add 50 and write back.", "solution_md": "If interleaved without locks, both write 150, so one +50 is lost; the correct result is 200. Locking the balance until each transaction commits prevents the lost update."}
+        ],
+        "key_points": [
+          "ACID = Atomicity, Consistency, Isolation, Durability",
+          "Serializable schedules are equivalent to some serial order (the correctness goal)",
+          "Two-phase locking has a growing and a shrinking phase and guarantees serializability"
+        ]
+      },
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Which ACID property guarantees a transaction is all-or-nothing?", "options": [{"key": "A", "text": "Consistency"}, {"key": "B", "text": "Atomicity"}, {"key": "C", "text": "Isolation"}, {"key": "D", "text": "Durability"}], "correct": "B", "explanation": "Atomicity ensures a transaction executes completely or not at all."},
+        {"difficulty": "easy", "qtype": "fill_blank", "prompt": "The ACID property ensuring committed changes survive a crash is ___.", "correct": ["Durability", "durable"], "explanation": "Durability guarantees committed changes persist after failures."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "A schedule is ___ if it is equivalent to some serial schedule.", "options": [{"key": "A", "text": "Serializable"}, {"key": "B", "text": "Recoverable"}, {"key": "C", "text": "Cascadeless"}, {"key": "D", "text": "Atomic"}], "correct": "A", "explanation": "Serializability means the interleaved schedule is equivalent to some serial order."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all concurrency problems that can occur without proper control.", "options": [{"key": "A", "text": "Dirty read"}, {"key": "B", "text": "Lost update"}, {"key": "C", "text": "Unrepeatable read"}, {"key": "D", "text": "Compilation error"}], "correct": ["A", "B", "C"], "explanation": "Dirty read, lost update and unrepeatable read are concurrency anomalies; a compilation error is unrelated."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "How many phases does Two-Phase Locking (2PL) have?", "correct": {"value": 2, "tolerance": 0, "unit": null}, "explanation": "A growing phase (acquire locks) and a shrinking phase (release locks)."},
+        {"difficulty": "hard", "qtype": "ordering", "prompt": "Order these transaction states in their normal lifecycle.", "options": [{"key": "A", "text": "Active"}, {"key": "B", "text": "Partially Committed"}, {"key": "C", "text": "Committed"}], "correct": ["A", "B", "C"], "explanation": "A transaction is Active, then Partially Committed after its final operation, then Committed once changes are durable."}
+      ]
+    }
+  ]
+}
