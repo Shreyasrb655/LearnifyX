@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { 
   BookOpen, Clock, Award, Activity, 
-  RefreshCcw, AlertCircle, ChevronRight, PlayCircle 
+  RefreshCcw, AlertCircle, ChevronRight 
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -72,10 +72,10 @@ const DashboardPage = () => {
           })),
         recommendations: recsData.map(r => ({
           id: r.id.toString(),
-          title: r.resource_title || r.topic_name,
-          type: r.recommendation_type,
+          title: r.topic_name,
+          subject: r.subject_name,
+          status: r.mastery_state === 'developing' ? `Developing · ${Math.round(r.mastery_score)}%` : 'Not started',
           reason: r.reason,
-          difficulty: r.difficulty || 'BEGINNER',
           topicId: r.topic_id.toString()
         })),
         recent: [...attempts].reverse().slice(0, 5).map(a => ({
@@ -262,16 +262,16 @@ const DashboardPage = () => {
           ) : (
             <div className="space-y-4">
               {data.recommendations.map(rec => (
-                <div key={rec.id} className="flex items-center justify-between p-4 rounded-xl border border-card-border hover:border-sage-accent/50 hover:-translate-y-1 transition-all group">
-                  <div className="flex items-center gap-3">
-                    {rec.type === 'RESOURCE' ? <PlayCircle className="text-blue-500" /> : <BookOpen className="text-purple-500" />}
+                <div key={rec.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-card-border hover:border-sage-accent/50 hover:-translate-y-1 transition-all group">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <BookOpen className="text-accent-2 shrink-0" />
                     <div>
                       <h4 className="font-medium text-text-main">{rec.title}</h4>
-                      <p className="text-sm text-text-muted capitalize">{rec.type.toLowerCase().replace('_', ' ')} - {rec.difficulty}</p>
+                      <p className="text-sm text-text-muted">{rec.subject} · {rec.status}</p>
                       <p className="text-xs text-text-muted opacity-70 italic">{rec.reason}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 self-end sm:self-auto shrink-0">
                     <Link to={`/topics/${rec.topicId}`} className="text-accent-ink hover:text-btn-primary text-sm font-medium flex items-center">
                       Start <ChevronRight className="h-4 w-4 ml-1" />
                     </Link>
