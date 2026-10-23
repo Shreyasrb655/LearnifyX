@@ -69,6 +69,48 @@ export const subjectService = {
   },
 
   /**
+   * The student's own subjects (their branch + semester, or cycle for sem 1-2), each with its
+   * topics and what content exists per topic. Mastery is joined client-side from /assessments/mastery.
+   */
+  async getMine(userId) {
+    const [[user]] = await pool.execute('SELECT branch, semester, cycle FROM users WHERE id = ?', [userId]);
+    if (!user?.branch || !user?.semester) {
+      return { branch: user?.branch ?? null, semester: user?.semester ?? null, subjects: [] };
+    }
+    const subjects = await this.getBySelection(user);
+    for (const s of subjects) s.topics = await this.topicsWithContent(s.id);
+    return { branch: user.branch, semester: user.semester, subjects };
+  },
+
+  /**
+   * One subject's header fields plus topicsWithContent.
+   */
+  async getWithTopics(id) {
+    const [[subject]] = await pool.execute(
+      'SELECT id, name, description, branch, semester FROM subjects WHERE id = ?', [id]
+    );
+    if (!subject) throw ApiError.notFound('Subject not found');
+    subject.topics = await this.topicsWithContent(id);
+    return subject;
+  },
+
+  /**
+   * A subject's topics with has_lesson (a published lesson exists) and question_count (active
+   * assessment questions, i.e. whether a topic test can start).
+   */
+  async topicsWithContent(subjectId) {
+    const [topics] = await pool.execute(
+      `SELECT t.id, t.name, t.description, t.difficulty, t.order_index,
+              EXISTS (SELECT 1 FROM lessons l WHERE l.topic_id = t.id AND l.is_published = 1) AS has_lesson,
+              (SELECT COUNT(*) FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1) AS question_count
+       FROM topics t WHERE t.subject_id = ?
+       ORDER BY t.order_index, t.id`,
+      [subjectId]
+    );
+    return topics.map((t) => ({ ...t, has_lesson: Boolean(t.has_lesson), question_count: Number(t.question_count) }));
+  },
+
+  /**
    * Get a subject by ID with its topics and optional user progress.
    */
   async getById(id, userId = null) {
