@@ -13,12 +13,14 @@ export const KOJI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-
 
 /**
  * How long Koji may spend per call, per model, and in total.
- * - hint: the learner is mid-test, so fail over fast: no 503 retry, 8s per model, ~24s overall.
+ * - hint: the learner is mid-test, so fail over fast: no 503 retry, 8s per model, ~24s overall,
+ *   and hedged: if a model hasn't answered after hedgeAfterMs, the next one starts in parallel
+ *   and the first success wins (the slower call is left to finish or time out on its own).
  * - chat: teaching can afford patience (one 503 retry per model) but every attempt and the
  *   whole request are still capped, so a stalled model can't hold the chat open for minutes.
  */
 export const KOJI_PROFILES = {
-  hint: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 24000 },
+  hint: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 24000, hedgeAfterMs: 3000 },
   chat: { perCallTimeoutMs: 15000, retryOverloaded: true, totalBudgetMs: 45000 },
 };
 // Not worth starting a call with less time than this left in the budget.
@@ -89,6 +91,55 @@ async function generate(modelName, systemInstruction, contents, timeoutMs) {
 }
 
 /**
+ * Hedged failover: one call per model, no retries. The next model starts as soon as the
+ * current one fails, or after hedgeAfterMs if it is merely slow; the first success wins.
+ */
+function askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs, deadline, profile, totalBudgetMs }) {
+  return new Promise((resolve, reject) => {
+    let next = 0; // index of the next model to start
+    let inFlight = 0;
+    let settled = false;
+    let hedgeTimer = null;
+
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hedgeTimer);
+      fn(value);
+    };
+    const giveUpIfIdle = () => {
+      if (inFlight === 0 && next >= KOJI_MODELS.length) finish(reject, new ApiError(503, RESTING_MESSAGE));
+    };
+
+    const launch = () => {
+      clearTimeout(hedgeTimer);
+      if (settled || next >= KOJI_MODELS.length) return giveUpIfIdle();
+      const remaining = deadline - Date.now();
+      if (remaining < MIN_CALL_MS) {
+        next = KOJI_MODELS.length;
+        if (inFlight === 0) console.warn(`Koji: ${profile} budget of ${totalBudgetMs}ms used up`);
+        return giveUpIfIdle();
+      }
+
+      const modelName = KOJI_MODELS[next++];
+      inFlight++;
+      generate(modelName, systemInstruction, contents, Math.min(perCallTimeoutMs, remaining))
+        .then((text) => finish(resolve, { text, modelUsed: modelName }))
+        .catch((err) => {
+          if (settled) return;
+          console.warn(`Koji: ${modelName} failed: ${redact(err?.message ?? err)}`);
+          if (isFatal(err)) return finish(reject, new ApiError(503, RESTING_MESSAGE));
+          inFlight--;
+          launch(); // fail over immediately
+        });
+      hedgeTimer = setTimeout(launch, hedgeAfterMs);
+    };
+
+    launch();
+  });
+}
+
+/**
  * Ask Koji. Returns { text, modelUsed }; throws ApiError(503) if every model fails
  * or the profile's time budget runs out.
  */
@@ -99,12 +150,16 @@ export async function askKoji({
   userMessage,
   profile = 'chat',
 }) {
-  const { perCallTimeoutMs, retryOverloaded, totalBudgetMs } = KOJI_PROFILES[profile] ?? KOJI_PROFILES.chat;
+  const { perCallTimeoutMs, retryOverloaded, totalBudgetMs, hedgeAfterMs } = KOJI_PROFILES[profile] ?? KOJI_PROFILES.chat;
   const deadline = Date.now() + totalBudgetMs;
   const systemInstruction = groundingContext
     ? `${systemPersona}\n\n--- LESSON MATERIAL (your only source) ---\n${groundingContext}\n--- END LESSON MATERIAL ---`
     : systemPersona;
   const contents = [...toContents(history), { role: 'user', parts: [{ text: userMessage }] }];
+
+  if (hedgeAfterMs) {
+    return askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs, deadline, profile, totalBudgetMs });
+  }
 
   const maxAttempts = retryOverloaded ? 2 : 1;
   for (const modelName of KOJI_MODELS) {
