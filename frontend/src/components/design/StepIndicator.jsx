@@ -9,7 +9,7 @@ export function StepIndicator({ currentStep, totalSteps }) {
         return (
           <div key={step} className="flex items-center">
             <div 
-              className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-bold transition-all duration-300 ${isActive ? 'bg-gradient-to-br from-sage-accent to-accent-2 text-white shadow-lg shadow-accent-2/30 ring-4 ring-accent-2/15' : isPast ? 'bg-sage-accent/15 text-sage-accent border border-sage-accent/40' : 'bg-app-bg border border-card-border text-text-muted'}`}
+              className={`flex items-center justify-center w-9 h-9 rounded-full text-sm font-bold transition-all duration-300 ${isActive ? 'bg-gradient-to-br from-sage-accent to-accent-2 text-white shadow-lg shadow-accent-2/30 ring-4 ring-accent-2/15' : isPast ? 'bg-sage-accent/15 text-accent-ink border border-sage-accent/40' : 'bg-app-bg border border-card-border text-text-muted'}`}
             >
               {step}
             </div>

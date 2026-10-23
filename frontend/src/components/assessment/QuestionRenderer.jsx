@@ -34,7 +34,7 @@ function SingleChoice({ options, value, onChange }) {
         return (
           <button key={o.key} type="button" role="radio" aria-checked={active} aria-label={`${o.key}. ${o.text}`}
             onClick={() => onChange(o.key)} className={`${optionBase} ${active ? optionActive : optionIdle}`}>
-            {active ? <CheckCircle2 className="h-5 w-5 shrink-0 text-sage-accent" /> : <Circle className="h-5 w-5 shrink-0 text-text-muted" />}
+            {active ? <CheckCircle2 className="h-5 w-5 shrink-0 text-accent-ink" /> : <Circle className="h-5 w-5 shrink-0 text-text-muted" />}
             <span className="font-semibold text-text-muted w-5">{o.key}</span>
             <span className="leading-relaxed">{o.text}</span>
           </button>
@@ -57,7 +57,7 @@ function MultiChoice({ options, value = [], onChange }) {
         return (
           <button key={o.key} type="button" role="checkbox" aria-checked={active} aria-label={`${o.key}. ${o.text}`}
             onClick={() => toggle(o.key)} className={`${optionBase} ${active ? optionActive : optionIdle}`}>
-            {active ? <SquareCheck className="h-5 w-5 shrink-0 text-sage-accent" /> : <Square className="h-5 w-5 shrink-0 text-text-muted" />}
+            {active ? <SquareCheck className="h-5 w-5 shrink-0 text-accent-ink" /> : <Square className="h-5 w-5 shrink-0 text-text-muted" />}
             <span className="font-semibold text-text-muted w-5">{o.key}</span>
             <span className="leading-relaxed">{o.text}</span>
           </button>
@@ -94,7 +94,7 @@ function Ordering({ options, value, onChange }) {
           <li key={key} draggable onDragStart={(e) => onDragStart(e, i)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, i)}
             className={`flex items-center gap-3 p-3 rounded-xl border-2 bg-app-bg/40 cursor-grab active:cursor-grabbing ${value ? 'border-sage-accent/40' : 'border-card-border'}`}>
             <GripVertical className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
-            <span className="w-6 text-sm font-semibold text-sage-accent">{i + 1}.</span>
+            <span className="w-6 text-sm font-semibold text-accent-ink">{i + 1}.</span>
             <span className="flex-1 text-text-main">{byKey.get(key)?.text ?? key}</span>
             <div className="flex gap-1">
               <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move "${byKey.get(key)?.text}" up`}
@@ -110,7 +110,7 @@ function Ordering({ options, value, onChange }) {
         ))}
       </ol>
       {!value && (
-        <button type="button" onClick={() => onChange(order)} className="text-sm font-medium text-sage-accent hover:underline">
+        <button type="button" onClick={() => onChange(order)} className="text-sm font-medium text-accent-ink hover:underline">
           This order is my answer
         </button>
       )}
@@ -161,7 +161,7 @@ export default function QuestionRenderer({ question, value, onChange }) {
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-sage-accent mb-2">{QTYPE_LABELS[qtype] ?? qtype}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">{QTYPE_LABELS[qtype] ?? qtype}</p>
       <h2 className={`text-lg sm:text-xl font-semibold text-text-main leading-relaxed mb-6 ${qtype === 'code_output' ? 'whitespace-pre-wrap' : ''}`}>
         {prompt}
       </h2>

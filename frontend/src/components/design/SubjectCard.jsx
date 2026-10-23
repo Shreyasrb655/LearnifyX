@@ -4,7 +4,7 @@ import { Network, Database, Cpu, MonitorPlay, Terminal, BookOpen, Calculator, La
 const SUBJECT_THEMES = {
   'Computer Networks': { icon: Network, color: 'text-blue-500', bg: 'bg-blue-500/10' },
   'Database Management Systems': { icon: Database, color: 'text-orange-500', bg: 'bg-orange-500/10' },
-  'Operating Systems': { icon: MonitorPlay, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+  'Operating Systems': { icon: MonitorPlay, color: 'text-indigo-400', bg: 'bg-indigo-500/10' },
   'Data Structures': { icon: Layers, color: 'text-purple-500', bg: 'bg-purple-500/10' },
   'Data Structures and Applications': { icon: Layers, color: 'text-purple-500', bg: 'bg-purple-500/10' },
   'Python Programming': { icon: FileCode, color: 'text-yellow-500', bg: 'bg-yellow-500/10' },
@@ -12,7 +12,7 @@ const SUBJECT_THEMES = {
   'Mathematics': { icon: Calculator, color: 'text-red-500', bg: 'bg-red-500/10' },
   'Digital Logic': { icon: Cpu, color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
   'Algorithms': { icon: Terminal, color: 'text-pink-500', bg: 'bg-pink-500/10' },
-  'default': { icon: BookOpen, color: 'text-sage-accent', bg: 'bg-sage-accent/10' }
+  'default': { icon: BookOpen, color: 'text-accent-ink', bg: 'bg-sage-accent/10' }
 };
 
 export function SubjectCard({ id, name, progress }) {

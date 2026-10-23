@@ -96,7 +96,7 @@ export default function QuizResultPage() {
 
   const getTagColor = (tag) => {
     switch (tag?.toLowerCase()) {
-      case 'excellent': return 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800';
+      case 'excellent': return 'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-positive/15 dark:text-positive dark:border-positive/40';
       case 'strong': return 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800';
       case 'intermediate': return 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800';
       default: return 'bg-gray-100 text-gray-800 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700';
@@ -142,7 +142,7 @@ export default function QuizResultPage() {
           
           <div className="flex flex-col gap-4 w-full md:w-auto">
             <div className="flex items-center gap-4 bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl">
-              <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg"><CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" /></div>
+              <div className="p-2 bg-cyan-50 dark:bg-positive/15 rounded-lg"><CheckCircle2 className="w-5 h-5 text-cyan-700 dark:text-positive" /></div>
               <div><p className="text-sm text-gray-500 dark:text-gray-400">Correct</p><p className="font-semibold text-gray-900 dark:text-white">{correctCount}</p></div>
             </div>
             <div className="flex items-center gap-4 bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl">
@@ -193,8 +193,8 @@ export default function QuizResultPage() {
                   let Icon = null;
 
                   if (isCorrect) {
-                    optionClass = 'border-green-500 bg-green-50 dark:bg-green-900/20 dark:border-green-500 text-green-900 dark:text-green-100';
-                    Icon = <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />;
+                    optionClass = 'border-positive bg-cyan-50 dark:bg-positive/15 dark:border-positive/40 text-cyan-800 dark:text-positive';
+                    Icon = <CheckCircle2 className="w-5 h-5 text-cyan-700 dark:text-positive" />;
                   } else if (isSelected && !isCorrect) {
                     optionClass = 'border-red-500 bg-red-50 dark:bg-red-900/20 dark:border-red-500 text-red-900 dark:text-red-100';
                     Icon = <XCircle className="w-5 h-5 text-red-600 dark:text-red-400" />;

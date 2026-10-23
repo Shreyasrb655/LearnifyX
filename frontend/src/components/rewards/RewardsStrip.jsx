@@ -23,7 +23,7 @@ export default function RewardsStrip() {
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div className="bg-card-bg border border-card-border rounded-2xl p-5 flex items-center gap-4">
         <div className="w-11 h-11 rounded-full bg-sage-accent/15 flex items-center justify-center shrink-0">
-          <Sparkles className="h-5 w-5 text-sage-accent" />
+          <Sparkles className="h-5 w-5 text-accent-ink" />
         </div>
         <div className="min-w-0">
           <p className="text-2xl font-bold text-text-main tabular-nums">{rewards.total_xp} XP</p>

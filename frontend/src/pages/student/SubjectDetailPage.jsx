@@ -57,7 +57,7 @@ export default function SubjectDetailPage() {
             <RefreshCcw className="h-4 w-4" /> Try Again
           </button>
         ) : (
-          <Link to="/subjects" className="text-sage-accent font-medium">&larr; Back to Subjects</Link>
+          <Link to="/subjects" className="text-accent-ink font-medium">&larr; Back to Subjects</Link>
         )}
       </div>
     );
@@ -69,7 +69,7 @@ export default function SubjectDetailPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <div className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
-        <Link to="/subjects" className="text-sm font-medium text-sage-accent mb-4 inline-block">
+        <Link to="/subjects" className="text-sm font-medium text-accent-ink mb-4 inline-block">
           &larr; Back to Subjects
         </Link>
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">

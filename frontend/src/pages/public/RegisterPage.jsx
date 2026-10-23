@@ -213,7 +213,7 @@ export default function RegisterPage() {
 
       {subjectsState === 'ready' && subjects.length === 0 && (
         <p className="text-sm text-text-muted flex items-start gap-2">
-          <Info className="h-4 w-4 mt-0.5 shrink-0 text-sage-accent" />
+          <Info className="h-4 w-4 mt-0.5 shrink-0 text-accent-ink" />
           No subjects are available for this selection yet. They'll be added soon.
         </p>
       )}
@@ -328,7 +328,7 @@ export default function RegisterPage() {
               {PASSWORD_RULES.map((rule) => {
                 const ok = rule.test(form.password);
                 return (
-                  <li key={rule.label} className={`flex items-center gap-1.5 text-xs ${ok ? 'text-sage-accent' : 'text-text-muted'}`}>
+                  <li key={rule.label} className={`flex items-center gap-1.5 text-xs ${ok ? 'text-accent-ink' : 'text-text-muted'}`}>
                     {ok ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
                     {rule.label}
                   </li>
@@ -410,7 +410,7 @@ export default function RegisterPage() {
           {subjectsPanel}
 
           <div className="rounded-2xl border border-sage-accent/40 bg-sage-accent/10 p-4 sm:p-5 flex gap-3">
-            <ClipboardCheck className="h-5 w-5 shrink-0 text-sage-accent mt-0.5" />
+            <ClipboardCheck className="h-5 w-5 shrink-0 text-accent-ink mt-0.5" />
             <p className="text-sm text-text-main">
               Next, take a short evaluation. It finds your weak and strong topics so Koji can build your personalized learning path.
             </p>

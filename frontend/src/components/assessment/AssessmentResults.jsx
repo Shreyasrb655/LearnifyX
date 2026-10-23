@@ -43,7 +43,7 @@ export default function AssessmentResults({ result }) {
   return (
     <div className="space-y-6">
       <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8 text-center">
-        <Trophy className="h-10 w-10 text-sage-accent mx-auto mb-3" />
+        <Trophy className="h-10 w-10 text-accent-ink mx-auto mb-3" />
         <p className="text-sm uppercase tracking-wide text-text-muted">{isEvaluation ? 'Evaluation result' : 'Topic test result'}</p>
         <p className="text-5xl font-bold text-text-main my-2 tabular-nums">{fmtScore(result.overall_pct)}</p>
         <p className="text-text-muted">
@@ -52,7 +52,7 @@ export default function AssessmentResults({ result }) {
         </p>
         {result.xp_awarded != null && (
           <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm font-semibold">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-accent/15 text-sage-accent">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-accent/15 text-accent-ink">
               <Sparkles className="h-4 w-4" /> +{result.xp_awarded} XP
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 text-orange-400">
@@ -88,7 +88,7 @@ export default function AssessmentResults({ result }) {
       {isEvaluation && weakest.length > 0 && (
         <div className="bg-card-bg border border-sage-accent/40 rounded-2xl p-6">
           <h3 className="flex items-center gap-2 text-lg font-semibold text-text-main mb-1">
-            <Target className="h-5 w-5 text-sage-accent" /> Start with your weak topics
+            <Target className="h-5 w-5 text-accent-ink" /> Start with your weak topics
           </h3>
           <p className="text-sm text-text-muted mb-4">Koji will teach these first. Learn the lesson, then take the topic test.</p>
           <div className="space-y-3">
@@ -117,7 +117,7 @@ export default function AssessmentResults({ result }) {
       <div className="grid gap-4 md:grid-cols-3">
         <TopicList title="Weak" icon={Target} topics={result.weak} empty="No weak topics." tone="text-red-400" />
         <TopicList title="Developing" icon={TrendingUp} topics={result.developing ?? []} empty="Nothing in the middle." tone="text-yellow-400" />
-        <TopicList title="Strong" icon={CheckCircle2} topics={result.strong} empty="Keep going - strong topics show here." tone="text-sage-accent" />
+        <TopicList title="Strong" icon={CheckCircle2} topics={result.strong} empty="Keep going - strong topics show here." tone="text-positive" />
       </div>
       {skipped.length > 0 && (
         <p className="text-sm text-text-muted">

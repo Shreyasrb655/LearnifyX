@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { BookOpen, Sparkles, Target, TrendingUp, GraduationCap } from 'lucide-react';
+import { Sparkles, Target, TrendingUp, GraduationCap } from 'lucide-react';
+import Logo from './Logo.jsx';
 
 const HIGHLIGHTS = [
   {
@@ -46,16 +47,9 @@ function FloatingShapes({ still }) {
   ));
 }
 
-// Logo mark + wordmark; links home since auth pages have no top nav.
+// Logo links home since auth pages have no top nav.
 function Brand({ compact = false }) {
-  return (
-    <Link to="/" className="inline-flex items-center gap-3 group" aria-label="LearnifyX home">
-      <span className={`inline-flex bg-gradient-to-br from-sage-accent to-accent-2 shadow-lg shadow-sage-accent/20 transition-transform group-hover:scale-105 ${compact ? 'p-1.5 rounded-lg' : 'p-2.5 rounded-xl'}`}>
-        <BookOpen className={`${compact ? 'w-4 h-4' : 'w-6 h-6'} text-white`} />
-      </span>
-      <span className={`${compact ? 'text-lg' : 'text-2xl'} font-extrabold text-text-main tracking-tight`}>LearnifyX</span>
-    </Link>
-  );
+  return <Logo size={compact ? 'sm' : 'lg'} to="/" />;
 }
 
 // Static mock of a progress card, clearly labelled as a sample.
@@ -119,7 +113,7 @@ function BrandPanel() {
                   )}
                 </AnimatePresence>
                 <div className="relative flex gap-4 px-3.5 py-3">
-                  <span className={`shrink-0 h-10 w-10 rounded-xl flex items-center justify-center transition-colors duration-500 ${on ? 'bg-gradient-to-br from-sage-accent to-accent-2 text-white' : 'bg-card-bg text-sage-accent border border-card-border'}`}>
+                  <span className={`shrink-0 h-10 w-10 rounded-xl flex items-center justify-center transition-colors duration-500 ${on ? 'bg-gradient-to-br from-sage-accent to-accent-2 text-white' : 'bg-card-bg text-accent-ink border border-card-border'}`}>
                     <Icon className="h-5 w-5" />
                   </span>
                   <div>
@@ -171,7 +165,7 @@ export function AuthCard({ title, subtitle, children, footerText, footerLinkText
             <div className="mt-6 pt-6 border-t border-card-border text-center">
               <p className="text-sm text-text-muted">
                 {footerText}{' '}
-                <Link to={footerLinkTo} className="font-semibold text-sage-accent hover:text-sage-accent/80 underline-offset-4 hover:underline transition-colors">
+                <Link to={footerLinkTo} className="font-semibold text-accent-ink hover:text-accent-ink/80 underline-offset-4 hover:underline transition-colors">
                   {footerLinkText}
                 </Link>
               </p>

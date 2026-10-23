@@ -28,7 +28,7 @@ export default function QuizNavigation({ onPrevious, onNext, onSubmit, isFirst, 
       ) : (
         <button
           onClick={onSubmit}
-          className="flex items-center px-6 py-3 rounded-xl font-medium bg-green-600 text-white hover:bg-green-700 shadow-sm transition-colors"
+          className="flex items-center px-6 py-3 rounded-xl font-medium btn-gradient bg-btn-primary text-btn-primary-text hover:bg-btn-primary/90 shadow-sm transition-colors"
         >
           Submit Quiz
           <Check className="w-5 h-5 ml-2" />

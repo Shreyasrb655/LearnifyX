@@ -62,7 +62,7 @@ export default function AdminDashboardPage() {
               <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Quizzes Taken</p>
               <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{overview.total_quizzes_taken || 0}</h3>
             </div>
-            <div className="p-3 bg-green-50 dark:bg-green-900/20 text-green-600 rounded-lg"><Activity className="w-6 h-6" /></div>
+            <div className="p-3 bg-cyan-50 dark:bg-positive/15 text-cyan-700 rounded-lg"><Activity className="w-6 h-6" /></div>
           </div>
         </div>
         <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">

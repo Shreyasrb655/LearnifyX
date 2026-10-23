@@ -13,7 +13,7 @@ import { assessmentService } from '../../services/assessmentService';
 import EvaluationGateCard from '../../components/assessment/EvaluationGateCard';
 import RewardsStrip from '../../components/rewards/RewardsStrip';
 
-const STATE_COLORS = { strong: '#9CAF88', developing: '#FACC15', weak: '#F87171' };
+const STATE_COLORS = { strong: 'var(--color-positive)', developing: '#FACC15', weak: '#F87171' };
 
 const formatDuration = (seconds) => {
   if (!seconds) return '0m';
@@ -171,7 +171,7 @@ const DashboardPage = () => {
           title="Average Score"
           value={data.metrics.avgScore === null ? '—' : `${data.metrics.avgScore}%`}
           hint="Across all completed tests"
-          icon={<Award />} color="text-sage-accent" />
+          icon={<Award />} color="text-accent-ink" />
         <MetricCard
           title="Quizzes Completed"
           value={data.metrics.tests}
@@ -192,14 +192,14 @@ const DashboardPage = () => {
             {data.performance.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={data.performance}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#2A342A" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} unit="%" width={44} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-card-border)" vertical={false} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }} domain={[0, 100]} unit="%" width={44} />
                   <RechartsTooltip
-                    contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }}
+                    contentStyle={{ backgroundColor: 'var(--color-card-bg)', borderColor: 'var(--color-card-border)', color: 'var(--color-text-main)', borderRadius: '0.75rem' }}
                     labelFormatter={(name, payload) => payload?.[0] ? `${name} · ${payload[0].payload.label}` : name}
                     formatter={(value) => [`${value}%`, 'Score']} />
-                  <Line type="monotone" dataKey="score" stroke="#9CAF88" strokeWidth={3} dot={{r: 4, fill: '#9CAF88', strokeWidth: 0}} />
+                  <Line type="monotone" dataKey="score" stroke="var(--color-sage-accent)" strokeWidth={3} dot={{r: 4, fill: 'var(--color-sage-accent)', strokeWidth: 0}} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
@@ -216,17 +216,17 @@ const DashboardPage = () => {
             {data.topicPerformance.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.topicPerformance}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#2A342A" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-card-border)" vertical={false} />
                   <XAxis dataKey="topic" axisLine={false} tickLine={false} tick={false} height={8} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} unit="%" width={44} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }} domain={[0, 100]} unit="%" width={44} />
                   <RechartsTooltip
-                    cursor={{ fill: 'rgba(156, 175, 136, 0.08)' }}
-                    contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }}
+                    cursor={{ fill: 'color-mix(in srgb, var(--color-sage-accent) 8%, transparent)' }}
+                    contentStyle={{ backgroundColor: 'var(--color-card-bg)', borderColor: 'var(--color-card-border)', color: 'var(--color-text-main)', borderRadius: '0.75rem' }}
                     labelFormatter={(topic, payload) => payload?.[0] ? `${topic} (${payload[0].payload.subject})` : topic}
                     formatter={(value, _name, item) => [`${value}% · ${item.payload.state}`, 'Mastery']} />
                   <Bar dataKey="score" radius={[4, 4, 0, 0]}>
                     {data.topicPerformance.map((t) => (
-                      <Cell key={t.topic} fill={STATE_COLORS[t.state] ?? '#9CAF88'} />
+                      <Cell key={t.topic} fill={STATE_COLORS[t.state] ?? 'var(--color-sage-accent)'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -255,7 +255,7 @@ const DashboardPage = () => {
         {/* Recommendations */}
         <div className="lg:col-span-2 bg-card-bg border border-card-border p-6 rounded-2xl">
           <h2 className="text-lg font-semibold mb-4 text-text-main flex items-center gap-2">
-            <Award className="h-5 w-5 text-sage-accent" /> Recommended For You
+            <Award className="h-5 w-5 text-accent-ink" /> Recommended For You
           </h2>
           {data.recommendations.length === 0 ? (
             <p className="text-text-muted text-sm">No recommendations at this time.</p>
@@ -272,7 +272,7 @@ const DashboardPage = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <Link to={`/topics/${rec.topicId}`} className="text-sage-accent hover:text-btn-primary text-sm font-medium flex items-center">
+                    <Link to={`/topics/${rec.topicId}`} className="text-accent-ink hover:text-btn-primary text-sm font-medium flex items-center">
                       Start <ChevronRight className="h-4 w-4 ml-1" />
                     </Link>
                     <button 
@@ -292,7 +292,7 @@ const DashboardPage = () => {
         {/* Recent Activity */}
         <div className="bg-card-bg border border-card-border p-6 rounded-2xl">
           <h2 className="text-lg font-semibold mb-4 text-text-main flex items-center gap-2">
-            <Clock className="h-5 w-5 text-sage-accent" /> Recent Activity
+            <Clock className="h-5 w-5 text-accent-ink" /> Recent Activity
           </h2>
           {data.recent.length === 0 ? (
             <p className="text-text-muted text-sm">No recent activity.</p>
@@ -304,7 +304,7 @@ const DashboardPage = () => {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-semibold text-text-main text-sm leading-snug">{item.title}</p>
-                      <time className="text-xs font-medium text-sage-accent shrink-0">{item.date}</time>
+                      <time className="text-xs font-medium text-accent-ink shrink-0">{item.date}</time>
                     </div>
                     <p className="text-text-muted text-xs">{item.type}</p>
                   </div>

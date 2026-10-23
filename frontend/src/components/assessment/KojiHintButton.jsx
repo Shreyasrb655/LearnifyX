@@ -38,7 +38,7 @@ export default function KojiHintButton({ topicId, questionId }) {
     <div className="mt-6" data-topic-id={topicId}>
       {!hint && (
         <button type="button" onClick={askKoji} disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sage-accent/40 text-sm font-medium text-sage-accent hover:bg-sage-accent/10 disabled:opacity-60 transition-colors">
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sage-accent/40 text-sm font-medium text-accent-ink hover:bg-sage-accent/10 disabled:opacity-60 transition-colors">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
           {loading ? 'Koji is thinking…' : 'Ask Koji for a hint'}
         </button>
@@ -46,7 +46,7 @@ export default function KojiHintButton({ topicId, questionId }) {
       {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
       {hint && (
         <div className="rounded-2xl border border-sage-accent/30 bg-sage-accent/10 p-4" aria-live="polite">
-          <p className="flex items-center gap-2 text-sm font-semibold text-sage-accent mb-2">
+          <p className="flex items-center gap-2 text-sm font-semibold text-accent-ink mb-2">
             <Sparkles className="h-4 w-4" /> Koji's hint
           </p>
           <div className="space-y-2 text-sm leading-relaxed text-text-main">

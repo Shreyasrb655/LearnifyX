@@ -107,7 +107,7 @@ export default function KojiChatPanel({ topicId, topicName }) {
         {error && (
           <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm" role="alert">
             <p className="text-yellow-300">{error.message}</p>
-            <button type="button" onClick={() => ask(error.retryText)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-sage-accent hover:underline">
+            <button type="button" onClick={() => ask(error.retryText)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ink hover:underline">
               <RotateCw className="h-3.5 w-3.5" /> Try again
             </button>
           </div>

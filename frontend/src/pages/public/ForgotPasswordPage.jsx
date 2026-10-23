@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
     >
       {sent ? (
         <div className="bg-sage-accent/10 border border-sage-accent/40 text-text-main p-4 rounded-xl flex items-start gap-3 text-sm">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-sage-accent" />
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-accent-ink" />
           <div className="space-y-1">
             <p className="font-medium">Check your email</p>
             <p className="text-text-muted">

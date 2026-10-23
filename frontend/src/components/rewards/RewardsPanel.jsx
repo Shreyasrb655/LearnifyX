@@ -65,7 +65,7 @@ export default function RewardsPanel() {
       <section className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4 mb-1">
           <h2 className="flex items-center gap-2 text-xl font-bold text-text-main">
-            <Sparkles className="h-5 w-5 text-sage-accent" /> Koji skin
+            <Sparkles className="h-5 w-5 text-accent-ink" /> Koji skin
           </h2>
           <span className="text-sm text-text-muted tabular-nums">{rewards.total_xp} XP</span>
         </div>
@@ -83,7 +83,7 @@ export default function RewardsPanel() {
                     <span className={`w-9 h-9 rounded-full flex items-center justify-center ${style.swatch}`}>
                       <Sparkles className="h-4 w-4 text-white" />
                     </span>
-                    {s.selected ? <Check className="h-4 w-4 text-sage-accent" /> : !s.unlocked && <Lock className="h-4 w-4 text-text-muted" />}
+                    {s.selected ? <Check className="h-4 w-4 text-accent-ink" /> : !s.unlocked && <Lock className="h-4 w-4 text-text-muted" />}
                   </div>
                   <p className="font-semibold text-sm text-text-main">{s.name}</p>
                   <p className="text-xs text-text-muted">
