@@ -22,15 +22,14 @@ export const forgotPassword = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Password reset email sent');
 });
 
-export const verifyResetCode = catchAsync(async (req, res) => {
-  const { email, code } = req.body;
-  const data = await authService.verifyResetCode(email, code);
-  ApiResponse.success(res, data, 'Code verified successfully');
+export const verifyResetToken = catchAsync(async (req, res) => {
+  const data = await authService.verifyResetToken(req.body.token);
+  ApiResponse.success(res, data, 'Reset link is valid');
 });
 
 export const resetPassword = catchAsync(async (req, res) => {
-  const { email, code, newPassword } = req.body;
-  const data = await authService.resetPassword(email, code, newPassword);
+  const { token, newPassword } = req.body;
+  const data = await authService.resetPassword(token, newPassword);
   ApiResponse.success(res, data, 'Password reset successfully');
 });
 

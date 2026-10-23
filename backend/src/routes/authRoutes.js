@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { register, login, getMe, forgotPassword, verifyResetCode, resetPassword } from '../controllers/authController.js';
+import { register, login, getMe, forgotPassword, verifyResetToken, resetPassword } from '../controllers/authController.js';
 import {
   registerValidator,
   loginValidator,
   forgotPasswordValidator,
-  verifyResetCodeValidator,
+  verifyResetTokenValidator,
   resetPasswordValidator,
 } from '../validators/authValidators.js';
 import { validate } from '../middleware/validate.js';
@@ -23,7 +23,7 @@ router.post('/register', registerValidator, validate, register);
 router.post('/login', loginValidator, validate, login);
 router.get('/me', authenticate, getMe);
 router.post('/forgot-password', forgotPasswordValidator, validate, forgotPassword);
-router.post('/verify-reset-code', verifyResetCodeValidator, validate, verifyResetCode);
+router.post('/verify-reset-token', verifyResetTokenValidator, validate, verifyResetToken);
 router.post('/reset-password', resetPasswordValidator, validate, resetPassword);
 
 export default router;

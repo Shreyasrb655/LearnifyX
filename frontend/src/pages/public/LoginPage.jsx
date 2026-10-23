@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Mail, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { AuthCard } from '../../components/design/AuthCard';
@@ -88,9 +88,9 @@ export default function LoginPage() {
 
         <div className="flex items-center justify-end">
           <div className="text-sm">
-            <span className="font-medium text-sage-accent/50 cursor-not-allowed">
+            <Link to="/forgot-password" className="font-medium text-sage-accent hover:underline">
               Forgot your password?
-            </span>
+            </Link>
           </div>
         </div>
 

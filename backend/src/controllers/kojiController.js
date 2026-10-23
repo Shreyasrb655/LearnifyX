@@ -21,6 +21,7 @@ export const chat = catchAsync(async (req, res) => {
     groundingContext: lessonToContext(lesson),
     history,
     userMessage: message,
+    profile: 'chat',
   });
   ApiResponse.success(res, { reply: text, modelUsed }, 'Koji replied');
 });
@@ -48,6 +49,7 @@ export const hint = catchAsync(async (req, res) => {
       (message ? `The learner says: "${message}"\n\n` : '') +
       'Give a short hint only. Do NOT state the answer, the correct option letter, or the final value. ' +
       'Point them to the idea in the lesson that will help them work it out themselves.',
+    profile: 'hint',
   });
   ApiResponse.success(res, { hint: text, modelUsed }, 'Koji hint');
 });
