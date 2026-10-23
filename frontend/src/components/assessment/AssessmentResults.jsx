@@ -60,8 +60,12 @@ export default function AssessmentResults({ result }) {
             </span>
           </div>
         )}
-        {result.xp_awarded === 0 && result.kind === 'topic' && (
-          <p className="text-xs text-text-muted mt-2">Retakes earn XP only when you beat your best score.</p>
+        {result.xp_awarded === 0 && (
+          <p className="text-xs text-text-muted mt-2">
+            {result.kind === 'topic'
+              ? 'Retakes earn XP only when you beat your best score.'
+              : 'Evaluation XP is paid on your first evaluation only; your mastery still updated.'}
+          </p>
         )}
       </div>
 

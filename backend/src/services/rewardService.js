@@ -4,7 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 // ---------- tunables ----------
 
 export const XP = {
-  EVALUATION: 50, // flat, per completed evaluation
+  EVALUATION: 50, // first completed evaluation only; retakes still update mastery but pay 0
   TOPIC_TEST_BASE: 10, // first completed test on a topic
 };
 // Bonus for a topic-test score: 0-10. Retakes earn only the rise in this bonus over the previous best.
@@ -31,9 +31,10 @@ export const KOJI_SKINS = [
 
 /**
  * XP for one graded attempt. topics: [{ score, skipped, prev_best_topic_test_score }] from submitAttempt.
+ * evaluationsCompleted counts completed evaluations including this one.
  */
-export function xpForAttempt(kind, topics) {
-  if (kind === 'evaluation') return XP.EVALUATION;
+export function xpForAttempt(kind, topics, { evaluationsCompleted = 1 } = {}) {
+  if (kind === 'evaluation') return evaluationsCompleted === 1 ? XP.EVALUATION : 0;
   const t = topics.find((x) => !x.skipped);
   if (!t) return 0;
   const prevBest = t.prev_best_topic_test_score;
@@ -54,7 +55,11 @@ export async function awardForAttempt(conn, userId, { kind, overallPct, topics }
     [userId]
   );
 
-  const xpAwarded = xpForAttempt(kind, topics);
+  const [[{ evaluations }]] = await conn.execute(
+    "SELECT COUNT(*) AS evaluations FROM assessment_attempts WHERE user_id = ? AND kind = 'evaluation' AND status = 'completed'",
+    [userId]
+  );
+  const xpAwarded = xpForAttempt(kind, topics, { evaluationsCompleted: Number(evaluations) });
   // Same day: unchanged. Yesterday: +1. Older or never: restart at 1.
   const daysSince = r.days_since == null ? null : Number(r.days_since);
   const streak = daysSince === 0 ? r.current_streak : daysSince === 1 ? r.current_streak + 1 : 1;
