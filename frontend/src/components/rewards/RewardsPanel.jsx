@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { Check, Lock, Medal, Sparkles } from 'lucide-react';
+import { rewardService } from '../../services/rewardService';
+import { skinStyle } from './kojiSkins';
+
+/** Profile section: badges (earned vs locked) and the Koji skin picker. */
+export default function RewardsPanel() {
+  const [rewards, setRewards] = useState(null);
+  const [saving, setSaving] = useState(null); // skin key being saved
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    rewardService.get().then((r) => !cancelled && setRewards(r)).catch(() => !cancelled && setError("Couldn't load your rewards."));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const pick = async (skin) => {
+    if (!skin.unlocked || skin.selected || saving) return;
+    setSaving(skin.key);
+    setError('');
+    try {
+      setRewards(await rewardService.selectSkin(skin.key));
+    } catch (err) {
+      setError(err.response?.data?.message ?? "Couldn't change your Koji skin.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  if (!rewards) {
+    return error
+      ? <p className="text-sm text-red-400">{error}</p>
+      : <div className="h-64 bg-card-bg border border-card-border rounded-3xl animate-pulse" />;
+  }
+
+  return (
+    <div className="space-y-8">
+      <section className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <h2 className="flex items-center gap-2 text-xl font-bold text-text-main">
+            <Medal className="h-5 w-5 text-yellow-400" /> Badges
+          </h2>
+          <span className="text-sm text-text-muted">{rewards.badges.filter((b) => b.earned).length} of {rewards.badges.length} earned</span>
+        </div>
+        <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {rewards.badges.map((b) => (
+            <li key={b.key}
+              className={`rounded-2xl border p-4 ${b.earned ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-card-border opacity-60'}`}>
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-3 ${b.earned ? 'bg-yellow-500/15' : 'bg-card-border'}`}>
+                {b.earned ? <Medal className="h-5 w-5 text-yellow-400" /> : <Lock className="h-4 w-4 text-text-muted" />}
+              </div>
+              <p className="font-semibold text-text-main text-sm">{b.name}</p>
+              <p className="text-xs text-text-muted mt-0.5">{b.description}</p>
+              {b.earned && b.earned_at && (
+                <p className="text-xs text-yellow-400/80 mt-2">Earned {new Date(b.earned_at).toLocaleDateString()}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-4 mb-1">
+          <h2 className="flex items-center gap-2 text-xl font-bold text-text-main">
+            <Sparkles className="h-5 w-5 text-sage-accent" /> Koji skin
+          </h2>
+          <span className="text-sm text-text-muted tabular-nums">{rewards.total_xp} XP</span>
+        </div>
+        <p className="text-sm text-text-muted mb-6">Earn XP from tests to unlock new looks for Koji.</p>
+        {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
+        <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {rewards.skins.map((s) => {
+            const style = skinStyle(s.key);
+            return (
+              <li key={s.key}>
+                <button type="button" onClick={() => pick(s)} disabled={!s.unlocked || saving !== null}
+                  aria-pressed={s.selected}
+                  className={`w-full text-left rounded-2xl border p-4 transition-colors ${s.selected ? 'border-sage-accent ring-1 ring-sage-accent' : 'border-card-border'} ${s.unlocked ? 'hover:border-sage-accent/50' : 'opacity-50 cursor-not-allowed'}`}>
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`w-9 h-9 rounded-full flex items-center justify-center ${style.swatch}`}>
+                      <Sparkles className="h-4 w-4 text-white" />
+                    </span>
+                    {s.selected ? <Check className="h-4 w-4 text-sage-accent" /> : !s.unlocked && <Lock className="h-4 w-4 text-text-muted" />}
+                  </div>
+                  <p className="font-semibold text-sm text-text-main">{s.name}</p>
+                  <p className="text-xs text-text-muted">
+                    {s.selected ? 'Selected' : s.unlocked ? (saving === s.key ? 'Saving…' : 'Unlocked') : `Unlocks at ${s.xp_required} XP`}
+                  </p>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}

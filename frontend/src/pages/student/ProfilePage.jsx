@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, Mail, Shield, Save, Loader2, AlertCircle } from 'lucide-react';
 import api from '../../services/api';
+import RewardsPanel from '../../components/rewards/RewardsPanel';
 
 const ProfilePage = () => {
   const [loading, setLoading] = useState(true);
@@ -146,6 +147,8 @@ const ProfilePage = () => {
           </div>
         </form>
       </div>
+
+      <RewardsPanel />
     </div>
   );
 };

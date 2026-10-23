@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
+import { awardForAttempt } from './rewardService.js';
 
 /**
  * Evaluation tests, end-of-topic tests and topic mastery
@@ -318,7 +319,7 @@ export async function recomputeMastery(userId, topicId, { evaluationScore, topic
        last_attempt_id = COALESCE(VALUES(last_attempt_id), last_attempt_id)`,
     [userId, topicId, mastery_score, state, evaluation, bestTopic, lastTopic, attemptsCount, attemptId ?? row?.last_attempt_id ?? null]
   );
-  return { topic_id: topicId, mastery_score, state, evaluation_score: evaluation, best_topic_test_score: bestTopic };
+  return { topic_id: topicId, mastery_score, state, evaluation_score: evaluation, best_topic_test_score: bestTopic, prev_best_topic_test_score: prevBest };
 }
 
 // ---------- 2. grading ----------
@@ -409,13 +410,13 @@ export async function submitAttempt(userId, attemptId, answers) {
       }
       const scores = attempt.kind === 'evaluation' ? { evaluationScore: t.score } : { topicTestScore: t.score };
       const m = await recomputeMastery(userId, t.topic_id, { ...scores, attemptId }, conn);
-      topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score });
+      topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score, prev_best_topic_test_score: m.prev_best_topic_test_score });
     }
+    const rewards = await awardForAttempt(conn, userId, { kind: attempt.kind, overallPct: graded.overallPct, topics });
     await conn.commit();
 
     const pick = (state) => topics.filter((t) => !t.skipped && t.state === state)
       .map(({ topic_id, name, subject, score, mastery_score }) => ({ topic_id, name, subject, score, mastery_score }));
-    // TODO: award XP for completed topic tests once the XP model exists.
     return {
       attempt_id: attempt.id,
       kind: attempt.kind,
@@ -427,6 +428,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       developing: pick('developing'),
       strong: pick('strong'),
       skipped: topics.filter((t) => t.skipped).map(({ topic_id, name, subject }) => ({ topic_id, name, subject })),
+      ...rewards,
     };
   } catch (err) {
     await conn.rollback();

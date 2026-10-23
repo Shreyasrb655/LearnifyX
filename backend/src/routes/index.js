@@ -12,6 +12,7 @@ import sessionRoutes from './sessionRoutes.js';
 import adminRoutes from './adminRoutes.js';
 import kojiRoutes from './kojiRoutes.js';
 import assessmentRoutes from './assessmentRoutes.js';
+import rewardRoutes from './rewardRoutes.js';
 
 const router = Router();
 
@@ -28,5 +29,6 @@ router.use('/sessions', sessionRoutes);
 router.use('/admin', adminRoutes);
 router.use('/koji', kojiRoutes);
 router.use('/assessments', assessmentRoutes);
+router.use('/rewards', rewardRoutes);
 
 export default router;

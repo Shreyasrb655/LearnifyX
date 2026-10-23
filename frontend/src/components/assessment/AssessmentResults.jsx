@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { BookOpen, CheckCircle2, ListChecks, Target, TrendingUp, Trophy } from 'lucide-react';
+import { BookOpen, CheckCircle2, Flame, ListChecks, Medal, Sparkles, Target, TrendingUp, Trophy } from 'lucide-react';
 import { ProgressBar } from '../ui/ProgressBar';
 import { MasteryBadge } from './MasteryBadge';
 import { MASTERY_STYLES } from './masteryStyles';
@@ -50,7 +50,36 @@ export default function AssessmentResults({ result }) {
           {result.correct_count} of {result.total_questions} fully correct
           {' · '}partial credit counts toward your score
         </p>
+        {result.xp_awarded != null && (
+          <div className="mt-4 flex flex-wrap justify-center gap-2 text-sm font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-accent/15 text-sage-accent">
+              <Sparkles className="h-4 w-4" /> +{result.xp_awarded} XP
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 text-orange-400">
+              <Flame className="h-4 w-4" /> {result.current_streak}-day streak
+            </span>
+          </div>
+        )}
+        {result.xp_awarded === 0 && result.kind === 'topic' && (
+          <p className="text-xs text-text-muted mt-2">Retakes earn XP only when you beat your best score.</p>
+        )}
       </div>
+
+      {result.newly_earned_badges?.length > 0 && (
+        <div className="bg-card-bg border border-yellow-500/40 rounded-2xl p-5 flex items-start gap-4">
+          <Medal className="h-8 w-8 text-yellow-400 shrink-0" />
+          <div>
+            <p className="font-semibold text-text-main">
+              New badge{result.newly_earned_badges.length > 1 ? 's' : ''} earned!
+            </p>
+            <ul className="text-sm text-text-muted mt-1 space-y-0.5">
+              {result.newly_earned_badges.map((b) => (
+                <li key={b.key}><span className="text-text-main font-medium">{b.name}</span> · {b.description}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
 
       {isEvaluation && weakest.length > 0 && (
         <div className="bg-card-bg border border-sage-accent/40 rounded-2xl p-6">
