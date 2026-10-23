@@ -14,6 +14,16 @@ export const getBySelection = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Subjects fetched successfully');
 });
 
+export const getMine = catchAsync(async (req, res) => {
+  const data = await subjectService.getMine(req.user.id);
+  ApiResponse.success(res, data, 'Subjects fetched successfully');
+});
+
+export const getTopics = catchAsync(async (req, res) => {
+  const data = await subjectService.getWithTopics(req.params.id);
+  ApiResponse.success(res, data, 'Topics fetched successfully');
+});
+
 export const getById = catchAsync(async (req, res) => {
   const userId = req.user?.role === 'STUDENT' ? req.user.id : null;
   const data = await subjectService.getById(req.params.id, userId);
