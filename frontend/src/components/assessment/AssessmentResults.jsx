@@ -1,20 +1,10 @@
 import { Link } from 'react-router';
 import { BookOpen, CheckCircle2, ListChecks, Target, TrendingUp, Trophy } from 'lucide-react';
 import { ProgressBar } from '../ui/ProgressBar';
-
-const STATE_STYLES = {
-  strong: { label: 'Strong', badge: 'bg-sage-accent/15 text-sage-accent', bar: 'bg-sage-accent' },
-  developing: { label: 'Developing', badge: 'bg-yellow-500/15 text-yellow-400', bar: 'bg-yellow-400' },
-  weak: { label: 'Weak', badge: 'bg-red-500/15 text-red-400', bar: 'bg-red-400' },
-  unassessed: { label: 'Not assessed', badge: 'bg-card-border text-text-muted', bar: 'bg-text-muted' },
-};
+import { MasteryBadge } from './MasteryBadge';
+import { MASTERY_STYLES } from './masteryStyles';
 
 const fmtScore = (n) => `${Math.round(Number(n) * 10) / 10}%`;
-
-function StateBadge({ state }) {
-  const s = STATE_STYLES[state] ?? STATE_STYLES.unassessed;
-  return <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${s.badge}`}>{s.label}</span>;
-}
 
 function TopicList({ title, icon: Icon, topics, empty, tone }) {
   return (
@@ -97,7 +87,7 @@ export default function AssessmentResults({ result }) {
         <h3 className="font-semibold text-text-main mb-4">Per-topic breakdown</h3>
         <ul className="space-y-4">
           {result.topics.map((t) => {
-            const style = STATE_STYLES[t.state] ?? STATE_STYLES.unassessed;
+            const style = MASTERY_STYLES[t.state] ?? MASTERY_STYLES.unassessed;
             return (
               <li key={t.topic_id}>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -107,7 +97,7 @@ export default function AssessmentResults({ result }) {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-sm text-text-muted tabular-nums">{fmtScore(t.score)}</span>
-                    <StateBadge state={t.state} />
+                    <MasteryBadge state={t.state} />
                   </div>
                 </div>
                 <ProgressBar progress={Number(t.score)} color={style.bar} className="!bg-card-border" />

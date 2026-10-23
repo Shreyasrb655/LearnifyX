@@ -98,6 +98,60 @@ class TopicService {
     }
     return { id };
   }
+
+  /**
+   * A topic's published lesson plus the user's mastery for it. 404 unless a published lesson exists.
+   */
+  async getLesson(id, userId) {
+    const [[topic]] = await pool.execute(
+      `SELECT t.id, t.name, t.description, t.difficulty, t.order_index,
+              s.id AS subject_id, s.name AS subject_name, s.branch, s.semester
+       FROM topics t JOIN subjects s ON s.id = t.subject_id
+       WHERE t.id = ?`,
+      [id]
+    );
+    if (!topic) throw new ApiError(404, 'Topic not found');
+
+    const [[lesson]] = await pool.execute(
+      `SELECT title, summary, body_md, sections, worked_examples, key_points, source, version, updated_at
+       FROM lessons WHERE topic_id = ? AND is_published = 1`,
+      [id]
+    );
+    if (!lesson) throw new ApiError(404, 'No lesson is published for this topic yet');
+
+    const [[mastery]] = await pool.execute(
+      `SELECT state, mastery_score, evaluation_score, best_topic_test_score, last_topic_test_score,
+              attempts_count, lesson_completed_at, updated_at
+       FROM topic_mastery WHERE user_id = ? AND topic_id = ?`,
+      [userId, id]
+    );
+    const [[{ questions }]] = await pool.execute(
+      'SELECT COUNT(*) AS questions FROM assessment_questions WHERE topic_id = ? AND is_active = 1',
+      [id]
+    );
+
+    const json = (v) => (typeof v === 'string' ? JSON.parse(v) : v) ?? [];
+    const num = (v) => (v === null || v === undefined ? null : Number(v));
+    return {
+      topic,
+      lesson: {
+        ...lesson,
+        sections: json(lesson.sections),
+        worked_examples: json(lesson.worked_examples),
+        key_points: json(lesson.key_points),
+      },
+      mastery: mastery
+        ? {
+            ...mastery,
+            mastery_score: num(mastery.mastery_score),
+            evaluation_score: num(mastery.evaluation_score),
+            best_topic_test_score: num(mastery.best_topic_test_score),
+            last_topic_test_score: num(mastery.last_topic_test_score),
+          }
+        : { state: 'unassessed', mastery_score: null, attempts_count: 0 },
+      test: { question_count: Number(questions) },
+    };
+  }
 }
 
 export default new TopicService();

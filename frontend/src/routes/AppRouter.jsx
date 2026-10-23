@@ -20,7 +20,7 @@ import RegisterPage from '../pages/public/RegisterPage.jsx';
 import DashboardPage from '../pages/student/DashboardPage.jsx';
 import SubjectsPage from '../pages/student/SubjectsPage.jsx';
 import SubjectDetailPage from '../pages/student/SubjectDetailPage.jsx';
-import TopicDetailPage from '../pages/student/TopicDetailPage.jsx';
+import TopicLearnPage from '../pages/student/TopicLearnPage.jsx';
 import ResourceViewerPage from '../pages/student/ResourceViewerPage.jsx';
 import QuizPage from '../pages/student/QuizPage.jsx';
 import QuizResultPage from '../pages/student/QuizResultPage.jsx';
@@ -66,7 +66,7 @@ const AppRouter = () => {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/subjects" element={<SubjectsPage />} />
               <Route path="/subjects/:subjectId" element={<SubjectDetailPage />} />
-              <Route path="/topics/:topicId" element={<TopicDetailPage />} />
+              <Route path="/topics/:topicId" element={<TopicLearnPage />} />
               <Route path="/resources/:resourceId" element={<ResourceViewerPage />} />
               <Route path="/quizzes/:id" element={<QuizPage />} />
               <Route path="/quizzes/attempts/:id" element={<QuizResultPage />} />

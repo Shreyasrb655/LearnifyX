@@ -34,3 +34,8 @@ export const remove = catchAsync(async (req, res) => {
   ApiResponse.success(res, null, 'Topic deleted successfully');
 });
 
+
+export const getLesson = catchAsync(async (req, res) => {
+  const data = await topicService.getLesson(req.params.id, req.user.id);
+  ApiResponse.success(res, data, 'Lesson fetched successfully');
+});
