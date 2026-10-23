@@ -20,6 +20,15 @@ const EVALUATION_WEIGHT = 0.4;
 const parseJson = (v) => (v === null || v === undefined ? null : typeof v === 'string' ? JSON.parse(v) : v);
 const round2 = (n) => Math.round(n * 100) / 100;
 
+// Same rule as the client's isAnswered: blank strings / empty arrays count as skipped.
+function isAnswered(v) {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'string') return v.trim() !== '';
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === 'object' && 'value' in v) return isAnswered(v.value);
+  return true;
+}
+
 // ---------- deterministic selection ----------
 
 // mulberry32: small seeded PRNG so an attempt's question choice is reproducible.
@@ -344,9 +353,10 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     if (is_correct) correctCount++;
     partialSum += partial_score;
 
-    const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0 };
+    const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0, answered: 0 };
     t.sum += partial_score;
     t.count++;
+    if (isAnswered(response)) t.answered++;
     perTopic.set(q.topic_id, t);
 
     await conn.execute(
@@ -388,13 +398,23 @@ export async function submitAttempt(userId, attemptId, answers) {
 
     const topics = [];
     for (const t of graded.topics) {
+      // An evaluation topic the student skipped entirely says nothing about them: leave its
+      // mastery as it was (topic tests alone) instead of recording a 0.
+      if (attempt.kind === 'evaluation' && t.answered === 0) {
+        const [[row]] = await conn.execute(
+          'SELECT mastery_score, state FROM topic_mastery WHERE user_id = ? AND topic_id = ?', [userId, t.topic_id]
+        );
+        topics.push({ ...t, skipped: true, state: row?.state ?? 'unassessed', mastery_score: num(row?.mastery_score) ?? 0 });
+        continue;
+      }
       const scores = attempt.kind === 'evaluation' ? { evaluationScore: t.score } : { topicTestScore: t.score };
       const m = await recomputeMastery(userId, t.topic_id, { ...scores, attemptId }, conn);
-      topics.push({ ...t, state: m.state, mastery_score: m.mastery_score });
+      topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score });
     }
     await conn.commit();
 
-    const pick = (state) => topics.filter((t) => t.state === state).map(({ topic_id, name, subject, score }) => ({ topic_id, name, subject, score }));
+    const pick = (state) => topics.filter((t) => !t.skipped && t.state === state)
+      .map(({ topic_id, name, subject, score, mastery_score }) => ({ topic_id, name, subject, score, mastery_score }));
     // TODO: award XP for completed topic tests once the XP model exists.
     return {
       attempt_id: attempt.id,
@@ -406,6 +426,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       weak: pick('weak'),
       developing: pick('developing'),
       strong: pick('strong'),
+      skipped: topics.filter((t) => t.skipped).map(({ topic_id, name, subject }) => ({ topic_id, name, subject })),
     };
   } catch (err) {
     await conn.rollback();
@@ -459,14 +480,36 @@ export async function getMasteryOverview(userId) {
   );
   const [[totals]] = await pool.execute(
     `SELECT SUM(kind = 'evaluation') AS evaluations, SUM(kind = 'topic') AS topic_tests,
-            COALESCE(SUM(time_taken), 0) AS seconds
+            COALESCE(SUM(time_taken), 0) AS seconds, AVG(score_pct) AS avg_score
      FROM assessment_attempts WHERE user_id = ? AND status = 'completed'`,
+    [userId]
+  );
+  // Completed attempts oldest-first, for score trends and recent activity.
+  const [attempts] = await pool.execute(
+    `SELECT at.id, at.kind, at.topic_id, t.name AS topic_name, at.score_pct, at.correct_count,
+            at.total_questions, at.time_taken, at.completed_at
+     FROM assessment_attempts at
+     LEFT JOIN topics t ON t.id = at.topic_id
+     WHERE at.user_id = ? AND at.status = 'completed'
+     ORDER BY at.completed_at, at.id`,
     [userId]
   );
 
   return {
     subjects: [...subjects.values()],
     tests_completed: { evaluation: Number(totals.evaluations ?? 0), topic: Number(totals.topic_tests ?? 0) },
+    avg_test_score: num(totals.avg_score) === null ? null : round2(num(totals.avg_score)),
+    attempts: attempts.map((a) => ({
+      attempt_id: a.id,
+      kind: a.kind,
+      topic_id: a.topic_id,
+      topic_name: a.topic_name,
+      score_pct: num(a.score_pct),
+      correct_count: a.correct_count,
+      total_questions: a.total_questions,
+      time_taken: a.time_taken,
+      completed_at: a.completed_at,
+    })),
     questions_by_qtype: Object.fromEntries(byType.map((r) => [r.qtype, { answered: Number(r.answered), correct: Number(r.correct) }])),
     // Time spent in completed tests only (start -> submit). Lesson/Koji study time isn't tracked yet.
     study_time_seconds: Number(totals.seconds),
