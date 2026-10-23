@@ -4,12 +4,24 @@ import {
   BookOpen, Clock, Award, Activity, 
   RefreshCcw, AlertCircle, ChevronRight, PlayCircle 
 } from 'lucide-react';
-import { 
+import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
-  BarChart, Bar
+  BarChart, Bar, Cell
 } from 'recharts';
 import api from '../../services/api.js';
+import { assessmentService } from '../../services/assessmentService';
 import EvaluationGateCard from '../../components/assessment/EvaluationGateCard';
+
+const STATE_COLORS = { strong: '#9CAF88', developing: '#FACC15', weak: '#F87171' };
+
+const formatDuration = (seconds) => {
+  if (!seconds) return '0m';
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+};
+
+const attemptLabel = (a) => (a.kind === 'evaluation' ? 'Evaluation' : a.topic_name ?? 'Topic test');
 
 const DashboardPage = () => {
   const [loading, setLoading] = useState(true);
@@ -20,41 +32,43 @@ const DashboardPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const [overviewRes, topicsRes, trendsRes, recsRes, progRes] = await Promise.all([
-        api.get('/performance/overview'),
-        api.get('/performance/topics'),
-        api.get('/performance/trends'),
-        api.get('/recommendations'),
-        api.get('/progress')
+      const [mastery, recsRes] = await Promise.all([
+        assessmentService.getMastery().then((res) => res.data),
+        // Recommendations are a nice-to-have; the dashboard still renders without them.
+        api.get('/recommendations').catch(() => ({ data: { data: [] } }))
       ]);
-
-      const overview = overviewRes.data.data || { overall_average: 0, best_score: 0, quizzes_completed: 0, total_learning_time: 0 };
-      const topicsData = topicsRes.data.data || [];
-      const trendsData = trendsRes.data.data || [];
       const recsData = recsRes.data.data || [];
-      
-      const subjects = progRes.data.data || [];
-      const avgCompletion = subjects.length > 0 ? subjects.reduce((a, b) => a + b.overall_completion, 0) / subjects.length : 0;
+
+      const assessed = (mastery.subjects ?? [])
+        .flatMap((s) => s.topics.map((t) => ({ ...t, subject: s.subject })))
+        .filter((t) => t.state !== 'unassessed');
+      const attempts = mastery.attempts ?? [];
+      const tests = mastery.tests_completed ?? { evaluation: 0, topic: 0 };
 
       setData({
         metrics: {
-          progress: Math.round(avgCompletion) || 0,
-          avgScore: Math.round(overview.overall_average) || 0,
-          quizzes: overview.quizzes_completed || 0,
-          studyTime: overview.total_learning_time 
-            ? overview.total_learning_time < 60 
-              ? `${overview.total_learning_time}s` 
-              : `${Math.floor(overview.total_learning_time / 60)}m`
-            : '0m'
+          progress: assessed.length
+            ? Math.round(assessed.reduce((sum, t) => sum + t.mastery_score, 0) / assessed.length)
+            : null,
+          assessedTopics: assessed.length,
+          avgScore: mastery.avg_test_score === null ? null : Math.round(mastery.avg_test_score),
+          tests: tests.evaluation + tests.topic,
+          testsBreakdown: `${tests.evaluation} evaluation · ${tests.topic} topic`,
+          studyTime: formatDuration(mastery.study_time_seconds ?? 0)
         },
-        performance: trendsData.map((t, idx) => ({
-          name: `Attempt ${idx + 1}`,
-          score: Math.round(t.percentage || 0)
+        performance: attempts.map((a, idx) => ({
+          name: `#${idx + 1}`,
+          label: attemptLabel(a),
+          score: Math.round(a.score_pct ?? 0)
         })),
-        topicPerformance: topicsData.map(t => ({
-          topic: t.topic_name,
-          score: Math.round(t.average_score || 0)
-        })),
+        topicPerformance: assessed
+          .sort((a, b) => a.mastery_score - b.mastery_score)
+          .map((t) => ({
+            topic: t.name,
+            subject: t.subject,
+            state: t.state,
+            score: Math.round(t.mastery_score)
+          })),
         recommendations: recsData.map(r => ({
           id: r.id.toString(),
           title: r.resource_title || r.topic_name,
@@ -63,11 +77,11 @@ const DashboardPage = () => {
           difficulty: r.difficulty || 'BEGINNER',
           topicId: r.topic_id.toString()
         })),
-        recent: trendsData.slice(0, 5).map(t => ({
-          id: t.attempt_id.toString(),
-          title: t.quiz_title,
-          type: 'quiz',
-          date: t.completed_at ? new Date(t.completed_at).toLocaleDateString() : 'N/A'
+        recent: [...attempts].reverse().slice(0, 5).map(a => ({
+          id: a.attempt_id.toString(),
+          title: attemptLabel(a),
+          type: `${a.kind === 'evaluation' ? 'Evaluation' : 'Topic test'} · ${Math.round(a.score_pct ?? 0)}%`,
+          date: a.completed_at ? new Date(a.completed_at).toLocaleDateString() : 'N/A'
         }))
       });
       setLoading(false);
@@ -142,11 +156,29 @@ const DashboardPage = () => {
       <EvaluationGateCard />
 
       {/* Metrics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard title="Overall Progress" value={`${data.metrics.progress}%`} icon={<Activity />} color="text-blue-500" />
-        <MetricCard title="Average Score" value={`${data.metrics.avgScore}%`} icon={<Award />} color="text-sage-accent" />
-        <MetricCard title="Quizzes Completed" value={data.metrics.quizzes} icon={<BookOpen />} color="text-purple-500" />
-        <MetricCard title="Study Time" value={data.metrics.studyTime} icon={<Clock />} color="text-orange-500" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <MetricCard
+          title="Overall Progress"
+          value={data.metrics.progress === null ? '—' : `${data.metrics.progress}%`}
+          hint={data.metrics.assessedTopics
+            ? `Avg mastery over ${data.metrics.assessedTopics} assessed topic${data.metrics.assessedTopics === 1 ? '' : 's'}`
+            : 'No topics assessed yet'}
+          icon={<Activity />} color="text-blue-500" />
+        <MetricCard
+          title="Average Score"
+          value={data.metrics.avgScore === null ? '—' : `${data.metrics.avgScore}%`}
+          hint="Across all completed tests"
+          icon={<Award />} color="text-sage-accent" />
+        <MetricCard
+          title="Quizzes Completed"
+          value={data.metrics.tests}
+          hint={data.metrics.testsBreakdown}
+          icon={<BookOpen />} color="text-purple-500" />
+        <MetricCard
+          title="Study Time"
+          value={data.metrics.studyTime}
+          hint="Time spent in tests only"
+          icon={<Clock />} color="text-orange-500" />
       </div>
 
       {/* Charts Section */}
@@ -159,19 +191,22 @@ const DashboardPage = () => {
                 <LineChart data={data.performance}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#2A342A" vertical={false} />
                   <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} />
-                  <RechartsTooltip contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} unit="%" width={44} />
+                  <RechartsTooltip
+                    contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }}
+                    labelFormatter={(name, payload) => payload?.[0] ? `${name} · ${payload[0].payload.label}` : name}
+                    formatter={(value) => [`${value}%`, 'Score']} />
                   <Line type="monotone" dataKey="score" stroke="#9CAF88" strokeWidth={3} dot={{r: 4, fill: '#9CAF88', strokeWidth: 0}} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-text-muted">
-                Not enough data yet. Complete some quizzes!
+              <div className="w-full h-full flex items-center justify-center text-center text-text-muted">
+                No tests completed yet. Take the evaluation or a topic test to see your trend.
               </div>
             )}
           </div>
         </div>
-        
+
         <div className="bg-card-bg border border-card-border p-6 rounded-2xl">
           <h2 className="text-lg font-semibold mb-4 text-text-main">Topic Performance</h2>
           <div className="h-64">
@@ -179,18 +214,36 @@ const DashboardPage = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.topicPerformance}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#2A342A" vertical={false} />
-                  <XAxis dataKey="topic" axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} />
-                  <RechartsTooltip contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }} />
-                  <Bar dataKey="score" fill="#9CAF88" radius={[4, 4, 0, 0]} />
+                  <XAxis dataKey="topic" axisLine={false} tickLine={false} tick={false} height={8} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8A9086', fontSize: 12 }} domain={[0, 100]} unit="%" width={44} />
+                  <RechartsTooltip
+                    cursor={{ fill: 'rgba(156, 175, 136, 0.08)' }}
+                    contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }}
+                    labelFormatter={(topic, payload) => payload?.[0] ? `${topic} (${payload[0].payload.subject})` : topic}
+                    formatter={(value, _name, item) => [`${value}% · ${item.payload.state}`, 'Mastery']} />
+                  <Bar dataKey="score" radius={[4, 4, 0, 0]}>
+                    {data.topicPerformance.map((t) => (
+                      <Cell key={t.topic} fill={STATE_COLORS[t.state] ?? '#9CAF88'} />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-text-muted">
-                No topic data available. Complete some topics!
+              <div className="w-full h-full flex items-center justify-center text-center text-text-muted">
+                No topics assessed yet. Your mastery per topic shows here after a test.
               </div>
             )}
           </div>
+          {data.topicPerformance.length > 0 && (
+            <div className="flex flex-wrap gap-4 mt-3 text-xs text-text-muted">
+              {Object.entries(STATE_COLORS).map(([state, color]) => (
+                <span key={state} className="inline-flex items-center gap-1.5 capitalize">
+                  <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: color }} /> {state}
+                </span>
+              ))}
+              <span className="ml-auto">Weakest first · hover a bar for the topic</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -241,20 +294,20 @@ const DashboardPage = () => {
           {data.recent.length === 0 ? (
             <p className="text-text-muted text-sm">No recent activity.</p>
           ) : (
-            <div className="space-y-6 relative before:absolute before:inset-0 before:ml-2 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-card-border">
-              {data.recent.map((item, idx) => (
-                <div key={item.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                  <div className="flex items-center justify-center w-4 h-4 rounded-full border-2 border-sage-accent bg-app-bg shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2"></div>
-                  <div className="w-[calc(100%-2rem)] md:w-[calc(50%-1.5rem)] p-3 rounded-lg border border-card-border bg-app-bg/50 hover:-translate-y-1 transition-all shadow-sm">
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="font-bold text-text-main text-sm">{item.title}</div>
-                      <time className="text-xs font-medium text-sage-accent">{item.date}</time>
+            <ul className="space-y-3">
+              {data.recent.map((item) => (
+                <li key={item.id} className="flex items-start gap-3 p-3 rounded-lg border border-card-border bg-app-bg/50">
+                  <span className="mt-1.5 w-2.5 h-2.5 rounded-full border-2 border-sage-accent shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-text-main text-sm leading-snug">{item.title}</p>
+                      <time className="text-xs font-medium text-sage-accent shrink-0">{item.date}</time>
                     </div>
-                    <div className="text-text-muted text-xs capitalize">{item.type}</div>
+                    <p className="text-text-muted text-xs">{item.type}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </div>
@@ -262,17 +315,19 @@ const DashboardPage = () => {
   );
 };
 
-const MetricCard = ({ title, value, icon, color }) => (
-  <div className="bg-card-bg border border-card-border p-6 rounded-2xl flex items-center gap-4 hover:-translate-y-1 relative overflow-hidden group transition-all">
+const MetricCard = ({ title, value, hint, icon, color }) => (
+  <div className="bg-card-bg border border-card-border p-5 rounded-2xl flex items-start gap-4 hover:-translate-y-1 relative overflow-hidden group transition-all">
     {/* Decorative gradient blob */}
     <div className={`absolute -right-6 -top-6 w-24 h-24 bg-current opacity-5 blur-2xl rounded-full ${color}`} />
-    
-    <div className={`p-4 rounded-xl bg-app-bg/50 shadow-sm ${color} transition-transform group-hover:scale-110`}>
+
+    <div className={`p-3 rounded-xl bg-app-bg/50 shadow-sm shrink-0 ${color} transition-transform group-hover:scale-110`}>
       {icon}
     </div>
-    <div>
-      <p className="text-sm text-text-muted font-medium">{title}</p>
-      <h3 className="text-2xl font-bold text-text-main">{value}</h3>
+    {/* min-w-0 lets the text column shrink and wrap instead of being clipped by the card */}
+    <div className="min-w-0 flex-1">
+      <p className="text-sm text-text-muted font-medium leading-snug">{title}</p>
+      <h3 className="text-2xl font-bold text-text-main tabular-nums">{value}</h3>
+      {hint && <p className="text-xs text-text-muted mt-0.5 leading-snug">{hint}</p>}
     </div>
   </div>
 );

@@ -5,6 +5,8 @@ import { MasteryBadge } from './MasteryBadge';
 import { MASTERY_STYLES } from './masteryStyles';
 
 const fmtScore = (n) => `${Math.round(Number(n) * 10) / 10}%`;
+// Buckets are decided by mastery, so show mastery next to them (older cached results only have score).
+const masteryOf = (t) => Number(t.mastery_score ?? t.score);
 
 function TopicList({ title, icon: Icon, topics, empty, tone }) {
   return (
@@ -17,7 +19,7 @@ function TopicList({ title, icon: Icon, topics, empty, tone }) {
           {topics.map((t) => (
             <li key={t.topic_id} className="flex justify-between gap-3 text-sm">
               <span className="text-text-main">{t.name}</span>
-              <span className="text-text-muted tabular-nums">{fmtScore(t.score)}</span>
+              <span className="text-text-muted tabular-nums" title="Topic mastery">{fmtScore(masteryOf(t))}</span>
             </li>
           ))}
         </ul>
@@ -30,11 +32,13 @@ function TopicList({ title, icon: Icon, topics, empty, tone }) {
 
 /**
  * Renders POST /assessments/:attemptId/submit's data:
- * { attempt_id, kind, overall_pct, correct_count, total_questions, topics[], weak[], developing[], strong[] }
+ * { attempt_id, kind, overall_pct, correct_count, total_questions, topics[], weak[], developing[], strong[], skipped[] }
+ * topics[].score is this test's score for the topic; mastery_score/state is the topic's mastery after it.
  */
 export default function AssessmentResults({ result }) {
   const isEvaluation = result.kind === 'evaluation';
-  const weakest = [...result.weak].sort((a, b) => a.score - b.score);
+  const weakest = [...result.weak].sort((a, b) => masteryOf(a) - masteryOf(b));
+  const skipped = result.skipped ?? [];
 
   return (
     <div className="space-y-6">
@@ -59,7 +63,7 @@ export default function AssessmentResults({ result }) {
               <div key={t.topic_id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-card-border">
                 <div>
                   <p className="font-medium text-text-main">{t.name}</p>
-                  <p className="text-xs text-text-muted">{t.subject} · scored {fmtScore(t.score)}</p>
+                  <p className="text-xs text-text-muted">{t.subject} · mastery {fmtScore(masteryOf(t))}</p>
                 </div>
                 <div className="flex gap-2">
                   <Link to={`/topics/${t.topic_id}`}
@@ -82,9 +86,15 @@ export default function AssessmentResults({ result }) {
         <TopicList title="Developing" icon={TrendingUp} topics={result.developing ?? []} empty="Nothing in the middle." tone="text-yellow-400" />
         <TopicList title="Strong" icon={CheckCircle2} topics={result.strong} empty="Keep going - strong topics show here." tone="text-sage-accent" />
       </div>
+      {skipped.length > 0 && (
+        <p className="text-sm text-text-muted">
+          Skipped, so not scored: {skipped.map((t) => t.name).join(', ')}. Their mastery is unchanged.
+        </p>
+      )}
 
       <div className="bg-card-bg border border-card-border rounded-2xl p-6">
-        <h3 className="font-semibold text-text-main mb-4">Per-topic breakdown</h3>
+        <h3 className="font-semibold text-text-main mb-1">Per-topic breakdown</h3>
+        <p className="text-xs text-text-muted mb-4">The badge and bar show your topic mastery; the test score is this attempt only.</p>
         <ul className="space-y-4">
           {result.topics.map((t) => {
             const style = MASTERY_STYLES[t.state] ?? MASTERY_STYLES.unassessed;
@@ -96,11 +106,13 @@ export default function AssessmentResults({ result }) {
                     <span className="text-xs text-text-muted ml-2">{t.subject}</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-sm text-text-muted tabular-nums">{fmtScore(t.score)}</span>
-                    <MasteryBadge state={t.state} />
+                    <span className="text-xs text-text-muted tabular-nums">
+                      {t.skipped ? 'Skipped' : `Test ${fmtScore(t.score)}`}
+                    </span>
+                    <MasteryBadge state={t.state} score={masteryOf(t)} />
                   </div>
                 </div>
-                <ProgressBar progress={Number(t.score)} color={style.bar} className="!bg-card-border" />
+                <ProgressBar progress={masteryOf(t)} color={style.bar} className="!bg-card-border" />
               </li>
             );
           })}

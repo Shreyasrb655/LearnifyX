@@ -75,11 +75,10 @@ export default function TopicLearnPage() {
           <p className="text-sm text-text-muted">{topic.subject_name}</p>
           <h1 className="text-2xl font-bold text-text-main">{topic.name}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-2">
-            <MasteryBadge state={mastery.state} />
-            {mastery.state !== 'unassessed' && (
+            <MasteryBadge state={mastery.state} score={mastery.mastery_score} />
+            {mastery.state !== 'unassessed' && mastery.best_topic_test_score != null && (
               <span className="text-xs text-text-muted">
-                Mastery {fmtScore(mastery.mastery_score)}
-                {mastery.best_topic_test_score != null && ` · best topic test ${fmtScore(mastery.best_topic_test_score)}`}
+                Best topic test {fmtScore(mastery.best_topic_test_score)}
               </span>
             )}
             {isDraft && (
