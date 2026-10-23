@@ -14,6 +14,8 @@ import RoleRoute from './RoleRoute.jsx';
 import LandingPage from '../pages/public/LandingPage.jsx';
 import LoginPage from '../pages/public/LoginPage.jsx';
 import RegisterPage from '../pages/public/RegisterPage.jsx';
+import ForgotPasswordPage from '../pages/public/ForgotPasswordPage.jsx';
+import ResetPasswordPage from '../pages/public/ResetPasswordPage.jsx';
 
 
 // Student Pages
@@ -54,6 +56,8 @@ const AppRouter = () => {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
         
         {/* Ecosystem Demo Route (No Layout) */}

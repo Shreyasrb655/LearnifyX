@@ -42,6 +42,11 @@ export const env = {
   // CORS
   CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:5173',
 
+  // Where emailed links (password reset) point. Defaults to the first CORS origin.
+  FRONTEND_URL: (process.env.FRONTEND_URL || (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')[0])
+    .trim()
+    .replace(/\/+$/, ''),
+
   // Quiz Timer
   QUIZ_TIMER_GRACE_SECONDS: parseInt(process.env.QUIZ_TIMER_GRACE_SECONDS || '30', 10),
 

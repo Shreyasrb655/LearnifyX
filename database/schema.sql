@@ -252,8 +252,10 @@ CREATE TABLE resource_completions (
 CREATE TABLE password_resets (
   id INT AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(255) NOT NULL,
-  reset_code VARCHAR(6) NOT NULL,
+  token_hash CHAR(64) NULL COMMENT 'SHA-256 of the emailed reset-link token',
+  reset_code VARCHAR(6) NULL COMMENT 'Legacy 6-digit code flow; no longer written',
   expires_at TIMESTAMP NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_password_resets_token (token_hash),
   INDEX idx_password_resets_email (email)
 ) ENGINE=InnoDB;

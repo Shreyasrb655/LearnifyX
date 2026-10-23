@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { randomInt } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import jwt from 'jsonwebtoken';
 import pool from '../config/database.js';
 import { env } from '../config/environment.js';
@@ -7,6 +7,24 @@ import { ApiError } from '../utils/ApiError.js';
 import { emailService } from './emailService.js';
 
 const SALT_ROUNDS = 12;
+const RESET_TOKEN_TTL_MINUTES = 30;
+
+function hashResetToken(token) {
+  return createHash('sha256').update(String(token)).digest('hex');
+}
+
+async function findLiveReset(token) {
+  const [resets] = await pool.execute(
+    'SELECT id, email FROM password_resets WHERE token_hash = ? AND expires_at > NOW() LIMIT 1',
+    [hashResetToken(token)]
+  );
+
+  if (resets.length === 0) {
+    throw ApiError.badRequest('This reset link is invalid or has expired. Please request a new one.');
+  }
+
+  return resets[0];
+}
 
 function generateToken(user) {
   return jwt.sign(
@@ -134,85 +152,65 @@ export const authService = {
       throw ApiError.badRequest('Email is required');
     }
 
-    if (!emailService.isConfigured()) {
-      throw ApiError.internal(
-        'Email service is not configured. Please set SMTP_HOST, SMTP_USER, SMTP_PASS, and MAIL_FROM.'
-      );
-    }
+    const genericResponse = {
+      message: 'If an account exists with that email, a password reset link has been sent.',
+    };
 
     const [users] = await pool.execute('SELECT id, name FROM users WHERE email = ?', [normalizedEmail]);
     if (users.length === 0) {
       // Don't leak that the user doesn't exist, just return success
-      return { message: 'If an account exists with that email, a password reset code has been sent.' };
+      return genericResponse;
     }
 
     const user = users[0];
-    const code = randomInt(100000, 1000000).toString();
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+    // The raw token only ever lives in the emailed link; the table keeps its hash.
+    const token = randomBytes(32).toString('hex');
+    const tokenHash = hashResetToken(token);
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000);
 
+    // One live link per account: a new request replaces any earlier one.
     await pool.execute(
       'DELETE FROM password_resets WHERE email = ? OR expires_at <= NOW()',
       [normalizedEmail]
     );
 
     await pool.execute(
-      'INSERT INTO password_resets (email, reset_code, expires_at) VALUES (?, ?, ?)',
-      [normalizedEmail, code, expiresAt]
+      'INSERT INTO password_resets (email, token_hash, expires_at) VALUES (?, ?, ?)',
+      [normalizedEmail, tokenHash, expiresAt]
     );
+
+    const resetUrl = `${env.FRONTEND_URL}/reset-password?token=${token}`;
 
     try {
-      await emailService.sendPasswordResetCode({
+      await emailService.sendPasswordResetLink({
         to: normalizedEmail,
         name: user.name,
-        code,
+        resetUrl,
+        expiresInMinutes: RESET_TOKEN_TTL_MINUTES,
       });
     } catch (error) {
-      await pool.execute(
-        'DELETE FROM password_resets WHERE email = ? AND reset_code = ?',
-        [normalizedEmail, code]
-      );
+      await pool.execute('DELETE FROM password_resets WHERE token_hash = ?', [tokenHash]);
       console.error('Failed to send password reset email:', error.message);
-      throw ApiError.internal('Unable to send password reset code. Please try again later.');
+      throw ApiError.internal('Unable to send the password reset email. Please try again later.');
     }
 
-    return { message: 'If an account exists with that email, a password reset code has been sent.' };
+    return genericResponse;
   },
 
-  async verifyResetCode(email, code) {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const normalizedCode = String(code || '').trim();
-
-    const [resets] = await pool.execute(
-      'SELECT id FROM password_resets WHERE email = ? AND reset_code = ? AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1',
-      [normalizedEmail, normalizedCode]
-    );
-
-    if (resets.length === 0) {
-      throw ApiError.badRequest('Invalid or expired reset code');
-    }
-
+  async verifyResetToken(token) {
+    await findLiveReset(token);
     return { valid: true };
   },
 
-  async resetPassword(email, code, newPassword) {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const normalizedCode = String(code || '').trim();
-
-    const [resets] = await pool.execute(
-      'SELECT id FROM password_resets WHERE email = ? AND reset_code = ? AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1',
-      [normalizedEmail, normalizedCode]
-    );
-
-    if (resets.length === 0) {
-      throw ApiError.badRequest('Invalid or expired reset code');
-    }
+  async resetPassword(token, newPassword) {
+    const reset = await findLiveReset(token);
 
     const password_hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-    await pool.execute('UPDATE users SET password_hash = ? WHERE email = ?', [password_hash, normalizedEmail]);
+    await pool.execute('UPDATE users SET password_hash = ? WHERE email = ?', [password_hash, reset.email]);
 
-    // Delete all reset codes for this email
-    await pool.execute('DELETE FROM password_resets WHERE email = ?', [normalizedEmail]);
+    // The link is single use: drop it and anything else outstanding for this account.
+    await pool.execute('DELETE FROM password_resets WHERE email = ?', [reset.email]);
 
     return { message: 'Password has been reset successfully' };
   },

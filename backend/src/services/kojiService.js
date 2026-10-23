@@ -7,12 +7,26 @@ import { ApiError } from '../utils/ApiError.js';
  * Answers are grounded in lesson material passed in as context.
  */
 
-// Tried in order. 503/overload -> one retry on the same model, then the next;
-// 404/not-available (and other per-model failures) -> straight to the next.
+// Tried in order. 404/not-available (and other per-model failures) -> straight to the next.
+// Whether a 503/overload gets a retry on the same model depends on the latency profile below.
 export const KOJI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-flash-latest'];
 
+/**
+ * How long Koji may spend per call, per model, and in total.
+ * - hint: the learner is mid-test, so fail over fast: no 503 retry, 8s per model, ~24s overall,
+ *   and hedged: if a model hasn't answered after hedgeAfterMs, the next one starts in parallel
+ *   and the first success wins (the slower call is left to finish or time out on its own).
+ * - chat: teaching can afford patience (one 503 retry per model) but every attempt and the
+ *   whole request are still capped, so a stalled model can't hold the chat open for minutes.
+ */
+export const KOJI_PROFILES = {
+  hint: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 24000, hedgeAfterMs: 3000 },
+  chat: { perCallTimeoutMs: 15000, retryOverloaded: true, totalBudgetMs: 45000 },
+};
+// Not worth starting a call with less time than this left in the budget.
+const MIN_CALL_MS = 2000;
+
 const MAX_OUTPUT_TOKENS = 512;
-const TIMEOUT_MS = 20000;
 const MAX_HISTORY_TURNS = 10;
 const RESTING_MESSAGE = 'Koji is resting - try again in a moment';
 
@@ -60,7 +74,7 @@ export function lessonToContext(lesson) {
   return lines.join('\n');
 }
 
-async function generate(modelName, systemInstruction, contents) {
+async function generate(modelName, systemInstruction, contents, timeoutMs) {
   const model = getClient().getGenerativeModel(
     {
       model: modelName,
@@ -68,7 +82,7 @@ async function generate(modelName, systemInstruction, contents) {
       // Thinking tokens count against maxOutputTokens and truncated replies at ~20 visible tokens; Koji doesn't need them.
       generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingBudget: 0 } },
     },
-    { timeout: TIMEOUT_MS }
+    { timeout: timeoutMs }
   );
   const result = await model.generateContent({ contents });
   const text = result.response.text().trim();
@@ -77,26 +91,95 @@ async function generate(modelName, systemInstruction, contents) {
 }
 
 /**
- * Ask Koji. Returns { text, modelUsed }; throws ApiError(503) if every model fails.
+ * Hedged failover: one call per model, no retries. The next model starts as soon as the
+ * current one fails, or after hedgeAfterMs if it is merely slow; the first success wins.
  */
-export async function askKoji({ systemPersona = KOJI_PERSONA, groundingContext = '', history = [], userMessage }) {
+function askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs, deadline, profile, totalBudgetMs }) {
+  return new Promise((resolve, reject) => {
+    let next = 0; // index of the next model to start
+    let inFlight = 0;
+    let settled = false;
+    let hedgeTimer = null;
+
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hedgeTimer);
+      fn(value);
+    };
+    const giveUpIfIdle = () => {
+      if (inFlight === 0 && next >= KOJI_MODELS.length) finish(reject, new ApiError(503, RESTING_MESSAGE));
+    };
+
+    const launch = () => {
+      clearTimeout(hedgeTimer);
+      if (settled || next >= KOJI_MODELS.length) return giveUpIfIdle();
+      const remaining = deadline - Date.now();
+      if (remaining < MIN_CALL_MS) {
+        next = KOJI_MODELS.length;
+        if (inFlight === 0) console.warn(`Koji: ${profile} budget of ${totalBudgetMs}ms used up`);
+        return giveUpIfIdle();
+      }
+
+      const modelName = KOJI_MODELS[next++];
+      inFlight++;
+      generate(modelName, systemInstruction, contents, Math.min(perCallTimeoutMs, remaining))
+        .then((text) => finish(resolve, { text, modelUsed: modelName }))
+        .catch((err) => {
+          if (settled) return;
+          console.warn(`Koji: ${modelName} failed: ${redact(err?.message ?? err)}`);
+          if (isFatal(err)) return finish(reject, new ApiError(503, RESTING_MESSAGE));
+          inFlight--;
+          launch(); // fail over immediately
+        });
+      hedgeTimer = setTimeout(launch, hedgeAfterMs);
+    };
+
+    launch();
+  });
+}
+
+/**
+ * Ask Koji. Returns { text, modelUsed }; throws ApiError(503) if every model fails
+ * or the profile's time budget runs out.
+ */
+export async function askKoji({
+  systemPersona = KOJI_PERSONA,
+  groundingContext = '',
+  history = [],
+  userMessage,
+  profile = 'chat',
+}) {
+  const { perCallTimeoutMs, retryOverloaded, totalBudgetMs, hedgeAfterMs } = KOJI_PROFILES[profile] ?? KOJI_PROFILES.chat;
+  const deadline = Date.now() + totalBudgetMs;
   const systemInstruction = groundingContext
     ? `${systemPersona}\n\n--- LESSON MATERIAL (your only source) ---\n${groundingContext}\n--- END LESSON MATERIAL ---`
     : systemPersona;
   const contents = [...toContents(history), { role: 'user', parts: [{ text: userMessage }] }];
 
+  if (hedgeAfterMs) {
+    return askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs, deadline, profile, totalBudgetMs });
+  }
+
+  const maxAttempts = retryOverloaded ? 2 : 1;
   for (const modelName of KOJI_MODELS) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const remaining = deadline - Date.now();
+      if (remaining < MIN_CALL_MS) {
+        console.warn(`Koji: ${profile} budget of ${totalBudgetMs}ms used up before ${modelName}`);
+        throw new ApiError(503, RESTING_MESSAGE);
+      }
       try {
-        return { text: await generate(modelName, systemInstruction, contents), modelUsed: modelName };
+        const timeoutMs = Math.min(perCallTimeoutMs, remaining);
+        return { text: await generate(modelName, systemInstruction, contents, timeoutMs), modelUsed: modelName };
       } catch (err) {
         console.warn(`Koji: ${modelName} attempt ${attempt} failed: ${redact(err?.message ?? err)}`);
         if (isFatal(err)) throw new ApiError(503, RESTING_MESSAGE);
-        if (!(isOverloaded(err) && attempt === 1)) break;
+        if (!(isOverloaded(err) && attempt < maxAttempts)) break;
       }
     }
   }
   throw new ApiError(503, RESTING_MESSAGE);
 }
 
-export const kojiService = { askKoji, lessonToContext, KOJI_MODELS, KOJI_PERSONA };
+export const kojiService = { askKoji, lessonToContext, KOJI_MODELS, KOJI_PROFILES, KOJI_PERSONA };

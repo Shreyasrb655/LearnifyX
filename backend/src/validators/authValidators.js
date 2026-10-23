@@ -83,30 +83,20 @@ export const forgotPasswordValidator = [
     .normalizeEmail(),
 ];
 
-export const verifyResetCodeValidator = [
-  body('email')
+const resetTokenRule = () =>
+  body('token')
     .trim()
-    .notEmpty().withMessage('Email is required')
-    .isEmail().withMessage('Please provide a valid email')
-    .normalizeEmail(),
-  body('code')
-    .trim()
-    .matches(/^\d{6}$/).withMessage('Reset code must be 6 digits'),
-];
+    .matches(/^[a-f0-9]{64}$/).withMessage('This reset link is invalid or has expired. Please request a new one.');
+
+export const verifyResetTokenValidator = [resetTokenRule()];
 
 export const resetPasswordValidator = [
-  body('email')
-    .trim()
-    .notEmpty().withMessage('Email is required')
-    .isEmail().withMessage('Please provide a valid email')
-    .normalizeEmail(),
-  body('code')
-    .trim()
-    .matches(/^\d{6}$/).withMessage('Reset code must be 6 digits'),
+  resetTokenRule(),
+  // Same rules as registration, so a reset can't set a weaker password than sign-up allows.
   body('newPassword')
-    .notEmpty().withMessage('New password is required')
-    .isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
+    .notEmpty().withMessage('New password is required').bail()
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
     .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
-    .matches(/[a-z]/).withMessage('Password must contain at least one lowercase letter')
-    .matches(/[0-9]/).withMessage('Password must contain at least one number'),
+    .matches(/[0-9]/).withMessage('Password must contain at least one number')
+    .matches(/[^A-Za-z0-9]/).withMessage('Password must contain at least one special character'),
 ];
