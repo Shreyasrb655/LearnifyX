@@ -4,6 +4,7 @@ import { AlertCircle, ClipboardCheck, Loader2, RotateCw, Sparkles } from 'lucide
 import { assessmentService } from '../../services/assessmentService';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import AssessmentResults from '../../components/assessment/AssessmentResults';
+import { useToast } from '../../components/ui/Toast';
 
 const COPY = {
   evaluation: {
@@ -27,6 +28,7 @@ export default function AssessmentPage({ kind }) {
   const [result, setResult] = useState(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const { addToast } = useToast();
 
   const start = async () => {
     setPhase('starting');
@@ -46,6 +48,17 @@ export default function AssessmentPage({ kind }) {
   const handleComplete = (data, { alreadySubmitted = false } = {}) => {
     setResult(data);
     setNotice(alreadySubmitted ? 'This test was already submitted.' : '');
+    if (!alreadySubmitted && data.xp_awarded != null) {
+      const badges = data.newly_earned_badges ?? [];
+      addToast({
+        type: 'success',
+        title: data.xp_awarded > 0 ? `+${data.xp_awarded} XP` : 'Test complete',
+        message: badges.length
+          ? `Badge earned: ${badges.map((b) => b.name).join(', ')}`
+          : `Streak: ${data.current_streak} day${data.current_streak === 1 ? '' : 's'}`,
+        duration: 5000,
+      });
+    }
     setPhase('results');
   };
 

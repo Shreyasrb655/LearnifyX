@@ -11,6 +11,7 @@ import {
 import api from '../../services/api.js';
 import { assessmentService } from '../../services/assessmentService';
 import EvaluationGateCard from '../../components/assessment/EvaluationGateCard';
+import RewardsStrip from '../../components/rewards/RewardsStrip';
 
 const STATE_COLORS = { strong: '#9CAF88', developing: '#FACC15', weak: '#F87171' };
 
@@ -154,6 +155,8 @@ const DashboardPage = () => {
       </div>
 
       <EvaluationGateCard />
+
+      <RewardsStrip />
 
       {/* Metrics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
