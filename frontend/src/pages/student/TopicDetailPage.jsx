@@ -195,7 +195,7 @@ const TopicDetailPage = () => {
                   
                   <div className="flex justify-between items-center text-sm text-gray-500 dark:text-gray-400 mb-4">
                     <span>Quiz Assessment</span>
-                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {quiz.time_limit} min</span>
+                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {Math.round(quiz.time_limit / 60)} min</span>
                   </div>
 
                   <Link 
