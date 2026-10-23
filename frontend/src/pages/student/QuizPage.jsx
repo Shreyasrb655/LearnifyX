@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { AlertCircle, RotateCw } from 'lucide-react';
 // Assuming a centralized axios service exists at this path
@@ -6,6 +6,13 @@ import api from '../../services/api.js';
 import QuizHeader from '../../components/quiz/QuizHeader.jsx';
 import QuestionCard from '../../components/quiz/QuestionCard.jsx';
 import QuizNavigation from '../../components/quiz/QuizNavigation.jsx';
+import { useElapsedTimer } from '../../hooks/useElapsedTimer.js';
+
+// Mounted once the attempt exists, so the countdown runs from the server's started_at.
+function TimedQuizHeader({ startedAt, limitSeconds, onExpire, running, ...headerProps }) {
+  const { remainingSeconds } = useElapsedTimer({ startedAt, limitSeconds, onExpire, running });
+  return <QuizHeader {...headerProps} timeRemaining={remainingSeconds} />;
+}
 
 export default function QuizPage() {
   const { id } = useParams();
@@ -15,14 +22,12 @@ export default function QuizPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
-  const [attemptId, setAttemptId] = useState(null);
+  const [attempt, setAttempt] = useState(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
-  const [timeRemaining, setTimeRemaining] = useState(0);
+  const [timeLimitSeconds, setTimeLimitSeconds] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-
-  const timerRef = useRef(null);
 
   const fetchQuiz = useCallback(async () => {
     try {
@@ -52,15 +57,14 @@ export default function QuizPage() {
 
       // 2. Start attempt
       const startRes = await api.post(`/quizzes/${id}/start`);
-      const attempt = startRes.data.data;
-      setAttemptId(attempt.id);
+      setAttempt(startRes.data.data);
 
-      // Set timer limit (allow test override or use DB time_limit in minutes)
+      // Set timer limit (allow test override or use DB time_limit, which the server enforces in seconds)
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('testTimer') === 'true') {
-        setTimeRemaining(3);
+        setTimeLimitSeconds(3);
       } else {
-        setTimeRemaining((quiz.time_limit || 30) * 60);
+        setTimeLimitSeconds(quiz.time_limit || 30 * 60);
       }
     } catch (err) {
       console.error(err);
@@ -75,10 +79,9 @@ export default function QuizPage() {
   }, [fetchQuiz]);
 
   const submitQuiz = useCallback(async () => {
-    if (isSubmitting || !attemptId) return;
+    if (isSubmitting || !attempt) return;
     try {
       setIsSubmitting(true);
-      if (timerRef.current) clearInterval(timerRef.current);
       
       // Format answers map to match array payload expected by backend
       const formattedAnswers = Object.entries(answers).map(([questionId, selectedOption]) => ({
@@ -87,42 +90,18 @@ export default function QuizPage() {
       }));
 
       const payload = {
-        attemptId,
+        attemptId: attempt.id,
         answers: formattedAnswers
       };
 
       await api.post(`/quizzes/${id}/submit`, payload);
-      navigate(`/quizzes/attempts/${attemptId}`);
+      navigate(`/quizzes/attempts/${attempt.id}`);
     } catch (err) {
       console.error(err);
       alert('Error submitting quiz. Please try again.');
       setIsSubmitting(false);
-      startTimer();
     }
-  }, [answers, id, isSubmitting, navigate, attemptId]);
-
-  const startTimer = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current);
-          submitQuiz();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  }, [submitQuiz]);
-
-  useEffect(() => {
-    if (quizData && !isSubmitting) {
-      startTimer();
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [quizData, startTimer, isSubmitting]);
+  }, [answers, id, isSubmitting, navigate, attempt]);
 
   const handleSelectOption = (optionId) => {
     if (quizData && quizData.questions) {
@@ -206,12 +185,18 @@ export default function QuizPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8 px-4 sm:px-6">
       <div className="max-w-3xl mx-auto relative">
-        <QuizHeader
-          title={quizData.title}
-          currentIndex={currentIndex}
-          totalCount={totalCount}
-          timeRemaining={timeRemaining}
-        />
+        {attempt && (
+          <TimedQuizHeader
+            key={attempt.id}
+            startedAt={attempt.started_at}
+            limitSeconds={timeLimitSeconds}
+            onExpire={submitQuiz}
+            running={!isSubmitting}
+            title={quizData.title}
+            currentIndex={currentIndex}
+            totalCount={totalCount}
+          />
+        )}
 
         <QuestionCard
           question={currentQuestion}

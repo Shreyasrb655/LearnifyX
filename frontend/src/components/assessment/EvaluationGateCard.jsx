@@ -10,7 +10,8 @@ const fmtScore = (n) => `${Math.round(Number(n))}%`;
 /**
  * Dashboard nudge for the evaluation test, driven by GET /assessments/mastery:
  * before a completed evaluation it links to /assessments/evaluation; after, it
- * shows the weakest topics (Learn links) and the strong ones.
+ * shows the topics to focus on (weak and developing, weakest first, with Learn links)
+ * and the strong ones.
  */
 export default function EvaluationGateCard() {
   const [mastery, setMastery] = useState(null);
@@ -56,7 +57,7 @@ export default function EvaluationGateCard() {
   }
 
   const topics = (mastery.subjects ?? []).flatMap((s) => s.topics.map((t) => ({ ...t, subject: s.subject })));
-  const weak = topics
+  const focus = topics
     .filter((t) => t.state === 'weak' || t.state === 'developing')
     .sort((a, b) => a.mastery_score - b.mastery_score)
     .slice(0, MAX_LISTED);
@@ -67,7 +68,7 @@ export default function EvaluationGateCard() {
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-bold text-text-main">
-            <Trophy className="h-5 w-5 text-sage-accent" /> Your results: weak topics
+            <Trophy className="h-5 w-5 text-sage-accent" /> Topics to focus on
           </h2>
           <p className="mt-1 text-sm text-text-muted">From your evaluation. Start with these, Koji will teach them first.</p>
         </div>
@@ -76,13 +77,15 @@ export default function EvaluationGateCard() {
         </Link>
       </div>
 
-      {weak.length > 0 ? (
+      {focus.length > 0 ? (
         <ul className="mt-5 grid gap-3 xl:grid-cols-2">
-          {weak.map((t) => (
+          {focus.map((t) => (
             <li key={t.topic_id} className="flex items-center justify-between gap-3 rounded-xl border border-card-border p-4">
               <div className="min-w-0">
-                <p className="font-medium text-text-main truncate">{t.name}</p>
-                <p className="text-xs text-text-muted truncate">{t.subject} · {fmtScore(t.mastery_score)}</p>
+                <p className="font-medium text-text-main truncate" title={t.name}>{t.name}</p>
+                <p className="text-xs text-text-muted truncate" title={`${t.subject} · ${fmtScore(t.mastery_score)} mastery`}>
+                  {t.subject} · {fmtScore(t.mastery_score)} mastery
+                </p>
               </div>
               <Link
                 to={`/topics/${t.topic_id}`}
@@ -95,7 +98,7 @@ export default function EvaluationGateCard() {
         </ul>
       ) : (
         <p className="mt-5 flex items-center gap-2 text-sm text-text-muted">
-          <Sparkles className="h-4 w-4 text-sage-accent" /> No weak topics, nice work.
+          <Sparkles className="h-4 w-4 text-sage-accent" /> Every assessed topic is strong, nice work.
         </p>
       )}
 

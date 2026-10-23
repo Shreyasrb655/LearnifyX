@@ -377,6 +377,24 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   };
 }
 
+/** Result shape shared by submit and GET /:attemptId; topics[] carry score, state, mastery_score, skipped. */
+function resultPayload(attempt, overallPct, correctCount, totalQuestions, topics) {
+  const pick = (state) => topics.filter((t) => !t.skipped && t.state === state)
+    .map(({ topic_id, name, subject, score, mastery_score }) => ({ topic_id, name, subject, score, mastery_score }));
+  return {
+    attempt_id: attempt.id,
+    kind: attempt.kind,
+    overall_pct: overallPct,
+    correct_count: correctCount,
+    total_questions: totalQuestions,
+    topics,
+    weak: pick('weak'),
+    developing: pick('developing'),
+    strong: pick('strong'),
+    skipped: topics.filter((t) => t.skipped).map(({ topic_id, name, subject }) => ({ topic_id, name, subject })),
+  };
+}
+
 /**
  * Validate ownership + state, grade, close the attempt and update mastery, all in one transaction.
  */
@@ -415,19 +433,8 @@ export async function submitAttempt(userId, attemptId, answers) {
     const rewards = await awardForAttempt(conn, userId, { kind: attempt.kind, overallPct: graded.overallPct, topics });
     await conn.commit();
 
-    const pick = (state) => topics.filter((t) => !t.skipped && t.state === state)
-      .map(({ topic_id, name, subject, score, mastery_score }) => ({ topic_id, name, subject, score, mastery_score }));
     return {
-      attempt_id: attempt.id,
-      kind: attempt.kind,
-      overall_pct: graded.overallPct,
-      correct_count: graded.correctCount,
-      total_questions: graded.totalQuestions,
-      topics,
-      weak: pick('weak'),
-      developing: pick('developing'),
-      strong: pick('strong'),
-      skipped: topics.filter((t) => t.skipped).map(({ topic_id, name, subject }) => ({ topic_id, name, subject })),
+      ...resultPayload(attempt, graded.overallPct, graded.correctCount, graded.totalQuestions, topics),
       ...rewards,
     };
   } catch (err) {
@@ -436,6 +443,45 @@ export async function submitAttempt(userId, attemptId, answers) {
   } finally {
     conn.release();
   }
+}
+
+/**
+ * A completed attempt's graded result, rebuilt from assessment_answers, for the owning user
+ * (e.g. when a resubmit gets 409). Per-topic test scores are this attempt's; mastery/state are the
+ * topic's current mastery, which a later test may have moved. Rewards aren't logged per attempt, so
+ * they're left out.
+ */
+export async function getAttemptResult(userId, attemptId) {
+  const [[attempt]] = await pool.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
+  if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
+  if (attempt.status !== 'completed') throw ApiError.conflict(`This attempt is ${attempt.status}, not completed`);
+
+  const [rows] = await pool.execute(
+    `SELECT a.topic_id, t.name, s.name AS subject, MIN(a.position) AS first_position,
+            SUM(a.partial_score) AS sum, COUNT(*) AS count, SUM(a.response IS NOT NULL) AS answered,
+            tm.mastery_score, tm.state
+     FROM assessment_answers a
+     JOIN topics t ON t.id = a.topic_id
+     JOIN subjects s ON s.id = t.subject_id
+     LEFT JOIN topic_mastery tm ON tm.user_id = ? AND tm.topic_id = a.topic_id
+     WHERE a.attempt_id = ?
+     GROUP BY a.topic_id, t.name, s.name, tm.mastery_score, tm.state
+     ORDER BY first_position`,
+    [userId, attemptId]
+  );
+  const topics = rows.map((r) => ({
+    topic_id: r.topic_id,
+    name: r.name,
+    subject: r.subject,
+    answered: Number(r.answered),
+    score: round2((Number(r.sum) / Number(r.count)) * 100),
+    // Same rule as submit: an evaluation topic left entirely blank wasn't scored.
+    skipped: attempt.kind === 'evaluation' && Number(r.answered) === 0,
+    state: r.state ?? 'unassessed',
+    mastery_score: num(r.mastery_score) ?? 0,
+  }));
+  return resultPayload(attempt, num(attempt.score_pct) ?? 0, attempt.correct_count ?? 0,
+    attempt.total_questions ?? rows.reduce((n, r) => n + Number(r.count), 0), topics);
 }
 
 // ---------- mastery overview ----------
@@ -524,6 +570,7 @@ export const assessmentService = {
   startTopicTest,
   gradeAttempt,
   submitAttempt,
+  getAttemptResult,
   computeMastery,
   recomputeMastery,
   getMasteryOverview,

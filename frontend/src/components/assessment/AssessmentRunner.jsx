@@ -11,7 +11,8 @@ import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheRe
  * Runs an evaluation or topic test from the start endpoint's payload:
  * { attempt_id, kind, resumed, started_at, questions: [{ question_id, topic_id, qtype, prompt, options, ... }] }
  * Answers are kept by question_id and saved locally per attempt, so a resumed attempt rehydrates them.
- * onComplete(result) gets the submit response data; onComplete(cachedOrNull, { alreadySubmitted: true }) on 409.
+ * onComplete(result) gets the submit response data. On 409 (already submitted) it fetches the stored result,
+ * falling back to the locally cached one: onComplete(resultOrNull, { alreadySubmitted: true }).
  */
 export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds = null }) {
   const { attempt_id: attemptId, questions } = attempt;
@@ -68,7 +69,8 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     } catch (err) {
       if (err.response?.status === 409) {
         clearDraft(attemptId);
-        onComplete(readCachedResult(attemptId), { alreadySubmitted: true });
+        const stored = await assessmentService.getResult(attemptId).then((r) => r.data).catch(() => null);
+        onComplete(stored ?? readCachedResult(attemptId), { alreadySubmitted: true });
         return;
       }
       setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');

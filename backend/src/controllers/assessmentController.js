@@ -19,6 +19,11 @@ export const submitAttempt = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Attempt graded');
 });
 
+export const getAttemptResult = catchAsync(async (req, res) => {
+  const data = await assessmentService.getAttemptResult(req.user.id, req.params.attemptId);
+  ApiResponse.success(res, data, 'Attempt result fetched successfully');
+});
+
 export const getMastery = catchAsync(async (req, res) => {
   const data = await assessmentService.getMasteryOverview(req.user.id);
   ApiResponse.success(res, data, 'Mastery fetched successfully');
