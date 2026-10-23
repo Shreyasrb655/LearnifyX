@@ -1,30 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #f0fdf4;
-  --color-brand-100: #dcfce7;
-  --color-brand-200: #bbf7d0;
-  --color-brand-300: #86efac;
-  --color-brand-400: #4ade80;
-  --color-brand-500: #22c55e;
-  --color-brand-600: #16a34a;
-  --color-brand-700: #15803d;
-  --color-brand-800: #166534;
-  --color-brand-900: #14532d;
-  --color-brand-950: #052e16;
+  /* Brand scale = the landing/auth blue (#3B82F6 at 500, #60A5FA at 400) */
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+  --color-brand-800: #1e40af;
+  --color-brand-900: #1e3a8a;
+  --color-brand-950: #172554;
 
-  /* LearnifyX Redesign Variables */
-  --color-app-bg: #0D1210;
-  --color-sidebar-bg: #12180F;
-  --color-card-bg: #1A231C;
-  --color-card-border: #2A342A;
-  --color-sage-accent: #9CAF88;
-  --color-btn-primary: #F0EDE4;
-  --color-btn-primary-text: #161A14;
-  --color-text-main: #F5F5F0;
-  --color-text-muted: #8A9086;
-
-  /* Public pages (navy) palette - only consumed under .theme-public */
+  /* Brand palette (navy surfaces, blue primary, violet second accent) */
   --color-pub-navy-950: #0B1026;
   --color-pub-navy-900: #10162F;
   --color-pub-navy-800: #1A2140;
@@ -37,8 +27,27 @@
   --color-pub-heading: #F5F7FF;
   --color-pub-body: #A9B2D0;
 
-  /* Second accent; green theme falls back to sage, public theme overrides to violet */
-  --color-accent-2: #9CAF88;
+  /* Semantic tokens used by every page. They point at the brand palette above, so this is
+     the one place to change the product's colors. */
+  --color-app-bg: var(--color-pub-navy-900);
+  --color-sidebar-bg: var(--color-pub-navy-950);
+  --color-card-bg: var(--color-pub-navy-800);
+  --color-card-border: var(--color-pub-navy-600);
+  --color-sage-accent: var(--color-pub-blue);
+  --color-accent-2: var(--color-pub-violet);
+  --color-btn-primary: var(--color-pub-blue);
+  --color-btn-primary-text: #FFFFFF;
+  --color-text-main: var(--color-pub-heading);
+  --color-text-muted: var(--color-pub-body);
+  /* Accent used as text: the brighter blue keeps small text above 4.5:1 on cards */
+  --color-accent-ink: var(--color-pub-blue-bright);
+
+  /* Positive status (strong / mastered / correct); cyan reads apart from the blue primary */
+  --color-positive: #22D3EE;
+
+  /* Koji "Sage" skin keeps its own green: skins are exempt from the brand palette */
+  --color-koji-sage: #9CAF88;
+  --color-koji-sage-ink: #161A14;
 
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 }
@@ -67,20 +76,9 @@ body {
   }
 }
 
-/* Public pages theme: re-points the shared semantic tokens to the navy palette
-   for everything inside .theme-public. Logged-in pages never get this class, so
-   their green theme is untouched. */
+/* Public pages wrapper. The semantic tokens already carry the brand palette, so this only
+   paints the surface; the class still scopes the public-only rules below. */
 .theme-public {
-  --color-app-bg: var(--color-pub-navy-900);
-  --color-sidebar-bg: var(--color-pub-navy-950);
-  --color-card-bg: var(--color-pub-navy-800);
-  --color-card-border: var(--color-pub-navy-600);
-  --color-sage-accent: var(--color-pub-blue);
-  --color-accent-2: var(--color-pub-violet);
-  --color-btn-primary: var(--color-pub-blue);
-  --color-btn-primary-text: #FFFFFF;
-  --color-text-main: var(--color-pub-heading);
-  --color-text-muted: var(--color-pub-body);
   background-color: var(--color-app-bg);
   color: var(--color-text-main);
 }
@@ -102,11 +100,13 @@ html:has(.theme-public) {
   background-size: 22px 22px;
 }
 
-/* Blue -> violet gradient for primary CTAs on public pages */
-.theme-public .auth-scope :is(button[type="submit"], .btn-gradient) {
+/* Blue -> violet gradient for primary CTAs: auth form submits, and .btn-gradient anywhere */
+.btn-gradient,
+.theme-public .auth-scope button[type="submit"] {
   background-image: linear-gradient(90deg, var(--color-pub-blue), var(--color-pub-violet));
 }
-.theme-public .auth-scope :is(button[type="submit"], .btn-gradient):not(:disabled):hover {
+.btn-gradient:not(:disabled):hover,
+.theme-public .auth-scope button[type="submit"]:not(:disabled):hover {
   filter: brightness(1.12);
 }
 

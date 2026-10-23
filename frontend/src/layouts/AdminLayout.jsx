@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router';
 import { BookOpen, Users, LayoutDashboard, Book, Menu, X, LogOut, ShieldAlert, Settings, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { useTheme } from '../hooks/useTheme.js';
+import Logo from '../components/design/Logo.jsx';
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -35,14 +36,12 @@ const AdminLayout = () => {
 
       <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 dark:bg-slate-950 text-slate-300 transform transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800">
-          <Link to="/admin/dashboard" className="flex items-center gap-2 group">
-            <div className="bg-brand-600 p-2 rounded-lg text-white">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
-            <span className="text-lg font-bold text-white tracking-wide">
-              Admin Panel
+          <div className="flex items-center gap-2">
+            <Logo size="sm" to="/admin/dashboard" />
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-brand-600/20 text-brand-300">
+              <ShieldAlert className="w-3 h-3" /> Admin
             </span>
-          </Link>
+          </div>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-2 text-slate-400 hover:text-white">
             <X className="w-5 h-5" />
           </button>

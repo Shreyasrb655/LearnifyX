@@ -47,7 +47,7 @@ const ResourceViewerPage = () => {
           <div className="h-6 w-48 bg-card-border animate-pulse rounded" />
         </div>
         <div className="flex-grow flex items-center justify-center bg-app-bg">
-          <Loader2 className="w-10 h-10 text-sage-accent animate-spin" />
+          <Loader2 className="w-10 h-10 text-accent-ink animate-spin" />
         </div>
       </div>
     );
@@ -88,7 +88,7 @@ const ResourceViewerPage = () => {
               Mark as Completed
             </button>
           ) : (
-            <span className="flex items-center gap-2 text-sage-accent font-medium text-sm px-4 py-2 bg-sage-accent/10 rounded-full border border-sage-accent/20">
+            <span className="flex items-center gap-2 text-accent-ink font-medium text-sm px-4 py-2 bg-sage-accent/10 rounded-full border border-sage-accent/20">
               <CheckCircle className="w-4 h-4" /> Completed
             </span>
           )}

@@ -20,7 +20,7 @@ function renderInline(text, keyPrefix = '') {
     else if (code) out.push(<code key={key} className="px-1.5 py-0.5 rounded bg-app-bg border border-card-border font-mono text-[0.9em]">{tok.slice(1, -1)}</code>);
     else if (bold) out.push(<strong key={key} className="font-semibold text-text-main">{renderInline(tok.slice(2, -2), `${key}-`)}</strong>);
     else if (star || under) out.push(<em key={key}>{renderInline(tok.slice(1, -1), `${key}-`)}</em>);
-    else if (math) out.push(<span key={key} className="font-mono text-[0.95em] text-sage-accent">{tok.slice(1, -1).replace(/\\(cdot|times)/g, (_, op) => (op === 'cdot' ? '·' : '×'))}</span>);
+    else if (math) out.push(<span key={key} className="font-mono text-[0.95em] text-accent-ink">{tok.slice(1, -1).replace(/\\(cdot|times)/g, (_, op) => (op === 'cdot' ? '·' : '×'))}</span>);
     last = m.index + tok.length;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -57,7 +57,7 @@ export default function Markdown({ children, className = '' }) {
         if (b.type === 'ul' || b.type === 'ol') {
           const List = b.type;
           return (
-            <List key={key} className={`pl-5 space-y-1 ${b.type === 'ul' ? 'list-disc' : 'list-decimal'} marker:text-sage-accent`}>
+            <List key={key} className={`pl-5 space-y-1 ${b.type === 'ul' ? 'list-disc' : 'list-decimal'} marker:text-accent-ink`}>
               {b.lines.map((l, li) => <li key={li}>{renderInline(l.replace(b.type === 'ul' ? BULLET : NUMBERED, ''), `${key}-${li}-`)}</li>)}
             </List>
           );

@@ -36,7 +36,7 @@ export default function EvaluationGateCard() {
       <div className="relative overflow-hidden rounded-2xl border border-sage-accent/40 bg-card-bg p-6 sm:p-7">
         <div aria-hidden="true" className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-sage-accent/15 blur-3xl" />
         <div className="relative flex flex-col md:flex-row md:items-center gap-5">
-          <span className="shrink-0 h-12 w-12 rounded-xl flex items-center justify-center bg-sage-accent/15 text-sage-accent">
+          <span className="shrink-0 h-12 w-12 rounded-xl flex items-center justify-center bg-sage-accent/15 text-accent-ink">
             <ClipboardCheck className="h-6 w-6" />
           </span>
           <div className="flex-1">
@@ -68,7 +68,7 @@ export default function EvaluationGateCard() {
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-bold text-text-main">
-            <Trophy className="h-5 w-5 text-sage-accent" /> Topics to focus on
+            <Trophy className="h-5 w-5 text-accent-ink" /> Topics to focus on
           </h2>
           <p className="mt-1 text-sm text-text-muted">From your evaluation. Start with these, Koji will teach them first.</p>
         </div>
@@ -98,18 +98,18 @@ export default function EvaluationGateCard() {
         </ul>
       ) : (
         <p className="mt-5 flex items-center gap-2 text-sm text-text-muted">
-          <Sparkles className="h-4 w-4 text-sage-accent" /> Every assessed topic is strong, nice work.
+          <Sparkles className="h-4 w-4 text-positive" /> Every assessed topic is strong, nice work.
         </p>
       )}
 
       {strong.length > 0 && (
         <div className="mt-5">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
-            <Target className="h-3.5 w-3.5 text-sage-accent" /> Strong ({strong.length})
+            <Target className="h-3.5 w-3.5 text-positive" /> Strong ({strong.length})
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {strong.map((t) => (
-              <span key={t.topic_id} className="px-2.5 py-1 rounded-full text-xs font-medium bg-sage-accent/15 text-sage-accent">{t.name}</span>
+              <span key={t.topic_id} className="px-2.5 py-1 rounded-full text-xs font-medium bg-sage-accent/15 text-accent-ink">{t.name}</span>
             ))}
           </div>
         </div>

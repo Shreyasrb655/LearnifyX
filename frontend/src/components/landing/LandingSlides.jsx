@@ -100,10 +100,10 @@ function GapsVisual() {
           <div key={t.name}>
             <div className="flex justify-between text-xs">
               <span className="text-text-main font-semibold">{t.name}</span>
-              <span className={t.strong ? 'text-sage-accent font-bold' : 'text-accent-2 font-bold'}>{t.strong ? 'Strong' : 'Focus'}</span>
+              <span className={t.strong ? 'text-positive font-bold' : 'text-accent-2 font-bold'}>{t.strong ? 'Strong' : 'Focus'}</span>
             </div>
             <div className="mt-1.5 h-1.5 rounded-full bg-app-bg overflow-hidden">
-              <div className={`h-full rounded-full ${t.strong ? 'bg-sage-accent' : 'bg-accent-2'}`} style={{ width: `${t.pct}%` }} />
+              <div className={`h-full rounded-full ${t.strong ? 'bg-positive' : 'bg-accent-2'}`} style={{ width: `${t.pct}%` }} />
             </div>
           </div>
         ))}

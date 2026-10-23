@@ -41,32 +41,32 @@ export function MasteryChart({ data }) {
             <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorScore" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#9CAF88" stopOpacity={0.3}/>
-                  <stop offset="95%" stopColor="#9CAF88" stopOpacity={0}/>
+                  <stop offset="5%" stopColor="var(--color-sage-accent)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-sage-accent)" stopOpacity={0}/>
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2A342A" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-card-border)" />
               <XAxis 
                 dataKey="date" 
                 axisLine={false} 
                 tickLine={false} 
-                tick={{ fill: '#8A9086', fontSize: 12 }} 
+                tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }} 
                 dy={10} 
               />
               <YAxis 
                 axisLine={false} 
                 tickLine={false} 
-                tick={{ fill: '#8A9086', fontSize: 12 }} 
+                tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }} 
                 domain={[0, 100]} 
               />
               <Tooltip 
-                contentStyle={{ backgroundColor: '#1A231C', borderColor: '#2A342A', color: '#F5F5F0', borderRadius: '0.75rem' }}
-                itemStyle={{ color: '#9CAF88' }}
+                contentStyle={{ backgroundColor: 'var(--color-card-bg)', borderColor: 'var(--color-card-border)', color: 'var(--color-text-main)', borderRadius: '0.75rem' }}
+                itemStyle={{ color: 'var(--color-sage-accent)' }}
               />
               <Area 
                 type="monotone" 
                 dataKey="avg_score" 
-                stroke="#9CAF88" 
+                stroke="var(--color-sage-accent)" 
                 strokeWidth={3}
                 fillOpacity={1} 
                 fill="url(#colorScore)" 

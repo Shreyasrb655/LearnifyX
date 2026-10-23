@@ -67,7 +67,7 @@ export default function AssessmentPage({ kind }) {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
-        <ClipboardCheck className="h-7 w-7 text-sage-accent" />
+        <ClipboardCheck className="h-7 w-7 text-accent-ink" />
         <div>
           <h1 className="text-2xl font-bold text-text-main">{copy.title}</h1>
           {attempt?.questions?.[0] && kind === 'topic' && <p className="text-sm text-text-muted">{attempt.questions[0].topic_name}</p>}
@@ -78,7 +78,7 @@ export default function AssessmentPage({ kind }) {
         <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8">
           <p className="text-text-muted leading-relaxed">{copy.blurb}</p>
           <p className="flex items-center gap-2 text-sm text-text-muted mt-4">
-            <Sparkles className="h-4 w-4 text-sage-accent" /> If you left a test unfinished, you'll pick up where you stopped.
+            <Sparkles className="h-4 w-4 text-accent-ink" /> If you left a test unfinished, you'll pick up where you stopped.
           </p>
           {error && (
             <p className="flex items-center gap-2 text-sm text-red-400 mt-4" role="alert"><AlertCircle className="h-4 w-4" /> {error}</p>
@@ -94,7 +94,7 @@ export default function AssessmentPage({ kind }) {
       {phase === 'running' && attempt && (
         <>
           {attempt.resumed && (
-            <p className="text-sm text-sage-accent">Welcome back - your test is resumed where you left it.</p>
+            <p className="text-sm text-accent-ink">Welcome back - your test is resumed where you left it.</p>
           )}
           <AssessmentRunner attempt={attempt} onComplete={handleComplete} />
         </>
@@ -116,7 +116,7 @@ export default function AssessmentPage({ kind }) {
           )}
           <div className="flex flex-wrap justify-center gap-6">
             {kind === 'topic' && (
-              <Link to={`/topics/${topicId}`} className="inline-flex items-center gap-2 text-sm font-medium text-sage-accent hover:underline">
+              <Link to={`/topics/${topicId}`} className="inline-flex items-center gap-2 text-sm font-medium text-accent-ink hover:underline">
                 Back to the lesson
               </Link>
             )}

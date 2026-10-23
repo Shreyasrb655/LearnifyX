@@ -148,13 +148,13 @@ const TopicDetailPage = () => {
                 return (
                   <div key={resource.id} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl p-4 flex items-center justify-between hover:shadow-md transition-shadow">
                     <div className="flex items-center gap-4">
-                      <div className={`p-3 rounded-lg ${isCompleted ? 'bg-green-50 text-green-600 dark:bg-green-900/20' : 'bg-blue-50 text-blue-600 dark:bg-blue-900/20'}`}>
+                      <div className={`p-3 rounded-lg ${isCompleted ? 'bg-cyan-50 text-cyan-700 dark:bg-positive/15' : 'bg-blue-50 text-blue-600 dark:bg-blue-900/20'}`}>
                         {resource.type === 'video' ? <Play className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
                       </div>
                       <div>
                         <h4 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                           {resource.title}
-                          {isCompleted && <CheckCircle2 className="h-4 w-4 text-green-500" />}
+                          {isCompleted && <CheckCircle2 className="h-4 w-4 text-positive" />}
                         </h4>
                         <div className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-3 mt-1">
                           <span className="capitalize">{resource.type}</span>

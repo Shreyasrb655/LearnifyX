@@ -107,7 +107,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
             <p className="text-sm text-text-muted">{question.subject_name} · {question.topic_name}</p>
             <p className="font-semibold text-text-main">Question {index + 1} of {questions.length}</p>
           </div>
-          <div className={`flex items-center gap-2 font-mono text-lg px-3 py-1 rounded-lg tabular-nums ${lowTime ? 'bg-red-500/15 text-red-400' : 'bg-sage-accent/10 text-sage-accent'}`}
+          <div className={`flex items-center gap-2 font-mono text-lg px-3 py-1 rounded-lg tabular-nums ${lowTime ? 'bg-red-500/15 text-red-400' : 'bg-sage-accent/10 text-accent-ink'}`}
             aria-label={remainingSeconds === null ? 'Time elapsed' : 'Time remaining'}>
             <Clock className="h-4 w-4" />
             {formatSeconds(remainingSeconds ?? elapsedSeconds)}
@@ -123,7 +123,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
                 aria-current={i === index ? 'step' : undefined}
                 className={`h-7 w-7 rounded-md text-xs font-semibold transition-colors ${
                   i === index ? 'bg-sage-accent text-btn-primary-text'
-                    : done ? 'bg-sage-accent/20 text-sage-accent' : 'bg-app-bg text-text-muted hover:text-text-main border border-card-border'}`}>
+                    : done ? 'bg-sage-accent/20 text-accent-ink' : 'bg-app-bg text-text-muted hover:text-text-main border border-card-border'}`}>
                 {i + 1}
               </button>
             );

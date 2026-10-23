@@ -100,7 +100,7 @@ export default function TopicLearnPage() {
         {/* Lesson */}
         <article className="lg:col-span-2 space-y-6">
           <section className="bg-card-bg border border-card-border rounded-2xl p-6">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-sage-accent mb-2">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">
               <BookOpen className="h-4 w-4" /> Lesson
             </p>
             <h2 className="text-xl font-semibold text-text-main mb-3">{lesson.title}</h2>
@@ -131,7 +131,7 @@ export default function TopicLearnPage() {
                     <Markdown className="text-text-main/90">{w.problem}</Markdown>
                   </div>
                   <div className="px-6 py-4 bg-sage-accent/5">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-sage-accent mb-1">Solution</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-1">Solution</p>
                     <Markdown className="text-text-main/90">{w.solution_md}</Markdown>
                   </div>
                 </div>
@@ -142,7 +142,7 @@ export default function TopicLearnPage() {
           {lesson.key_points.length > 0 && (
             <section className="bg-card-bg border border-sage-accent/30 rounded-2xl p-6">
               <h3 className="flex items-center gap-2 text-lg font-semibold text-text-main mb-3">
-                <Lightbulb className="h-5 w-5 text-sage-accent" /> Key points
+                <Lightbulb className="h-5 w-5 text-accent-ink" /> Key points
               </h3>
               <ul className="space-y-2">
                 {lesson.key_points.map((k, i) => (

@@ -92,7 +92,7 @@ const LandingPage = () => {
         <div aria-hidden="true" className="absolute top-1/3 -left-40 w-[28rem] h-[28rem] rounded-full bg-sage-accent/10 blur-3xl" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div {...fadeUp(0, true)} className="max-w-2xl mb-14">
-            <p className="text-sm font-bold uppercase tracking-widest text-sage-accent">How it works</p>
+            <p className="text-sm font-bold uppercase tracking-widest text-accent-ink">How it works</p>
             <h2 className="mt-3 text-4xl sm:text-5xl font-black text-text-main tracking-tight leading-[1.05]">From sign-up to your own study path.</h2>
           </motion.div>
           <ol className="grid md:grid-cols-3 gap-6">

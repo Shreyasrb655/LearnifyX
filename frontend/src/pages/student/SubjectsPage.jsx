@@ -82,7 +82,7 @@ export default function SubjectsPage() {
           <h3 className="text-lg font-semibold text-text-main">No subjects yet</h3>
           <p className="text-text-muted mt-2">
             {branch ? `No subjects are set up for ${branch} semester ${semester} yet.` : (
-              <>Set your branch and semester in your <Link to="/profile" className="text-sage-accent underline">profile</Link> to see your subjects.</>
+              <>Set your branch and semester in your <Link to="/profile" className="text-accent-ink underline">profile</Link> to see your subjects.</>
             )}
           </p>
         </div>
@@ -128,7 +128,7 @@ function SubjectProgressCard({ subject }) {
         </>
       )}
 
-      <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-sage-accent">
+      <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-accent-ink">
         View topics <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
       </span>
     </Link>

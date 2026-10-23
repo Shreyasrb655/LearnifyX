@@ -78,7 +78,7 @@ export default function ResetPasswordPage() {
             <AlertCircle className="h-5 w-5 shrink-0" />
             <p>{error}</p>
           </div>
-          <Link to="/forgot-password" className="block text-sm font-medium text-sage-accent hover:underline">
+          <Link to="/forgot-password" className="block text-sm font-medium text-accent-ink hover:underline">
             Request a new reset link
           </Link>
         </div>
@@ -86,7 +86,7 @@ export default function ResetPasswordPage() {
 
       {linkState === 'done' && (
         <div className="bg-sage-accent/10 border border-sage-accent/40 text-text-main p-4 rounded-xl flex items-start gap-3 text-sm">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-sage-accent" />
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-accent-ink" />
           <p>Your password has been reset. Taking you to sign in...</p>
         </div>
       )}

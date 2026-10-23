@@ -81,7 +81,7 @@ const ProfilePage = () => {
 
       <div className="bg-card-bg border border-card-border rounded-3xl overflow-hidden shadow-sm">
         <div className="p-8 flex items-center gap-6 border-b border-card-border">
-          <div className="w-24 h-24 bg-sage-accent/10 text-sage-accent rounded-full flex items-center justify-center text-3xl font-bold shadow-inner">
+          <div className="w-24 h-24 bg-sage-accent/10 text-accent-ink rounded-full flex items-center justify-center text-3xl font-bold shadow-inner">
             {profile.firstName.charAt(0)}{profile.lastName.charAt(0)}
           </div>
           <div>
