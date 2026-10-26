@@ -75,7 +75,12 @@ export default function SteveProvider({ children }) {
   const [idle, setIdle] = useState(false);
   const aiDownTimer = useRef(null);
 
-  // ---- skin (Phase 2 makes this the whole character) ----
+  // ---- unlock reveals: a queue, shown one at a time ----
+  const [reveals, setReveals] = useState([]);
+  const revealed = useRef(new Set());
+  const nextReveal = useCallback(() => setReveals((queued) => queued.slice(1)), []);
+
+  // ---- skin (the whole character) ----
   const [skin, setSkin] = useState(DEFAULT_SKIN);
   const loadSkin = useCallback(() => {
     rewardService.get()
@@ -101,6 +106,13 @@ export default function SteveProvider({ children }) {
         aiDownTimer.current = setTimeout(() => setAiDown(false), AI_DOWN_MS);
         break;
       case 'testComplete': loadSkin(); break;
+      case 'reveal': {
+        // Only ids never shown this session: the same unlock can't be revealed twice, so nothing can loop.
+        const fresh = (event.items ?? []).filter((item) => !revealed.current.has(item.id));
+        fresh.forEach((item) => revealed.current.add(item.id));
+        if (fresh.length) setReveals((queued) => [...queued, ...fresh]);
+        return;
+      }
       default:
     }
     const reaction = reactionFor(event, { greeted: greeted.current });
@@ -193,7 +205,8 @@ export default function SteveProvider({ children }) {
     mood, bubble: current?.text ? current : null, dismissBubble, say,
     skin, chats, ask, topic, setTopic, chatLocked, setChatLocked,
     panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false),
-  }), [mood, current, dismissBubble, say, skin, chats, ask, topic, chatLocked, panelOpen, openPanel]);
+    reveal: reveals[0] ?? null, revealCount: reveals.length, nextReveal,
+  }), [mood, current, dismissBubble, say, skin, chats, ask, topic, chatLocked, panelOpen, openPanel, reveals, nextReveal]);
 
   return <SteveContext.Provider value={value}>{children}</SteveContext.Provider>;
 }

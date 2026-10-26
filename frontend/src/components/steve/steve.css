@@ -341,12 +341,36 @@
   to { opacity: 1; transform: none; }
 }
 
+/* Unlock reveal: card pops in, confetti rains down the overlay */
+.steve-reveal-card {
+  animation: steve-reveal-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.steve-reveal-confetti span {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: steve-reveal-fall 2.6s ease-in 2;
+}
+@keyframes steve-reveal-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes steve-reveal-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0.2; transform: translate(var(--drift, 0), 105vh) rotate(var(--spin, 360deg)); }
+}
+
 /* Reduced motion: hold each mood's pose, no bobbing, no confetti. (index.css also clamps durations.) */
 @media (prefers-reduced-motion: reduce) {
   .steve *,
-  .steve-bubble {
+  .steve-bubble,
+  .steve-reveal-card {
     animation: none !important;
   }
+  .steve-reveal-confetti,
   .steve-confetti,
   .steve-zzz text:not(:first-child) {
     display: none;

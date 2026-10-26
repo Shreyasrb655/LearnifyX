@@ -4,6 +4,7 @@ import { Menu, Bell } from 'lucide-react';
 import { StudentSidebar } from '../components/StudentSidebar';
 import SteveProvider from '../components/steve/SteveProvider';
 import SteveCompanion from '../components/steve/SteveCompanion';
+import SteveRevealModal from '../components/steve/SteveRevealModal';
 
 export default function StudentLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -41,6 +42,7 @@ export default function StudentLayout() {
         </main>
 
         <SteveCompanion />
+        <SteveRevealModal />
       </div>
     </SteveProvider>
   );

@@ -108,6 +108,16 @@ export default function AssessmentResults({ result, questions }) {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 text-orange-400">
               <Flame className="h-4 w-4" /> {result.current_streak}-day streak
             </span>
+            {result.quest_xp > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-positive/10 text-positive">
+                <Target className="h-4 w-4" /> +{result.quest_xp} quest XP
+              </span>
+            )}
+            {result.level && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-2/15 text-pub-violet-bright">
+                <Trophy className="h-4 w-4" /> Level {result.level.level}{result.level_up ? ' · level up!' : ''}
+              </span>
+            )}
           </div>
         )}
         {result.xp_awarded === 0 && (

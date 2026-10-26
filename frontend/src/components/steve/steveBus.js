@@ -29,6 +29,8 @@ export const steveEvents = {
   aiUnavailable: () => emitSteve('aiUnavailable'),
   // XP, badges or the selected skin may have changed: reload them.
   rewardsChanged: () => emitSteve('rewardsChanged'),
+  /** Queue unlock reveals (see steveReveals.js); played one at a time by SteveRevealModal. */
+  reveal: (items) => emitSteve('reveal', { items }),
 };
 
 /** True when a failed AI call means the assistant is down (503 or no response), not a bad request. */

@@ -6,6 +6,7 @@ import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import AssessmentResults from '../../components/assessment/AssessmentResults';
 import { useToast } from '../../components/ui/Toast';
 import { steveEvents } from '../../components/steve/steveBus';
+import { revealsFromResult } from '../../components/steve/steveReveals';
 import { useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
 
 const COPY = {
@@ -58,6 +59,8 @@ export default function AssessmentPage({ kind }) {
     if (!alreadySubmitted && data) {
       steveEvents.onTestComplete(data.overall_pct, { kind: data.kind });
       (data.newly_earned_badges ?? []).forEach((b) => steveEvents.onBadgeEarned(b));
+      if (data.level_up) steveEvents.onLevelUp(data.level_up);
+      steveEvents.reveal(revealsFromResult(data));
     }
     if (!alreadySubmitted && data?.xp_awarded != null) {
       const badges = data.newly_earned_badges ?? [];
