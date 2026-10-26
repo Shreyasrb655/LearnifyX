@@ -45,10 +45,6 @@
   /* Positive status (strong / mastered / correct); cyan reads apart from the blue primary */
   --color-positive: #22D3EE;
 
-  /* Steve "Sage" skin keeps its own green: skins are exempt from the brand palette */
-  --color-steve-sage: #9CAF88;
-  --color-steve-sage-ink: #161A14;
-
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 }
 

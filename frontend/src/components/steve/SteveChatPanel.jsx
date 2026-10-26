@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, RotateCw, Send, X } from 'lucide-react';
 import Markdown from '../common/Markdown';
-import { skinStyle } from '../rewards/steveSkins';
+import { skinFor } from './steveSkins';
 import SteveCharacter from './SteveCharacter';
 import { useSteve, useSteveChat } from './steveContext';
 
@@ -20,8 +20,8 @@ export default function SteveChatPanel({ topicId = null, topicName = null, varia
   const [draft, setDraft] = useState('');
   const scroller = useRef(null);
   const input = useRef(null);
-  const skin = steve?.skin ?? { key: 'default', name: 'Steve' };
-  const look = skinStyle(skin.key);
+  // The skin changes Steve's look and accents only; he is always "Steve".
+  const { look } = skinFor(steve?.skin?.key);
   const grounded = Boolean(topicId);
   const floating = variant === 'floating';
 
@@ -51,7 +51,7 @@ export default function SteveChatPanel({ topicId = null, topicName = null, varia
       <header className="px-4 py-3 border-b border-card-border flex items-center gap-3">
         <SteveCharacter mood={steve?.mood ?? 'idle'} size={40} className="shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-text-main truncate">{skin.name}</p>
+          <p className="font-semibold text-text-main truncate">Steve</p>
           <p className="text-xs text-text-muted truncate">
             {grounded ? `Ask anything about ${topicName ?? 'this topic'}. I answer from this lesson.` : 'Study-buddy mode. Open a topic for lesson help.'}
           </p>

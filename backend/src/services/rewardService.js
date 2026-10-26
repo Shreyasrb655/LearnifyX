@@ -18,14 +18,24 @@ export const BADGES = [
   { key: 'streak_3', name: 'On a Roll', description: 'Complete a test 3 days in a row' },
 ];
 
-// Steve skins unlock at total_xp thresholds; the frontend owns how each looks.
+// Steve skins: six character designs that unlock at total_xp thresholds. The server owns the gate;
+// how each one looks (and its picker label) lives in frontend/src/components/steve/steveSkins.js,
+// which uses the same keys. 'default' is the Steve book-sprite (kept as the key so existing rows still match).
 export const STEVE_SKINS = [
-  { key: 'default', name: 'Sage Steve', xp_required: 0 },
-  { key: 'ocean', name: 'Ocean Steve', xp_required: 100 },
-  { key: 'ember', name: 'Ember Steve', xp_required: 250 },
-  { key: 'violet', name: 'Violet Steve', xp_required: 500 },
-  { key: 'gold', name: 'Golden Steve', xp_required: 1000 },
+  { key: 'default', name: 'Steve', xp_required: 0 },
+  { key: 'byte', name: 'Byte', xp_required: 100 },
+  { key: 'pip', name: 'Pip', xp_required: 250 },
+  { key: 'sage', name: 'Sage', xp_required: 500 },
+  { key: 'nova', name: 'Nova', xp_required: 1000 },
+  { key: 'ember', name: 'Ember', xp_required: 1750 },
 ];
+
+// The skin to show: the stored one if it still exists and is unlocked, else Steve. Covers the retired
+// colour skins (ocean, violet, gold) and an Ember picked under the old, lower threshold.
+function effectiveSkin(stored, totalXp) {
+  const skin = STEVE_SKINS.find((s) => s.key === stored);
+  return skin && totalXp >= skin.xp_required ? skin.key : 'default';
+}
 
 // ---------- awarding ----------
 
@@ -106,7 +116,7 @@ export async function getRewards(userId) {
   const earnedAt = new Map(earned.map((b) => [b.badge_key, b.earned_at]));
 
   const totalXp = r?.total_xp ?? 0;
-  const selected = r?.selected_koji_skin ?? 'default';
+  const selected = effectiveSkin(r?.selected_koji_skin, totalXp);
   // A streak whose last day is before yesterday is already broken; show 0 rather than the stale count.
   const streak = r && r.days_since != null && Number(r.days_since) <= 1 ? r.current_streak : 0;
 

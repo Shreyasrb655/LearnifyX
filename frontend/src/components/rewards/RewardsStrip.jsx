@@ -28,7 +28,7 @@ export default function RewardsStrip() {
         <div className="min-w-0">
           <p className="text-2xl font-bold text-text-main tabular-nums">{rewards.total_xp} XP</p>
           <p className="text-xs text-text-muted">
-            {nextSkin ? `${nextSkin.xp_required - rewards.total_xp} XP to unlock ${nextSkin.name}` : 'Every Steve skin unlocked'}
+            {nextSkin ? `${nextSkin.xp_required - rewards.total_xp} XP to unlock ${nextSkin.name} for Steve` : 'Every Steve look unlocked'}
           </p>
         </div>
       </div>

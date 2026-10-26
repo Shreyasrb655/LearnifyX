@@ -172,6 +172,166 @@
   100% { opacity: 0; transform: translate(6px, -10px); }
 }
 
+/* ---------- Per-skin extras. Each skin keeps the shared moods above and adds its own touches. ---------- */
+
+/* Byte (robot): mechanical hover, blinking antenna, chest light that pulses while thinking */
+.steve[data-skin='byte'][data-mood='idle'] .steve-body {
+  animation: steve-hover 2s ease-in-out infinite;
+}
+.steve[data-skin='byte'] .steve-antenna {
+  animation: steve-led 1.6s steps(1) infinite;
+}
+.steve[data-skin='byte'][data-mood='think'] .steve-chest,
+.steve[data-skin='byte'][data-mood='celebrate'] .steve-antenna {
+  animation: steve-led 0.4s steps(1) infinite;
+}
+.steve[data-skin='byte'][data-mood='rest'] .steve-antenna,
+.steve[data-skin='byte'][data-mood='rest'] .steve-chest {
+  animation: none;
+  opacity: 0.3;
+}
+
+/* Pip (fox): wagging tail and twitchy ears; the tail droops when he naps */
+.steve[data-skin='pip'] .steve-tail {
+  transform-origin: 0% 100%;
+  animation: steve-wag 1.4s ease-in-out infinite;
+}
+.steve[data-skin='pip'][data-mood='celebrate'] .steve-tail {
+  animation-duration: 0.35s;
+}
+.steve[data-skin='pip'] .steve-ear {
+  transform-origin: 50% 100%;
+}
+.steve[data-skin='pip'][data-mood='idle'] .steve-ear-r {
+  animation: steve-twitch 3.2s ease-in-out infinite;
+}
+.steve[data-skin='pip'][data-mood='rest'] .steve-tail {
+  animation: none;
+  transform: rotate(18deg);
+}
+.steve[data-skin='pip'][data-mood='rest'] .steve-ear-l {
+  transform: rotate(-14deg);
+}
+.steve[data-skin='pip'][data-mood='rest'] .steve-ear-r {
+  transform: rotate(14deg);
+}
+
+/* Sage (owl): slow head tilt, wings flap instead of waving, tufts perk up when celebrating */
+.steve[data-skin='sage'][data-mood='idle'] .steve-body {
+  animation: steve-tilt 4.5s ease-in-out infinite;
+}
+.steve[data-skin='sage'][data-mood='wave'] .steve-arm-r {
+  transform: rotate(-30deg);
+  animation: steve-flap 0.32s ease-in-out 7 alternate;
+}
+.steve[data-skin='sage'][data-mood='celebrate'] .steve-arm-r {
+  transform: rotate(-45deg);
+}
+.steve[data-skin='sage'][data-mood='celebrate'] .steve-arm-l {
+  transform: rotate(45deg);
+}
+.steve[data-skin='sage'][data-mood='encourage'] .steve-arm-r {
+  transform: rotate(-25deg);
+  animation: steve-flap 0.8s ease-in-out infinite alternate;
+}
+.steve[data-skin='sage'][data-mood='think'] .steve-arm-l {
+  transform: rotate(-20deg);
+}
+.steve[data-skin='sage'] .steve-ear {
+  transform-origin: 50% 100%;
+}
+.steve[data-skin='sage'][data-mood='celebrate'] .steve-ear {
+  transform: scaleY(1.2);
+}
+
+/* Nova (star): floats high with a shimmering tail, spins when celebrating */
+.steve[data-skin='nova'][data-mood='idle'] .steve-body {
+  animation: steve-float 3.2s ease-in-out infinite;
+}
+.steve[data-skin='nova'] .steve-tail {
+  animation: steve-shimmer 1.8s ease-in-out infinite;
+}
+.steve[data-skin='nova'][data-mood='celebrate'] .steve-body {
+  transform-origin: 50% 45%;
+  animation: steve-spin 0.9s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+.steve[data-skin='nova'][data-mood='celebrate'] .steve-arm-l,
+.steve[data-skin='nova'][data-mood='celebrate'] .steve-arm-r {
+  transform: none;
+}
+.steve[data-skin='nova'][data-mood='rest'] .steve-tail {
+  animation: none;
+  opacity: 0.35;
+}
+
+/* Ember (flame): always flickering, flares up to celebrate, burns low while resting */
+.steve[data-skin='ember'] .steve-flame {
+  transform-origin: 50% 100%;
+  animation: steve-flicker 0.9s ease-in-out infinite alternate;
+}
+.steve[data-skin='ember'] .steve-flick {
+  animation: steve-shimmer 0.7s ease-in-out infinite;
+}
+.steve[data-skin='ember'] .steve-flick-2 {
+  animation-delay: 0.35s;
+}
+.steve[data-skin='ember'][data-mood='celebrate'] .steve-flame {
+  animation: steve-flare 0.5s ease-in-out infinite alternate;
+}
+.steve[data-skin='ember'][data-mood='rest'] .steve-flame {
+  animation: none;
+  transform: scale(0.9, 0.82);
+  opacity: 0.8;
+}
+
+@keyframes steve-hover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes steve-led {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes steve-wag {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes steve-twitch {
+  0%, 86%, 100% { transform: rotate(0); }
+  90% { transform: rotate(10deg); }
+  94% { transform: rotate(-4deg); }
+}
+@keyframes steve-tilt {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-5deg); }
+  60% { transform: rotate(4deg); }
+}
+@keyframes steve-flap {
+  from { transform: rotate(-10deg); }
+  to { transform: rotate(-55deg); }
+}
+@keyframes steve-float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-9px) rotate(3deg); }
+}
+@keyframes steve-shimmer {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@keyframes steve-spin {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
+}
+@keyframes steve-flicker {
+  0% { transform: scale(1, 1) skewX(0); }
+  50% { transform: scale(0.97, 1.04) skewX(-2deg); }
+  100% { transform: scale(1.02, 0.98) skewX(2deg); }
+}
+@keyframes steve-flare {
+  from { transform: scale(1, 1); }
+  to { transform: scale(1.08, 1.16); }
+}
+
 /* Speech bubble pop-in */
 .steve-bubble {
   animation: steve-bubble-in 0.22s ease-out;
