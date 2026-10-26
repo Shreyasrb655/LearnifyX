@@ -5,15 +5,18 @@ import { assessmentService } from '../../services/assessmentService';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import AssessmentResults from '../../components/assessment/AssessmentResults';
 import { useToast } from '../../components/ui/Toast';
+import { steveEvents } from '../../components/steve/steveBus';
+import { revealsFromResult } from '../../components/steve/steveReveals';
+import { useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
 
 const COPY = {
   evaluation: {
     title: 'Evaluation test',
-    blurb: 'A short mixed test across your semester\'s topics. It finds your weak and strong topics so Koji knows where to start. Stuck? Ask Koji for a hint on any question.',
+    blurb: 'A short mixed test across your semester\'s topics. It finds your weak and strong topics so Steve knows where to start. Stuck? Ask Steve for a hint on any question.',
   },
   topic: {
     title: 'Topic test',
-    blurb: 'Five questions on this topic. Your score updates your mastery for the topic. Koji can give you a hint on any question, never the answer.',
+    blurb: 'Five questions on this topic. Your score updates your mastery for the topic. Steve can give you a hint on any question, never the answer.',
   },
 };
 
@@ -29,6 +32,11 @@ export default function AssessmentPage({ kind }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const { addToast } = useToast();
+  // No chatting with Steve mid-test (hints still work); once a topic test is done, his chat is
+  // grounded in that topic so "walk me through it" teaches from the lesson.
+  useSteveChatLock(phase === 'starting' || phase === 'running');
+  const resultTopic = kind === 'topic' && phase === 'results' && result?.topics?.[0];
+  useSteveTopic(resultTopic ? { id: resultTopic.topic_id, name: resultTopic.name } : null);
 
   const start = async () => {
     setPhase('starting');
@@ -48,7 +56,13 @@ export default function AssessmentPage({ kind }) {
   const handleComplete = (data, { alreadySubmitted = false } = {}) => {
     setResult(data);
     setNotice(alreadySubmitted ? 'This test was already submitted.' : '');
-    if (!alreadySubmitted && data.xp_awarded != null) {
+    if (!alreadySubmitted && data) {
+      steveEvents.onTestComplete(data.overall_pct, { kind: data.kind });
+      (data.newly_earned_badges ?? []).forEach((b) => steveEvents.onBadgeEarned(b));
+      if (data.level_up) steveEvents.onLevelUp(data.level_up);
+      steveEvents.reveal(revealsFromResult(data));
+    }
+    if (!alreadySubmitted && data?.xp_awarded != null) {
       const badges = data.newly_earned_badges ?? [];
       addToast({
         type: 'success',
@@ -104,7 +118,7 @@ export default function AssessmentPage({ kind }) {
         <>
           {notice && <p className="text-sm text-text-muted">{notice}</p>}
           {result ? (
-            <AssessmentResults result={result} />
+            <AssessmentResults result={result} questions={attempt?.questions} />
           ) : (
             <div className="bg-card-bg border border-card-border rounded-2xl p-6 text-center">
               <p className="text-text-main font-medium">Your answers for this test are already in.</p>

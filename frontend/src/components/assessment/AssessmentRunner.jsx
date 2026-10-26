@@ -4,7 +4,7 @@ import { assessmentService } from '../../services/assessmentService';
 import { useElapsedTimer, formatSeconds } from '../../hooks/useElapsedTimer';
 import { ProgressBar } from '../ui/ProgressBar';
 import QuestionRenderer from './QuestionRenderer';
-import KojiHintButton from './KojiHintButton';
+import SteveHintButton from './SteveHintButton';
 import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from './assessmentUtils';
 
 /**
@@ -134,7 +134,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
       {/* Question */}
       <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8">
         <QuestionRenderer key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
-        <KojiHintButton key={`hint-${question.question_id}`} topicId={question.topic_id} questionId={question.question_id} />
+        <SteveHintButton key={`hint-${question.question_id}`} topicId={question.topic_id} questionId={question.question_id} />
       </div>
 
       {/* Navigation */}

@@ -3,14 +3,15 @@ import { Link, useParams } from 'react-router';
 import { AlertCircle, ArrowRight, BookOpen, Lightbulb, ListChecks, RotateCw } from 'lucide-react';
 import { topicService } from '../../services/topicService';
 import Markdown from '../../components/common/Markdown';
-import KojiChatPanel from '../../components/koji/KojiChatPanel';
+import SteveChatPanel from '../../components/steve/SteveChatPanel';
+import { useSteveTopic } from '../../components/steve/steveContext';
 import { MasteryBadge } from '../../components/assessment/MasteryBadge';
 import TopicDetailPage from './TopicDetailPage';
 
 const fmtScore = (n) => (n == null ? '-' : `${Math.round(Number(n) * 10) / 10}%`);
 
 /**
- * /topics/:topicId - the AI-led learning page: the published lesson, Koji chat grounded in it,
+ * /topics/:topicId - the AI-led learning page: the published lesson, Steve chat grounded in it,
  * the learner's mastery badge, and the way into the topic test.
  * Topics without a published lesson fall back to the legacy resources/quizzes page.
  */
@@ -37,6 +38,8 @@ export default function TopicLearnPage() {
   const status = current ? result.status : 'loading';
   const data = current ? result.data : null;
   const load = useCallback(() => setRetries((n) => n + 1), []);
+  // Ground the floating Steve's chat in this lesson while it's open.
+  useSteveTopic(status === 'ready' ? data.topic : null);
 
   if (status === 'no-lesson') return <TopicDetailPage />;
 
@@ -169,9 +172,9 @@ export default function TopicLearnPage() {
           )}
         </article>
 
-        {/* Koji */}
+        {/* Steve */}
         <aside className="lg:sticky lg:top-4">
-          <KojiChatPanel key={topic.id} topicId={topic.id} topicName={topic.name} />
+          <SteveChatPanel key={topic.id} topicId={topic.id} topicName={topic.name} />
         </aside>
       </div>
     </div>

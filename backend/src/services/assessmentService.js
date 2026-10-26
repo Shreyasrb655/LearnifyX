@@ -342,6 +342,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   const perTopic = new Map();
   let correctCount = 0;
   let partialSum = 0;
+  const outcomes = []; // per question, in served order: right/wrong only, never the answer key
 
   for (const [position, q] of questions.entries()) {
     const answer = byQuestion.get(q.id);
@@ -349,6 +350,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     const { is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response);
     if (is_correct) correctCount++;
     partialSum += partial_score;
+    outcomes.push({ question_id: q.id, position, is_correct: Boolean(is_correct), answered: isAnswered(response) });
 
     const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0, answered: 0 };
     t.sum += partial_score;
@@ -369,6 +371,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     totalQuestions: questions.length,
     correctCount,
     overallPct: questions.length ? round2((partialSum / questions.length) * 100) : 0,
+    outcomes,
     topics: [...perTopic.values()].map(({ sum, count, ...t }) => ({ ...t, score: round2((sum / count) * 100) })),
   };
 }
@@ -396,6 +399,10 @@ function resultPayload(attempt, overallPct, correctCount, totalQuestions, topics
     skipped: topics.filter((t) => t.skipped).map(({ topic_id, name, subject }) => ({ topic_id, name, subject })),
   };
 }
+
+// Topic tests report which questions were right or wrong once submitted (Steve reacts to them).
+// The evaluation is a diagnostic with its own question pool, so it doesn't.
+const topicOutcomes = (attempt, outcomes) => (attempt.kind === 'topic' ? { answers: outcomes } : {});
 
 /**
  * Validate ownership + state, grade, close the attempt and update mastery, all in one transaction.
@@ -437,6 +444,7 @@ export async function submitAttempt(userId, attemptId, answers) {
 
     return {
       ...resultPayload(attempt, graded.overallPct, graded.correctCount, graded.totalQuestions, topics),
+      ...topicOutcomes(attempt, graded.outcomes),
       ...rewards,
     };
   } catch (err) {
@@ -482,8 +490,18 @@ export async function getAttemptResult(userId, attemptId) {
     state: r.state ?? 'unassessed',
     mastery_score: num(r.mastery_score) ?? 0,
   }));
-  return resultPayload(attempt, num(attempt.score_pct) ?? 0, attempt.correct_count ?? 0,
-    attempt.total_questions ?? rows.reduce((n, r) => n + Number(r.count), 0), topics);
+  const [answers] = attempt.kind === 'topic'
+    ? await pool.execute(
+      'SELECT question_id, position, is_correct, response IS NOT NULL AS answered FROM assessment_answers WHERE attempt_id = ? ORDER BY position',
+      [attemptId]
+    )
+    : [[]];
+  const outcomes = answers.map((a) => ({ question_id: a.question_id, position: a.position, is_correct: Boolean(a.is_correct), answered: Boolean(a.answered) }));
+  return {
+    ...resultPayload(attempt, num(attempt.score_pct) ?? 0, attempt.correct_count ?? 0,
+      attempt.total_questions ?? rows.reduce((n, r) => n + Number(r.count), 0), topics),
+    ...topicOutcomes(attempt, outcomes),
+  };
 }
 
 // ---------- mastery overview ----------
@@ -561,7 +579,7 @@ export async function getMasteryOverview(userId) {
       completed_at: a.completed_at,
     })),
     questions_by_qtype: Object.fromEntries(byType.map((r) => [r.qtype, { answered: Number(r.answered), correct: Number(r.correct) }])),
-    // Time spent in completed tests only (start -> submit). Lesson/Koji study time isn't tracked yet.
+    // Time spent in completed tests only (start -> submit). Lesson/Steve study time isn't tracked yet.
     study_time_seconds: Number(totals.seconds),
   };
 }

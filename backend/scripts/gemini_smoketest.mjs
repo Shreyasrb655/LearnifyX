@@ -41,7 +41,7 @@ try {
   let lastErr;
   for (const modelName of flash) {
     try {
-      const result = await genAI.getGenerativeModel({ model: modelName }).generateContent('Reply with exactly: KOJI OK');
+      const result = await genAI.getGenerativeModel({ model: modelName }).generateContent('Reply with exactly: STEVE OK');
       console.log(`\nModel used: ${modelName}`);
       console.log(`Reply: ${JSON.stringify(result.response.text())}`);
       process.exit(0);

@@ -1,11 +1,11 @@
 /**
- * Small, safe markdown renderer for lesson content and Koji replies.
+ * Small, safe markdown renderer for lesson content and Steve replies.
  * Builds React elements only (no innerHTML), so any HTML in the text is shown as text.
  * Supports: paragraphs, line breaks, "-"/"*" bullet lists, "1." numbered lists, ### headings,
  * **bold**, *italic* / _italic_, `inline code`, $inline math$, and backslash escapes (e.g. A\* -> A*).
  */
 
-// The math group catches Koji's occasional LaTeX ($P(H | E)$) and shows it as plain inline math.
+// The math group catches Steve's occasional LaTeX ($P(H | E)$) and shows it as plain inline math.
 const INLINE = /(\\[\\`*_{}[\]()#+\-.!>$])|(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(_[^_\s][^_]*_)|(\$[^$\n]+\$)/g;
 
 function renderInline(text, keyPrefix = '') {

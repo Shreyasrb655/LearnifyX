@@ -1,0 +1,212 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SteveContext, chatKey } from './steveContext';
+import { steveEvents, subscribeSteve, isAiUnavailable } from './steveBus';
+import { STEVE_LINES, pickLine, routeLines } from './steveLines';
+import { steveService } from '../../services/steveService';
+import { rewardService } from '../../services/rewardService';
+
+const DEFAULT_SKIN = { key: 'default', name: 'Steve' };
+const IDLE_REST_MS = 3 * 60 * 1000; // no input for this long -> Steve naps
+const AI_DOWN_MS = 60 * 1000; // how long Steve rests after the AI fails, unless a reply arrives sooner
+const OPEN_CHAT = { label: 'Walk me through it', type: 'openChat' };
+
+/** What Steve does for a bus event: { mood, text, action?, duration, replaceable? } or null. */
+function reactionFor(event, { greeted }) {
+  switch (event.type) {
+    case 'routeChange':
+      return { mood: 'wave', text: pickLine(greeted ? routeLines(event.pathname) : STEVE_LINES.greeting), duration: 3200, replaceable: true };
+    case 'answerCorrect':
+      return { mood: 'celebrate', text: pickLine(STEVE_LINES.correct), duration: 2600, replaceable: true };
+    case 'answerWrong':
+      return { mood: 'encourage', text: pickLine(STEVE_LINES.wrong), action: OPEN_CHAT, duration: 4500, replaceable: true };
+    case 'testComplete': {
+      if (event.score >= 80) return { mood: 'celebrate', text: pickLine(STEVE_LINES.testStrong), duration: 4000 };
+      if (event.score >= 50) return { mood: 'celebrate', text: pickLine(STEVE_LINES.testPassed), duration: 4000 };
+      return { mood: 'encourage', text: pickLine(STEVE_LINES.testLow), action: OPEN_CHAT, duration: 5000 };
+    }
+    case 'badgeEarned':
+      return { mood: 'celebrate', text: pickLine(STEVE_LINES.badge(event.badge?.name ?? 'a badge')), duration: 3500 };
+    case 'levelUp':
+      return { mood: 'celebrate', text: pickLine(STEVE_LINES.levelUp(event.level)), duration: 3500 };
+    case 'aiUnavailable':
+      return { mood: 'rest', text: pickLine(STEVE_LINES.aiDown), duration: 4000 };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Owns everything about Steve that outlives a page: the bus subscription that turns events into
+ * moods and speech bubbles, the chat conversations (so the floating and in-page panels share one),
+ * the open lesson, and the selected skin. Mounted once in StudentLayout.
+ */
+export default function SteveProvider({ children }) {
+  // ---- reactions: a queue of { mood, text, action, duration }, one shown at a time ----
+  const [current, setCurrent] = useState(null);
+  const currentRef = useRef(null);
+  const queue = useRef([]);
+  const timer = useRef(null);
+  const greeted = useRef(false);
+
+  const show = useCallback(function showEntry(entry) {
+    clearTimeout(timer.current);
+    currentRef.current = entry;
+    setCurrent(entry);
+    if (entry) timer.current = setTimeout(() => showEntry(queue.current.shift() ?? null), entry.duration);
+  }, []);
+  const showNext = useCallback(() => show(queue.current.shift() ?? null), [show]);
+
+  const enqueue = useCallback((reaction) => {
+    const entry = { ...reaction, id: `${Date.now()}-${Math.random()}` };
+    const shown = currentRef.current;
+    // A newer page/answer reaction replaces a stale one instead of queueing behind it.
+    if (entry.replaceable) queue.current = queue.current.filter((r) => !r.replaceable);
+    if (!shown || (entry.replaceable && shown.replaceable)) show(entry);
+    else queue.current.push(entry);
+  }, [show]);
+
+  const say = useCallback((text, mood = 'wave', extra = {}) => enqueue({ mood, text, duration: 3200, replaceable: true, ...extra }), [enqueue]);
+  const dismissBubble = useCallback(() => showNext(), [showNext]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // ---- background states: thinking (AI calls in flight), resting (AI down or long idle) ----
+  const [thinkingCount, setThinkingCount] = useState(0);
+  const [aiDown, setAiDown] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const aiDownTimer = useRef(null);
+
+  // ---- unlock reveals: a queue, shown one at a time ----
+  const [reveals, setReveals] = useState([]);
+  const revealed = useRef(new Set());
+  const nextReveal = useCallback(() => setReveals((queued) => queued.slice(1)), []);
+
+  // ---- skin (the whole character) ----
+  const [skin, setSkin] = useState(DEFAULT_SKIN);
+  const loadSkin = useCallback(() => {
+    rewardService.get()
+      .then((r) => setSkin(r.skins.find((s) => s.selected) ?? DEFAULT_SKIN))
+      .catch(() => {}); // keep the current look
+  }, []);
+  useEffect(loadSkin, [loadSkin]);
+
+  // Layout effect so the subscription exists before children's effects fire (the companion
+  // announces the first route from its own effect).
+  useLayoutEffect(() => subscribeSteve((event) => {
+    switch (event.type) {
+      case 'thinkStart': setThinkingCount((n) => n + 1); return;
+      case 'thinkEnd': setThinkingCount((n) => Math.max(0, n - 1)); return;
+      case 'replied':
+        clearTimeout(aiDownTimer.current);
+        setAiDown(false);
+        return;
+      case 'rewardsChanged': loadSkin(); return;
+      case 'aiUnavailable':
+        setAiDown(true);
+        clearTimeout(aiDownTimer.current);
+        aiDownTimer.current = setTimeout(() => setAiDown(false), AI_DOWN_MS);
+        break;
+      case 'testComplete': loadSkin(); break;
+      case 'reveal': {
+        // Only ids never shown this session: the same unlock can't be revealed twice, so nothing can loop.
+        const fresh = (event.items ?? []).filter((item) => !revealed.current.has(item.id));
+        fresh.forEach((item) => revealed.current.add(item.id));
+        if (fresh.length) setReveals((queued) => [...queued, ...fresh]);
+        return;
+      }
+      default:
+    }
+    const reaction = reactionFor(event, { greeted: greeted.current });
+    if (event.type === 'routeChange') greeted.current = true;
+    if (reaction) enqueue(reaction);
+  }), [enqueue, loadSkin]);
+  useEffect(() => () => clearTimeout(aiDownTimer.current), []);
+
+  // Long idle -> nap; any input wakes him with a wave.
+  const lastInput = useRef(0);
+  const idleRef = useRef(false);
+  useEffect(() => {
+    lastInput.current = Date.now();
+    const onInput = () => {
+      lastInput.current = Date.now();
+      if (idleRef.current) {
+        idleRef.current = false;
+        setIdle(false);
+        say(pickLine(STEVE_LINES.wakeUp));
+      }
+    };
+    const check = setInterval(() => {
+      if (!idleRef.current && Date.now() - lastInput.current > IDLE_REST_MS) {
+        idleRef.current = true;
+        setIdle(true);
+      }
+    }, 15000);
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    events.forEach((e) => window.addEventListener(e, onInput, { passive: true }));
+    return () => {
+      clearInterval(check);
+      events.forEach((e) => window.removeEventListener(e, onInput));
+    };
+  }, [say]);
+
+  const mood = current?.mood ?? (thinkingCount > 0 ? 'think' : aiDown || idle ? 'rest' : 'idle');
+
+  // ---- chats, keyed by topic ('general' when no lesson is open) ----
+  const [chats, setChats] = useState({});
+  const chatsRef = useRef(chats);
+  const inFlight = useRef(new Set());
+  const patchChat = useCallback((key, fn) => {
+    setChats((all) => {
+      const next = { ...all, [key]: fn(all[key] ?? { messages: [], thinking: false, error: null }) };
+      chatsRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const ask = useCallback(async (topicId, text) => {
+    const key = chatKey(topicId);
+    const question = (text ?? '').trim();
+    if (!question || inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    const history = (chatsRef.current[key]?.messages ?? []).map(({ role, text: t }) => ({ role, text: t }));
+    patchChat(key, (c) => ({ ...c, messages: [...c.messages, { role: 'user', text: question }], thinking: true, error: null }));
+    steveEvents.thinkStart();
+    try {
+      const res = await steveService.chat(topicId, question, history);
+      patchChat(key, (c) => ({ ...c, messages: [...c.messages, { role: 'assistant', text: res.data.reply }], thinking: false }));
+      steveEvents.replied();
+    } catch (err) {
+      // Drop the unanswered question so a retry doesn't send it twice.
+      patchChat(key, (c) => ({
+        ...c,
+        messages: c.messages.slice(0, -1),
+        thinking: false,
+        error: { message: err.response?.data?.message ?? 'Steve is resting - try again in a moment', retryText: question },
+      }));
+      if (isAiUnavailable(err)) steveEvents.aiUnavailable();
+    } finally {
+      inFlight.current.delete(key);
+      steveEvents.thinkEnd();
+    }
+  }, [patchChat]);
+
+  // ---- open lesson, chat lock, floating panel ----
+  const [topic, setTopic] = useState(null);
+  const [chatLocked, setChatLocked] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const openPanel = useCallback(() => {
+    if (chatLocked) {
+      say(pickLine(STEVE_LINES.chatLocked), 'encourage');
+      return;
+    }
+    setPanelOpen(true);
+  }, [chatLocked, say]);
+
+  const value = useMemo(() => ({
+    mood, bubble: current?.text ? current : null, dismissBubble, say,
+    skin, chats, ask, topic, setTopic, chatLocked, setChatLocked,
+    panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false),
+    reveal: reveals[0] ?? null, revealCount: reveals.length, nextReveal,
+  }), [mood, current, dismissBubble, say, skin, chats, ask, topic, chatLocked, panelOpen, openPanel, reveals, nextReveal]);
+
+  return <SteveContext.Provider value={value}>{children}</SteveContext.Provider>;
+}

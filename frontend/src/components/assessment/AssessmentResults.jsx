@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { BookOpen, CheckCircle2, Flame, ListChecks, Medal, Sparkles, Target, TrendingUp, Trophy } from 'lucide-react';
+import { BookOpen, Check, CheckCircle2, Flame, ListChecks, Medal, Minus, Sparkles, Target, TrendingUp, Trophy, X } from 'lucide-react';
+import { steveEvents } from '../steve/steveBus';
 import { ProgressBar } from '../ui/ProgressBar';
 import { MasteryBadge } from './MasteryBadge';
 import { MASTERY_STYLES } from './masteryStyles';
@@ -33,11 +35,55 @@ function TopicList({ title, icon: Icon, topics, empty, tone, valueOf, valueTitle
 }
 
 /**
+ * Topic tests only: which questions were right or wrong (never the answer key). Tapping one gets
+ * Steve's reaction; a wrong one offers to walk through it in his chat.
+ */
+function AnswerReview({ answers, questions = [] }) {
+  const [selected, setSelected] = useState(null);
+  const promptOf = new Map(questions.map((q) => [q.question_id, q.prompt]));
+  const pick = (a) => {
+    setSelected(a.question_id);
+    if (a.is_correct) steveEvents.onAnswerCorrect({ questionId: a.question_id });
+    else steveEvents.onAnswerWrong({ questionId: a.question_id, skipped: !a.answered });
+  };
+  const current = answers.find((a) => a.question_id === selected);
+
+  return (
+    <div className="bg-card-bg border border-card-border rounded-2xl p-5">
+      <h3 className="font-semibold text-text-main">Your answers</h3>
+      <p className="text-xs text-text-muted mb-3">Tap a question to hear what Steve thinks.</p>
+      <div className="flex flex-wrap gap-2">
+        {answers.map((a, i) => {
+          const Icon = a.is_correct ? Check : a.answered ? X : Minus;
+          const tone = a.is_correct
+            ? 'border-positive/40 bg-positive/10 text-positive'
+            : 'border-red-400/40 bg-red-500/10 text-red-400';
+          return (
+            <button key={a.question_id} type="button" onClick={() => pick(a)} aria-pressed={selected === a.question_id}
+              aria-label={`Question ${i + 1}: ${a.is_correct ? 'correct' : a.answered ? 'incorrect' : 'skipped'}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold ${tone} ${selected === a.question_id ? 'ring-2 ring-sage-accent' : ''}`}>
+              <Icon className="h-4 w-4" /> Q{i + 1}
+            </button>
+          );
+        })}
+      </div>
+      {current && promptOf.get(current.question_id) && (
+        <p className="mt-3 text-sm text-text-muted line-clamp-2">
+          <span className="text-text-main font-medium">{current.is_correct ? 'Correct' : current.answered ? 'Not quite' : 'Skipped'}:</span>{' '}
+          {promptOf.get(current.question_id)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * Renders POST /assessments/:attemptId/submit's data:
  * { attempt_id, kind, overall_pct, correct_count, total_questions, topics[], weak[], developing[], strong[], skipped[] }
+ * Topic tests also carry answers[{ question_id, position, is_correct, answered }].
  * topics[].score is this test's score for the topic; mastery_score/state is the topic's mastery after it.
  */
-export default function AssessmentResults({ result }) {
+export default function AssessmentResults({ result, questions }) {
   const isEvaluation = result.kind === 'evaluation';
   const valueOf = isEvaluation ? (t) => Number(t.score) : masteryOf;
   const valueTitle = isEvaluation ? 'Diagnostic score' : 'Topic mastery';
@@ -62,6 +108,16 @@ export default function AssessmentResults({ result }) {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 text-orange-400">
               <Flame className="h-4 w-4" /> {result.current_streak}-day streak
             </span>
+            {result.quest_xp > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-positive/10 text-positive">
+                <Target className="h-4 w-4" /> +{result.quest_xp} quest XP
+              </span>
+            )}
+            {result.level && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-2/15 text-pub-violet-bright">
+                <Trophy className="h-4 w-4" /> Level {result.level.level}{result.level_up ? ' · level up!' : ''}
+              </span>
+            )}
           </div>
         )}
         {result.xp_awarded === 0 && (
@@ -89,12 +145,14 @@ export default function AssessmentResults({ result }) {
         </div>
       )}
 
+      {result.answers?.length > 0 && <AnswerReview answers={result.answers} questions={questions} />}
+
       {isEvaluation && weakest.length > 0 && (
         <div className="bg-card-bg border border-sage-accent/40 rounded-2xl p-6">
           <h3 className="flex items-center gap-2 text-lg font-semibold text-text-main mb-1">
             <Target className="h-5 w-5 text-accent-ink" /> Start with your weak topics
           </h3>
-          <p className="text-sm text-text-muted mb-4">Koji will teach these first. Learn the lesson, then take the topic test.</p>
+          <p className="text-sm text-text-muted mb-4">Steve will teach these first. Learn the lesson, then take the topic test.</p>
           <div className="space-y-3">
             {weakest.map((t) => (
               <div key={t.topic_id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-card-border">

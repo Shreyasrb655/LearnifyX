@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Flame, Medal, Sparkles } from 'lucide-react';
 import { rewardService } from '../../services/rewardService';
 
-/** Dashboard row: total XP, current streak and badge count. Renders nothing if rewards can't load. */
+/** Dashboard row: level and XP, current streak and badge count. Renders nothing if rewards can't load. */
 export default function RewardsStrip() {
   const [rewards, setRewards] = useState(null);
 
@@ -26,9 +26,10 @@ export default function RewardsStrip() {
           <Sparkles className="h-5 w-5 text-accent-ink" />
         </div>
         <div className="min-w-0">
-          <p className="text-2xl font-bold text-text-main tabular-nums">{rewards.total_xp} XP</p>
+          <p className="text-2xl font-bold text-text-main tabular-nums">Level {rewards.level.level}</p>
           <p className="text-xs text-text-muted">
-            {nextSkin ? `${nextSkin.xp_required - rewards.total_xp} XP to unlock ${nextSkin.name}` : 'Every Koji skin unlocked'}
+            {rewards.total_xp} XP · {rewards.level.xp_to_next} to level {rewards.level.level + 1}
+            {nextSkin ? ` · ${nextSkin.name} at level ${nextSkin.level_required}` : ''}
           </p>
         </div>
       </div>

@@ -412,7 +412,7 @@ export default function RegisterPage() {
           <div className="rounded-2xl border border-sage-accent/40 bg-sage-accent/10 p-4 sm:p-5 flex gap-3">
             <ClipboardCheck className="h-5 w-5 shrink-0 text-accent-ink mt-0.5" />
             <p className="text-sm text-text-main">
-              Next, take a short evaluation. It finds your weak and strong topics so Koji can build your personalized learning path.
+              Next, take a short evaluation. It finds your weak and strong topics so Steve can build your personalized learning path.
             </p>
           </div>
 
