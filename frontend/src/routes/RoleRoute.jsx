@@ -29,7 +29,7 @@ const RoleRoute = ({ requiredRole }) => {
             className="inline-flex items-center justify-center w-full gap-2 px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Return to Dashboard
+            Return to {user?.role === 'ADMIN' ? 'Dashboard' : 'Home'}
           </Link>
         </div>
       </div>

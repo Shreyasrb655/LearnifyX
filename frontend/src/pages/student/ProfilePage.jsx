@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Mail, Shield, Save, Loader2, AlertCircle } from 'lucide-react';
+import { User, Mail, Shield, Save, Loader2, AlertCircle, IdCard, GraduationCap, Layers } from 'lucide-react';
 import api from '../../services/api';
 import RewardsPanel from '../../components/rewards/RewardsPanel';
 
@@ -12,7 +12,9 @@ const ProfilePage = () => {
     firstName: '',
     lastName: '',
     email: '',
-    grade: ''
+    usn: '',
+    branch: '',
+    semester: ''
   });
 
   useEffect(() => {
@@ -20,12 +22,15 @@ const ProfilePage = () => {
       try {
         const res = await api.get('/students/profile');
         const data = res.data.data;
+        // Older accounts may only have the legacy single-name column
         const nameParts = data.name ? data.name.split(' ') : [''];
         setProfile({
-          firstName: nameParts[0] || '',
-          lastName: nameParts.slice(1).join(' ') || '',
+          firstName: data.first_name || nameParts[0] || '',
+          lastName: data.last_name || nameParts.slice(1).join(' ') || '',
           email: data.email || '',
-          grade: data.education_level || ''
+          usn: data.usn || '',
+          branch: data.branch || '',
+          semester: data.semester ? String(data.semester) : ''
         });
       } catch (err) {
         setError('Failed to load profile');
@@ -43,9 +48,9 @@ const ProfilePage = () => {
     setSaving(true);
     try {
       await api.put('/students/profile', {
-        name: `${profile.firstName} ${profile.lastName}`.trim(),
-        email: profile.email,
-        education_level: profile.grade
+        first_name: profile.firstName.trim(),
+        last_name: profile.lastName.trim(),
+        email: profile.email
       });
       alert("Profile updated successfully!");
     } catch (err) {
@@ -65,7 +70,7 @@ const ProfilePage = () => {
             <div className="h-8 w-48 bg-card-border animate-pulse rounded-lg" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {[1,2,3,4].map(i => <div key={i} className="h-12 bg-card-border animate-pulse rounded-xl" />)}
+            {[1,2,3,4,5,6].map(i => <div key={i} className="h-12 bg-card-border animate-pulse rounded-xl" />)}
           </div>
         </div>
       </div>
@@ -127,14 +132,25 @@ const ProfilePage = () => {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-text-main">Grade / Level</label>
-              <input 
-                type="text" name="grade" value={profile.grade} onChange={handleChange}
-                className="w-full px-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
-              />
-            </div>
+            {/* Set at signup; read-only here */}
+            {[
+              { label: 'USN', name: 'usn', icon: IdCard },
+              { label: 'Branch', name: 'branch', icon: GraduationCap },
+              { label: 'Semester', name: 'semester', icon: Layers },
+            ].map(({ label, name, icon: Icon }) => (
+              <div key={name} className="space-y-2">
+                <label htmlFor={`profile-${name}`} className="text-sm font-semibold text-text-main">{label}</label>
+                <div className="relative">
+                  <Icon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
+                  <input
+                    id={`profile-${name}`} type="text" name={name} value={profile[name] || '—'} readOnly aria-readonly="true"
+                    className="w-full pl-12 pr-4 py-3 bg-card-border/30 border border-card-border text-text-muted rounded-xl outline-none cursor-not-allowed font-medium"
+                  />
+                </div>
+              </div>
+            ))}
           </div>
+          <p className="text-xs text-text-muted -mt-4">USN, branch and semester are set at signup and can't be changed here.</p>
 
           <div className="flex justify-end pt-4">
             <button 
