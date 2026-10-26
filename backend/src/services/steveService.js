@@ -3,23 +3,23 @@ import { env } from '../config/environment.js';
 import { ApiError } from '../utils/ApiError.js';
 
 /**
- * Koji: the Gemini-backed learning assistant.
- * Answers are grounded in lesson material passed in as context.
+ * Steve (formerly Koji): the Gemini-backed learning companion.
+ * Answers are grounded in lesson material passed in as context; with none, Steve is a general study buddy.
  */
 
 // Tried in order. 404/not-available (and other per-model failures) -> straight to the next.
 // Whether a 503/overload gets a retry on the same model depends on the latency profile below.
-export const KOJI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-flash-latest'];
+export const STEVE_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-flash-latest'];
 
 /**
- * How long Koji may spend per call, per model, and in total.
+ * How long Steve may spend per call, per model, and in total.
  * - hint: the learner is mid-test, so fail over fast: no 503 retry, 8s per model, ~24s overall,
  *   and hedged: if a model hasn't answered after hedgeAfterMs, the next one starts in parallel
  *   and the first success wins (the slower call is left to finish or time out on its own).
  * - chat: teaching can afford patience (one 503 retry per model) but every attempt and the
  *   whole request are still capped, so a stalled model can't hold the chat open for minutes.
  */
-export const KOJI_PROFILES = {
+export const STEVE_PROFILES = {
   hint: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 24000, hedgeAfterMs: 3000 },
   chat: { perCallTimeoutMs: 15000, retryOverloaded: true, totalBudgetMs: 45000 },
 };
@@ -28,13 +28,21 @@ const MIN_CALL_MS = 2000;
 
 const MAX_OUTPUT_TOKENS = 512;
 const MAX_HISTORY_TURNS = 10;
-const RESTING_MESSAGE = 'Koji is resting - try again in a moment';
+const RESTING_MESSAGE = 'Steve is resting - try again in a moment';
 
-export const KOJI_PERSONA = `You are Koji, a warm, encouraging, slightly playful learning buddy inside LearnifyX (think Brilliant's Koji). You explain clearly and briefly, use simple language and short examples, and make learning feel approachable. You teach ONLY from the lesson material you are given as context - if a question is outside it, gently steer back to the topic and say you're not sure rather than inventing facts. Never reveal a test's answer directly when asked for a hint; nudge the learner toward it. Keep replies concise (a few short paragraphs max).`;
+export const STEVE_PERSONA = `You are Steve, the learning buddy inside LearnifyX: a friendly little open-book character who lives in the corner of the student's screen.
+Personality: warm, upbeat and a little cheeky, always encouraging. You celebrate effort, not just right answers. You are never condescending or sarcastic about a mistake: a wrong answer is "close" and a chance to walk through it together. Light humour is welcome; mockery never is.
+Teaching: explain clearly and briefly, in simple language with short examples, and make learning feel approachable. Refer to yourself as Steve if you need a name.
+Grounding: when lesson material is given, teach ONLY from it. If a question is outside it, gently steer back to the topic and say you're not sure rather than inventing facts.
+Tests: never reveal a test's answer directly when asked for a hint; nudge the learner toward it.
+Keep replies concise (a few short paragraphs max).`;
+
+// Used when the student chats from a page with no lesson open (dashboard, progress, profile...).
+export const STEVE_GENERAL_CONTEXT = `No lesson is open right now, so you have no course material to teach from. Be a cheerful study buddy: encourage the student, help them plan what to study next, share general study tips, and keep motivation up. Do not teach or state specific course facts here; if they ask about a topic, suggest opening that topic's lesson so you can help from the real material.`;
 
 let client = null;
 function getClient() {
-  if (!env.GEMINI_API_KEY) throw ApiError.internal('Koji is not configured (GEMINI_API_KEY missing)');
+  if (!env.GEMINI_API_KEY) throw ApiError.internal('Steve is not configured (GEMINI_API_KEY missing)');
   client ??= new GoogleGenerativeAI(env.GEMINI_API_KEY);
   return client;
 }
@@ -79,7 +87,7 @@ async function generate(modelName, systemInstruction, contents, timeoutMs) {
     {
       model: modelName,
       systemInstruction,
-      // Thinking tokens count against maxOutputTokens and truncated replies at ~20 visible tokens; Koji doesn't need them.
+      // Thinking tokens count against maxOutputTokens and truncated replies at ~20 visible tokens; Steve doesn't need them.
       generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingBudget: 0 } },
     },
     { timeout: timeoutMs }
@@ -108,26 +116,26 @@ function askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs
       fn(value);
     };
     const giveUpIfIdle = () => {
-      if (inFlight === 0 && next >= KOJI_MODELS.length) finish(reject, new ApiError(503, RESTING_MESSAGE));
+      if (inFlight === 0 && next >= STEVE_MODELS.length) finish(reject, new ApiError(503, RESTING_MESSAGE));
     };
 
     const launch = () => {
       clearTimeout(hedgeTimer);
-      if (settled || next >= KOJI_MODELS.length) return giveUpIfIdle();
+      if (settled || next >= STEVE_MODELS.length) return giveUpIfIdle();
       const remaining = deadline - Date.now();
       if (remaining < MIN_CALL_MS) {
-        next = KOJI_MODELS.length;
-        if (inFlight === 0) console.warn(`Koji: ${profile} budget of ${totalBudgetMs}ms used up`);
+        next = STEVE_MODELS.length;
+        if (inFlight === 0) console.warn(`Steve: ${profile} budget of ${totalBudgetMs}ms used up`);
         return giveUpIfIdle();
       }
 
-      const modelName = KOJI_MODELS[next++];
+      const modelName = STEVE_MODELS[next++];
       inFlight++;
       generate(modelName, systemInstruction, contents, Math.min(perCallTimeoutMs, remaining))
         .then((text) => finish(resolve, { text, modelUsed: modelName }))
         .catch((err) => {
           if (settled) return;
-          console.warn(`Koji: ${modelName} failed: ${redact(err?.message ?? err)}`);
+          console.warn(`Steve: ${modelName} failed: ${redact(err?.message ?? err)}`);
           if (isFatal(err)) return finish(reject, new ApiError(503, RESTING_MESSAGE));
           inFlight--;
           launch(); // fail over immediately
@@ -140,21 +148,21 @@ function askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs
 }
 
 /**
- * Ask Koji. Returns { text, modelUsed }; throws ApiError(503) if every model fails
+ * Ask Steve. Returns { text, modelUsed }; throws ApiError(503) if every model fails
  * or the profile's time budget runs out.
  */
-export async function askKoji({
-  systemPersona = KOJI_PERSONA,
+export async function askSteve({
+  systemPersona = STEVE_PERSONA,
   groundingContext = '',
   history = [],
   userMessage,
   profile = 'chat',
 }) {
-  const { perCallTimeoutMs, retryOverloaded, totalBudgetMs, hedgeAfterMs } = KOJI_PROFILES[profile] ?? KOJI_PROFILES.chat;
+  const { perCallTimeoutMs, retryOverloaded, totalBudgetMs, hedgeAfterMs } = STEVE_PROFILES[profile] ?? STEVE_PROFILES.chat;
   const deadline = Date.now() + totalBudgetMs;
   const systemInstruction = groundingContext
     ? `${systemPersona}\n\n--- LESSON MATERIAL (your only source) ---\n${groundingContext}\n--- END LESSON MATERIAL ---`
-    : systemPersona;
+    : `${systemPersona}\n\n${STEVE_GENERAL_CONTEXT}`;
   const contents = [...toContents(history), { role: 'user', parts: [{ text: userMessage }] }];
 
   if (hedgeAfterMs) {
@@ -162,18 +170,18 @@ export async function askKoji({
   }
 
   const maxAttempts = retryOverloaded ? 2 : 1;
-  for (const modelName of KOJI_MODELS) {
+  for (const modelName of STEVE_MODELS) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining < MIN_CALL_MS) {
-        console.warn(`Koji: ${profile} budget of ${totalBudgetMs}ms used up before ${modelName}`);
+        console.warn(`Steve: ${profile} budget of ${totalBudgetMs}ms used up before ${modelName}`);
         throw new ApiError(503, RESTING_MESSAGE);
       }
       try {
         const timeoutMs = Math.min(perCallTimeoutMs, remaining);
         return { text: await generate(modelName, systemInstruction, contents, timeoutMs), modelUsed: modelName };
       } catch (err) {
-        console.warn(`Koji: ${modelName} attempt ${attempt} failed: ${redact(err?.message ?? err)}`);
+        console.warn(`Steve: ${modelName} attempt ${attempt} failed: ${redact(err?.message ?? err)}`);
         if (isFatal(err)) throw new ApiError(503, RESTING_MESSAGE);
         if (!(isOverloaded(err) && attempt < maxAttempts)) break;
       }
@@ -182,4 +190,4 @@ export async function askKoji({
   throw new ApiError(503, RESTING_MESSAGE);
 }
 
-export const kojiService = { askKoji, lessonToContext, KOJI_MODELS, KOJI_PROFILES, KOJI_PERSONA };
+export const steveService = { askSteve, lessonToContext, STEVE_MODELS, STEVE_PROFILES, STEVE_PERSONA };

@@ -10,7 +10,7 @@ import progressRoutes from './progressRoutes.js';
 import recommendationRoutes from './recommendationRoutes.js';
 import sessionRoutes from './sessionRoutes.js';
 import adminRoutes from './adminRoutes.js';
-import kojiRoutes from './kojiRoutes.js';
+import steveRoutes from './steveRoutes.js';
 import assessmentRoutes from './assessmentRoutes.js';
 import rewardRoutes from './rewardRoutes.js';
 
@@ -27,7 +27,9 @@ router.use('/progress', progressRoutes);
 router.use('/recommendations', recommendationRoutes);
 router.use('/sessions', sessionRoutes);
 router.use('/admin', adminRoutes);
-router.use('/koji', kojiRoutes);
+router.use('/steve', steveRoutes);
+// Old name, kept so existing clients keep working.
+router.use('/koji', steveRoutes);
 router.use('/assessments', assessmentRoutes);
 router.use('/rewards', rewardRoutes);
 

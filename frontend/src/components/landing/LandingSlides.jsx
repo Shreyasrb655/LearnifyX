@@ -58,7 +58,7 @@ function SyllabusVisual() {
   );
 }
 
-function KojiVisual() {
+function SteveVisual() {
   return (
     <VisualCard>
       <div className="flex items-center gap-2.5">
@@ -66,7 +66,7 @@ function KojiVisual() {
           <Bot className="h-5 w-5 text-white" />
         </span>
         <div>
-          <p className="text-sm font-extrabold text-text-main">Koji</p>
+          <p className="text-sm font-extrabold text-text-main">Steve</p>
           <p className="text-xs text-text-muted">Normalization · DBMS</p>
         </div>
       </div>
@@ -137,7 +137,7 @@ function RewardsVisual() {
         {[
           { label: 'First quiz', icon: Medal },
           { label: 'Topic master', icon: Trophy },
-          { label: 'New Koji skin', icon: Sparkles },
+          { label: 'New Steve skin', icon: Sparkles },
         ].map((b) => (
           <div key={b.label} className="flex flex-col items-center gap-1.5 rounded-xl border border-card-border bg-app-bg/60 px-2 py-3 text-center">
             <b.icon className="h-5 w-5 text-accent-2" />
@@ -156,9 +156,9 @@ const SLIDES = [
     Visual: SyllabusVisual,
   },
   {
-    title: 'Meet Koji, your AI tutor',
-    description: "Koji explains every topic with worked examples, drops hints when you're stuck, and keeps it fun, grounded in your actual coursework.",
-    Visual: KojiVisual,
+    title: 'Meet Steve, your AI tutor',
+    description: "Steve explains every topic with worked examples, drops hints when you're stuck, and keeps it fun, grounded in your actual coursework.",
+    Visual: SteveVisual,
   },
   {
     title: 'A quick test that finds your gaps',
@@ -167,7 +167,7 @@ const SLIDES = [
   },
   {
     title: 'Earn XP, unlock rewards',
-    description: 'Track progress, keep streaks, earn badges, and unlock new Koji skins as you master topics.',
+    description: 'Track progress, keep streaks, earn badges, and unlock new Steve skins as you master topics.',
     Visual: RewardsVisual,
   },
 ];

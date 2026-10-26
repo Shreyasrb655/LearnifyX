@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Check, Lock, Medal, Sparkles } from 'lucide-react';
 import { rewardService } from '../../services/rewardService';
-import { skinStyle } from './kojiSkins';
+import { skinStyle } from './steveSkins';
+import { steveEvents } from '../steve/steveBus';
 
-/** Profile section: badges (earned vs locked) and the Koji skin picker. */
+/** Profile section: badges (earned vs locked) and the Steve skin picker. */
 export default function RewardsPanel() {
   const [rewards, setRewards] = useState(null);
   const [saving, setSaving] = useState(null); // skin key being saved
@@ -23,8 +24,9 @@ export default function RewardsPanel() {
     setError('');
     try {
       setRewards(await rewardService.selectSkin(skin.key));
+      steveEvents.rewardsChanged();
     } catch (err) {
-      setError(err.response?.data?.message ?? "Couldn't change your Koji skin.");
+      setError(err.response?.data?.message ?? "Couldn't change your Steve skin.");
     } finally {
       setSaving(null);
     }
@@ -65,11 +67,11 @@ export default function RewardsPanel() {
       <section className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4 mb-1">
           <h2 className="flex items-center gap-2 text-xl font-bold text-text-main">
-            <Sparkles className="h-5 w-5 text-accent-ink" /> Koji skin
+            <Sparkles className="h-5 w-5 text-accent-ink" /> Steve skin
           </h2>
           <span className="text-sm text-text-muted tabular-nums">{rewards.total_xp} XP</span>
         </div>
-        <p className="text-sm text-text-muted mb-6">Earn XP from tests to unlock new looks for Koji.</p>
+        <p className="text-sm text-text-muted mb-6">Earn XP from tests to unlock new looks for Steve.</p>
         {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
         <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {rewards.skins.map((s) => {

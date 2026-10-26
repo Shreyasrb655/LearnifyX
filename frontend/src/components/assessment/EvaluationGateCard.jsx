@@ -43,7 +43,7 @@ export default function EvaluationGateCard() {
           <div className="flex-1">
             <h2 className="text-lg font-bold text-text-main">Take your evaluation to unlock your personalized path</h2>
             <p className="mt-1 text-sm text-text-muted">
-              A short mixed test across your semester's topics. It finds your weak and strong topics so Koji knows where to start.
+              A short mixed test across your semester's topics. It finds your weak and strong topics so Steve knows where to start.
             </p>
           </div>
           <Link
@@ -73,7 +73,7 @@ export default function EvaluationGateCard() {
           <h2 className="flex items-center gap-2 text-lg font-bold text-text-main">
             <Trophy className="h-5 w-5 text-accent-ink" /> Topics to focus on
           </h2>
-          <p className="mt-1 text-sm text-text-muted">Ranked by your evaluation, weakest first. Start with these, Koji will teach them first.</p>
+          <p className="mt-1 text-sm text-text-muted">Ranked by your evaluation, weakest first. Start with these, Steve will teach them first.</p>
         </div>
         <Link to="/assessments/evaluation" className="shrink-0 inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-main">
           <RotateCw className="h-4 w-4" /> Retake evaluation

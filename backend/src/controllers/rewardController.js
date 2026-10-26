@@ -9,5 +9,5 @@ export const getRewards = catchAsync(async (req, res) => {
 
 export const selectSkin = catchAsync(async (req, res) => {
   const data = await rewardService.selectSkin(req.user.id, req.body.skin_key);
-  ApiResponse.success(res, data, 'Koji skin selected');
+  ApiResponse.success(res, data, 'Steve skin selected');
 });

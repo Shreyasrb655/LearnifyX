@@ -2,7 +2,7 @@ import pool from '../config/database.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
-import { askKoji, lessonToContext } from '../services/kojiService.js';
+import { askSteve, lessonToContext } from '../services/steveService.js';
 
 async function getPublishedLesson(topicId) {
   const [[lesson]] = await pool.execute(
@@ -10,20 +10,21 @@ async function getPublishedLesson(topicId) {
      FROM lessons WHERE topic_id = ? AND is_published = 1`,
     [topicId]
   );
-  if (!lesson) throw ApiError.notFound('Koji has no lesson for this topic yet');
+  if (!lesson) throw ApiError.notFound('Steve has no lesson for this topic yet');
   return lesson;
 }
 
+// With topic_id: grounded in that topic's lesson. Without: general study-buddy chat.
 export const chat = catchAsync(async (req, res) => {
   const { topic_id, message, history = [] } = req.body;
-  const lesson = await getPublishedLesson(topic_id);
-  const { text, modelUsed } = await askKoji({
-    groundingContext: lessonToContext(lesson),
+  const lesson = topic_id ? await getPublishedLesson(topic_id) : null;
+  const { text, modelUsed } = await askSteve({
+    groundingContext: lesson ? lessonToContext(lesson) : '',
     history,
     userMessage: message,
     profile: 'chat',
   });
-  ApiResponse.success(res, { reply: text, modelUsed }, 'Koji replied');
+  ApiResponse.success(res, { reply: text, modelUsed }, 'Steve replied');
 });
 
 export const hint = catchAsync(async (req, res) => {
@@ -42,7 +43,7 @@ export const hint = catchAsync(async (req, res) => {
     ...(options ?? []).map((o) => `${o.key}. ${o.text}`),
   ].join('\n');
 
-  const { text, modelUsed } = await askKoji({
+  const { text, modelUsed } = await askSteve({
     groundingContext: lessonToContext(lesson),
     userMessage:
       `The learner is working on this test question and wants a HINT:\n\n${questionText}\n\n` +
@@ -51,5 +52,5 @@ export const hint = catchAsync(async (req, res) => {
       'Point them to the idea in the lesson that will help them work it out themselves.',
     profile: 'hint',
   });
-  ApiResponse.success(res, { hint: text, modelUsed }, 'Koji hint');
+  ApiResponse.success(res, { hint: text, modelUsed }, 'Steve hint');
 });

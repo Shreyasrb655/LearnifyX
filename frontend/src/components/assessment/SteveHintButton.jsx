@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Lightbulb, Loader2, Sparkles } from 'lucide-react';
-import { kojiService } from '../../services/kojiService';
+import { steveService } from '../../services/steveService';
+import { steveEvents, isAiUnavailable } from '../steve/steveBus';
 
-// Koji replies in light markdown: render paragraphs, **bold** and *italic* without an HTML parser.
+// Steve replies in light markdown: render paragraphs, **bold** and *italic* without an HTML parser.
 function renderInline(text) {
   return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
@@ -12,42 +13,46 @@ function renderInline(text) {
 }
 
 /**
- * Per-question "Ask Koji" hint. The hint endpoint never sends the answer key to the model,
+ * Per-question "Ask Steve" hint. The hint endpoint never sends the answer key to the model,
  * so nothing here can reveal the answer. Remount with key={questionId} to reset per question.
  * topicId is kept for analytics / future topic-scoped prompts; the API only needs questionId.
  */
-export default function KojiHintButton({ topicId, questionId }) {
+export default function SteveHintButton({ topicId, questionId }) {
   const [hint, setHint] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const askKoji = async () => {
+  const askSteve = async () => {
     setLoading(true);
     setError('');
+    steveEvents.thinkStart();
     try {
-      const res = await kojiService.hint(questionId);
+      const res = await steveService.hint(questionId);
       setHint(res.data.hint);
+      steveEvents.replied();
     } catch (err) {
-      setError(err.response?.data?.message ?? 'Koji is resting - try again in a moment');
+      setError(err.response?.data?.message ?? 'Steve is resting - try again in a moment');
+      if (isAiUnavailable(err)) steveEvents.aiUnavailable();
     } finally {
       setLoading(false);
+      steveEvents.thinkEnd();
     }
   };
 
   return (
     <div className="mt-6" data-topic-id={topicId}>
       {!hint && (
-        <button type="button" onClick={askKoji} disabled={loading}
+        <button type="button" onClick={askSteve} disabled={loading}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sage-accent/40 text-sm font-medium text-accent-ink hover:bg-sage-accent/10 disabled:opacity-60 transition-colors">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
-          {loading ? 'Koji is thinking…' : 'Ask Koji for a hint'}
+          {loading ? 'Steve is thinking…' : 'Ask Steve for a hint'}
         </button>
       )}
       {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
       {hint && (
         <div className="rounded-2xl border border-sage-accent/30 bg-sage-accent/10 p-4" aria-live="polite">
           <p className="flex items-center gap-2 text-sm font-semibold text-accent-ink mb-2">
-            <Sparkles className="h-4 w-4" /> Koji's hint
+            <Sparkles className="h-4 w-4" /> Steve's hint
           </p>
           <div className="space-y-2 text-sm leading-relaxed text-text-main">
             {hint.split(/\n{2,}/).map((para, i) => <p key={i}>{renderInline(para.trim())}</p>)}

@@ -18,13 +18,13 @@ export const BADGES = [
   { key: 'streak_3', name: 'On a Roll', description: 'Complete a test 3 days in a row' },
 ];
 
-// Koji skins unlock at total_xp thresholds; the frontend owns how each looks.
-export const KOJI_SKINS = [
-  { key: 'default', name: 'Sage Koji', xp_required: 0 },
-  { key: 'ocean', name: 'Ocean Koji', xp_required: 100 },
-  { key: 'ember', name: 'Ember Koji', xp_required: 250 },
-  { key: 'violet', name: 'Violet Koji', xp_required: 500 },
-  { key: 'gold', name: 'Golden Koji', xp_required: 1000 },
+// Steve skins unlock at total_xp thresholds; the frontend owns how each looks.
+export const STEVE_SKINS = [
+  { key: 'default', name: 'Sage Steve', xp_required: 0 },
+  { key: 'ocean', name: 'Ocean Steve', xp_required: 100 },
+  { key: 'ember', name: 'Ember Steve', xp_required: 250 },
+  { key: 'violet', name: 'Violet Steve', xp_required: 500 },
+  { key: 'gold', name: 'Golden Steve', xp_required: 1000 },
 ];
 
 // ---------- awarding ----------
@@ -116,14 +116,14 @@ export async function getRewards(userId) {
     longest_streak: r?.longest_streak ?? 0,
     last_active_date: r?.last_active_date ?? null,
     badges: BADGES.map((b) => ({ ...b, earned: earnedAt.has(b.key), earned_at: earnedAt.get(b.key) ?? null })),
-    skins: KOJI_SKINS.map((s) => ({ ...s, unlocked: totalXp >= s.xp_required, selected: s.key === selected })),
+    skins: STEVE_SKINS.map((s) => ({ ...s, unlocked: totalXp >= s.xp_required, selected: s.key === selected })),
     selected_skin: selected,
   };
 }
 
 export async function selectSkin(userId, skinKey) {
-  const skin = KOJI_SKINS.find((s) => s.key === skinKey);
-  if (!skin) throw ApiError.badRequest(`Unknown Koji skin "${skinKey}"`);
+  const skin = STEVE_SKINS.find((s) => s.key === skinKey);
+  if (!skin) throw ApiError.badRequest(`Unknown Steve skin "${skinKey}"`);
   const [[r]] = await pool.execute('SELECT total_xp FROM user_rewards WHERE user_id = ?', [userId]);
   if ((r?.total_xp ?? 0) < skin.xp_required) {
     throw ApiError.forbidden(`${skin.name} unlocks at ${skin.xp_required} XP`);
