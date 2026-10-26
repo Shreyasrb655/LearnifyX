@@ -126,7 +126,7 @@ class TopicService {
       [userId, id]
     );
     const [[{ questions }]] = await pool.execute(
-      'SELECT COUNT(*) AS questions FROM assessment_questions WHERE topic_id = ? AND is_active = 1',
+      'SELECT COUNT(*) AS questions FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0',
       [id]
     );
 

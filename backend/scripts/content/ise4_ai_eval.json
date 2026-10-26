@@ -1,0 +1,51 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "pool": "evaluation",
+  "_note": "Separate EVALUATION question pool (diagnostic only). Load with is_evaluation=TRUE. Concept-level, distinct from the per-topic quiz questions; seeds the initial 'Topics to focus on' and must NOT set mastery.",
+  "topics": [
+    {
+      "name": "Intelligent Agents",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A rational agent chooses actions to maximise its expected:", "options": [{"key": "A", "text": "Energy use"}, {"key": "B", "text": "Performance measure"}, {"key": "C", "text": "Code length"}, {"key": "D", "text": "Screen time"}], "correct": "B", "explanation": "Rationality means maximising the expected performance measure."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "An agent perceives its environment through sensors and acts on it through ___.", "correct": ["actuators"], "explanation": "Actuators are how an agent acts on its environment."}
+      ]
+    },
+    {
+      "name": "Problem Solving and Search",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A search algorithm looks for a path from the initial state to a ___ state.", "options": [{"key": "A", "text": "Goal"}, {"key": "B", "text": "Random"}, {"key": "C", "text": "Rendered"}, {"key": "D", "text": "Idle"}], "correct": "A", "explanation": "Search finds a path to a goal state that passes the goal test."},
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "Which search strategy explores the shallowest nodes first?", "options": [{"key": "A", "text": "Depth-first search"}, {"key": "B", "text": "Breadth-first search"}, {"key": "C", "text": "A* search"}, {"key": "D", "text": "Greedy best-first"}], "correct": "B", "explanation": "BFS expands the shallowest unexpanded node first."}
+      ]
+    },
+    {
+      "name": "Informed Search and Heuristics",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A heuristic function estimates the cost from a node to the:", "options": [{"key": "A", "text": "Start"}, {"key": "B", "text": "Goal"}, {"key": "C", "text": "Root"}, {"key": "D", "text": "Parent"}], "correct": "B", "explanation": "A heuristic h(n) estimates the remaining cost to the goal."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "A* combines the path cost so far with a ___ estimate of the remaining cost.", "correct": ["heuristic"], "explanation": "A* uses f(n) = g(n) + h(n), where h is the heuristic estimate."}
+      ]
+    },
+    {
+      "name": "Knowledge Representation and Logic",
+      "questions": [
+        {"difficulty": "medium", "qtype": "mcq", "prompt": "What does first-order logic add over propositional logic?", "options": [{"key": "A", "text": "Faster CPUs"}, {"key": "B", "text": "Objects and quantifiers"}, {"key": "C", "text": "More colours"}, {"key": "D", "text": "Higher resolution"}], "correct": "B", "explanation": "FOL adds objects, predicates and quantifiers over whole-fact propositional logic."},
+        {"difficulty": "easy", "qtype": "numeric", "prompt": "How many truth values does classical propositional logic use?", "correct": {"value": 2, "tolerance": 0, "unit": null}, "explanation": "Classical logic is two-valued: true and false."}
+      ]
+    },
+    {
+      "name": "Reasoning under Uncertainty",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "A probability value always lies between:", "options": [{"key": "A", "text": "-1 and 1"}, {"key": "B", "text": "0 and 1"}, {"key": "C", "text": "1 and 10"}, {"key": "D", "text": "0 and 1000"}], "correct": "B", "explanation": "Probabilities range over 0 to 1."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "___ theorem updates a prior belief into a posterior given evidence.", "correct": ["Bayes", "Bayes'", "bayes"], "explanation": "Bayes' theorem performs belief updating."}
+      ]
+    },
+    {
+      "name": "Introduction to Machine Learning",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Learning from labelled examples is called:", "options": [{"key": "A", "text": "Unsupervised learning"}, {"key": "B", "text": "Supervised learning"}, {"key": "C", "text": "Reinforcement learning"}, {"key": "D", "text": "Random learning"}], "correct": "B", "explanation": "Supervised learning trains on labelled input-output pairs."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all genuine machine-learning paradigms.", "options": [{"key": "A", "text": "Supervised"}, {"key": "B", "text": "Unsupervised"}, {"key": "C", "text": "Reinforcement"}, {"key": "D", "text": "Compiled"}], "correct": ["A", "B", "C"], "explanation": "Supervised, unsupervised and reinforcement are the three paradigms."}
+      ]
+    }
+  ]
+}

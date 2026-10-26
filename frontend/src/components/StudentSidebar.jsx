@@ -1,16 +1,30 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { BookOpen, Target, User, Home, LogOut, ChevronRight, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { assessmentService } from '../services/assessmentService';
 import Logo from './design/Logo.jsx';
 
 export function StudentSidebar({ isOpen, setIsOpen }) {
   const location = useLocation();
   const { logout, user } = useAuth();
-  
+  // The evaluation is one-time onboarding: list it only until one is completed (retakes live on
+  // the dashboard's focus card). null = not known yet, so it doesn't flash in for returning students.
+  const [evaluationDone, setEvaluationDone] = useState(null);
+
+  useEffect(() => {
+    if (evaluationDone) return;
+    let alive = true;
+    assessmentService.getMastery()
+      .then((res) => { if (alive) setEvaluationDone((res.data.tests_completed?.evaluation ?? 0) > 0); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [location.pathname, evaluationDone]);
+
   const navItems = [
     { name: 'Home', icon: Home, path: '/dashboard' },
     { name: 'Subjects', icon: BookOpen, path: '/subjects' },
-    { name: 'Evaluation', icon: ClipboardCheck, path: '/assessments/evaluation' },
+    ...(evaluationDone === false ? [{ name: 'Evaluation', icon: ClipboardCheck, path: '/assessments/evaluation' }] : []),
     { name: 'Progress Report', icon: Target, path: '/progress' },
     { name: 'Profile', icon: User, path: '/profile' }
   ];

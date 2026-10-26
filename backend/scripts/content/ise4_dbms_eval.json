@@ -1,0 +1,44 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "pool": "evaluation",
+  "_note": "Separate EVALUATION question pool (diagnostic only). Load with is_evaluation=TRUE. These are concept-level and deliberately distinct from the per-topic quiz questions; they seed the initial 'Topics to focus on' and must NOT set mastery.",
+  "topics": [
+    {
+      "name": "Introduction to DBMS and Data Models",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "The main reason a DBMS is preferred over plain flat files is to reduce:", "options": [{"key": "A", "text": "Screen resolution"}, {"key": "B", "text": "Uncontrolled redundancy and inconsistency"}, {"key": "C", "text": "CPU usage"}, {"key": "D", "text": "Network latency"}], "correct": "B", "explanation": "A DBMS centralises data with controlled redundancy and enforced consistency."},
+        {"difficulty": "medium", "qtype": "multi", "prompt": "Select all that are responsibilities of a DBMS.", "options": [{"key": "A", "text": "Enforcing integrity constraints"}, {"key": "B", "text": "Controlling concurrent access"}, {"key": "C", "text": "Recovering after a crash"}, {"key": "D", "text": "Designing the company logo"}], "correct": ["A", "B", "C"], "explanation": "Integrity, concurrency and recovery are core DBMS jobs; logo design is not."}
+      ]
+    },
+    {
+      "name": "The Relational Model and ER Modelling",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Uniqueness of each row in a table is guaranteed by the:", "options": [{"key": "A", "text": "Foreign key"}, {"key": "B", "text": "Primary key"}, {"key": "C", "text": "Index"}, {"key": "D", "text": "View"}], "correct": "B", "explanation": "The primary key uniquely identifies every row."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "A relationship linking many rows of one entity to many of another is a ___-to-many relationship.", "correct": ["many"], "explanation": "A many-to-many relationship maps to its own junction table."}
+      ]
+    },
+    {
+      "name": "SQL and Relational Algebra",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Which SQL keyword retrieves data from a table?", "options": [{"key": "A", "text": "SELECT"}, {"key": "B", "text": "INSERT"}, {"key": "C", "text": "DROP"}, {"key": "D", "text": "DELETE"}], "correct": "A", "explanation": "SELECT reads rows; the others write or remove."},
+        {"difficulty": "medium", "qtype": "numeric", "prompt": "A JOIN combines rows from how many tables at minimum?", "correct": {"value": 2, "tolerance": 0, "unit": null}, "explanation": "A join relates at least two tables."}
+      ]
+    },
+    {
+      "name": "Normalization",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "Normalization is primarily done to reduce:", "options": [{"key": "A", "text": "Query speed in every case"}, {"key": "B", "text": "Data redundancy and update anomalies"}, {"key": "C", "text": "The number of users"}, {"key": "D", "text": "Storage security"}], "correct": "B", "explanation": "Normalization removes redundancy and the anomalies it causes."},
+        {"difficulty": "medium", "qtype": "ordering", "prompt": "Order these normal forms from least to most strict.", "options": [{"key": "A", "text": "1NF"}, {"key": "B", "text": "2NF"}, {"key": "C", "text": "3NF"}, {"key": "D", "text": "BCNF"}], "correct": ["A", "B", "C", "D"], "explanation": "Strictness increases 1NF to 2NF to 3NF to BCNF."}
+      ]
+    },
+    {
+      "name": "Transactions and Concurrency Control",
+      "questions": [
+        {"difficulty": "easy", "qtype": "mcq", "prompt": "The 'A' in the ACID properties stands for:", "options": [{"key": "A", "text": "Availability"}, {"key": "B", "text": "Atomicity"}, {"key": "C", "text": "Accuracy"}, {"key": "D", "text": "Authorization"}], "correct": "B", "explanation": "ACID = Atomicity, Consistency, Isolation, Durability."},
+        {"difficulty": "medium", "qtype": "fill_blank", "prompt": "The transaction property guaranteeing all-or-nothing execution is ___.", "correct": ["atomicity"], "explanation": "Atomicity means a transaction fully completes or has no effect."}
+      ]
+    }
+  ]
+}

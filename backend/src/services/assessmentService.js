@@ -12,11 +12,9 @@ const EVAL_PER_TOPIC = 2;
 const EVAL_MAX_QUESTIONS = 24;
 const TOPIC_TEST_QUESTIONS = 5;
 
-// Mastery thresholds (0-100) and blend weights.
+// Mastery thresholds (0-100). Also used to band the evaluation diagnostic.
 const WEAK_BELOW = 50;
 const STRONG_FROM = 80;
-const TOPIC_TEST_WEIGHT = 0.6;
-const EVALUATION_WEIGHT = 0.4;
 
 const parseJson = (v) => (v === null || v === undefined ? null : typeof v === 'string' ? JSON.parse(v) : v);
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -99,7 +97,8 @@ function selectQuestions(topics, questionsByTopic, { perTopic, max, seed }) {
 
 // ---------- question loading / serving ----------
 
-async function loadActiveQuestions(conn, topicIds) {
+// isEvaluation picks the pool: the evaluation and topic tests never share questions.
+async function loadActiveQuestions(conn, topicIds, isEvaluation) {
   if (!topicIds.length) return [];
   const [rows] = await conn.query(
     `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.correct, q.explanation,
@@ -107,9 +106,9 @@ async function loadActiveQuestions(conn, topicIds) {
      FROM assessment_questions q
      JOIN topics t ON t.id = q.topic_id
      JOIN subjects s ON s.id = t.subject_id
-     WHERE q.is_active = 1 AND q.topic_id IN (?)
+     WHERE q.is_active = 1 AND q.is_evaluation = ? AND q.topic_id IN (?)
      ORDER BY q.id`,
-    [topicIds]
+    [isEvaluation ? 1 : 0, topicIds]
   );
   return rows;
 }
@@ -170,7 +169,7 @@ function attemptPayload(attempt, questions, resumed) {
 // ---------- 1. evaluation blueprint ----------
 
 /**
- * Topics in the user's branch + semester that have at least one active question,
+ * Topics in the user's branch + semester that have at least one active evaluation-pool question,
  * plus those questions. Throws if the profile or the content isn't there.
  */
 async function evaluationPool(conn, userId) {
@@ -184,14 +183,14 @@ async function evaluationPool(conn, userId) {
      FROM topics t
      JOIN subjects s ON s.id = t.subject_id
      WHERE s.branch = ? AND s.semester = ?
-       AND EXISTS (SELECT 1 FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1)
+       AND EXISTS (SELECT 1 FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 1)
      ORDER BY s.name, t.order_index, t.id`,
     [user.branch, user.semester]
   );
   if (!topics.length) {
     throw ApiError.notFound(`No evaluation content for ${user.branch} semester ${user.semester} yet`);
   }
-  const questions = await loadActiveQuestions(conn, topics.map((t) => t.id));
+  const questions = await loadActiveQuestions(conn, topics.map((t) => t.id), true);
   const byTopic = new Map();
   for (const q of questions) byTopic.set(q.topic_id, [...(byTopic.get(q.topic_id) ?? []), q]);
   return { user, topics, byTopic };
@@ -207,7 +206,7 @@ export async function buildEvaluationBlueprint(userId, seed = userId, conn = poo
 }
 
 async function buildTopicTestBlueprint(topicId, seed, conn = pool) {
-  const questions = await loadActiveQuestions(conn, [topicId]);
+  const questions = await loadActiveQuestions(conn, [topicId], false);
   if (!questions.length) throw ApiError.notFound('This topic has no test questions yet');
   return selectQuestions([{ id: topicId }], new Map([[topicId, questions]]), {
     perTopic: TOPIC_TEST_QUESTIONS, max: TOPIC_TEST_QUESTIONS, seed,
@@ -269,27 +268,24 @@ export const startTopicTest = (userId, topicId) => startAttempt(userId, 'topic',
 
 // ---------- 3. mastery (KT drop-in seam) ----------
 
+const band = (score) => (score >= STRONG_FROM ? 'strong' : score >= WEAK_BELOW ? 'developing' : 'weak');
+
 /**
- * Pure mastery model: scores (0-100 or null) in, { mastery_score, state } out.
+ * Pure mastery model: best topic-test score (0-100 or null) in, { mastery_score, state } out.
+ * Mastery is topic-test only; the evaluation is a diagnostic (evaluation_score) and never feeds it.
  * Swap this for a knowledge-tracing model later without touching the I/O around it.
  */
-export function computeMastery({ evaluationScore = null, bestTopicTestScore = null }) {
-  let mastery;
-  if (bestTopicTestScore !== null && evaluationScore !== null) {
-    mastery = TOPIC_TEST_WEIGHT * bestTopicTestScore + EVALUATION_WEIGHT * evaluationScore;
-  } else {
-    mastery = bestTopicTestScore ?? evaluationScore;
-  }
-  if (mastery === null) return { mastery_score: 0, state: 'unassessed' };
-  mastery = round2(mastery);
-  const state = mastery >= STRONG_FROM ? 'strong' : mastery >= WEAK_BELOW ? 'developing' : 'weak';
-  return { mastery_score: mastery, state };
+export function computeMastery({ bestTopicTestScore = null }) {
+  if (bestTopicTestScore === null) return { mastery_score: 0, state: 'unassessed' };
+  const mastery = round2(bestTopicTestScore);
+  return { mastery_score: mastery, state: band(mastery) };
 }
 
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 
 /**
- * Fold a new evaluation and/or topic-test score into topic_mastery and upsert the row.
+ * Fold a new evaluation diagnostic and/or topic-test score into topic_mastery and upsert the row.
+ * Only topic tests move mastery_score/state; an evaluation score is stored as evaluation_score.
  */
 export async function recomputeMastery(userId, topicId, { evaluationScore, topicTestScore, attemptId = null } = {}, conn = pool) {
   const [[row]] = await conn.execute(
@@ -304,7 +300,7 @@ export async function recomputeMastery(userId, topicId, { evaluationScore, topic
     : Math.max(prevBest ?? -Infinity, topicTestScore);
   const scored = evaluationScore != null || topicTestScore != null;
 
-  const { mastery_score, state } = computeMastery({ evaluationScore: evaluation, bestTopicTestScore: bestTopic });
+  const { mastery_score, state } = computeMastery({ bestTopicTestScore: bestTopic });
   const attemptsCount = (row?.attempts_count ?? 0) + (scored ? 1 : 0);
 
   await conn.execute(
@@ -377,13 +373,19 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   };
 }
 
-/** Result shape shared by submit and GET /:attemptId; topics[] carry score, state, mastery_score, skipped. */
+/**
+ * Result shape shared by submit and GET /:attemptId; topics[] carry score, state, mastery_score, skipped.
+ * Topic tests bucket weak/developing/strong by mastery state. The evaluation is diagnostic only, so it
+ * buckets by this attempt's per-topic score instead (mastery isn't touched by it).
+ */
 function resultPayload(attempt, overallPct, correctCount, totalQuestions, topics) {
-  const pick = (state) => topics.filter((t) => !t.skipped && t.state === state)
+  const bucketOf = (t) => (attempt.kind === 'evaluation' ? band(t.score) : t.state);
+  const pick = (state) => topics.filter((t) => !t.skipped && bucketOf(t) === state)
     .map(({ topic_id, name, subject, score, mastery_score }) => ({ topic_id, name, subject, score, mastery_score }));
   return {
     attempt_id: attempt.id,
     kind: attempt.kind,
+    diagnostic: attempt.kind === 'evaluation',
     overall_pct: overallPct,
     correct_count: correctCount,
     total_questions: totalQuestions,
@@ -418,7 +420,7 @@ export async function submitAttempt(userId, attemptId, answers) {
     const topics = [];
     for (const t of graded.topics) {
       // An evaluation topic the student skipped entirely says nothing about them: leave its
-      // mastery as it was (topic tests alone) instead of recording a 0.
+      // diagnostic as it was instead of recording a 0.
       if (attempt.kind === 'evaluation' && t.answered === 0) {
         const [[row]] = await conn.execute(
           'SELECT mastery_score, state FROM topic_mastery WHERE user_id = ? AND topic_id = ?', [userId, t.topic_id]

@@ -102,7 +102,7 @@ export const subjectService = {
     const [topics] = await pool.execute(
       `SELECT t.id, t.name, t.description, t.difficulty, t.order_index,
               EXISTS (SELECT 1 FROM lessons l WHERE l.topic_id = t.id AND l.is_published = 1) AS has_lesson,
-              (SELECT COUNT(*) FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1) AS question_count
+              (SELECT COUNT(*) FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 0) AS question_count
        FROM topics t WHERE t.subject_id = ?
        ORDER BY t.order_index, t.id`,
       [subjectId]
