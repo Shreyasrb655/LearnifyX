@@ -171,7 +171,7 @@ export default function QuizPage() {
           onClick={() => navigate('/dashboard')}
           className="mt-6 px-6 py-3 bg-brand-600 text-white rounded-xl hover:bg-brand-700 transition-colors"
         >
-          Back to Dashboard
+          Back to Home
         </button>
       </div>
     );

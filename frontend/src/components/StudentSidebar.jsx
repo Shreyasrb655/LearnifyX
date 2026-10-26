@@ -8,7 +8,7 @@ export function StudentSidebar({ isOpen, setIsOpen }) {
   const { logout, user } = useAuth();
   
   const navItems = [
-    { name: 'Dashboard', icon: Home, path: '/dashboard' },
+    { name: 'Home', icon: Home, path: '/dashboard' },
     { name: 'Subjects', icon: BookOpen, path: '/subjects' },
     { name: 'Evaluation', icon: ClipboardCheck, path: '/assessments/evaluation' },
     { name: 'Progress Report', icon: Target, path: '/progress' },

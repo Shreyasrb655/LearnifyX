@@ -201,7 +201,7 @@ export default function RegisterPage() {
           <p className="text-red-400 flex items-start gap-2">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
             {step === 3
-              ? "We couldn't load your subjects. You can retry, or see them later on your dashboard."
+              ? "We couldn't load your subjects. You can retry, or see them later on your Home page."
               : "We couldn't load your subjects. You can retry, or create your account anyway and see them later."}
           </p>
           <button type="button" onClick={loadSubjects}
@@ -429,7 +429,7 @@ export default function RegisterPage() {
               onClick={() => navigate('/dashboard')}
               className="w-full py-2 text-sm font-medium text-text-muted hover:text-text-main transition-colors"
             >
-              Skip for now, go to dashboard
+              Skip for now, go to Home
             </button>
           </div>
         </div>
