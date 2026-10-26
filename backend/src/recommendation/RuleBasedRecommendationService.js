@@ -30,7 +30,7 @@ export class RuleBasedRecommendationService extends RecommendationService {
        LEFT JOIN topic_mastery tm ON tm.topic_id = t.id AND tm.user_id = ?
        WHERE s.branch = ? AND ${subjectFilter}
          AND EXISTS (SELECT 1 FROM lessons l WHERE l.topic_id = t.id AND l.is_published = 1)
-         AND (tm.state IS NULL OR tm.state = 'developing')
+         AND (tm.state IS NULL OR tm.state IN ('unassessed', 'developing'))
          AND NOT EXISTS (SELECT 1 FROM recommendations d
                          WHERE d.user_id = ? AND d.topic_id = t.id AND d.is_dismissed = 1)
        ORDER BY mastery_score ASC, s.name, t.order_index, t.id

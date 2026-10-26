@@ -3,7 +3,8 @@
 //   --source sets lessons.source and assessment_questions.source (default ai_reviewed). Use ai_generated
 //   for drafts that haven't been reviewed yet.
 // The file holds one subject object or an array of them:
-//   { branch, semester, cycle?, subject, topics: [{ name, order, difficulty, lesson?, questions? }] }
+//   { branch, semester, cycle?, subject, pool?, topics: [{ name, order, difficulty, lesson?, questions? }] }
+//   or { pool: "evaluation", subjects: [ ...subject objects ] } to apply one pool to every subject.
 // Rules:
 //   - subject resolved by (branch, semester, name); sem 3-8 require cycle IS NULL. Not found or
 //     ambiguous -> stop with an error, never guess.
@@ -12,6 +13,10 @@
 //   - questions inserted (source=<--source>, is_active=1) unless the same prompt already exists
 //     for that topic.
 //   - everything is validated before any DB work; one transaction per subject.
+// Evaluation pool ("pool": "evaluation", top-level or per subject): questions go in with
+// is_evaluation=1 (the one-time diagnostic, never served in topic tests). Topics must already
+// exist, they are never created or changed, and lessons are not touched. Dedupe is by
+// (topic_id, prompt) within the evaluation pool.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pool from '../src/config/database.js';
@@ -20,6 +25,7 @@ const TOPIC_DIFFICULTIES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
 const Q_DIFFICULTIES = ['easy', 'medium', 'hard'];
 const OPTION_TYPES = ['mcq', 'multi', 'ordering'];
 const NO_OPTION_TYPES = ['fill_blank', 'numeric', 'code_output'];
+const POOLS = ['topic', 'evaluation'];
 
 const isStr = (v) => typeof v === 'string' && v.trim() !== '';
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -91,6 +97,8 @@ function validateSubject(s, where) {
   if (!Number.isInteger(s.semester) || s.semester < 1 || s.semester > 8) err('semester must be 1-8');
   if (s.semester <= 2 && !['physics', 'chemistry'].includes(s.cycle)) err('semester 1-2 needs cycle physics|chemistry');
   if (!isStr(s.subject)) err('subject is required');
+  if (s.pool !== undefined && !POOLS.includes(s.pool)) err(`pool must be one of ${POOLS.join('|')}`);
+  const evaluation = s.pool === 'evaluation';
   if (!Array.isArray(s.topics) || s.topics.length === 0) err('topics must be a non-empty array');
 
   const names = new Set();
@@ -99,9 +107,13 @@ function validateSubject(s, where) {
     if (!isStr(t?.name)) return errors.push(`${tw}: name is required`);
     if (names.has(t.name.trim().toLowerCase())) errors.push(`${tw}: duplicate topic name in file`);
     names.add(t.name.trim().toLowerCase());
-    if (!Number.isInteger(t.order) || t.order < 0) errors.push(`${tw}: order must be an integer >= 0`);
-    if (!TOPIC_DIFFICULTIES.includes(t.difficulty)) errors.push(`${tw}: difficulty must be one of ${TOPIC_DIFFICULTIES.join('|')}`);
-    if (t.lesson !== undefined) validateLesson(t.lesson, tw, errors);
+    if (evaluation) {
+      if (t.lesson !== undefined) errors.push(`${tw}: an evaluation pool must not carry lessons`);
+    } else {
+      if (!Number.isInteger(t.order) || t.order < 0) errors.push(`${tw}: order must be an integer >= 0`);
+      if (!TOPIC_DIFFICULTIES.includes(t.difficulty)) errors.push(`${tw}: difficulty must be one of ${TOPIC_DIFFICULTIES.join('|')}`);
+      if (t.lesson !== undefined) validateLesson(t.lesson, tw, errors);
+    }
     if (t.questions !== undefined && !Array.isArray(t.questions)) errors.push(`${tw}: questions must be an array`);
     (t.questions ?? []).forEach((q, qi) => validateQuestion(q ?? {}, `${tw} question[${qi}]`, errors));
   });
@@ -127,7 +139,8 @@ const jsonOrNull = (v) => (v === undefined || v === null ? null : JSON.stringify
 
 async function loadSubject(conn, s, { dry, source }, counts, log) {
   const subject = await resolveSubject(conn, s);
-  log(`Subject #${subject.id} ${subject.branch} sem ${subject.semester} "${subject.name}"`);
+  const evaluation = s.pool === 'evaluation';
+  log(`Subject #${subject.id} ${subject.branch} sem ${subject.semester} "${subject.name}"${evaluation ? ' [evaluation pool]' : ''}`);
 
   const [existingTopics] = await conn.execute('SELECT id, name, order_index FROM topics WHERE subject_id = ?', [subject.id]);
 
@@ -136,7 +149,10 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
     const [[found]] = await conn.execute(
       'SELECT id, order_index, difficulty FROM topics WHERE subject_id = ? AND name = ?', [subject.id, t.name.trim()]);
     let topicId = found?.id ?? null;
-    if (!found) {
+    if (evaluation) {
+      if (!found) throw new Error(`Topic not found for evaluation pool: "${t.name}" in subject #${subject.id}. Nothing loaded.`);
+      log(`  topic "${t.name}" #${found.id}`);
+    } else if (!found) {
       counts.topics.created++;
       log(`  topic "${t.name}": CREATE (order ${t.order}, ${t.difficulty})`);
       if (!dry) {
@@ -153,11 +169,11 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
       counts.topics.unchanged++;
       log(`  topic "${t.name}" #${found.id}: unchanged`);
     }
-    const clash = existingTopics.find((e) => e.id !== topicId && e.order_index === t.order);
+    const clash = !evaluation && existingTopics.find((e) => e.id !== topicId && e.order_index === t.order);
     if (clash) log(`    WARNING: order ${t.order} is also used by topic #${clash.id} "${clash.name}"`);
 
     // --- lesson ---
-    if (t.lesson) {
+    if (t.lesson && !evaluation) {
       const l = t.lesson;
       const wanted = {
         title: l.title.trim(), summary: l.summary ?? null,
@@ -200,7 +216,7 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
 
     // --- questions ---
     const [existing] = topicId
-      ? await conn.execute('SELECT prompt FROM assessment_questions WHERE topic_id = ?', [topicId])
+      ? await conn.execute('SELECT prompt FROM assessment_questions WHERE topic_id = ? AND is_evaluation = ?', [topicId, evaluation ? 1 : 0])
       : [[]];
     const prompts = existing.map((r) => r.prompt);
     for (const q of t.questions ?? []) {
@@ -215,10 +231,10 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
       log(`    question ${label}: INSERT`);
       if (!dry) {
         await conn.execute(
-          `INSERT INTO assessment_questions (topic_id, difficulty, qtype, prompt, options, correct, explanation, source, is_active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO assessment_questions (topic_id, difficulty, qtype, prompt, options, correct, explanation, source, is_active, is_evaluation)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
           [topicId, q.difficulty, q.qtype, q.prompt.trim(), OPTION_TYPES.includes(q.qtype) ? JSON.stringify(q.options) : null,
-            JSON.stringify(q.correct), q.explanation ?? null, source]);
+            JSON.stringify(q.correct), q.explanation ?? null, source, evaluation ? 1 : 0]);
       }
     }
   }
@@ -253,7 +269,10 @@ if (!SOURCES.includes(source)) {
 let exitCode = 0;
 try {
   const data = JSON.parse(readFileSync(path.resolve(file), 'utf8'));
-  const subjects = Array.isArray(data) ? data : [data];
+  // A top-level "pool" applies to every subject in the file (a subject's own pool wins).
+  const topPool = Array.isArray(data) ? undefined : data.pool;
+  const listed = Array.isArray(data) ? data : Array.isArray(data.subjects) ? data.subjects : [data];
+  const subjects = listed.map((s) => (topPool !== undefined && s && s.pool === undefined ? { ...s, pool: topPool } : s));
 
   const errors = subjects.flatMap((s, i) => validateSubject(s ?? {}, `subject[${i}] "${s?.subject ?? '?'}"`));
   if (errors.length) {
