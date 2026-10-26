@@ -82,7 +82,7 @@ export default function SubjectsPage() {
           <h3 className="text-lg font-semibold text-text-main">No subjects yet</h3>
           <p className="text-text-muted mt-2">
             {branch ? `No subjects are set up for ${branch} semester ${semester} yet.` : (
-              <>Set your branch and semester in your <Link to="/profile" className="text-accent-ink underline">profile</Link> to see your subjects.</>
+              'Your branch and semester are set when you sign up; if your subjects look wrong, contact your admin.'
             )}
           </p>
         </div>
