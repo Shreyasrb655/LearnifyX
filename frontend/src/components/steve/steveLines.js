@@ -12,6 +12,7 @@ export const STEVE_LINES = {
   aiDown: ["I'm taking a quick nap, the AI is resting. Try again in a moment!", 'Zzz... my brain is offline for a sec. Give it another try soon.'],
   wakeUp: ["Oh! You're back. Let's keep going.", 'Yawn... okay, I\'m up! Where were we?'],
   chatLocked: ["I'll be right here after you submit. Stuck? Use the hint button!"],
+  chatLockedEvaluation: ["This one's all you, no hints. I'll be right here after you submit!"],
   replied: ['Here you go!', 'Hope that helps!'],
 };
 

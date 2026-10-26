@@ -12,6 +12,7 @@ import api from '../../services/api.js';
 import { assessmentService } from '../../services/assessmentService';
 import EvaluationGateCard from '../../components/assessment/EvaluationGateCard';
 import RewardsStrip from '../../components/rewards/RewardsStrip';
+import { useAuth } from '../../hooks/useAuth';
 
 const STATE_COLORS = { strong: 'var(--color-positive)', developing: '#FACC15', weak: '#F87171' };
 
@@ -25,6 +26,7 @@ const formatDuration = (seconds) => {
 const attemptLabel = (a) => (a.kind === 'evaluation' ? 'Evaluation' : a.topic_name ?? 'Topic test');
 
 const DashboardPage = () => {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [data, setData] = useState(null);
@@ -47,6 +49,8 @@ const DashboardPage = () => {
       const tests = mastery.tests_completed ?? { evaluation: 0, topic: 0 };
 
       setData({
+        // Brand-new students (no evaluation, no attempts) get a first-time welcome.
+        isNew: tests.evaluation === 0 && attempts.length === 0,
         metrics: {
           progress: assessed.length
             ? Math.round(assessed.reduce((sum, t) => sum + t.mastery_score, 0) / assessed.length)
@@ -148,10 +152,15 @@ const DashboardPage = () => {
 
   if (!data) return null;
 
+  const firstName = user?.name?.trim().split(/\s+/)[0];
+  const greeting = data.isNew
+    ? `Welcome to LearnifyX${firstName ? `, ${firstName}` : ''}!`
+    : `Welcome back${firstName ? `, ${firstName}` : ''}!`;
+
   return (
     <div className="p-6 space-y-8 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-extrabold text-text-main tracking-tight">Welcome Back!</h1>
+        <h1 className="text-3xl font-extrabold text-text-main tracking-tight">{greeting}</h1>
       </div>
 
       <EvaluationGateCard />

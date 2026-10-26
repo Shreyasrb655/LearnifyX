@@ -34,12 +34,15 @@ export function useSteveTopic(topic) {
   }, [setTopic, id, name]);
 }
 
-/** While true (e.g. a test is running), the companion's chat stays closed; hints still work. */
+/**
+ * While truthy (e.g. a test is running), the companion's chat stays closed and he moves calmly.
+ * Pass the test kind ('evaluation' | 'topic') so Steve knows whether hints are on.
+ */
 export function useSteveChatLock(locked) {
   const setChatLocked = useSteve()?.setChatLocked;
   useEffect(() => {
     if (!setChatLocked) return undefined;
-    setChatLocked(Boolean(locked));
+    setChatLocked(locked || false);
     return () => setChatLocked(false);
   }, [setChatLocked, locked]);
 }

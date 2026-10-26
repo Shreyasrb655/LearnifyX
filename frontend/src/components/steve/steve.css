@@ -332,6 +332,12 @@
   to { transform: scale(1.08, 1.16); }
 }
 
+/* Companion leans into a glide, then straightens up */
+.steve-lean {
+  transform-origin: 50% 100%;
+  transition: transform 0.45s ease-in-out;
+}
+
 /* Speech bubble pop-in */
 .steve-bubble {
   animation: steve-bubble-in 0.22s ease-out;
@@ -366,6 +372,7 @@
 /* Reduced motion: hold each mood's pose, no bobbing, no confetti. (index.css also clamps durations.) */
 @media (prefers-reduced-motion: reduce) {
   .steve *,
+  .steve-lean,
   .steve-bubble,
   .steve-reveal-card {
     animation: none !important;

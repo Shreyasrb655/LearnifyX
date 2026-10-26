@@ -1,30 +1,16 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { BookOpen, Target, User, Home, LogOut, ChevronRight, ClipboardCheck } from 'lucide-react';
+import { BookOpen, Target, User, Home, LogOut, ChevronRight } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { assessmentService } from '../services/assessmentService';
 import Logo from './design/Logo.jsx';
 
 export function StudentSidebar({ isOpen, setIsOpen }) {
   const location = useLocation();
   const { logout, user } = useAuth();
-  // The evaluation is one-time onboarding: list it only until one is completed (retakes live on
-  // the dashboard's focus card). null = not known yet, so it doesn't flash in for returning students.
-  const [evaluationDone, setEvaluationDone] = useState(null);
-
-  useEffect(() => {
-    if (evaluationDone) return;
-    let alive = true;
-    assessmentService.getMastery()
-      .then((res) => { if (alive) setEvaluationDone((res.data.tests_completed?.evaluation ?? 0) > 0); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [location.pathname, evaluationDone]);
-
+  // No Evaluation entry: it's one-time onboarding, reached from the post-signup step and the
+  // dashboard card until it's done (retakes live in Profile).
   const navItems = [
     { name: 'Home', icon: Home, path: '/dashboard' },
     { name: 'Subjects', icon: BookOpen, path: '/subjects' },
-    ...(evaluationDone === false ? [{ name: 'Evaluation', icon: ClipboardCheck, path: '/assessments/evaluation' }] : []),
     { name: 'Progress Report', icon: Target, path: '/progress' },
     { name: 'Profile', icon: User, path: '/profile' }
   ];
@@ -38,7 +24,7 @@ export function StudentSidebar({ isOpen, setIsOpen }) {
         />
       )}
 
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-sidebar-bg border-r border-card-border transform transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside data-steve-avoid data-steve-edge="left" className={`fixed inset-y-0 left-0 z-50 w-64 bg-sidebar-bg border-r border-card-border transform transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="p-6 border-b border-card-border flex items-center justify-between">
           <Logo to="/dashboard" />
         </div>

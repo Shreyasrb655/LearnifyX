@@ -15,7 +15,7 @@ export default function StudentLayout() {
         <StudentSidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          <header className="h-16 bg-app-bg border-b border-card-border flex items-center justify-between px-4 lg:px-8 z-10">
+          <header data-steve-avoid data-steve-edge="top" className="h-16 bg-app-bg border-b border-card-border flex items-center justify-between px-4 lg:px-8 z-10">
             <div className="flex items-center gap-4 lg:hidden">
               <button 
                 onClick={() => setSidebarOpen(true)}
@@ -35,7 +35,7 @@ export default function StudentLayout() {
             </div>
           </header>
 
-          {/* Extra bottom padding so content can scroll clear of the floating Steve companion */}
+          {/* Extra bottom padding so content can scroll clear of the wandering Steve companion */}
           <div className="flex-1 overflow-y-auto p-4 pb-32 lg:p-8 lg:pb-32 custom-scrollbar">
             <Outlet />
           </div>

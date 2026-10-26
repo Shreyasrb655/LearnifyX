@@ -31,10 +31,12 @@ export const hint = catchAsync(async (req, res) => {
   const { question_id, message } = req.body;
   // The answer key is deliberately not selected, so it can never reach the model.
   const [[question]] = await pool.execute(
-    'SELECT topic_id, qtype, prompt, options FROM assessment_questions WHERE id = ? AND is_active = 1',
+    'SELECT topic_id, qtype, prompt, options, is_evaluation FROM assessment_questions WHERE id = ? AND is_active = 1',
     [question_id]
   );
   if (!question) throw ApiError.notFound('Question not found');
+  // The evaluation is a diagnostic: no help on its questions.
+  if (question.is_evaluation) throw ApiError.forbidden('Hints are off during the evaluation');
   const lesson = await getPublishedLesson(question.topic_id);
 
   const options = typeof question.options === 'string' ? JSON.parse(question.options) : question.options;

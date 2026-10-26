@@ -12,7 +12,7 @@ import { useSteveChatLock, useSteveTopic } from '../../components/steve/steveCon
 const COPY = {
   evaluation: {
     title: 'Evaluation test',
-    blurb: 'A short mixed test across your semester\'s topics. It finds your weak and strong topics so Steve knows where to start. Stuck? Ask Steve for a hint on any question.',
+    blurb: 'A short mixed test across your semester\'s topics. It finds your weak and strong topics so Steve knows where to start. No hints on this one: just answer what you can, it\'s a map, not a grade.',
   },
   topic: {
     title: 'Topic test',
@@ -32,9 +32,9 @@ export default function AssessmentPage({ kind }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const { addToast } = useToast();
-  // No chatting with Steve mid-test (hints still work); once a topic test is done, his chat is
-  // grounded in that topic so "walk me through it" teaches from the lesson.
-  useSteveChatLock(phase === 'starting' || phase === 'running');
+  // No chatting with Steve mid-test (topic tests still get hints, the evaluation doesn't); once a
+  // topic test is done, his chat is grounded in that topic so "walk me through it" teaches from the lesson.
+  useSteveChatLock((phase === 'starting' || phase === 'running') && kind);
   const resultTopic = kind === 'topic' && phase === 'results' && result?.topics?.[0];
   useSteveTopic(resultTopic ? { id: resultTopic.topic_id, name: resultTopic.name } : null);
 

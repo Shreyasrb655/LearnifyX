@@ -195,7 +195,7 @@ export default function SteveProvider({ children }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const openPanel = useCallback(() => {
     if (chatLocked) {
-      say(pickLine(STEVE_LINES.chatLocked), 'encourage');
+      say(pickLine(chatLocked === 'evaluation' ? STEVE_LINES.chatLockedEvaluation : STEVE_LINES.chatLocked), 'encourage');
       return;
     }
     setPanelOpen(true);

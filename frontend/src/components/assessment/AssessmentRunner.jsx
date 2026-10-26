@@ -97,9 +97,12 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   const isLast = index === questions.length - 1;
   const setAnswer = (value) => setAnswers((prev) => ({ ...prev, [question.question_id]: value }));
   const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
+  // The evaluation is a diagnostic, so it runs without help; topic tests keep Steve's hints.
+  const hintsAllowed = attempt.kind !== 'evaluation';
 
   return (
-    <div className="space-y-6">
+    // data-steve-avoid: the wandering Steve never sits on the running test.
+    <div className="space-y-6" data-steve-avoid>
       {/* Header: progress + timer */}
       <div className="bg-card-bg border border-card-border rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -134,7 +137,9 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
       {/* Question */}
       <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8">
         <QuestionRenderer key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
-        <SteveHintButton key={`hint-${question.question_id}`} topicId={question.topic_id} questionId={question.question_id} />
+        {hintsAllowed && (
+          <SteveHintButton key={`hint-${question.question_id}`} topicId={question.topic_id} questionId={question.question_id} />
+        )}
       </div>
 
       {/* Navigation */}

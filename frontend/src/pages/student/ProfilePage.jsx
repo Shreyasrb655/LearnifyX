@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { User, Mail, Shield, Save, Loader2, AlertCircle, IdCard, GraduationCap, Layers } from 'lucide-react';
+import { Link } from 'react-router';
+import { User, Mail, Shield, Save, Loader2, AlertCircle, IdCard, GraduationCap, Layers, RotateCw } from 'lucide-react';
 import api from '../../services/api';
+import { assessmentService } from '../../services/assessmentService';
 import RewardsShowcase from '../../components/rewards/RewardsShowcase';
 
 const ProfilePage = () => {
@@ -39,6 +41,16 @@ const ProfilePage = () => {
       }
     };
     fetchProfile();
+  }, []);
+
+  // The evaluation is one-time onboarding; Profile is the only place to retake it.
+  const [evaluationDone, setEvaluationDone] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    assessmentService.getMastery()
+      .then((res) => { if (alive) setEvaluationDone((res.data.tests_completed?.evaluation ?? 0) > 0); })
+      .catch(() => {});
+    return () => { alive = false; };
   }, []);
 
   const handleChange = (e) => setProfile({...profile, [e.target.name]: e.target.value});
@@ -165,6 +177,15 @@ const ProfilePage = () => {
       </div>
 
       <RewardsShowcase />
+
+      {evaluationDone && (
+        <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1">
+          Want a fresh roadmap?
+          <Link to="/assessments/evaluation" className="inline-flex items-center gap-1.5 text-accent-ink hover:underline underline-offset-4">
+            <RotateCw className="h-3.5 w-3.5" /> Retake evaluation
+          </Link>
+        </p>
+      )}
     </div>
   );
 };
