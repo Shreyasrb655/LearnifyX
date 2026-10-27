@@ -36,7 +36,7 @@ export default function StudentLayout() {
           </header>
 
           {/* Extra bottom padding so content can scroll clear of the wandering Steve companion */}
-          <div className="flex-1 overflow-y-auto p-4 pb-32 lg:p-8 lg:pb-32 custom-scrollbar">
+          <div data-steve-page className="flex-1 overflow-y-auto p-4 pb-32 lg:p-8 lg:pb-32 custom-scrollbar">
             <Outlet />
           </div>
         </main>

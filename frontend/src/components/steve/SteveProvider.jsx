@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SteveContext, chatKey } from './steveContext';
 import { steveEvents, subscribeSteve, isAiUnavailable } from './steveBus';
-import { STEVE_LINES, pickLine, routeLines } from './steveLines';
+import { STEVE_LINES, pickLine, routeLines, greetingLines } from './steveLines';
 import { steveService } from '../../services/steveService';
 import { rewardService } from '../../services/rewardService';
+import { assessmentService } from '../../services/assessmentService';
 
 const DEFAULT_SKIN = { key: 'default', name: 'Steve' };
 const IDLE_REST_MS = 3 * 60 * 1000; // no input for this long -> Steve naps
@@ -11,10 +12,10 @@ const AI_DOWN_MS = 60 * 1000; // how long Steve rests after the AI fails, unless
 const OPEN_CHAT = { label: 'Walk me through it', type: 'openChat' };
 
 /** What Steve does for a bus event: { mood, text, action?, duration, replaceable? } or null. */
-function reactionFor(event, { greeted }) {
+function reactionFor(event, { greeted, isNew }) {
   switch (event.type) {
     case 'routeChange':
-      return { mood: 'wave', text: pickLine(greeted ? routeLines(event.pathname) : STEVE_LINES.greeting), duration: 3200, replaceable: true };
+      return { mood: 'wave', text: pickLine(greeted ? routeLines(event.pathname, isNew) : greetingLines(isNew)), duration: 3200, replaceable: true };
     case 'answerCorrect':
       return { mood: 'celebrate', text: pickLine(STEVE_LINES.correct), duration: 2600, replaceable: true };
     case 'answerWrong':
@@ -89,6 +90,18 @@ export default function SteveProvider({ children }) {
   }, []);
   useEffect(loadSkin, [loadSkin]);
 
+  // ---- new vs returning student (same rule as the dashboard greeting); null until known ----
+  const isNew = useRef(null);
+  const loadActivity = useCallback(() => {
+    assessmentService.getMastery()
+      .then((res) => {
+        const m = res.data;
+        isNew.current = (m.tests_completed?.evaluation ?? 0) === 0 && (m.attempts ?? []).length === 0;
+      })
+      .catch(() => {}); // stay neutral
+  }, []);
+  useEffect(loadActivity, [loadActivity]);
+
   // Layout effect so the subscription exists before children's effects fire (the companion
   // announces the first route from its own effect).
   useLayoutEffect(() => subscribeSteve((event) => {
@@ -105,7 +118,7 @@ export default function SteveProvider({ children }) {
         clearTimeout(aiDownTimer.current);
         aiDownTimer.current = setTimeout(() => setAiDown(false), AI_DOWN_MS);
         break;
-      case 'testComplete': loadSkin(); break;
+      case 'testComplete': loadSkin(); isNew.current = false; break;
       case 'reveal': {
         // Only ids never shown this session: the same unlock can't be revealed twice, so nothing can loop.
         const fresh = (event.items ?? []).filter((item) => !revealed.current.has(item.id));
@@ -115,7 +128,7 @@ export default function SteveProvider({ children }) {
       }
       default:
     }
-    const reaction = reactionFor(event, { greeted: greeted.current });
+    const reaction = reactionFor(event, { greeted: greeted.current, isNew: isNew.current });
     if (event.type === 'routeChange') greeted.current = true;
     if (reaction) enqueue(reaction);
   }), [enqueue, loadSkin]);

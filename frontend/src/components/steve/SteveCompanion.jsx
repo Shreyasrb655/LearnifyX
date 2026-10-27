@@ -5,7 +5,6 @@ import SteveCharacter from './SteveCharacter';
 import SteveChatPanel from './SteveChatPanel';
 import { useSteve } from './steveContext';
 import { steveEvents } from './steveBus';
-import { STEVE_LINES, pickLine } from './steveLines';
 
 const MARGIN = 12; // the edge band Steve lives in
 const PAD = 12; // breathing room he keeps around anything he must not cover
@@ -20,6 +19,8 @@ const AVOID = [
 ].join(',');
 // Content he may sit over if he must, but prefers to leave readable.
 const SOFT = 'main h1, main h2, main h3, main p, main li, main td, main img, main .recharts-surface';
+// The current page's root inside the layout's scroll panel: outside it are the page gutters.
+const PAGE = '[data-steve-page] > *';
 
 const baseSize = (vw) => (vw >= 1024 ? 120 : 100);
 const heightOf = (size) => Math.round(size * (148 / 140));
@@ -131,7 +132,7 @@ const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0
  * clear, else the nearest clear one, gliding only if the way there is clear too. Falls back to a
  * tucked (smaller) Steve, and finally to the least-covering tucked spot.
  */
-function pickSpot({ mode, current, size, calm, rects, soft = [] }) {
+function pickSpot({ mode, current, size, calm, rects, soft = [], page = [] }) {
   for (const scale of [1, TUCK]) {
     const w = Math.round(size * scale);
     const h = heightOf(w);
@@ -148,12 +149,18 @@ function pickSpot({ mode, current, size, calm, rects, soft = [] }) {
     if (!hereFree) continue; // wandering only starts from a clear spot; dodging handles the rest
     const [minD, maxD] = calm ? [60, 360] : [220, Infinity];
     const inRange = free.filter((p) => { const d = dist(p, here); return d >= minD && d <= maxD; });
-    // Prefer the emptiest spots (least text under him), then pick among them at random.
-    const pool = (inRange.length ? inRange : free.filter((p) => dist(p, here) > 20))
-      .map((p) => ({ p, cover: overlap(footprint(p, w, h), soft) }))
-      .sort((a, b) => a.cover - b.cover)
-      .map(({ p }) => p);
-    const target = [...shuffle(pool.slice(0, 6)), ...pool.slice(6, 24)].find((p) => pathClear(here, p, w, h, rects));
+    // Prefer the outer page gutters (off the page's content box), then the least text under him;
+    // pick among the best few at random.
+    const ranked = (inRange.length ? inRange : free.filter((p) => dist(p, here) > 20))
+      .map((p) => ({ p, onPage: overlap(footprint(p, w, h), page) > 0, cover: overlap(footprint(p, w, h), soft) }))
+      .sort((a, b) => a.onPage - b.onPage || a.cover - b.cover);
+    const reachable = (list) => list.find(({ p }) => pathClear(here, p, w, h, rects))?.p;
+    const gutter = ranked.filter((r) => !r.onPage);
+    const onPage = ranked.filter((r) => r.onPage);
+    const hereInGutter = overlap(footprint(here, w, h), page) === 0;
+    // Already in a gutter with nowhere else gutter-side to go: idle here rather than step onto content.
+    const target = reachable(shuffle(gutter))
+      ?? (hereInGutter && page.length ? undefined : reachable([...shuffle(onPage.slice(0, 6)), ...onPage.slice(6, 24)]));
     return { pos: target ?? here, scale, glide: Boolean(target) };
   }
   const w = Math.round(size * TUCK);
@@ -259,7 +266,7 @@ export default function SteveCompanion() {
       if (!skip) {
         const spot = pickSpot({
           mode: 'wander', current: posRef.current, size, calm: b.calm,
-          rects: obstacles(rootRef.current), soft: obstacles(rootRef.current, SOFT),
+          rects: obstacles(rootRef.current), soft: obstacles(rootRef.current, SOFT), page: obstacles(rootRef.current, PAGE),
         });
         if (spot.glide) moveTo(spot.pos, spot.scale, { animate: true });
       }
@@ -295,9 +302,6 @@ export default function SteveCompanion() {
     return () => clearTimeout(t);
   }, [pathname, chatLocked, dodge]);
 
-  const say = steve?.say;
-  const poke = useCallback(() => say?.(pickLine(STEVE_LINES.poke)), [say]);
-
   if (!steve) return null;
   const { mood, bubble, dismissBubble, panelOpen, openPanel, closePanel, topic } = steve;
 
@@ -328,10 +332,10 @@ export default function SteveCompanion() {
     drag.current = null;
     if (!d) return;
     if (d.moved) placedByHand();
-    else poke();
+    else openPanel();
   };
   const onKeyDown = (e) => {
-    // Arrow keys move him for keyboard users; Enter/Space (a click) says hi.
+    // Arrow keys move him for keyboard users; Enter/Space (a click) opens chat.
     const step = e.shiftKey ? 40 : 12;
     const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     const m = moves[e.key];
@@ -386,12 +390,12 @@ export default function SteveCompanion() {
       )}
 
       <div className="steve-lean" style={{ transform: `rotate(${heading * 5}deg)` }}>
-        <button type="button" aria-label="Steve, your learning buddy. Click to say hi, drag or use arrow keys to move."
+        <button type="button" aria-label="Steve, your learning buddy. Click to chat, drag or use arrow keys to move."
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
           onPointerCancel={() => { drag.current = null; }}
           onPointerEnter={() => { hovered.current = true; }} onPointerLeave={() => { hovered.current = false; }}
           onKeyDown={onKeyDown}
-          onClick={(e) => { if (e.detail === 0) poke(); /* keyboard activation; pointer clicks are handled on pointerup */ }}
+          onClick={(e) => { if (e.detail === 0) openPanel(); /* keyboard activation; pointer clicks are handled on pointerup */ }}
           className="pointer-events-auto block cursor-grab active:cursor-grabbing touch-none rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-accent drop-shadow-[0_8px_16px_rgba(0,0,0,0.35)]">
           <SteveCharacter mood={mood} size={w} title="Steve" />
         </button>
