@@ -60,4 +60,9 @@ export const env = {
 
   // Gemini (Steve assistant)
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+
+  // Internal Python ML service (ml-service/), reached only from this backend
+  ML_SERVICE_URL: (process.env.ML_SERVICE_URL || 'http://localhost:8000').trim().replace(/\/+$/, ''),
+  ML_SERVICE_TOKEN: process.env.ML_SERVICE_TOKEN || '',
+  ML_SERVICE_TIMEOUT_MS: parseInt(process.env.ML_SERVICE_TIMEOUT_MS || '15000', 10),
 };

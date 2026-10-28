@@ -1,0 +1,44 @@
+"""LearnifyX ML service.
+
+Internal only: bind it to 127.0.0.1 and reach it through the Node backend,
+which handles user auth and proxies /api/ml/* here.
+"""
+import hmac
+import time
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from . import config, db
+
+app = FastAPI(title="LearnifyX ML service", version="0.1.0", docs_url="/docs", redoc_url=None)
+
+STARTED_AT = time.time()
+
+
+@app.middleware("http")
+async def internal_token(request: Request, call_next):
+    if config.ML_SERVICE_TOKEN and request.url.path != "/health":
+        sent = request.headers.get("x-internal-token", "")
+        if not hmac.compare_digest(sent, config.ML_SERVICE_TOKEN):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    return await call_next(request)
+
+
+@app.get("/health")
+def health():
+    try:
+        row = db.query(
+            "SELECT COUNT(*) AS students, COALESCE(SUM(is_synthetic), 0) AS synthetic "
+            "FROM users WHERE role = 'STUDENT'"
+        )[0]
+        database = {"ok": True, "students": int(row["students"]), "synthetic_students": int(row["synthetic"])}
+    except Exception as exc:  # report, don't crash, so the proxy can show why
+        database = {"ok": False, "error": type(exc).__name__}
+    return {
+        "status": "ok" if database["ok"] else "degraded",
+        "service": "learnifyx-ml",
+        "version": app.version,
+        "uptime_s": round(time.time() - STARTED_AT, 1),
+        "database": database,
+    }

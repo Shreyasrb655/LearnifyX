@@ -13,6 +13,7 @@ import adminRoutes from './adminRoutes.js';
 import steveRoutes from './steveRoutes.js';
 import assessmentRoutes from './assessmentRoutes.js';
 import rewardRoutes from './rewardRoutes.js';
+import mlRoutes from './mlRoutes.js';
 
 const router = Router();
 
@@ -32,5 +33,6 @@ router.use('/steve', steveRoutes);
 router.use('/koji', steveRoutes);
 router.use('/assessments', assessmentRoutes);
 router.use('/rewards', rewardRoutes);
+router.use('/ml', mlRoutes);
 
 export default router;
