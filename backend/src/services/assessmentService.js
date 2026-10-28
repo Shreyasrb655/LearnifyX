@@ -205,7 +205,7 @@ export async function buildEvaluationBlueprint(userId, seed = userId, conn = poo
   return selectQuestions(topics, byTopic, { perTopic: EVAL_PER_TOPIC, max: EVAL_MAX_QUESTIONS, seed });
 }
 
-async function buildTopicTestBlueprint(topicId, seed, conn = pool) {
+export async function buildTopicTestBlueprint(topicId, seed, conn = pool) {
   const questions = await loadActiveQuestions(conn, [topicId], false);
   if (!questions.length) throw ApiError.notFound('This topic has no test questions yet');
   return selectQuestions([{ id: topicId }], new Map([[topicId, questions]]), {
