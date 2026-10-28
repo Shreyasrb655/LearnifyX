@@ -1,0 +1,874 @@
+{
+  "n_students": 200,
+  "n_answers": 18267,
+  "predictive": {
+    "per_fold": [
+      {
+        "fold": 1,
+        "n": 3219,
+        "logit": {
+          "auc": 0.6935,
+          "accuracy": 0.6319
+        },
+        "logit_no_forgetting": {
+          "auc": 0.691,
+          "accuracy": 0.6257
+        },
+        "bkt_extended": {
+          "auc": 0.6854,
+          "accuracy": 0.625
+        },
+        "bkt": {
+          "auc": 0.6331,
+          "accuracy": 0.5949
+        },
+        "topic_difficulty_rate": {
+          "auc": 0.61,
+          "accuracy": 0.544
+        },
+        "topic_rate": {
+          "auc": 0.5263,
+          "accuracy": 0.5026
+        }
+      },
+      {
+        "fold": 2,
+        "n": 4188,
+        "logit": {
+          "auc": 0.7225,
+          "accuracy": 0.6827
+        },
+        "logit_no_forgetting": {
+          "auc": 0.7189,
+          "accuracy": 0.6757
+        },
+        "bkt_extended": {
+          "auc": 0.7131,
+          "accuracy": 0.6734
+        },
+        "bkt": {
+          "auc": 0.6699,
+          "accuracy": 0.6507
+        },
+        "topic_difficulty_rate": {
+          "auc": 0.6081,
+          "accuracy": 0.6165
+        },
+        "topic_rate": {
+          "auc": 0.5187,
+          "accuracy": 0.6089
+        }
+      },
+      {
+        "fold": 3,
+        "n": 4061,
+        "logit": {
+          "auc": 0.6988,
+          "accuracy": 0.656
+        },
+        "logit_no_forgetting": {
+          "auc": 0.697,
+          "accuracy": 0.6548
+        },
+        "bkt_extended": {
+          "auc": 0.6913,
+          "accuracy": 0.6521
+        },
+        "bkt": {
+          "auc": 0.6447,
+          "accuracy": 0.621
+        },
+        "topic_difficulty_rate": {
+          "auc": 0.6161,
+          "accuracy": 0.6173
+        },
+        "topic_rate": {
+          "auc": 0.5523,
+          "accuracy": 0.5969
+        }
+      },
+      {
+        "fold": 4,
+        "n": 3512,
+        "logit": {
+          "auc": 0.7012,
+          "accuracy": 0.6481
+        },
+        "logit_no_forgetting": {
+          "auc": 0.701,
+          "accuracy": 0.6512
+        },
+        "bkt_extended": {
+          "auc": 0.6995,
+          "accuracy": 0.6486
+        },
+        "bkt": {
+          "auc": 0.663,
+          "accuracy": 0.6284
+        },
+        "topic_difficulty_rate": {
+          "auc": 0.5812,
+          "accuracy": 0.59
+        },
+        "topic_rate": {
+          "auc": 0.5247,
+          "accuracy": 0.5712
+        }
+      },
+      {
+        "fold": 5,
+        "n": 3287,
+        "logit": {
+          "auc": 0.7164,
+          "accuracy": 0.662
+        },
+        "logit_no_forgetting": {
+          "auc": 0.7174,
+          "accuracy": 0.6663
+        },
+        "bkt_extended": {
+          "auc": 0.7084,
+          "accuracy": 0.6635
+        },
+        "bkt": {
+          "auc": 0.6623,
+          "accuracy": 0.6334
+        },
+        "topic_difficulty_rate": {
+          "auc": 0.6105,
+          "accuracy": 0.617
+        },
+        "topic_rate": {
+          "auc": 0.5522,
+          "accuracy": 0.5993
+        }
+      }
+    ],
+    "summary": {
+      "logit": {
+        "auc": 0.7065,
+        "auc_sd": 0.0124,
+        "accuracy": 0.6561,
+        "accuracy_sd": 0.0187
+      },
+      "logit_no_forgetting": {
+        "auc": 0.7051,
+        "auc_sd": 0.0125,
+        "accuracy": 0.6547,
+        "accuracy_sd": 0.0189
+      },
+      "bkt_extended": {
+        "auc": 0.6995,
+        "auc_sd": 0.0115,
+        "accuracy": 0.6525,
+        "accuracy_sd": 0.0182
+      },
+      "bkt": {
+        "auc": 0.6546,
+        "auc_sd": 0.0152,
+        "accuracy": 0.6257,
+        "accuracy_sd": 0.0204
+      },
+      "topic_difficulty_rate": {
+        "auc": 0.6052,
+        "auc_sd": 0.0137,
+        "accuracy": 0.597,
+        "accuracy_sd": 0.0318
+      },
+      "topic_rate": {
+        "auc": 0.5348,
+        "auc_sd": 0.0161,
+        "accuracy": 0.5758,
+        "accuracy_sd": 0.0432
+      }
+    },
+    "forgetting_wins_folds": 4,
+    "fold_forget_params": [
+      {
+        "forget_rate": 1.537,
+        "retain": 0.736
+      },
+      {
+        "forget_rate": 3.0,
+        "retain": 0.772
+      },
+      {
+        "forget_rate": 2.19,
+        "retain": 0.741
+      },
+      {
+        "forget_rate": 0.891,
+        "retain": 0.658
+      },
+      {
+        "forget_rate": 1.286,
+        "retain": 0.682
+      }
+    ]
+  },
+  "calibration": {
+    "model": {
+      "brier": 0.2119,
+      "ece": 0.0102,
+      "log_loss": 0.6104,
+      "curve": [
+        {
+          "bin": "0.0-0.1",
+          "n": 1,
+          "mean_pred": 0.0996,
+          "observed": 0.0
+        },
+        {
+          "bin": "0.1-0.2",
+          "n": 238,
+          "mean_pred": 0.1661,
+          "observed": 0.1933
+        },
+        {
+          "bin": "0.2-0.3",
+          "n": 886,
+          "mean_pred": 0.2598,
+          "observed": 0.2302
+        },
+        {
+          "bin": "0.3-0.4",
+          "n": 1796,
+          "mean_pred": 0.3537,
+          "observed": 0.343
+        },
+        {
+          "bin": "0.4-0.5",
+          "n": 3284,
+          "mean_pred": 0.4521,
+          "observed": 0.4616
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 3641,
+          "mean_pred": 0.5509,
+          "observed": 0.557
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 3337,
+          "mean_pred": 0.6475,
+          "observed": 0.6257
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 2765,
+          "mean_pred": 0.7465,
+          "observed": 0.7458
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 1757,
+          "mean_pred": 0.8429,
+          "observed": 0.8406
+        },
+        {
+          "bin": "0.9-1.0",
+          "n": 562,
+          "mean_pred": 0.9431,
+          "observed": 0.9448
+        }
+      ],
+      "auc": 0.7086,
+      "accuracy": 0.6574
+    },
+    "platt (cross-fitted)": {
+      "brier": 0.2122,
+      "ece": 0.0091,
+      "log_loss": 0.6111,
+      "curve": [
+        {
+          "bin": "0.0-0.1",
+          "n": 2,
+          "mean_pred": 0.0975,
+          "observed": 0.0
+        },
+        {
+          "bin": "0.1-0.2",
+          "n": 246,
+          "mean_pred": 0.1656,
+          "observed": 0.1992
+        },
+        {
+          "bin": "0.2-0.3",
+          "n": 908,
+          "mean_pred": 0.2595,
+          "observed": 0.2423
+        },
+        {
+          "bin": "0.3-0.4",
+          "n": 1877,
+          "mean_pred": 0.3542,
+          "observed": 0.3506
+        },
+        {
+          "bin": "0.4-0.5",
+          "n": 3314,
+          "mean_pred": 0.4518,
+          "observed": 0.4626
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 3662,
+          "mean_pred": 0.5507,
+          "observed": 0.5593
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 3283,
+          "mean_pred": 0.6474,
+          "observed": 0.6302
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 2757,
+          "mean_pred": 0.7461,
+          "observed": 0.7472
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 1682,
+          "mean_pred": 0.8429,
+          "observed": 0.8478
+        },
+        {
+          "bin": "0.9-1.0",
+          "n": 536,
+          "mean_pred": 0.944,
+          "observed": 0.9422
+        }
+      ],
+      "auc": 0.7077,
+      "accuracy": 0.6566
+    },
+    "isotonic (cross-fitted)": {
+      "brier": 0.2127,
+      "ece": 0.0096,
+      "log_loss": 0.6136,
+      "curve": [
+        {
+          "bin": "0.0-0.1",
+          "n": 8,
+          "mean_pred": 0.0001,
+          "observed": 0.125
+        },
+        {
+          "bin": "0.1-0.2",
+          "n": 434,
+          "mean_pred": 0.1816,
+          "observed": 0.2166
+        },
+        {
+          "bin": "0.2-0.3",
+          "n": 1168,
+          "mean_pred": 0.2639,
+          "observed": 0.25
+        },
+        {
+          "bin": "0.3-0.4",
+          "n": 1154,
+          "mean_pred": 0.3503,
+          "observed": 0.3752
+        },
+        {
+          "bin": "0.4-0.5",
+          "n": 3462,
+          "mean_pred": 0.4592,
+          "observed": 0.4541
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 3768,
+          "mean_pred": 0.5542,
+          "observed": 0.5661
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 3331,
+          "mean_pred": 0.6343,
+          "observed": 0.6235
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 2306,
+          "mean_pred": 0.7387,
+          "observed": 0.735
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 1892,
+          "mean_pred": 0.8346,
+          "observed": 0.8346
+        },
+        {
+          "bin": "0.9-1.0",
+          "n": 744,
+          "mean_pred": 0.939,
+          "observed": 0.9301
+        }
+      ],
+      "auc": 0.7049,
+      "accuracy": 0.6575
+    },
+    "bkt_extended": {
+      "brier": 0.2146,
+      "ece": 0.0119,
+      "log_loss": 0.6178,
+      "curve": [
+        {
+          "bin": "0.1-0.2",
+          "n": 245,
+          "mean_pred": 0.1798,
+          "observed": 0.2
+        },
+        {
+          "bin": "0.2-0.3",
+          "n": 728,
+          "mean_pred": 0.2675,
+          "observed": 0.2473
+        },
+        {
+          "bin": "0.3-0.4",
+          "n": 1989,
+          "mean_pred": 0.3444,
+          "observed": 0.3399
+        },
+        {
+          "bin": "0.4-0.5",
+          "n": 2837,
+          "mean_pred": 0.4572,
+          "observed": 0.4614
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 4373,
+          "mean_pred": 0.5471,
+          "observed": 0.5577
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 2870,
+          "mean_pred": 0.6512,
+          "observed": 0.6296
+        },
+        {
+          "bin": "0.7-0.8",
+          "n": 3763,
+          "mean_pred": 0.7455,
+          "observed": 0.7598
+        },
+        {
+          "bin": "0.8-0.9",
+          "n": 1462,
+          "mean_pred": 0.844,
+          "observed": 0.8543
+        }
+      ]
+    },
+    "platt_fit_on_all": {
+      "a": 0.9961630666320779,
+      "b": -0.015434021009305401
+    }
+  },
+  "recovery": {
+    "overall": {
+      "spearman": 0.5926,
+      "pearson": 0.5904
+    },
+    "overall_logit_scale": {
+      "spearman": 0.5788,
+      "pearson": 0.5839
+    },
+    "lasting_part_only": {
+      "spearman": 0.6074,
+      "pearson": 0.6173
+    },
+    "pairs": 2118,
+    "by_archetype": {
+      "average": {
+        "pairs": 469,
+        "spearman": 0.5092,
+        "pearson": 0.537,
+        "mean_true": 0.531,
+        "mean_est": 0.615
+      },
+      "coaster": {
+        "pairs": 106,
+        "spearman": 0.2614,
+        "pearson": 0.294,
+        "mean_true": 0.698,
+        "mean_est": 0.559
+      },
+      "declining": {
+        "pairs": 264,
+        "spearman": 0.4386,
+        "pearson": 0.4576,
+        "mean_true": 0.285,
+        "mean_est": 0.634
+      },
+      "disengaged": {
+        "pairs": 218,
+        "spearman": 0.3142,
+        "pearson": 0.3432,
+        "mean_true": 0.429,
+        "mean_est": 0.461
+      },
+      "grinder": {
+        "pairs": 198,
+        "spearman": 0.6465,
+        "pearson": 0.6344,
+        "mean_true": 0.302,
+        "mean_est": 0.568
+      },
+      "improving": {
+        "pairs": 182,
+        "spearman": 0.5536,
+        "pearson": 0.5209,
+        "mean_true": 0.64,
+        "mean_est": 0.632
+      },
+      "strong": {
+        "pairs": 396,
+        "spearman": 0.2301,
+        "pearson": 0.2571,
+        "mean_true": 0.771,
+        "mean_est": 0.799
+      },
+      "struggling": {
+        "pairs": 285,
+        "spearman": 0.5402,
+        "pearson": 0.5154,
+        "mean_true": 0.275,
+        "mean_est": 0.472
+      }
+    },
+    "by_engagement": {
+      "high (>=0.65)": {
+        "pairs": 822,
+        "spearman": 0.7249,
+        "pearson": 0.7323,
+        "mean_true": 0.577,
+        "mean_est": 0.7
+      },
+      "low (<0.35)": {
+        "pairs": 414,
+        "spearman": 0.3784,
+        "pearson": 0.3783,
+        "mean_true": 0.467,
+        "mean_est": 0.491
+      },
+      "mid": {
+        "pairs": 882,
+        "spearman": 0.478,
+        "pearson": 0.492,
+        "mean_true": 0.435,
+        "mean_est": 0.584
+      }
+    }
+  },
+  "agreement": {
+    "labels": [
+      "weak",
+      "developing",
+      "strong"
+    ],
+    "matrix": [
+      [
+        471,
+        596,
+        27
+      ],
+      [
+        127,
+        473,
+        152
+      ],
+      [
+        7,
+        135,
+        130
+      ]
+    ],
+    "accuracy": 0.5071,
+    "kappa": 0.2199,
+    "kappa_weighted": 0.3158,
+    "true_band_counts": {
+      "weak": 1094,
+      "developing": 752,
+      "strong": 272
+    },
+    "model_band_counts": {
+      "weak": 605,
+      "developing": 1204,
+      "strong": 309
+    }
+  },
+  "segments": {
+    "by_archetype": {
+      "average": {
+        "students": 45,
+        "answers": 3486,
+        "auc": 0.6629,
+        "accuracy": 0.6325,
+        "bkt_extended_auc": 0.6546,
+        "observed_rate": 0.567,
+        "mean_pred": 0.565
+      },
+      "coaster": {
+        "students": 11,
+        "answers": 463,
+        "auc": 0.5736,
+        "accuracy": 0.5767,
+        "bkt_extended_auc": 0.5724,
+        "observed_rate": 0.605,
+        "mean_pred": 0.58
+      },
+      "declining": {
+        "students": 24,
+        "answers": 2086,
+        "auc": 0.651,
+        "accuracy": 0.627,
+        "bkt_extended_auc": 0.6571,
+        "observed_rate": 0.589,
+        "mean_pred": 0.583
+      },
+      "disengaged": {
+        "students": 23,
+        "answers": 733,
+        "auc": 0.611,
+        "accuracy": 0.5648,
+        "bkt_extended_auc": 0.6008,
+        "observed_rate": 0.402,
+        "mean_pred": 0.518
+      },
+      "grinder": {
+        "students": 18,
+        "answers": 2667,
+        "auc": 0.6488,
+        "accuracy": 0.604,
+        "bkt_extended_auc": 0.6367,
+        "observed_rate": 0.424,
+        "mean_pred": 0.507
+      },
+      "improving": {
+        "students": 17,
+        "answers": 1985,
+        "auc": 0.6791,
+        "accuracy": 0.6272,
+        "bkt_extended_auc": 0.6735,
+        "observed_rate": 0.549,
+        "mean_pred": 0.554
+      },
+      "strong": {
+        "students": 36,
+        "answers": 4896,
+        "auc": 0.6772,
+        "accuracy": 0.7674,
+        "bkt_extended_auc": 0.668,
+        "observed_rate": 0.799,
+        "mean_pred": 0.701
+      },
+      "struggling": {
+        "students": 26,
+        "answers": 1951,
+        "auc": 0.649,
+        "accuracy": 0.6161,
+        "bkt_extended_auc": 0.6426,
+        "observed_rate": 0.334,
+        "mean_pred": 0.469
+      }
+    },
+    "by_engagement": {
+      "high (>=0.65)": {
+        "students": 75,
+        "answers": 10084,
+        "auc": 0.7222,
+        "accuracy": 0.6891,
+        "bkt_extended_auc": 0.7128,
+        "observed_rate": 0.639,
+        "mean_pred": 0.615
+      },
+      "low (<0.35)": {
+        "students": 43,
+        "answers": 1560,
+        "auc": 0.6299,
+        "accuracy": 0.5853,
+        "bkt_extended_auc": 0.6225,
+        "observed_rate": 0.459,
+        "mean_pred": 0.528
+      },
+      "mid": {
+        "students": 82,
+        "answers": 6623,
+        "auc": 0.6825,
+        "accuracy": 0.6262,
+        "bkt_extended_auc": 0.6785,
+        "observed_rate": 0.514,
+        "mean_pred": 0.544
+      }
+    }
+  },
+  "forgetting": {
+    "n_post_gap_answers": 934,
+    "bins": [
+      {
+        "gap_days": "0.25-1",
+        "n": 115,
+        "observed": 0.713,
+        "pred_with_forgetting": 0.6309,
+        "pred_no_forgetting": 0.6346
+      },
+      {
+        "gap_days": "1-3",
+        "n": 215,
+        "observed": 0.5442,
+        "pred_with_forgetting": 0.5553,
+        "pred_no_forgetting": 0.5688
+      },
+      {
+        "gap_days": "3-7",
+        "n": 192,
+        "observed": 0.6146,
+        "pred_with_forgetting": 0.5193,
+        "pred_no_forgetting": 0.5279
+      },
+      {
+        "gap_days": "7-14",
+        "n": 207,
+        "observed": 0.5266,
+        "pred_with_forgetting": 0.5415,
+        "pred_no_forgetting": 0.5439
+      },
+      {
+        "gap_days": "14+",
+        "n": 205,
+        "observed": 0.5366,
+        "pred_with_forgetting": 0.5495,
+        "pred_no_forgetting": 0.5509
+      }
+    ],
+    "slope_resid_on_predicted_drop": 1.156,
+    "corr": 0.0838,
+    "p_value": 0.0103688696769948,
+    "log_loss_post_gap": {
+      "with": 0.59994,
+      "without": 0.60208
+    },
+    "mean_predicted_drop_pts": 0.62
+  },
+  "trajectories": [
+    {
+      "archetype": "strong",
+      "user": 1715,
+      "file": "figures/trajectory_strong.png"
+    },
+    {
+      "archetype": "struggling",
+      "user": 1730,
+      "file": "figures/trajectory_struggling.png"
+    },
+    {
+      "archetype": "coaster",
+      "user": 1806,
+      "file": "figures/trajectory_coaster.png"
+    },
+    {
+      "archetype": "improving",
+      "user": 1857,
+      "file": "figures/trajectory_improving.png"
+    }
+  ],
+  "robustness": {
+    "cold_start": {
+      "knowledge_by_topic": [
+        46.2,
+        46.5,
+        40.9,
+        44.7,
+        37.3,
+        47.6,
+        42.9,
+        42.5,
+        43.2,
+        43.7,
+        41.8
+      ],
+      "range": [
+        37.3,
+        47.6
+      ],
+      "note": "theta = boost = 0: P(correct on a medium question) from the topic offset only"
+    },
+    "real_students": [
+      {
+        "user": 93,
+        "topics": 11,
+        "answers": 0
+      },
+      {
+        "user": 94,
+        "topics": 11,
+        "answers": 0
+      }
+    ],
+    "by_history_length": [
+      {
+        "answers_before": "0-9",
+        "n": 1990,
+        "auc": 0.6205,
+        "accuracy": 0.5975,
+        "bkt_auc": 0.5672
+      },
+      {
+        "answers_before": "10-24",
+        "n": 2935,
+        "auc": 0.6321,
+        "accuracy": 0.5881,
+        "bkt_auc": 0.5848
+      },
+      {
+        "answers_before": "25-49",
+        "n": 4331,
+        "auc": 0.7007,
+        "accuracy": 0.658,
+        "bkt_auc": 0.6462
+      },
+      {
+        "answers_before": "50-99",
+        "n": 5892,
+        "auc": 0.7224,
+        "accuracy": 0.6736,
+        "bkt_auc": 0.6641
+      },
+      {
+        "answers_before": "100+",
+        "n": 3119,
+        "auc": 0.7781,
+        "accuracy": 0.7294,
+        "bkt_auc": 0.722
+      }
+    ],
+    "recovery_by_topic_answers": {
+      "1-5 answers on topic": {
+        "pairs": 595,
+        "spearman": 0.2319
+      },
+      "16+": {
+        "pairs": 264,
+        "spearman": 0.7937
+      },
+      "6-15": {
+        "pairs": 1259,
+        "spearman": 0.6421
+      }
+    },
+    "determinism": {
+      "refit_max_abs_param_diff": 0.0,
+      "prediction_rerun_identical": true
+    }
+  }
+}
