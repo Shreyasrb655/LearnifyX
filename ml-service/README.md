@@ -49,11 +49,29 @@ cd ml-service
 
 Add `--reload` while developing.
 
+## Train the knowledge-tracing model
+
+```powershell
+cd ml-service
+.venv\Scripts\python -m app.kt.train
+```
+
+This fits on the synthetic students (`users.is_synthetic = 1`), runs 5-fold
+cross-validation split by student, prints held-out AUC/accuracy for the model
+and simpler variants, and writes `models/kt_model.json` (gitignored). It takes
+about 10 minutes. The running service picks up a new model file without a
+restart. Until a model exists, the `/kt/*` endpoints return 503.
+
+The method is described at the top of `app/kt/model.py`.
+
 ## Endpoints
 
 | Service path | Through Node | Who |
 | --- | --- | --- |
 | `GET /health` | `GET /api/ml/health` | ADMIN |
+| `GET /kt/metrics` | `GET /api/ml/kt/metrics` | ADMIN |
+| `GET /kt/student/{id}/state` | `GET /api/ml/kt/students/:id/state` | ADMIN |
+| `GET /kt/student/{id}/trajectory?days=42` | `GET /api/ml/kt/students/:id/trajectory` | ADMIN |
 
 `GET /health` checks the database and returns student counts. Interactive API
 docs are at http://127.0.0.1:8000/docs while the service runs.

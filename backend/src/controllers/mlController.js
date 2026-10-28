@@ -1,4 +1,11 @@
 import { mlRequest } from '../services/mlService.js';
+import { ApiError } from '../utils/ApiError.js';
+
+const studentId = (req) => {
+  const id = Number(req.params.studentId);
+  if (!Number.isInteger(id) || id < 1) throw ApiError.badRequest('Invalid student id');
+  return id;
+};
 
 /**
  * GET /api/ml/health
@@ -6,5 +13,32 @@ import { mlRequest } from '../services/mlService.js';
  */
 export const getMlHealth = async (req, res) => {
   const data = await mlRequest('/health');
+  res.json({ success: true, data });
+};
+
+/**
+ * GET /api/ml/kt/metrics
+ * Knowledge-tracing model info and its held-out AUC/accuracy.
+ */
+export const getKtMetrics = async (req, res) => {
+  const data = await mlRequest('/kt/metrics');
+  res.json({ success: true, data });
+};
+
+/**
+ * GET /api/ml/kt/students/:studentId/state
+ * A student's current knowledge per topic (strong / developing / weak), weakest first.
+ */
+export const getKtState = async (req, res) => {
+  const data = await mlRequest(`/kt/student/${studentId(req)}/state`);
+  res.json({ success: true, data });
+};
+
+/**
+ * GET /api/ml/kt/students/:studentId/trajectory
+ * A student's per-topic knowledge over time.
+ */
+export const getKtTrajectory = async (req, res) => {
+  const data = await mlRequest(`/kt/student/${studentId(req)}/trajectory`, { query: { days: req.query.days } });
   res.json({ success: true, data });
 };
