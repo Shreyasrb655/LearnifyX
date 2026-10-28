@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS sim_labels (
   ability_trend   DECIMAL(5,3) NOT NULL COMMENT 'Ability change over the timeline (logits); <0 = declining',
   latent          LONGTEXT     CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL
     COMMENT '{topic_id: start ability} plus generator params' CHECK (json_valid(latent)),
-  at_risk         BOOLEAN      NOT NULL COMMENT 'Ground truth: low final mastery + low engagement, or a downward trend',
+  at_risk         BOOLEAN      NOT NULL COMMENT 'Ground truth "struggling": any risk_* flag (added below)',
   at_risk_reason  VARCHAR(100) NULL,
   seed            INT(11)      NOT NULL,
   created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -33,3 +33,20 @@ CREATE TABLE IF NOT EXISTS sim_labels (
   KEY idx_sim_labels_risk (at_risk),
   CONSTRAINT fk_sim_labels_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Behaviour traits and a decomposed at_risk label (added after the first run; re-run safe).
+ALTER TABLE sim_labels
+  MODIFY COLUMN archetype ENUM('strong','average','struggling','disengaged','improving','declining','grinder','coaster') NOT NULL
+    COMMENT 'Prior only: traits get independent noise. grinder = engaged but low-scoring, coaster = able but disengaged',
+  ADD COLUMN IF NOT EXISTS consistency DECIMAL(4,3) NULL
+    COMMENT 'Latent 0..1: 1 = steady daily habit, 0 = gaps then cramming' AFTER ability_trend,
+  ADD COLUMN IF NOT EXISTS pace DECIMAL(5,3) NULL
+    COMMENT 'Latent time-per-question multiplier (1 = typical), independent of ability' AFTER consistency,
+  ADD COLUMN IF NOT EXISTS expected_final_score DECIMAL(5,2) NULL
+    COMMENT 'Latent expected % on a medium question at the end of the timeline' AFTER pace,
+  ADD COLUMN IF NOT EXISTS risk_low_performance BOOLEAN NOT NULL DEFAULT FALSE
+    COMMENT 'expected_final_score < 40' AFTER latent,
+  ADD COLUMN IF NOT EXISTS risk_low_engagement BOOLEAN NOT NULL DEFAULT FALSE
+    COMMENT 'Low end engagement or <=1 test in the last 14 days, with <50% topic coverage' AFTER risk_low_performance,
+  ADD COLUMN IF NOT EXISTS risk_declining BOOLEAN NOT NULL DEFAULT FALSE
+    COMMENT 'Ability trend <= -0.8 logits, or engagement collapsing' AFTER risk_low_engagement;

@@ -1,8 +1,9 @@
 // Simulated ISE Sem 4 students, so the ML features have realistic data to train on and demo with.
 //
-// Each student gets a latent ability per topic and an engagement level drawn from an archetype
-// (strong, average, struggling, disengaged, improving, declining), then lives through a ~5-week
-// backdated timeline: one evaluation (diagnostic) attempt, study sessions, and a series of topic tests.
+// Each student gets latent traits (per-topic ability, engagement and its drift, consistency, ability
+// trajectory, pace, study depth) with archetype priors (strong, average, struggling, disengaged, improving,
+// declining, grinder, coaster) but independent noise, then lives through a ~5-week backdated timeline:
+// one evaluation (diagnostic) attempt, study sessions, resource completions and a series of topic tests.
 // Answers come from P(correct) = logistic(ability - difficulty) and go through the app's own code:
 // question selection (buildEvaluationBlueprint / buildTopicTestBlueprint), grading (gradeAttempt ->
 // gradeAnswer) and mastery (recomputeMastery, topic-test only). XP/streak/badges/quests follow
@@ -66,15 +67,26 @@ const parseJson = (v) => (v === null || v === undefined ? null : typeof v === 's
 
 // ---------- the student model ----------
 
-// ability/trend are logits; engagement is 0..1 at the start and drifts by engagementDrift over the timeline.
+// An archetype only sets priors; every trait also gets its own noise, so ability, engagement,
+// consistency, trajectory and pace vary independently within and across archetypes.
+// ability/trend are logits; engagement is 0..1 at the start and drifts by engagementDrift over the timeline;
+// consistency is 0..1 (1 = steady daily habit, 0 = long gaps then bursts of cramming).
+// grinder = high engagement, low score; coaster = able but disengaged.
 const ARCHETYPES = {
-  strong: { weight: 0.18, ability: 1.3, trend: 0.2, engagement: 0.8, engagementDrift: 0 },
-  average: { weight: 0.3, ability: 0.1, trend: 0.3, engagement: 0.55, engagementDrift: 0 },
-  struggling: { weight: 0.17, ability: -1.1, trend: 0.1, engagement: 0.5, engagementDrift: -0.1 },
-  disengaged: { weight: 0.13, ability: -0.4, trend: 0, engagement: 0.15, engagementDrift: -0.05 },
-  improving: { weight: 0.11, ability: -1.0, trend: 1.8, engagement: 0.55, engagementDrift: 0.3 },
-  declining: { weight: 0.11, ability: 0.7, trend: -1.6, engagement: 0.75, engagementDrift: -0.55 },
+  strong: { weight: 0.14, ability: 1.3, trend: 0.2, engagement: 0.8, engagementDrift: 0, consistency: 0.7 },
+  average: { weight: 0.24, ability: 0.1, trend: 0.3, engagement: 0.55, engagementDrift: 0, consistency: 0.5 },
+  struggling: { weight: 0.13, ability: -1.1, trend: 0.1, engagement: 0.5, engagementDrift: -0.1, consistency: 0.45 },
+  disengaged: { weight: 0.1, ability: -0.4, trend: 0, engagement: 0.15, engagementDrift: -0.05, consistency: 0.25 },
+  improving: { weight: 0.1, ability: -1.0, trend: 1.8, engagement: 0.55, engagementDrift: 0.3, consistency: 0.55 },
+  declining: { weight: 0.1, ability: 0.7, trend: -1.6, engagement: 0.75, engagementDrift: -0.55, consistency: 0.4 },
+  grinder: { weight: 0.1, ability: -1.0, trend: 0.3, engagement: 0.85, engagementDrift: 0, consistency: 0.75 },
+  coaster: { weight: 0.09, ability: 1.1, trend: 0, engagement: 0.2, engagementDrift: -0.05, consistency: 0.25 },
 };
+// Seconds a medium-paced student spends on a question, before pace, qtype and outcome.
+const BASE_SECONDS = { easy: 30, medium: 45, hard: 65 };
+const QTYPE_TIME = { mcq: 0.8, multi: 1.1, fill_blank: 1, numeric: 1.3, code_output: 1.5, ordering: 1.4 };
+// Odds of a blind guess being right, by qtype (rapid guessing).
+const GUESS_P = { mcq: 0.25, multi: 0.08, fill_blank: 0.02, numeric: 0.02, code_output: 0.05, ordering: 0.05 };
 const QUESTION_DIFFICULTY = { easy: -0.7, medium: 0.2, hard: 1.1 };
 const TOPIC_DIFFICULTY = { BEGINNER: -0.3, INTERMEDIATE: 0, ADVANCED: 0.4 };
 const STUDY_GAIN = 0.15; // per study session on a topic (first two count)
@@ -102,10 +114,20 @@ function makeStudent(n, topics, rand) {
     ability,
     meanAbility: base,
     trend: normal(rand, a.trend, 0.25),
-    engagementStart: clamp(normal(rand, a.engagement, 0.1), 0.03, 0.97),
-    engagementDrift: a.engagementDrift + normal(rand, 0, 0.05),
+    engagementStart: clamp(normal(rand, a.engagement, 0.12), 0.03, 0.97),
+    engagementDrift: a.engagementDrift + normal(rand, 0, 0.08),
+    consistency: clamp(normal(rand, a.consistency, 0.15), 0.05, 0.95),
+    // Time multipliers, independent of ability: pace for questions, depth for study sessions.
+    pace: Math.exp(normal(rand, 0, 0.25)),
+    studyDepth: Math.exp(normal(rand, 0, 0.3)),
     practice: new Map(topics.map((t) => [t.id, { studied: 0, tests: 0 }])),
   };
+}
+
+/** Expected % on a medium question at the end of the timeline, averaged over topics (latent, not observed). */
+function expectedFinalScore(s, topicById) {
+  const ps = [...s.ability.keys()].map((id) => logistic(abilityAt(s, id, 1) - QUESTION_DIFFICULTY.medium - TOPIC_DIFFICULTY[topicById.get(id).difficulty]));
+  return (100 * ps.reduce((a, b) => a + b, 0)) / ps.length;
 }
 
 const engagementAt = (s, frac) => clamp(s.engagementStart + s.engagementDrift * frac, 0.03, 0.98);
@@ -240,16 +262,22 @@ async function runAttempt(conn, ctx, { kind, topicId = null, startedAt, frac, ab
 
   const engagement = engagementAt(s, frac);
   const skipP = 0.02 + 0.15 * (1 - engagement) ** 2;
+  const guessP = 0.3 * (1 - engagement) ** 2; // rapid guesses: a few seconds, near-chance accuracy
   const answers = [];
   const answeredAt = new Map();
   let elapsed = 0;
   for (const q of questions) {
     const topic = topicById.get(q.topic_id);
     const difficulty = QUESTION_DIFFICULTY[q.difficulty] + TOPIC_DIFFICULTY[topic.difficulty];
-    const seconds = Math.round(clamp(normal(rand, 35 + 40 * engagement, 15) * (q.qtype === 'ordering' || q.qtype === 'code_output' ? 1.4 : 1), 6, 240));
+    const skipped = rand() < skipP;
+    const guess = !skipped && rand() < guessP;
+    const wantCorrect = !skipped && rand() < (guess ? GUESS_P[q.qtype] : logistic(abilityAt(s, q.topic_id, frac) - difficulty));
+    // Time on task: pace and difficulty set the base; wrong answers take longer (struggling), guesses and skips are quick.
+    const think = BASE_SECONDS[q.difficulty] * QTYPE_TIME[q.qtype] * s.pace * (wantCorrect ? 1 : 1.25) * Math.exp(normal(rand, 0, 0.3));
+    const seconds = Math.round(guess || skipped ? 3 + rand() * 9 : clamp(think, 8, 300));
     elapsed += seconds;
-    if (rand() < skipP) continue;
-    const wantCorrect = rand() < logistic(abilityAt(s, q.topic_id, frac) - difficulty);
+    if (skipped) continue;
+    if (guess) ctx.stats.guesses++;
     const correct = parseJson(q.correct);
     const response = makeResponse(q, correct, wantCorrect, rand);
     if (gradeAnswer(q.qtype, correct, response).is_correct !== wantCorrect) {
@@ -329,7 +357,28 @@ function chooseTopic(ctx, engagement) {
   return [...tested].sort((a, b) => ctx.lastScore.get(a.id) - ctx.lastScore.get(b.id))[0];
 }
 
-async function simulateStudent(conn, n, { topics, topicById, origin, passwordHash, stats }) {
+/**
+ * Mark the topic's next unfinished resource complete at `when`, then refresh learning_progress the way
+ * resourceService.markComplete does (resources_completed, completion_percentage, last_accessed).
+ */
+async function completeResources(conn, ctx, topicId, when) {
+  const all = ctx.resourcesByTopic.get(topicId) ?? [];
+  const next = all.find((id) => !ctx.completedResources.has(id));
+  if (next === undefined) return;
+  ctx.completedResources.add(next);
+  await conn.execute('INSERT INTO resource_completions (user_id, resource_id, completed_at) VALUES (?, ?, ?)', [ctx.userId, next, when]);
+  const done = all.filter((id) => ctx.completedResources.has(id)).length;
+  await conn.execute(
+    `INSERT INTO learning_progress (user_id, topic_id, resources_completed, completion_percentage, last_accessed, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE resources_completed = VALUES(resources_completed),
+       completion_percentage = VALUES(completion_percentage), last_accessed = VALUES(last_accessed), updated_at = VALUES(updated_at)`,
+    [ctx.userId, topicId, done, (done / all.length) * 100, when, when]
+  );
+  ctx.stats.resourceCompletions++;
+}
+
+async function simulateStudent(conn, n, { topics, topicById, resourcesByTopic, origin, passwordHash, stats }) {
   const rand = seededRandom(SEED * 100003 + n);
   const s = makeStudent(n, topics, rand);
   const joinDay = Math.floor(rand() * 5);
@@ -349,12 +398,12 @@ async function simulateStudent(conn, n, { topics, topicById, origin, passwordHas
   await conn.execute('INSERT INTO student_profiles (user_id, created_at, updated_at) VALUES (?, ?, ?)', [userId, joinedAt, joinedAt]);
 
   const ctx = {
-    student: s, rand, userId, topics, topicById, stats,
-    mastery: new Map(), lastScore: new Map(), testDays: [], rewards: newRewards(),
+    student: s, rand, userId, topics, topicById, resourcesByTopic, stats,
+    mastery: new Map(), lastScore: new Map(), testDays: [], rewards: newRewards(), completedResources: new Set(),
   };
 
   // The diagnostic, usually right after joining.
-  const evalP = s.archetype === 'disengaged' ? 0.8 : 0.96;
+  const evalP = 0.75 + 0.22 * s.engagementStart;
   let notBefore = joinedAt; // nothing happens before they join (or before the evaluation they open with)
   if (rand() < evalP) {
     const done = await runAttempt(conn, ctx, { kind: 'evaluation', startedAt: addSeconds(joinedAt, 120 + Math.floor(rand() * 3600)), frac: joinDay / DAYS });
@@ -362,25 +411,38 @@ async function simulateStudent(conn, n, { topics, topicById, origin, passwordHas
   }
 
   let studySeconds = 0;
+  let activeDays = 0;
+  // Consistency drives an on/off rhythm: steady students rarely switch off; inconsistent ones go quiet
+  // for days, then cram. The daily multipliers roughly preserve the overall volume engagement sets.
+  let on = true;
   for (let day = joinDay; day < DAYS; day++) {
     const frac = day / DAYS;
     const e = engagementAt(s, frac);
-    if (rand() >= 0.05 + 0.75 * e ** 1.2) continue;
-    const sessions = 1 + (rand() < e * 0.4 ? 1 : 0);
+    const c = s.consistency;
+    on = on ? rand() >= 0.08 + 0.35 * (1 - c) : rand() < 0.15 + 0.5 * c;
+    const rhythm = on ? 1 + 0.8 * (1 - c) : 0.1 + 0.6 * c;
+    if (rand() >= clamp((0.05 + 0.75 * e ** 1.2) * rhythm, 0, 0.97)) continue;
+    activeDays++;
+    const sessions = 1 + (rand() < e * 0.4 ? 1 : 0) + (on && c < 0.4 && rand() < 0.5 ? 1 : 0); // crammers stack sessions
     let clock = timeOn(origin, day, 8 + Math.floor(rand() * 13), Math.floor(rand() * 60));
     if (clock < notBefore) clock = addSeconds(notBefore, 600 + Math.floor(rand() * 3600));
     for (let k = 0; k < sessions; k++) {
       const topic = chooseTopic(ctx, e);
       if (!topic) break;
       if (rand() < 0.85) {
-        const duration = Math.round(60 * clamp(normal(rand, 8 + 40 * e, 8), 3, 90));
+        // Session length follows engagement and study depth, not ability. Some are a quick skim.
+        const skim = rand() < 0.3 * (1 - e);
+        const minutes = skim ? 1 + rand() * 4 : clamp(normal(rand, 8 + 40 * e, 8) * s.studyDepth, 3, 120);
+        const duration = Math.round(60 * minutes);
         await conn.execute(
           'INSERT INTO learning_sessions (user_id, topic_id, started_at, ended_at, duration) VALUES (?, ?, ?, ?, ?)',
           [userId, topic.id, clock, addSeconds(clock, duration), duration]
         );
-        s.practice.get(topic.id).studied++;
+        if (!skim) s.practice.get(topic.id).studied++;
         studySeconds += duration;
-        clock = addSeconds(clock, duration + 60 + Math.floor(rand() * 600));
+        const endedAt = addSeconds(clock, duration);
+        if (!skim && rand() < clamp(0.2 + 0.7 * e * s.studyDepth, 0, 0.95)) await completeResources(conn, ctx, topic.id, endedAt);
+        clock = addSeconds(endedAt, 60 + Math.floor(rand() * 600));
       }
       if (rand() < 0.55 + 0.35 * e) {
         const abandon = rand() < 0.1 * (1 - e);
@@ -413,26 +475,35 @@ async function simulateStudent(conn, n, { topics, topicById, origin, passwordHas
   }
 
   // ---- ground truth ----
+  // at_risk is a general "struggling" outcome: any of three independent flags, each stored on its own
+  // so a feature can train on the part it cares about.
   const engagementEnd = engagementAt(s, 1);
   const bests = topics.map((t) => ctx.mastery.get(t.id)?.best_topic_test_score).filter((v) => v !== null && v !== undefined);
   const meanBest = bests.length ? bests.reduce((a, b) => a + b, 0) / bests.length : null;
   const coverage = bests.length / topics.length;
   const recentTests = ctx.testDays.filter((d) => d >= DAYS - 14).length;
-  const lowMastery = meanBest === null || meanBest < 55 || coverage < 0.3;
-  const lowEngagement = engagementEnd < 0.35 || recentTests <= 1;
-  const downward = s.trend <= -0.8;
+  const expectedFinal = expectedFinalScore(s, topicById);
+  const riskLowPerformance = expectedFinal < 40; // latent: what they'd score now, whatever they've shown
+  const riskLowEngagement = (engagementEnd < 0.3 || recentTests <= 1) && coverage < 0.5;
+  const riskDeclining = s.trend <= -0.8 || (s.engagementDrift <= -0.35 && engagementEnd < 0.4);
   const reasons = [
-    ...(lowMastery && lowEngagement ? ['low mastery + low engagement'] : []),
-    ...(downward ? ['downward trend'] : []),
+    ...(riskLowPerformance ? ['low performance'] : []),
+    ...(riskLowEngagement ? ['low engagement'] : []),
+    ...(riskDeclining ? ['declining'] : []),
   ];
   await conn.execute(
-    `INSERT INTO sim_labels (user_id, archetype, engagement, mean_ability, ability_trend, latent, at_risk, at_risk_reason, seed)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sim_labels (user_id, archetype, engagement, mean_ability, ability_trend, consistency, pace, expected_final_score,
+                             risk_low_performance, risk_low_engagement, risk_declining, latent, at_risk, at_risk_reason, seed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [userId, s.archetype, round3((s.engagementStart + engagementEnd) / 2), round3(s.meanAbility), round3(s.trend),
+      round3(s.consistency), round3(s.pace), Math.round(expectedFinal * 100) / 100,
+      riskLowPerformance, riskLowEngagement, riskDeclining,
       JSON.stringify({
         topic_ability: Object.fromEntries([...s.ability].map(([k, v]) => [k, round3(v)])),
         engagement_start: round3(s.engagementStart), engagement_end: round3(engagementEnd),
-        join_day: joinDay, days: DAYS, study_seconds: studySeconds,
+        engagement_drift: round3(s.engagementDrift), study_depth: round3(s.studyDepth),
+        join_day: joinDay, days: DAYS, active_days: activeDays, study_seconds: studySeconds,
+        resources_completed: ctx.completedResources.size,
         final_mean_best: meanBest === null ? null : round3(meanBest), coverage: round3(coverage), recent_tests: recentTests,
       }),
       reasons.length > 0, reasons.join('; ') || null, SEED * 100003 + n]
@@ -488,6 +559,9 @@ async function main() {
   );
   if (!topics.length) throw new Error(`No ${BRANCH} sem ${SEMESTER} topics with topic-test questions`);
   const topicById = new Map(topics.map((t) => [t.id, t]));
+  const [resources] = await pool.query('SELECT id, topic_id FROM learning_resources WHERE topic_id IN (?) ORDER BY topic_id, id', [topics.map((t) => t.id)]);
+  const resourcesByTopic = new Map();
+  for (const r of resources) resourcesByTopic.set(r.topic_id, [...(resourcesByTopic.get(r.topic_id) ?? []), r.id]);
 
   const origin = new Date();
   origin.setHours(0, 0, 0, 0);
@@ -495,14 +569,14 @@ async function main() {
 
   const password = process.env.SIM_PASSWORD || crypto.randomBytes(24).toString('base64url');
   const passwordHash = await bcrypt.hash(password, 12);
-  const stats = { attempts: 0, answers: 0, abandoned: 0, responseMismatch: 0, atRisk: 0, archetypes: {} };
+  const stats = { attempts: 0, answers: 0, abandoned: 0, guesses: 0, resourceCompletions: 0, responseMismatch: 0, atRisk: 0, archetypes: {} };
 
   console.log(`Simulating ${COUNT} ${BRANCH} sem ${SEMESTER} students over ${DAYS} days from ${dayKey(origin)} (seed ${SEED}), ${topics.length} topics`);
   for (let n = 1; n <= COUNT; n++) {
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
-      await simulateStudent(conn, n, { topics, topicById, origin, passwordHash, stats });
+      await simulateStudent(conn, n, { topics, topicById, resourcesByTopic, origin, passwordHash, stats });
       await conn.commit();
     } catch (err) {
       await conn.rollback();
