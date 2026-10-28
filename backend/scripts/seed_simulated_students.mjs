@@ -4,7 +4,8 @@
 // trajectory, pace, study depth) with archetype priors (strong, average, struggling, disengaged, improving,
 // declining, grinder, coaster) but independent noise, then lives through a ~5-week backdated timeline:
 // one evaluation (diagnostic) attempt, study sessions, resource completions and a series of topic tests.
-// Answers come from P(correct) = logistic(ability - difficulty) and go through the app's own code:
+// Answers come from P(correct) = logistic(ability - difficulty), where ability includes a per-topic
+// practice gain that fades with the days since the topic was last practised (forgetting), and go through the app's own code:
 // question selection (buildEvaluationBlueprint / buildTopicTestBlueprint), grading (gradeAttempt ->
 // gradeAnswer) and mastery (recomputeMastery, topic-test only). XP/streak/badges/quests follow
 // rewardService's rules, replayed on the simulated dates (awardForAttempt itself uses CURDATE()).
@@ -89,9 +90,12 @@ const QTYPE_TIME = { mcq: 0.8, multi: 1.1, fill_blank: 1, numeric: 1.3, code_out
 const GUESS_P = { mcq: 0.25, multi: 0.08, fill_blank: 0.02, numeric: 0.02, code_output: 0.05, ordering: 0.05 };
 const QUESTION_DIFFICULTY = { easy: -0.7, medium: 0.2, hard: 1.1 };
 const TOPIC_DIFFICULTY = { BEGINNER: -0.3, INTERMEDIATE: 0, ADVANCED: 0.4 };
-const STUDY_GAIN = 0.15; // per study session on a topic (first two count)
-const TEST_GAIN = 0.08; // per earlier test on the topic: retakes learn from feedback
-const MAX_PRACTICE_GAIN = 0.6;
+// Practice builds a per-topic gain (logits) that fades with the days since the topic was last practised:
+// gain(t) = gain(last) * exp(-forgetRate * days). Each practice adds to what is left, with diminishing returns.
+const STUDY_GAIN = 0.8; // per (non-skim) study session on the topic
+const TEST_GAIN = 0.3; // per completed topic test: retakes learn from feedback
+const MAX_PRACTICE_GAIN = 2.0;
+const FORGET_RATE = 0.08; // per day, a typical student: half-life ~9 days
 
 function drawArchetype(rand) {
   let r = rand();
@@ -108,7 +112,7 @@ function makeStudent(n, topics, rand) {
   // Students lean towards one subject: DBMS vs AI.
   const subjectLean = new Map([...new Set(topics.map((t) => t.subject_id))].map((s) => [s, normal(rand, 0, 0.35)]));
   const ability = new Map(topics.map((t) => [t.id, base + subjectLean.get(t.subject_id) + normal(rand, 0, 0.5)]));
-  return {
+  const s = {
     n,
     archetype,
     ability,
@@ -120,8 +124,12 @@ function makeStudent(n, topics, rand) {
     // Time multipliers, independent of ability: pace for questions, depth for study sessions.
     pace: Math.exp(normal(rand, 0, 0.25)),
     studyDepth: Math.exp(normal(rand, 0, 0.3)),
-    practice: new Map(topics.map((t) => [t.id, { studied: 0, tests: 0 }])),
+    // gain/lastDay: the fading practice gain (see FORGET_RATE) and when the topic was last practised.
+    practice: new Map(topics.map((t) => [t.id, { studied: 0, tests: 0, gain: 0, lastDay: null }])),
   };
+  // Bursty (low-consistency) students forget more between crams.
+  s.forgetRate = FORGET_RATE * Math.exp(normal(rand, 0, 0.25)) * (0.6 + 0.8 * (1 - s.consistency));
+  return s;
 }
 
 /** Expected % on a medium question at the end of the timeline, averaged over topics (latent, not observed). */
@@ -132,10 +140,23 @@ function expectedFinalScore(s, topicById) {
 
 const engagementAt = (s, frac) => clamp(s.engagementStart + s.engagementDrift * frac, 0.03, 0.98);
 
-function abilityAt(s, topicId, frac) {
+/** What is left of the topic's practice gain on `day` (days since the timeline origin). */
+function gainAt(s, topicId, day) {
   const p = s.practice.get(topicId);
-  const gain = Math.min(MAX_PRACTICE_GAIN, Math.min(p.studied, 2) * STUDY_GAIN + p.tests * TEST_GAIN);
-  return s.ability.get(topicId) + s.trend * frac + gain;
+  if (p.lastDay === null) return 0;
+  return p.gain * Math.exp(-s.forgetRate * Math.max(0, day - p.lastDay));
+}
+
+/** Practising restores the faded gain and adds `amount`, with diminishing returns towards the cap. */
+function practise(s, topicId, day, amount) {
+  const p = s.practice.get(topicId);
+  const g = gainAt(s, topicId, day);
+  p.gain = g + amount * (1 - g / MAX_PRACTICE_GAIN);
+  p.lastDay = day;
+}
+
+function abilityAt(s, topicId, frac, day = frac * DAYS) {
+  return s.ability.get(topicId) + s.trend * frac + gainAt(s, topicId, day);
 }
 
 // ---------- responses ----------
@@ -235,6 +256,8 @@ function award(r, { kind, overallPct, topics, strongTopics, when }) {
 // ---------- one attempt ----------
 
 const addSeconds = (d, s) => new Date(d.getTime() + s * 1000);
+/** Fractional days from the timeline origin to `d`. */
+const dayOf = (ctx, d) => (d - ctx.origin) / 86400000;
 
 /**
  * Insert, serve, answer, grade and score one attempt, the way startAttempt + submitAttempt would,
@@ -261,6 +284,7 @@ async function runAttempt(conn, ctx, { kind, topicId = null, startedAt, frac, ab
   }
 
   const engagement = engagementAt(s, frac);
+  const day = dayOf(ctx, startedAt);
   const skipP = 0.02 + 0.15 * (1 - engagement) ** 2;
   const guessP = 0.3 * (1 - engagement) ** 2; // rapid guesses: a few seconds, near-chance accuracy
   const answers = [];
@@ -271,7 +295,7 @@ async function runAttempt(conn, ctx, { kind, topicId = null, startedAt, frac, ab
     const difficulty = QUESTION_DIFFICULTY[q.difficulty] + TOPIC_DIFFICULTY[topic.difficulty];
     const skipped = rand() < skipP;
     const guess = !skipped && rand() < guessP;
-    const wantCorrect = !skipped && rand() < (guess ? GUESS_P[q.qtype] : logistic(abilityAt(s, q.topic_id, frac) - difficulty));
+    const wantCorrect = !skipped && rand() < (guess ? GUESS_P[q.qtype] : logistic(abilityAt(s, q.topic_id, frac, day) - difficulty));
     // Time on task: pace and difficulty set the base; wrong answers take longer (struggling), guesses and skips are quick.
     const think = BASE_SECONDS[q.difficulty] * QTYPE_TIME[q.qtype] * s.pace * (wantCorrect ? 1 : 1.25) * Math.exp(normal(rand, 0, 0.3));
     const seconds = Math.round(guess || skipped ? 3 + rand() * 9 : clamp(think, 8, 300));
@@ -316,6 +340,7 @@ async function runAttempt(conn, ctx, { kind, topicId = null, startedAt, frac, ab
 
   if (kind === 'topic') {
     s.practice.get(topicId).tests++;
+    practise(s, topicId, dayOf(ctx, completedAt), TEST_GAIN);
     ctx.lastScore.set(topicId, graded.overallPct);
     ctx.testDays.push(frac * DAYS);
   }
@@ -398,7 +423,7 @@ async function simulateStudent(conn, n, { topics, topicById, resourcesByTopic, o
   await conn.execute('INSERT INTO student_profiles (user_id, created_at, updated_at) VALUES (?, ?, ?)', [userId, joinedAt, joinedAt]);
 
   const ctx = {
-    student: s, rand, userId, topics, topicById, resourcesByTopic, stats,
+    student: s, rand, userId, topics, topicById, resourcesByTopic, stats, origin,
     mastery: new Map(), lastScore: new Map(), testDays: [], rewards: newRewards(), completedResources: new Set(),
   };
 
@@ -429,7 +454,10 @@ async function simulateStudent(conn, n, { topics, topicById, resourcesByTopic, o
     for (let k = 0; k < sessions; k++) {
       const topic = chooseTopic(ctx, e);
       if (!topic) break;
-      if (rand() < 0.85) {
+      // A new topic is usually studied first; a retake often isn't (revision straight from memory),
+      // which is also where forgetting shows.
+      const studyFirst = s.practice.get(topic.id).tests > 0 ? 0.5 : 0.85;
+      if (rand() < studyFirst) {
         // Session length follows engagement and study depth, not ability. Some are a quick skim.
         const skim = rand() < 0.3 * (1 - e);
         const minutes = skim ? 1 + rand() * 4 : clamp(normal(rand, 8 + 40 * e, 8) * s.studyDepth, 3, 120);
@@ -438,9 +466,12 @@ async function simulateStudent(conn, n, { topics, topicById, resourcesByTopic, o
           'INSERT INTO learning_sessions (user_id, topic_id, started_at, ended_at, duration) VALUES (?, ?, ?, ?, ?)',
           [userId, topic.id, clock, addSeconds(clock, duration), duration]
         );
-        if (!skim) s.practice.get(topic.id).studied++;
         studySeconds += duration;
         const endedAt = addSeconds(clock, duration);
+        if (!skim) {
+          s.practice.get(topic.id).studied++;
+          practise(s, topic.id, dayOf(ctx, endedAt), STUDY_GAIN);
+        }
         if (!skim && rand() < clamp(0.2 + 0.7 * e * s.studyDepth, 0, 0.95)) await completeResources(conn, ctx, topic.id, endedAt);
         clock = addSeconds(endedAt, 60 + Math.floor(rand() * 600));
       }
@@ -502,6 +533,7 @@ async function simulateStudent(conn, n, { topics, topicById, resourcesByTopic, o
         topic_ability: Object.fromEntries([...s.ability].map(([k, v]) => [k, round3(v)])),
         engagement_start: round3(s.engagementStart), engagement_end: round3(engagementEnd),
         engagement_drift: round3(s.engagementDrift), study_depth: round3(s.studyDepth),
+        forget_rate: Math.round(s.forgetRate * 10000) / 10000,
         join_day: joinDay, days: DAYS, active_days: activeDays, study_seconds: studySeconds,
         resources_completed: ctx.completedResources.size,
         final_mean_best: meanBest === null ? null : round3(meanBest), coverage: round3(coverage), recent_tests: recentTests,

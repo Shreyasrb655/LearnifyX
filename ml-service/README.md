@@ -56,13 +56,16 @@ cd ml-service
 .venv\Scripts\python -m app.kt.train
 ```
 
-This fits on the synthetic students (`users.is_synthetic = 1`), runs 5-fold
-cross-validation split by student, prints held-out AUC/accuracy for the model
-and simpler variants, and writes `models/kt_model.json` (gitignored). It takes
-about 10 minutes. The running service picks up a new model file without a
+This fits on the synthetic students (`users.is_synthetic = 1`): their answers,
+study sessions (5 min or longer) and attempt submissions. It runs 5-fold
+cross-validation split by student and prints held-out next-step AUC/accuracy for
+the shipped model, the same model without forgetting, two BKT baselines and two
+non-tracing baselines. Then it writes `models/kt_model.json` (gitignored). It
+takes about 20 minutes. The running service picks up a new model file without a
 restart. Until a model exists, the `/kt/*` endpoints return 503.
 
-The method is described at the top of `app/kt/model.py`.
+The shipped model is described at the top of `app/kt/logit.py`; the BKT
+baseline is in `app/kt/bkt.py`.
 
 ## Endpoints
 
@@ -71,7 +74,7 @@ The method is described at the top of `app/kt/model.py`.
 | `GET /health` | `GET /api/ml/health` | ADMIN |
 | `GET /kt/metrics` | `GET /api/ml/kt/metrics` | ADMIN |
 | `GET /kt/student/{id}/state` | `GET /api/ml/kt/students/:id/state` | ADMIN |
-| `GET /kt/student/{id}/trajectory?days=42` | `GET /api/ml/kt/students/:id/trajectory` | ADMIN |
+| `GET /kt/student/{id}/trajectory?days=42&points_per_day=4` | `GET /api/ml/kt/students/:id/trajectory` | ADMIN |
 
 `GET /health` checks the database and returns student counts. Interactive API
 docs are at http://127.0.0.1:8000/docs while the service runs.

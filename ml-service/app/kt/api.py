@@ -1,14 +1,15 @@
 """HTTP endpoints for knowledge tracing. Mounted under /kt; reached through the Node proxy."""
 from __future__ import annotations
 
+import dataclasses
 import json
-import math
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException
 
 from . import data
-from .model import Params, State, at_time, step
+from .events import ANSWER, STUDY, answers
+from .logit import Params, State, knowledge_at, knowledge_now, step
 from .train import MODEL_PATH
 
 router = APIRouter(prefix="/kt", tags=["knowledge tracing"])
@@ -29,20 +30,20 @@ def load_model() -> dict:
                                  "Run: cd ml-service; .venv\\Scripts\\python -m app.kt.train")
     if _cache["mtime"] != mtime:
         model = json.loads(MODEL_PATH.read_text())
-        ids = model["topic_ids"]
-        model["_params"] = Params.from_dict(model["params"], ids)
+        if model.get("family") != "logit":
+            raise HTTPException(503, "The saved knowledge-tracing model is out of date. "
+                                     "Retrain: cd ml-service; .venv\\Scripts\\python -m app.kt.train")
+        model["_params"] = Params.from_dict(model["params"], model["topic_ids"])
         _cache.update(mtime=mtime, model=model)
     return _cache["model"]
 
 
 def _params_for(model: dict, topic_ids: list[int]) -> Params:
-    """Fitted params over `topic_ids`. A topic the model never saw starts at the mean prior."""
+    """Fitted params over `topic_ids`. A topic the model never saw gets the mean topic offset."""
     p: Params = model["_params"]
     trained = {t: i for i, t in enumerate(model["topic_ids"])}
-    mean_l0 = sum(p.l0) / len(p.l0)
-    l0 = [p.l0[trained[t]] if t in trained else mean_l0 for t in topic_ids]
-    return Params(l0=l0, learn=p.learn, slip=p.slip, guess=p.guess,
-                  forget_rate=p.forget_rate, fast_weight=p.fast_weight)
+    mean_mu = sum(p.mu) / len(p.mu)
+    return dataclasses.replace(p, mu=[p.mu[trained[t]] if t in trained else mean_mu for t in topic_ids])
 
 
 def _band(score: float, seen: int) -> str:
@@ -76,6 +77,10 @@ def _pct(p: float) -> float:
     return round(100 * p, 1)
 
 
+def _student_label(info: dict) -> dict:
+    return {"id": info["id"], "name": info["name"], "is_synthetic": bool(info["is_synthetic"])}
+
+
 @router.get("/metrics")
 def metrics():
     m = load_model()
@@ -86,91 +91,98 @@ def metrics():
 
 @router.get("/student/{user_id}/state")
 def state(user_id: int):
+    """Current knowledge per topic (0-100, chance of a medium question right now), weakest first."""
     info, model, topic_ids, catalog, params, seq = _student(user_id)
     st = State.fresh(params)
     correct = [0] * len(topic_ids)
     for x in seq:
         step(st, x, params)
-        correct[x.topic] += x.correct
+        if x.kind == ANSWER:
+            correct[x.topic] += x.correct
 
     now = data.to_days(datetime.now())
     topics = []
     for k, tid in enumerate(topic_ids):
-        score = _pct(at_time(st, params, k, now))
+        score = _pct(knowledge_at(st, params, k, now))
         last = st.last_t[k]
         topics.append({
             **_topic_label(catalog[tid]),
             "knowledge": score,
             "level": _band(score, st.seen[k]),
             "answers": st.seen[k],
+            "study_sessions": st.studied[k],
             "correct_rate": round(correct[k] / st.seen[k], 3) if st.seen[k] else None,
             "last_practiced": data.from_days(last).isoformat(timespec="seconds") if last is not None else None,
             "days_since_practice": round(now - last, 1) if last is not None else None,
-            # what forgetting has cost since the last practice, in points
-            "forgotten": round(_pct(st.p[k]) - score, 1) if last is not None else 0.0,
+            # points lost to forgetting since the last practice
+            "forgotten": round(_pct(knowledge_now(st, params, k)) - score, 1) if last is not None else 0.0,
         })
 
-    # Weakest first; untouched topics after every practised one (we know least about them).
+    # Weakest first; untouched topics after every assessed one (we know least about them).
     ranked = sorted(topics, key=lambda t: (t["level"] == "unassessed", t["knowledge"]))
     summary = {lvl: sum(t["level"] == lvl for t in topics) for lvl in ("strong", "developing", "weak", "unassessed")}
     return {
-        "student": {"id": info["id"], "name": info["name"], "is_synthetic": bool(info["is_synthetic"])},
+        "student": _student_label(info),
         "as_of": datetime.now().isoformat(timespec="seconds"),
-        "answers": len(seq),
+        "answers": len(answers(seq)),
         "summary": summary,
         "topics": ranked,
         "to_strengthen": [t for t in ranked if t["level"] in ("weak", "developing")],
         "bands": {"weak_below": WEAK_BELOW, "strong_from": STRONG_FROM},
-        "model": {"trained_at": model["trained_at"], "auc": model["evaluation"]["metrics"]["auc"]},
+        "model": {"trained_at": model["trained_at"], "auc": model["evaluation"]["metrics"]["auc"],
+                  "accuracy": model["evaluation"]["metrics"]["accuracy"]},
     }
 
 
 @router.get("/student/{user_id}/trajectory")
-def trajectory(user_id: int, days: int = 42):
-    """Per-topic knowledge (0-100) at the end of each day, plus every answer as an event.
+def trajectory(user_id: int, days: int = 42, points_per_day: int = 4):
+    """Per-topic knowledge (0-100) over time, plus every answer and study session as an event.
 
-    Days run from the student's first answer (at most `days` back) to today. A topic's series is null
-    until it is first practised; between practices it decays, so gaps show as dips."""
+    Time runs from the student's first interaction (at most `days` back) to now, sampled
+    `points_per_day` times a day (1-24). A topic's series is null until it is first practised;
+    between practices the practice boost fades, so gaps show as dips."""
     info, model, topic_ids, catalog, params, seq = _student(user_id)
-    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    per_day = max(1, min(points_per_day, 24))
+    now = datetime.now()
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - timedelta(days=max(1, min(days, 365)) - 1)
     if seq:
         start = max(start, data.from_days(seq[0].t).replace(hour=0, minute=0, second=0, microsecond=0))
-    n_days = (today - start).days + 1
-    dates = [start + timedelta(days=i) for i in range(n_days)]
+    step_h = 24 / per_day
+    times = []
+    t = start + timedelta(hours=step_h)
+    while t < now:
+        times.append(t)
+        t += timedelta(hours=step_h)
+    times.append(now)
 
     st = State.fresh(params)
-    series = [[None] * n_days for _ in topic_ids]
+    series = [[None] * len(times) for _ in topic_ids]
     events = [[] for _ in topic_ids]
     i = 0
-    for d, day in enumerate(dates):
-        end_of_day = data.to_days(day + timedelta(days=1)) - 1e-6
-        while i < len(seq) and seq[i].t <= end_of_day:
+    for j, when in enumerate(times):
+        until = data.to_days(when)
+        while i < len(seq) and seq[i].t <= until:
             x = seq[i]
             pred = step(st, x, params)
-            events[x.topic].append({
-                "at": data.from_days(x.t).isoformat(timespec="seconds"),
-                "correct": bool(x.correct), "fast": x.fast,
-                "predicted": _pct(pred), "knowledge": _pct(st.p[x.topic]),
-            })
+            at = data.from_days(x.t).isoformat(timespec="seconds")
+            if x.kind == ANSWER:
+                events[x.topic].append({"at": at, "kind": "answer", "correct": bool(x.correct), "fast": x.fast,
+                                        "predicted": _pct(pred), "knowledge": _pct(knowledge_now(st, params, x.topic))})
+            elif x.kind == STUDY:
+                events[x.topic].append({"at": at, "kind": "study", "knowledge": _pct(knowledge_now(st, params, x.topic))})
             i += 1
-        now_t = min(end_of_day, data.to_days(datetime.now()))
         for k in range(len(topic_ids)):
-            if st.seen[k]:
-                series[k][d] = _pct(at_time(st, params, k, now_t))
+            if st.practised(k):
+                series[k][j] = _pct(knowledge_at(st, params, k, until))
 
-    topics = []
-    for k, tid in enumerate(topic_ids):
-        topics.append({
-            **_topic_label(catalog[tid]),
-            "start": _pct(params.l0[k]),
-            "values": series[k],
-            "events": events[k],
-        })
     return {
-        "student": {"id": info["id"], "name": info["name"], "is_synthetic": bool(info["is_synthetic"])},
-        "dates": [d.date().isoformat() for d in dates],
-        "topics": topics,
-        "answers": len(seq),
-        "forget_half_life_days": (round(math.log(2) / params.forget_rate, 1) if params.forget_rate > 1e-9 else None),
+        "student": _student_label(info),
+        "times": [t.isoformat(timespec="minutes") for t in times],
+        "topics": [{**_topic_label(catalog[tid]), "values": series[k], "events": events[k]}
+                   for k, tid in enumerate(topic_ids)],
+        "answers": len(answers(seq)),
+        "bands": {"weak_below": WEAK_BELOW, "strong_from": STRONG_FROM},
+        "forget_half_life_days": (round(params.half_life_days(), 2) if params.half_life_days() else None),
+        "retain": round(params.retain, 3),
     }

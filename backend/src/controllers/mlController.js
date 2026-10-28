@@ -39,6 +39,8 @@ export const getKtState = async (req, res) => {
  * A student's per-topic knowledge over time.
  */
 export const getKtTrajectory = async (req, res) => {
-  const data = await mlRequest(`/kt/student/${studentId(req)}/trajectory`, { query: { days: req.query.days } });
+  const data = await mlRequest(`/kt/student/${studentId(req)}/trajectory`, {
+    query: { days: req.query.days, points_per_day: req.query.points_per_day },
+  });
   res.json({ success: true, data });
 };
