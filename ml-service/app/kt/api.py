@@ -14,8 +14,10 @@ from .train import MODEL_PATH
 
 router = APIRouter(prefix="/kt", tags=["knowledge tracing"])
 
-# Same bands as the app's topic mastery (assessmentService WEAK_BELOW / STRONG_FROM), on 0-100.
-WEAK_BELOW = 50
+# Knowledge bands on 0-100. STRONG_FROM matches the app's topic mastery (assessmentService). WEAK_BELOW
+# is tuned on held-out data (eval/REPORT.md, check 4): with the mastery cut-off of 50 the model missed
+# 30% of truly weak topics; 62 finds 89% of them, and "weak" is what feeds "Topics to strengthen".
+WEAK_BELOW = 62
 STRONG_FROM = 80
 
 _cache: dict = {"mtime": None, "model": None}

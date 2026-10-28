@@ -4,13 +4,17 @@ Close in spirit to LPKT (a continuous knowledge state, a learning gain per inter
 forgetting over the real time gap since the topic was last practised) but small and interpretable.
 For one student and topic k, with question difficulty d:
 
-    P(correct) = sigmoid(mu[k] + theta[k] + boost[k] - beta[d])
+    P(correct) = sigmoid(mu[k] + ability + theta[k] + boost[k] - beta[d])
 
   mu[k]      how hard topic k is for the population (fitted)
   beta[d]    difficulty of an easy / medium / hard question (easy fixed at 0)
-  theta[k]   this student's lasting ability on k. Starts at 0 and moves after each answer by an
-             Elo-style step that shrinks as evidence accumulates:
-                 theta += w * k0 / (1 + kc * n) * (correct - P(correct))
+  ability    this student's general ability, shared by every topic. Starts at 0 and moves after
+             every answer on any topic by an Elo-style step that shrinks as evidence accumulates:
+                 ability += w * ks / (1 + kcs * N) * (correct - P(correct)),  N = answers so far
+             Without it each new topic would start at the population average, pulling strong and
+             weak students' estimates toward the middle.
+  theta[k]   their lasting ability on topic k relative to that. Starts at 0, same kind of step:
+                 theta[k] += w * k0 / (1 + kc * n[k]) * (correct - P(correct))
   boost[k]   what recent practice adds on top. It grows with
                  study session:          boost += gain_study
                  attempt feedback:       boost += sum over its answers of gain[d] * w
@@ -21,7 +25,7 @@ For one student and topic k, with question difficulty d:
   w          1 for a normal answer, fast_weight for a rapid one (time_taken <= FAST_SECONDS):
              rapid answers are mostly guesses, so they move the state less and teach less.
 
-Keeping lasting ability (theta) apart from the fading boost is what lets forgetting be fitted:
+Keeping lasting ability (ability, theta) apart from the fading boost is what lets forgetting be fitted:
 evidence about what a student can do does not decay, practice does.
 
 The displayed knowledge level (0-100) is P(correct) on a medium question right now.
@@ -43,6 +47,8 @@ class Params:
     beta: list[float]  # per difficulty, beta[0] = 0
     k0: float
     kc: float
+    ks: float  # student-wide ability step
+    kcs: float  # how fast that step shrinks
     gain: list[float]  # per difficulty, per answer (lands at feedback)
     gain_study: float
     forget_rate: float  # per day
@@ -54,7 +60,7 @@ class Params:
         return {
             "mu": {str(t): r(m) for t, m in zip(topic_ids, self.mu)},
             "beta": dict(zip(DIFFICULTIES, map(r, self.beta))),
-            "k0": r(self.k0), "kc": r(self.kc),
+            "k0": r(self.k0), "kc": r(self.kc), "ks": r(self.ks), "kcs": r(self.kcs),
             "gain": dict(zip(DIFFICULTIES, map(r, self.gain))),
             "gain_study": r(self.gain_study),
             "forget_rate_per_day": r(self.forget_rate, 5),
@@ -65,7 +71,7 @@ class Params:
     @classmethod
     def from_dict(cls, d: dict, topic_ids: list[int]) -> "Params":
         return cls(mu=[d["mu"][str(t)] for t in topic_ids], beta=[d["beta"][x] for x in DIFFICULTIES],
-                   k0=d["k0"], kc=d["kc"], gain=[d["gain"][x] for x in DIFFICULTIES], gain_study=d["gain_study"],
+                   k0=d["k0"], kc=d["kc"], ks=d.get("ks", 0.0), kcs=d.get("kcs", 0.0), gain=[d["gain"][x] for x in DIFFICULTIES], gain_study=d["gain_study"],
                    forget_rate=d["forget_rate_per_day"], retain=d["retain"], fast_weight=d["fast_weight"])
 
     def half_life_days(self) -> float | None:
@@ -75,17 +81,19 @@ class Params:
 
 @dataclass
 class State:
+    ability: float
     theta: list[float]
     boost: list[float]
     last_t: list[float | None]
     seen: list[int] = field(default_factory=list)  # answers per topic
     studied: list[int] = field(default_factory=list)  # study sessions per topic
     banked: list[float] = field(default_factory=list)  # gain from answers awaiting feedback
+    answered: int = 0  # answers on any topic
 
     @classmethod
     def fresh(cls, params: Params) -> "State":
         n = len(params.mu)
-        return cls(theta=[0.0] * n, boost=[0.0] * n, last_t=[None] * n, seen=[0] * n, studied=[0] * n,
+        return cls(ability=0.0, theta=[0.0] * n, boost=[0.0] * n, last_t=[None] * n, seen=[0] * n, studied=[0] * n,
                    banked=[0.0] * n)
 
     def practised(self, k: int) -> bool:
@@ -108,7 +116,7 @@ def kept(params: Params, days: float) -> float:
 
 def predict(state: State, params: Params, k: int, d: int, boost: float | None = None) -> float:
     b = state.boost[k] if boost is None else boost
-    return sigmoid(params.mu[k] + state.theta[k] + b - params.beta[d])
+    return sigmoid(params.mu[k] + state.ability + state.theta[k] + b - params.beta[d])
 
 
 def step(state: State, x: Interaction, params: Params) -> float | None:
@@ -130,9 +138,12 @@ def step(state: State, x: Interaction, params: Params) -> float | None:
 
     pred = predict(state, params, k, x.difficulty)
     w = params.fast_weight if x.fast else 1.0
-    state.theta[k] += w * params.k0 / (1.0 + params.kc * state.seen[k]) * (x.correct - pred)
+    surprise = x.correct - pred
+    state.ability += w * params.ks / (1.0 + params.kcs * state.answered) * surprise
+    state.theta[k] += w * params.k0 / (1.0 + params.kc * state.seen[k]) * surprise
     state.banked[k] += params.gain[x.difficulty] * w
     state.seen[k] += 1
+    state.answered += 1
     return pred
 
 

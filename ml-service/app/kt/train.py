@@ -35,10 +35,12 @@ SHIPPED = "logit"
 # Each variant is a list of free-parameter blocks (name, count, start, bounds); fixed values are
 # filled in by its build(), which turns the unpacked blocks into the family's Params.
 
-def _logit_blocks(n_topics: int, forgetting: bool):
+def _logit_blocks(n_topics: int, forgetting: bool, student_ability: bool = True):
     blocks = [("mu", n_topics, 0.0, (-4.0, 4.0)), ("beta_mh", 2, 1.0, (-3.0, 4.0)),
-              ("k0", 1, 0.7, (0.01, 3.0)), ("kc", 1, 0.1, (0.0, 3.0)),
-              ("gain", 3, 0.05, (0.0, 1.0)), ("gain_study", 1, 0.3, (0.0, 3.0))]
+              ("k0", 1, 0.7, (0.01, 3.0)), ("kc", 1, 0.1, (0.0, 3.0))]
+    if student_ability:
+        blocks += [("ks", 1, 0.3, (0.0, 3.0)), ("kcs", 1, 0.05, (0.0, 3.0))]
+    blocks += [("gain", 3, 0.05, (0.0, 1.0)), ("gain_study", 1, 0.3, (0.0, 3.0))]
     if forgetting:
         blocks += [("forget_rate", 1, 0.3, (0.0, 3.0)), ("retain", 1, 0.5, (0.0, 1.0))]
     blocks.append(("fast_weight", 1, 0.5, (0.0, 1.0)))
@@ -46,7 +48,8 @@ def _logit_blocks(n_topics: int, forgetting: bool):
 
 
 def _logit_build(v: dict) -> logit.Params:
-    return logit.Params(mu=v["mu"], beta=[0.0, *v["beta_mh"]], k0=v["k0"], kc=v["kc"], gain=v["gain"],
+    return logit.Params(mu=v["mu"], beta=[0.0, *v["beta_mh"]], k0=v["k0"], kc=v["kc"],
+                        ks=v.get("ks", 0.0), kcs=v.get("kcs", 0.0), gain=v["gain"],
                         gain_study=v["gain_study"], forget_rate=v.get("forget_rate", 0.0),
                         retain=v.get("retain", 1.0), fast_weight=v["fast_weight"])
 
@@ -74,6 +77,8 @@ VARIANTS = {
                   label="Logit KT: ability + fading practice boost (shipped)"),
     "logit_no_forgetting": dict(family=logit, blocks=lambda k: _logit_blocks(k, False), build=_logit_build,
                                 label="Logit KT without forgetting (ablation)"),
+    "logit_per_topic_only": dict(family=logit, blocks=lambda k: _logit_blocks(k, True, False), build=_logit_build,
+                                 label="Logit KT without the student-wide ability (previous version)"),
     "bkt_extended": dict(family=bkt, blocks=lambda k: _bkt_blocks(k, True), build=_bkt_build,
                          label="BKT + difficulty, study, forgetting, fast answers"),
     "bkt": dict(family=bkt, blocks=lambda k: _bkt_blocks(k, False), build=_bkt_build,
@@ -246,7 +251,7 @@ def train(log=print) -> dict:
     half_life = params.half_life_days()
 
     model = {
-        "model": "Logit knowledge tracing: lasting ability + fading practice boost - question difficulty "
+        "model": "Logit knowledge tracing: student-wide + per-topic ability + fading practice boost - question difficulty "
                  "(LPKT-style learning gain and forgetting), custom implementation",
         "family": SHIPPED,
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

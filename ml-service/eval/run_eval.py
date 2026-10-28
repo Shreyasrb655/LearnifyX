@@ -31,12 +31,13 @@ from app.kt.events import ANSWER, DIFFICULTIES, STUDY, answers  # noqa: E402
 FIG = EVAL_DIR / "figures"
 CACHE = EVAL_DIR / "cache" / "oof.pkl"
 MEDIUM = DIFFICULTIES.index("medium")
-WEAK_BELOW, STRONG_FROM = 0.50, 0.80  # same bands as the app (on 0-1)
+WEAK_BELOW, STRONG_FROM = 0.50, 0.80  # the app's mastery bands (on 0-1), used for the TRUE bands
+SHIPPED_WEAK_BELOW = 62  # the KT dashboard's tuned weak cut-off (app/kt/api.py), for chart shading
 # The simulator's own difficulty scale (seed_simulated_students.mjs), for the true P(correct on a medium question).
 SIM_MEDIUM = 0.2
 SIM_TOPIC_DIFFICULTY = {"BEGINNER": -0.3, "INTERMEDIATE": 0.0, "ADVANCED": 0.4}
 SITTING_GAP_DAYS = 0.25  # an answer this long after the topic's last interaction starts a new sitting
-VARIANTS = ["logit", "logit_no_forgetting", "bkt_extended", "bkt"]
+VARIANTS = ["logit", "logit_no_forgetting", "logit_per_topic_only", "bkt_extended", "bkt"]
 
 
 def sigmoid(z):
@@ -208,11 +209,49 @@ def recovery_pairs(sequences, fold_params, topic_ids, labels, tdiff):
                 true_logit = lab["latent"]["topic_ability"][str(tid)] + lab["ability_trend"]
                 true_p = sigmoid(true_logit - SIM_MEDIUM - SIM_TOPIC_DIFFICULTY[tdiff[tid]])
                 est = logit.knowledge_at(st, params, k, end)
-                lasting = logit.sigmoid(params.mu[k] + st.theta[k] - params.beta[MEDIUM])
-                pairs.append({"user": u, "topic": tid, "archetype": lab["archetype"],
+                lasting = logit.sigmoid(params.mu[k] + st.ability + st.theta[k] - params.beta[MEDIUM])
+                pairs.append({"user": u, "topic": tid, "fold": f, "archetype": lab["archetype"],
                               "engagement": engagement_band(lab["engagement"]), "answers": st.seen[k],
                               "true_logit": true_logit, "true_p": true_p, "est": est, "lasting": lasting})
     return pairs
+
+
+def weak_detection(pairs, cutoff_grid=None):
+    """How well "knowledge < cutoff" finds the topics that are truly weak (true P(correct on a
+    medium question) < 0.5), and the cutoff that does it best, tuned on held-out data: each fold's
+    cutoff is chosen on the other folds' pairs (max F1 for "weak") and scored on its own."""
+    grid = cutoff_grid or [round(0.40 + 0.01 * i, 2) for i in range(36)]
+
+    def prf(ps, c):
+        tp = sum(p["est"] < c and p["true_p"] < WEAK_BELOW for p in ps)
+        fp = sum(p["est"] < c and p["true_p"] >= WEAK_BELOW for p in ps)
+        fn = sum(p["est"] >= c and p["true_p"] < WEAK_BELOW for p in ps)
+        prec = tp / (tp + fp) if tp + fp else 0.0
+        rec = tp / (tp + fn) if tp + fn else 0.0
+        f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+        return {"precision": round(prec, 4), "recall": round(rec, 4), "f1": round(f1, 4), "flagged": tp + fp}
+
+    held_out, chosen = [], []
+    for f in range(train.FOLDS):
+        tr = [p for p in pairs if p["fold"] != f]
+        c = max(grid, key=lambda c: (prf(tr, c)["f1"], -abs(c - WEAK_BELOW)))
+        chosen.append(c)
+        held_out.extend({**p, "cut": c} for p in pairs if p["fold"] == f)
+    tp = sum(p["est"] < p["cut"] and p["true_p"] < WEAK_BELOW for p in held_out)
+    fp = sum(p["est"] < p["cut"] and p["true_p"] >= WEAK_BELOW for p in held_out)
+    fn = sum(p["est"] >= p["cut"] and p["true_p"] < WEAK_BELOW for p in held_out)
+    prec, rec = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+    final = max(grid, key=lambda c: (prf(pairs, c)["f1"], -abs(c - WEAK_BELOW)))
+    # Three-band agreement when the weak band uses each fold's held-out cutoff (strong stays at 0.80).
+    tuned_bands = [("strong" if p["est"] >= STRONG_FROM else "weak" if p["est"] < p["cut"] else "developing")
+                   for p in held_out]
+    agreement = kappa_confusion([band(p["true_p"]) for p in held_out], tuned_bands)
+    return {"truly_weak": sum(p["true_p"] < WEAK_BELOW for p in pairs), "pairs": len(pairs),
+            "agreement_with_tuned_cutoff": agreement,
+            "at_default_cutoff_0.50": prf(pairs, WEAK_BELOW),
+            "tuned_held_out": {"fold_cutoffs": chosen, "precision": round(prec, 4), "recall": round(rec, 4),
+                               "f1": round(2 * prec * rec / max(prec + rec, 1e-9), 4), "flagged": tp + fp},
+            "tuned_on_all": {"cutoff": final, **prf(pairs, final)}}
 
 
 def forgetting_check(rows):
@@ -285,7 +324,7 @@ def face_validity_charts(sequences, labels, topic_ids, topic_names, params):
         for x in seq:
             if x.kind == STUDY:
                 ax.axvline(x.t - origin, color="#8250df", alpha=0.08, lw=1)
-        ax.axhspan(0, 50, color="#cf222e", alpha=0.04)
+        ax.axhspan(0, SHIPPED_WEAK_BELOW, color="#cf222e", alpha=0.04)
         ax.axhspan(80, 100, color="#1a7f37", alpha=0.05)
         ax.set_ylim(0, 100)
         ax.set_xlabel("days since first activity")
@@ -402,8 +441,8 @@ def robustness(sequences, topic_ids, rows, pairs, fold_params):
     tr = [sequences[u] for u in users if u not in held]
     p2, _ = train.fit(tr, len(topic_ids), "logit")
     p1 = fold_params[0]["logit"]
-    v1 = np.array([*p1.mu, *p1.beta, p1.k0, p1.kc, *p1.gain, p1.gain_study, p1.forget_rate, p1.retain, p1.fast_weight])
-    v2 = np.array([*p2.mu, *p2.beta, p2.k0, p2.kc, *p2.gain, p2.gain_study, p2.forget_rate, p2.retain, p2.fast_weight])
+    v1 = np.array([*p1.mu, *p1.beta, p1.k0, p1.kc, p1.ks, p1.kcs, *p1.gain, p1.gain_study, p1.forget_rate, p1.retain, p1.fast_weight])
+    v2 = np.array([*p2.mu, *p2.beta, p2.k0, p2.kc, p2.ks, p2.kcs, *p2.gain, p2.gain_study, p2.forget_rate, p2.retain, p2.fast_weight])
     u0 = sorted(held)[0]
     out["determinism"] = {"refit_max_abs_param_diff": float(np.max(np.abs(v1 - v2))),
                           "prediction_rerun_identical": logit.run(sequences[u0], p1) == logit.run(sequences[u0], p1)}
@@ -476,6 +515,7 @@ def main():
     recovery_plot(pairs)
     R["agreement"] = kappa_confusion([band(p["true_p"]) for p in pairs], [band(p["est"]) for p in pairs])
     R["agreement"]["true_band_counts"] = {b: sum(band(p["true_p"]) == b for p in pairs) for b in ("weak", "developing", "strong")}
+    R["weak_detection"] = weak_detection(pairs)
     R["agreement"]["model_band_counts"] = {b: sum(band(p["est"]) == b for p in pairs) for b in ("weak", "developing", "strong")}
 
     # 5. per segment: AUC within each group (ranking answers inside the group) + recovery above
@@ -512,6 +552,7 @@ def main():
     print("calibration:", {k: {m: v[m] for m in ("brier", "ece", "log_loss")} for k, v in cal.items()})
     print("recovery:", rec["overall"], rec["overall_logit_scale"], rec["lasting_part_only"])
     print("agreement:", R["agreement"])
+    print("weak detection:", R["weak_detection"])
     print("forgetting:", {k: v for k, v in R["forgetting"].items()})
     print("segments:", json.dumps(seg, indent=1))
     print("recovery by archetype:", json.dumps(rec["by_archetype"], indent=1))
