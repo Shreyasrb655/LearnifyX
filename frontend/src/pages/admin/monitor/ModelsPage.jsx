@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
 import { Brain, CheckCircle2, Info } from 'lucide-react';
 import { knowledgeService } from '../../../services/knowledgeService';
-import { Loading, MonitorError, Panel, Placeholder } from '../../../components/admin/monitor/MonitorUI';
+import { Loading, MonitorError, Panel } from '../../../components/admin/monitor/MonitorUI';
 import { useLoad } from '../../../hooks/useLoad';
 import { AtRiskModelPanel, FeatureSelectionPanel } from './RiskModels';
+import { RecoModelPanel } from './RecoModel';
 
 // Rows of the comparison table, in display order; keys match the training report's variants.
 const VARIANTS = [
@@ -29,19 +30,20 @@ const LIMITATIONS = [
 const pct = (v) => (v === null || v === undefined ? '—' : v.toFixed(3));
 
 export default function ModelsPage() {
-  // KT metrics are required; the at-risk report is best-effort (it may not be trained yet).
+  // KT metrics are required; the at-risk and recommender reports are best-effort (they may not be built yet).
   const load = useCallback(async () => {
-    const [kt, risk] = await Promise.all([
+    const [kt, risk, reco] = await Promise.all([
       knowledgeService.metrics(),
       knowledgeService.riskMetrics().catch((err) => ({ error: err.response?.data?.message || 'The at-risk report is unavailable.' })),
+      knowledgeService.recoMetrics().catch((err) => ({ error: err.response?.data?.message || 'The recommender report is unavailable.' })),
     ]);
-    return { kt, risk };
+    return { kt, risk, reco };
   }, []);
   const { data, error, reload } = useLoad(load);
 
   if (error) return <MonitorError message={error.response?.data?.message || 'Failed to load model metrics.'} onRetry={reload} />;
   if (!data) return <Loading label="model metrics" />;
-  const { kt: m, risk } = data;
+  const { kt: m, risk, reco } = data;
 
   const ev = m.evaluation;
   const v = ev.variants;
@@ -158,7 +160,11 @@ export default function ModelsPage() {
         </>
       )}
 
-      <Placeholder title="Recommendations (#14)" feature="the recommendations model (#14)">Its evaluation will appear here.</Placeholder>
+      {reco.error ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 p-4 text-sm text-amber-800 dark:text-amber-200">
+          Path recommendations (#14): {reco.error}
+        </div>
+      ) : <RecoModelPanel m={reco} />}
     </div>
   );
 }

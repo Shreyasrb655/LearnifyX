@@ -93,3 +93,23 @@ export const getAtRiskTraining = async (req, res) => {
   const data = await mlRequest('/atrisk/train');
   res.json({ success: true, data });
 };
+
+const recommendations = async (id, req, res) => {
+  const data = await mlRequest(`/reco/student/${id}`, { query: { limit: req.query.limit } });
+  res.json({ success: true, data });
+};
+
+/**
+ * GET /api/ml/reco/student/:studentId?limit=5
+ * KNN next-topic recommendations for any student, each with a reason (admin).
+ */
+export const getStudentRecommendations = (req, res) => recommendations(studentId(req), req, res);
+
+/** GET /api/ml/reco/me: the signed-in student's own next-topic recommendations. */
+export const getMyRecommendations = (req, res) => recommendations(req.user.id, req, res);
+
+/** GET /api/ml/reco/metrics: the recommender's held-out evaluation (#14). */
+export const getRecoMetrics = async (req, res) => {
+  const data = await mlRequest('/reco/metrics');
+  res.json({ success: true, data });
+};

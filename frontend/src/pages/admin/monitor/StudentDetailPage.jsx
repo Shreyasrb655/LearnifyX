@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, ShieldAlert, Users } from 'lucide-react';
 import { knowledgeService } from '../../../services/knowledgeService';
-import { LevelPill, Loading, MonitorError, Panel, Placeholder } from '../../../components/admin/monitor/MonitorUI';
+import { LevelPill, Loading, MonitorError, Panel } from '../../../components/admin/monitor/MonitorUI';
 import { RiskBadge, RiskFactors } from '../../../components/admin/monitor/RiskUI';
 import KnowledgeChart from '../../../components/knowledge/KnowledgeChart';
 import TopicsToStrengthen from '../../../components/knowledge/TopicsToStrengthen';
@@ -29,22 +29,66 @@ function Stat({ label, value, hint }) {
   );
 }
 
+/** The KNN recommender's ranked next topics for this student, each with its reason. */
+function Recommendations({ reco, error }) {
+  if (!reco) return <p className="text-sm text-amber-700 dark:text-amber-300">{error}</p>;
+  if (reco.status !== 'ok') {
+    return (
+      <p className="text-sm text-slate-500 dark:text-slate-400">
+        {reco.message} The student sees the diagnostic roadmap from their evaluation instead (or the evaluation prompt, if they have not taken it).
+      </p>
+    );
+  }
+  return (
+    <>
+      <ol className="space-y-2">
+        {reco.recommendations.map((r) => (
+          <li key={r.topic_id} className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/40">
+            <span className="w-5 text-sm font-semibold tabular-nums text-slate-500 dark:text-slate-400">{r.rank}</span>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold truncate text-slate-900 dark:text-white">{r.topic_name}</p>
+                <span className="flex items-center gap-2 shrink-0">
+                  {r.level !== 'unassessed' && <span className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">{fmtKnowledge(r.knowledge)}</span>}
+                  <LevelPill level={r.level} />
+                </span>
+              </div>
+              <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <Users className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" /><span>{r.reason}</span>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+        {reco.fallback
+          ? 'No similar learner has data on these topics yet, so they are ordered weakest first.'
+          : `Ranked by the knowledge similar learners gained on each topic over their next week, plus how often they turned to it next. Strong topics (${reco.profile.strong}) are left out.`}
+      </p>
+    </>
+  );
+}
+
 /** One student: knowledge state, topics to strengthen, knowledge over time and activity stats. */
 export default function StudentDetailPage() {
   const { studentId } = useParams();
-  // Activity stats are required; knowledge and risk are best-effort (the ML service may be down).
+  // Activity stats are required; knowledge, risk and recommendations are best-effort (the ML service may be down).
   const load = useCallback(async () => {
     const stats = await knowledgeService.studentStats(studentId);
     const riskReq = knowledgeService.studentRisk(studentId)
       .then((risk) => ({ risk, riskError: '' }))
       .catch((err) => ({ risk: null, riskError: err.response?.data?.message || 'The at-risk model is unavailable.' }));
+    const recoReq = knowledgeService.studentRecommendations(studentId)
+      .then((reco) => ({ reco, recoError: '' }))
+      .catch((err) => ({ reco: null, recoError: err.response?.data?.message || 'The recommender is unavailable.' }));
     try {
-      const [kt, trajectory, r] = await Promise.all([
-        knowledgeService.studentState(studentId), knowledgeService.studentTrajectory(studentId), riskReq,
+      const [kt, trajectory, r, rc] = await Promise.all([
+        knowledgeService.studentState(studentId), knowledgeService.studentTrajectory(studentId), riskReq, recoReq,
       ]);
-      return { stats, kt, trajectory, ktError: '', ...r };
+      return { stats, kt, trajectory, ktError: '', ...r, ...rc };
     } catch (err) {
-      return { stats, kt: null, trajectory: null, ktError: err.response?.data?.message || 'Knowledge data is unavailable.', ...(await riskReq) };
+      return { stats, kt: null, trajectory: null, ktError: err.response?.data?.message || 'Knowledge data is unavailable.',
+        ...(await riskReq), ...(await recoReq) };
     }
   }, [studentId]);
   const { data, error, reload } = useLoad(load);
@@ -53,7 +97,7 @@ export default function StudentDetailPage() {
     return <MonitorError message={error.response?.status === 404 ? 'Student not found.' : 'Failed to load this student.'} onRetry={reload} />;
   }
   if (!data) return <Loading label="student" />;
-  const { stats, kt, trajectory, ktError, risk, riskError } = data;
+  const { stats, kt, trajectory, ktError, risk, riskError, reco, recoError } = data;
 
   const bands = kt?.bands;
   const overall = kt?.overall?.knowledge ?? null;
@@ -117,9 +161,12 @@ export default function StudentDetailPage() {
             <Panel title="Topics to strengthen" subtitle="Weak topics, weakest first">
               <TopicsToStrengthen topics={kt.to_strengthen} tone="admin" learn={false} weakBelow={bands.weak_below} />
             </Panel>
-            <Placeholder title="Recommended next topics" feature="the recommendations model (#14)">
-              Suggested next steps for this student will appear here.
-            </Placeholder>
+            <Panel title="Recommended next topics"
+              subtitle={reco?.status === 'ok' && !reco.fallback
+                ? `KNN over the ${reco.neighbours.k} most similar learners (adaptive k), ${reco.neighbours.slightly_stronger} slightly stronger`
+                : 'KNN path recommendation (#14)'}>
+              <Recommendations reco={reco} error={recoError} />
+            </Panel>
           </div>
         </div>
       )}

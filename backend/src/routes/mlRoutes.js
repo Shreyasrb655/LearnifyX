@@ -3,7 +3,8 @@ import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import {
   getAtRiskCohort, getAtRiskMetrics, getAtRiskStudent, getAtRiskTraining, getKtMetrics, getKtState, getKtTrajectory,
-  getMlHealth, getMyKtState, getMyKtTrajectory, startAtRiskTraining,
+  getMlHealth, getMyKtState, getMyKtTrajectory, getMyRecommendations, getRecoMetrics, getStudentRecommendations,
+  startAtRiskTraining,
 } from '../controllers/mlController.js';
 
 // Proxies to the internal Python ML service. Every route sits behind the normal JWT auth.
@@ -26,5 +27,10 @@ router.get('/atrisk/cohort', authenticate, authorize('ADMIN'), getAtRiskCohort);
 router.get('/atrisk/students/:studentId', authenticate, authorize('ADMIN'), getAtRiskStudent);
 router.get('/atrisk/train', authenticate, authorize('ADMIN'), getAtRiskTraining);
 router.post('/atrisk/train', authenticate, authorize('ADMIN'), startAtRiskTraining);
+
+// KNN learning-path recommendations (#14): the student's own, or any student's (admin)
+router.get('/reco/me', authenticate, authorize('STUDENT'), getMyRecommendations);
+router.get('/reco/metrics', authenticate, authorize('ADMIN'), getRecoMetrics);
+router.get('/reco/student/:studentId', authenticate, authorize('ADMIN'), getStudentRecommendations);
 
 export default router;

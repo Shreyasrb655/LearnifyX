@@ -20,4 +20,9 @@ export const knowledgeService = {
   // Admin: at-risk early warning (#4) and its feature selection (#8)
   riskMetrics: () => api.get('/ml/atrisk/metrics').then(data),
   studentRisk: (id) => api.get(`/ml/atrisk/students/${id}`).then(data),
+
+  // KNN learning-path recommendations (#14): the student's own, and any student / the evaluation (admin)
+  myRecommendations: (limit = 5) => api.get(`/ml/reco/me?limit=${limit}`).then(data),
+  studentRecommendations: (id, limit = 5) => api.get(`/ml/reco/student/${id}?limit=${limit}`).then(data),
+  recoMetrics: () => api.get('/ml/reco/metrics').then(data),
 };

@@ -53,8 +53,9 @@ class Raw:
     kt_seq: list = field(default_factory=list)
 
 
-def load(include_synthetic: bool = True, user_ids: list[int] | None = None) -> list[Raw]:
-    """Raw activity for every student (or the given ids), in one pass per table."""
+def load(include_synthetic: bool = True, user_ids: list[int] | None = None, answer_times: bool = True) -> list[Raw]:
+    """Raw activity for every student (or the given ids), in one pass per table.
+    answer_times=False skips the per-answer timings (only `pace` needs them, and it is the slow query)."""
     cohort = kt_data.load_cohort(include_synthetic)
     if user_ids is not None:
         wanted = set(user_ids)
@@ -74,7 +75,7 @@ def load(include_synthetic: bool = True, user_ids: list[int] | None = None) -> l
     for r in db.query("SELECT user_id, started_at, COALESCE(duration, 0) AS duration FROM learning_sessions "
                       "WHERE user_id IN %s", ids):
         raws[int(r["user_id"])].sessions.append((r["started_at"], int(r["duration"])))
-    for r in db.query(
+    for r in [] if not answer_times else db.query(
         """SELECT at.user_id, COALESCE(a.answered_at, at.completed_at) AS t, a.time_taken
            FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
            WHERE at.user_id IN %s AND at.status = 'completed' AND a.time_taken IS NOT NULL""", ids):
