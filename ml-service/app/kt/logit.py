@@ -160,6 +160,13 @@ def knowledge_now(state: State, params: Params, k: int) -> float:
     return predict(state, params, k, MEDIUM)
 
 
+def overall_level(state: State, params: Params) -> float:
+    """The student's overall level: P(correct on a medium question) from the topic offsets and the
+    student-wide ability alone, averaged over topics. It is the part that moves every topic together;
+    per-topic ability and recent practice sit on top of it."""
+    return sum(sigmoid(m + state.ability - params.beta[MEDIUM]) for m in params.mu) / len(params.mu)
+
+
 def run(seq: list[Interaction], params: Params) -> list[float]:
     """Predictions for every answer in one student's time-ordered sequence."""
     state = State.fresh(params)

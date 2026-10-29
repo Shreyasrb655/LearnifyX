@@ -75,6 +75,8 @@ baseline is in `app/kt/bkt.py`.
 | `GET /kt/metrics` | `GET /api/ml/kt/metrics` | ADMIN |
 | `GET /kt/student/{id}/state` | `GET /api/ml/kt/students/:id/state` | ADMIN |
 | `GET /kt/student/{id}/trajectory?days=42&points_per_day=4` | `GET /api/ml/kt/students/:id/trajectory` | ADMIN |
+| (same, signed-in student) | `GET /api/ml/kt/me/state`, `/api/ml/kt/me/trajectory` | STUDENT (own data only) |
+| `GET /kt/cohort?include_synthetic=true` | via `GET /api/admin/monitor/cohort` | ADMIN |
 
 `GET /health` checks the database and returns student counts. Interactive API
 docs are at http://127.0.0.1:8000/docs while the service runs.

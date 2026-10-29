@@ -14,6 +14,7 @@ import steveRoutes from './steveRoutes.js';
 import assessmentRoutes from './assessmentRoutes.js';
 import rewardRoutes from './rewardRoutes.js';
 import mlRoutes from './mlRoutes.js';
+import monitorRoutes from './monitorRoutes.js';
 
 const router = Router();
 
@@ -27,6 +28,7 @@ router.use('/performance', performanceRoutes);
 router.use('/progress', progressRoutes);
 router.use('/recommendations', recommendationRoutes);
 router.use('/sessions', sessionRoutes);
+router.use('/admin/monitor', monitorRoutes);
 router.use('/admin', adminRoutes);
 router.use('/steve', steveRoutes);
 // Old name, kept so existing clients keep working.

@@ -117,6 +117,44 @@ def load_student(user_id: int, topic_index: dict[int, int]) -> list[Interaction]
     return _merge(answer_rows, study_rows, topic_index).get(user_id, [])
 
 
+def load_cohort(include_synthetic: bool = True):
+    """Every student in one pass: [(info, topic_ids, sequence)]. Topics per student follow
+    student_topics() (their branch/semester's tested topics, plus anything they answered)."""
+    where = "" if include_synthetic else "AND u.is_synthetic = 0"
+    students = db.query(f"SELECT u.id, u.name, u.role, u.branch, u.semester, u.is_synthetic, u.created_at "
+                        f"FROM users u WHERE u.role = 'STUDENT' {where} ORDER BY u.id")
+    if not students:
+        return []
+    ids = tuple(int(s["id"]) for s in students)
+    topics: dict[int, set[int]] = defaultdict(set)
+    for r in db.query(
+        """SELECT u.id AS user_id, t.id AS topic_id FROM users u
+           JOIN subjects s ON s.branch = u.branch AND s.semester = u.semester
+           JOIN topics t ON t.subject_id = s.id
+           WHERE u.id IN %s AND EXISTS (SELECT 1 FROM assessment_questions q
+                                        WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 0)""",
+        (ids,),
+    ):
+        topics[int(r["user_id"])].add(int(r["topic_id"]))
+    answer_rows = db.query(_ANSWERS_SQL.format(where="AND at.user_id IN %s"), (ids,))
+    study_rows = db.query(_STUDY_SQL.format(where="AND ls.user_id IN %s"), (STUDY_MIN_SECONDS, ids))
+    answers_by: dict[int, list] = defaultdict(list)
+    for r in answer_rows:
+        answers_by[int(r["user_id"])].append(r)
+        topics[int(r["user_id"])].add(int(r["topic_id"]))
+    study_by: dict[int, list] = defaultdict(list)
+    for r in study_rows:
+        study_by[int(r["user_id"])].append(r)
+    out = []
+    for info in students:
+        u = int(info["id"])
+        tids = sorted(topics[u])
+        index = {t: i for i, t in enumerate(tids)}
+        seq = _merge(answers_by[u], study_by[u], index).get(u, [])
+        out.append((info, tids, seq))
+    return out
+
+
 def student_info(user_id: int) -> dict | None:
     rows = db.query(
         "SELECT id, name, role, branch, semester, is_synthetic, created_at FROM users WHERE id = %s", (user_id,)

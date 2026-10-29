@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router';
-import { BookOpen, Users, LayoutDashboard, Book, Menu, X, LogOut, ShieldAlert, Settings, Sun, Moon } from 'lucide-react';
+import { BookOpen, Users, LayoutDashboard, Book, Menu, X, LogOut, ShieldAlert, Settings, Sun, Moon, Activity } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { useTheme } from '../hooks/useTheme.js';
 import Logo from '../components/design/Logo.jsx';
@@ -15,6 +15,7 @@ const AdminLayout = () => {
 
   const navigation = [
     { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Monitoring', href: '/admin/monitor', icon: Activity },
     { name: 'Subjects', href: '/admin/subjects', icon: BookOpen },
     { name: 'Topics', href: '/admin/topics', icon: Book },
     { name: 'Resources', href: '/admin/resources', icon: Book },

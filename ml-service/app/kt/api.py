@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 
 from . import data
 from .events import ANSWER, STUDY, answers
-from .logit import Params, State, knowledge_at, knowledge_now, step
+from .logit import Params, State, knowledge_at, knowledge_now, overall_level, step
 from .train import MODEL_PATH
 
 router = APIRouter(prefix="/kt", tags=["knowledge tracing"])
@@ -91,10 +91,8 @@ def metrics():
     }
 
 
-@router.get("/student/{user_id}/state")
-def state(user_id: int):
-    """Current knowledge per topic (0-100, chance of a medium question right now), weakest first."""
-    info, model, topic_ids, catalog, params, seq = _student(user_id)
+def _knowledge(seq, params: Params, topic_ids: list[int], catalog: dict):
+    """Run a student's history; return (state, per-topic rows weakest first, summary, overall)."""
     st = State.fresh(params)
     correct = [0] * len(topic_ids)
     for x in seq:
@@ -123,13 +121,30 @@ def state(user_id: int):
     # Weakest first; untouched topics after every assessed one (we know least about them).
     ranked = sorted(topics, key=lambda t: (t["level"] == "unassessed", t["knowledge"]))
     summary = {lvl: sum(t["level"] == lvl for t in topics) for lvl in ("strong", "developing", "weak", "unassessed")}
+    has_answers = any(st.seen)
+    overall = {
+        # mean knowledge over the student's topics (what the dashboards call "overall knowledge")
+        "knowledge": round(sum(t["knowledge"] for t in topics) / len(topics), 1) if topics and has_answers else None,
+        # the shared part only: what moves every topic together
+        "level": _pct(overall_level(st, params)) if topics and has_answers else None,
+    }
+    return st, ranked, summary, overall
+
+
+@router.get("/student/{user_id}/state")
+def state(user_id: int):
+    """Current knowledge per topic (0-100, chance of a medium question right now), weakest first.
+    `to_strengthen` is every weak topic (knowledge < WEAK_BELOW), weakest first."""
+    info, model, topic_ids, catalog, params, seq = _student(user_id)
+    _, ranked, summary, overall = _knowledge(seq, params, topic_ids, catalog)
     return {
         "student": _student_label(info),
         "as_of": datetime.now().isoformat(timespec="seconds"),
         "answers": len(answers(seq)),
+        "overall": overall,
         "summary": summary,
         "topics": ranked,
-        "to_strengthen": [t for t in ranked if t["level"] in ("weak", "developing")],
+        "to_strengthen": [t for t in ranked if t["level"] == "weak"],
         "bands": {"weak_below": WEAK_BELOW, "strong_from": STRONG_FROM},
         "model": {"trained_at": model["trained_at"], "auc": model["evaluation"]["metrics"]["auc"],
                   "accuracy": model["evaluation"]["metrics"]["accuracy"]},
@@ -160,6 +175,7 @@ def trajectory(user_id: int, days: int = 42, points_per_day: int = 4):
 
     st = State.fresh(params)
     series = [[None] * len(times) for _ in topic_ids]
+    overall = [None] * len(times)
     events = [[] for _ in topic_ids]
     i = 0
     for j, when in enumerate(times):
@@ -177,14 +193,67 @@ def trajectory(user_id: int, days: int = 42, points_per_day: int = 4):
         for k in range(len(topic_ids)):
             if st.practised(k):
                 series[k][j] = _pct(knowledge_at(st, params, k, until))
+        if any(st.seen):
+            overall[j] = _pct(overall_level(st, params))
 
     return {
         "student": _student_label(info),
         "times": [t.isoformat(timespec="minutes") for t in times],
+        # "overall": the student-wide level, which moves every topic together; each topic's line adds
+        # its own ability and the recent-practice boost, which fades after practice.
+        "overall": overall,
         "topics": [{**_topic_label(catalog[tid]), "values": series[k], "events": events[k]}
                    for k, tid in enumerate(topic_ids)],
         "answers": len(answers(seq)),
         "bands": {"weak_below": WEAK_BELOW, "strong_from": STRONG_FROM},
         "forget_half_life_days": (round(params.half_life_days(), 2) if params.half_life_days() else None),
         "retain": round(params.retain, 3),
+    }
+
+
+@router.get("/cohort")
+def cohort(include_synthetic: bool = True):
+    """Every student's knowledge summary in one pass, plus per-topic cohort figures."""
+    model = load_model()
+    cohort_rows = data.load_cohort(include_synthetic)
+    all_topics = sorted({t for _, tids, _ in cohort_rows for t in tids})
+    catalog = {int(t["id"]): t for t in data.topic_catalog(all_topics)}
+    rows, per_topic, params_cache = [], {}, {}
+    for info, tids, seq in cohort_rows:
+        if not tids:
+            rows.append({**_student_label(info), "answers": 0, "overall": {"knowledge": None, "level": None},
+                         "summary": {"strong": 0, "developing": 0, "weak": 0, "unassessed": 0}, "weakest": []})
+            continue
+        key = tuple(tids)
+        if key not in params_cache:
+            params_cache[key] = _params_for(model, tids)
+        _, ranked, summary, overall = _knowledge(seq, params_cache[key], tids, catalog)
+        rows.append({**_student_label(info), "answers": len(answers(seq)), "overall": overall, "summary": summary,
+                     "weakest": [{"topic_id": t["topic_id"], "topic_name": t["topic_name"], "knowledge": t["knowledge"]}
+                                 for t in ranked if t["level"] == "weak"][:3]})
+        for t in ranked:
+            agg = per_topic.setdefault(t["topic_id"], {
+                **{k: t[k] for k in ("topic_id", "topic_name", "subject_id", "subject_name")},
+                "assessed": 0, "weak": 0, "developing": 0, "strong": 0, "_sum": 0.0})
+            if t["level"] != "unassessed":
+                agg["assessed"] += 1
+                agg[t["level"]] += 1
+                agg["_sum"] += t["knowledge"]
+    topics = []
+    for agg in per_topic.values():
+        total = agg.pop("_sum")
+        agg["mean_knowledge"] = round(total / agg["assessed"], 1) if agg["assessed"] else None
+        agg["weak_share"] = round(agg["weak"] / agg["assessed"], 3) if agg["assessed"] else None
+        topics.append(agg)
+    # Hardest first: the topics the largest share of assessed students are weak in.
+    topics.sort(key=lambda a: (-(a["weak_share"] or 0), a["mean_knowledge"] if a["mean_knowledge"] is not None else 101))
+    distribution = {lvl: sum(r["summary"][lvl] for r in rows) for lvl in ("strong", "developing", "weak", "unassessed")}
+    return {
+        "as_of": datetime.now().isoformat(timespec="seconds"),
+        "students": rows,
+        "topics": topics,
+        "distribution": distribution,
+        "bands": {"weak_below": WEAK_BELOW, "strong_from": STRONG_FROM},
+        "model": {"trained_at": model["trained_at"], "auc": model["evaluation"]["metrics"]["auc"],
+                  "accuracy": model["evaluation"]["metrics"]["accuracy"]},
     }

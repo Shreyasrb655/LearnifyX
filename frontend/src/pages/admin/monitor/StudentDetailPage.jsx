@@ -1,0 +1,149 @@
+import { useCallback } from 'react';
+import { Link, useParams } from 'react-router';
+import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { knowledgeService } from '../../../services/knowledgeService';
+import { LevelPill, Loading, MonitorError, Panel, Placeholder } from '../../../components/admin/monitor/MonitorUI';
+import KnowledgeChart from '../../../components/knowledge/KnowledgeChart';
+import TopicsToStrengthen from '../../../components/knowledge/TopicsToStrengthen';
+import { KnowledgeSummary, TopicLevels } from '../../../components/knowledge/KnowledgeState';
+import { daysAgo, fmtKnowledge, levelOf, shortDate } from '../../../components/knowledge/knowledgeUtils';
+import { useLoad } from '../../../hooks/useLoad';
+
+function HeaderStat({ label, children }) {
+  return (
+    <div className="min-w-[7rem]">
+      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+      <div className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{children}</div>
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }) {
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white tabular-nums">{value}</p>
+      {hint && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{hint}</p>}
+    </div>
+  );
+}
+
+/** One student: knowledge state, topics to strengthen, knowledge over time and activity stats. */
+export default function StudentDetailPage() {
+  const { studentId } = useParams();
+  // Activity stats are required; knowledge is best-effort (the ML service may be down).
+  const load = useCallback(async () => {
+    const stats = await knowledgeService.studentStats(studentId);
+    try {
+      const [kt, trajectory] = await Promise.all([
+        knowledgeService.studentState(studentId), knowledgeService.studentTrajectory(studentId),
+      ]);
+      return { stats, kt, trajectory, ktError: '' };
+    } catch (err) {
+      return { stats, kt: null, trajectory: null, ktError: err.response?.data?.message || 'Knowledge data is unavailable.' };
+    }
+  }, [studentId]);
+  const { data, error, reload } = useLoad(load);
+
+  if (error) {
+    return <MonitorError message={error.response?.status === 404 ? 'Student not found.' : 'Failed to load this student.'} onRetry={reload} />;
+  }
+  if (!data) return <Loading label="student" />;
+  const { stats, kt, trajectory, ktError } = data;
+
+  const bands = kt?.bands;
+  const overall = kt?.overall?.knowledge ?? null;
+  const hours = Math.floor(stats.study_minutes / 60);
+
+  return (
+    <div className="space-y-6">
+      <Link to="/admin/monitor/students" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline">
+        <ArrowLeft className="w-4 h-4" /> All students
+      </Link>
+
+      <Panel>
+        <div className="flex flex-col lg:flex-row lg:items-center gap-6">
+          <div className="flex items-center gap-4 flex-1 min-w-0">
+            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-brand-500 to-violet-500 text-white flex items-center justify-center text-lg font-bold shrink-0">
+              {stats.name?.charAt(0)}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white truncate flex items-center gap-2">
+                {stats.name}
+                {stats.is_synthetic && <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">synthetic</span>}
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
+                {[stats.usn, stats.email, stats.branch && `${stats.branch} · Sem ${stats.semester}`].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-x-8 gap-y-4">
+            <HeaderStat label="Overall knowledge">
+              <span className="flex items-center gap-2">
+                {fmtKnowledge(overall)}
+                {kt && <LevelPill level={levelOf(overall, bands)} />}
+              </span>
+            </HeaderStat>
+            <HeaderStat label="Engagement">{stats.engagement}%</HeaderStat>
+            <HeaderStat label="Last active">{daysAgo(stats.last_active)}</HeaderStat>
+            <HeaderStat label="Risk">
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-400" title="Coming with the at-risk model (#4)">
+                <ShieldAlert className="w-4 h-4" /> Coming with #4
+              </span>
+            </HeaderStat>
+          </div>
+        </div>
+      </Panel>
+
+      {ktError && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 p-4 text-sm text-amber-800 dark:text-amber-200">
+          {ktError}
+        </div>
+      )}
+
+      {kt && (
+        <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
+          <Panel className="xl:col-span-3" title="Knowledge state"
+            subtitle={`Weak below ${bands.weak_below}, strong from ${bands.strong_from} · ${kt.answers} answers`}>
+            <KnowledgeSummary summary={kt.summary} tone="admin" />
+            <div className="mt-4"><TopicLevels topics={kt.topics} tone="admin" /></div>
+          </Panel>
+          <div className="xl:col-span-2 space-y-6">
+            <Panel title="Topics to strengthen" subtitle="Weak topics, weakest first">
+              <TopicsToStrengthen topics={kt.to_strengthen} tone="admin" learn={false} weakBelow={bands.weak_below} />
+            </Panel>
+            <Placeholder title="Recommended next topics" feature="the recommendations model (#14)">
+              Suggested next steps for this student will appear here.
+            </Placeholder>
+          </div>
+        </div>
+      )}
+
+      {trajectory && (
+        <Panel title="Knowledge over time" subtitle="Pick a topic to highlight it">
+          <KnowledgeChart
+            trajectory={trajectory}
+            tone="admin"
+            subject="This student"
+            initialTopicId={(kt?.to_strengthen.find((t) => t.answers >= 5) ?? kt?.to_strengthen[0])?.topic_id ?? null}
+            weakBelow={bands?.weak_below ?? 62}
+          />
+        </Panel>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <Panel className="lg:col-span-2" title="Activity">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Stat label="Topic tests" value={stats.tests} hint={`+ ${stats.evaluations} diagnostic`} />
+            <Stat label="Study time" value={`${hours}h ${stats.study_minutes % 60}m`} hint={`${stats.study_sessions} sessions`} />
+            <Stat label="Streak" value={`${stats.current_streak}d`} hint={`best ${stats.longest_streak}d`} />
+            <Stat label="XP" value={stats.total_xp} hint={`joined ${shortDate(stats.joined_at)}`} />
+          </div>
+        </Panel>
+        <Placeholder title="At-risk factors" feature="the at-risk model (#4)">
+          The reasons behind this student's risk level will appear here.
+        </Placeholder>
+      </div>
+    </div>
+  );
+}

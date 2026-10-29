@@ -25,22 +25,32 @@ export const getKtMetrics = async (req, res) => {
   res.json({ success: true, data });
 };
 
+const ktState = async (id, res) => {
+  const data = await mlRequest(`/kt/student/${id}/state`);
+  res.json({ success: true, data });
+};
+
+const ktTrajectory = async (id, req, res) => {
+  const data = await mlRequest(`/kt/student/${id}/trajectory`, {
+    query: { days: req.query.days, points_per_day: req.query.points_per_day },
+  });
+  res.json({ success: true, data });
+};
+
 /**
  * GET /api/ml/kt/students/:studentId/state
  * A student's current knowledge per topic (strong / developing / weak), weakest first.
  */
-export const getKtState = async (req, res) => {
-  const data = await mlRequest(`/kt/student/${studentId(req)}/state`);
-  res.json({ success: true, data });
-};
+export const getKtState = (req, res) => ktState(studentId(req), res);
 
 /**
  * GET /api/ml/kt/students/:studentId/trajectory
  * A student's per-topic knowledge over time.
  */
-export const getKtTrajectory = async (req, res) => {
-  const data = await mlRequest(`/kt/student/${studentId(req)}/trajectory`, {
-    query: { days: req.query.days, points_per_day: req.query.points_per_day },
-  });
-  res.json({ success: true, data });
-};
+export const getKtTrajectory = (req, res) => ktTrajectory(studentId(req), req, res);
+
+/** GET /api/ml/kt/me/state: the signed-in student's own knowledge state. */
+export const getMyKtState = (req, res) => ktState(req.user.id, res);
+
+/** GET /api/ml/kt/me/trajectory: the signed-in student's own knowledge over time. */
+export const getMyKtTrajectory = (req, res) => ktTrajectory(req.user.id, req, res);

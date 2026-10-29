@@ -38,6 +38,11 @@ import AdminResourcesPage from '../pages/admin/AdminResourcesPage.jsx';
 import AdminQuizzesPage from '../pages/admin/AdminQuizzesPage.jsx';
 import AdminQuestionsPage from '../pages/admin/AdminQuestionsPage.jsx';
 import AdminStudentsPage from '../pages/admin/AdminStudentsPage.jsx';
+import MonitorLayout from '../pages/admin/monitor/MonitorLayout.jsx';
+import MonitorOverviewPage from '../pages/admin/monitor/OverviewPage.jsx';
+import MonitorStudentsPage from '../pages/admin/monitor/StudentsPage.jsx';
+import MonitorStudentDetailPage from '../pages/admin/monitor/StudentDetailPage.jsx';
+import MonitorModelsPage from '../pages/admin/monitor/ModelsPage.jsx';
 
 const NotFound = () => (
   <div className="min-h-screen flex flex-col items-center justify-center p-4 text-center bg-slate-50 dark:bg-slate-900">
@@ -95,6 +100,12 @@ const AppRouter = () => {
               <Route path="quizzes" element={<AdminQuizzesPage />} />
               <Route path="questions" element={<AdminQuestionsPage />} />
               <Route path="students" element={<AdminStudentsPage />} />
+              <Route path="monitor" element={<MonitorLayout />}>
+                <Route index element={<MonitorOverviewPage />} />
+                <Route path="students" element={<MonitorStudentsPage />} />
+                <Route path="students/:studentId" element={<MonitorStudentDetailPage />} />
+                <Route path="models" element={<MonitorModelsPage />} />
+              </Route>
             </Route>
           </Route>
         </Route>
