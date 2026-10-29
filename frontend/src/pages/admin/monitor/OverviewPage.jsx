@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
+import { Link } from 'react-router';
 import { Activity, AlertTriangle, Brain, ShieldAlert, Users } from 'lucide-react';
 import { knowledgeService } from '../../../services/knowledgeService';
-import { Kpi, Loading, MonitorError, Panel, Placeholder } from '../../../components/admin/monitor/MonitorUI';
+import { Kpi, Loading, MonitorError, Panel } from '../../../components/admin/monitor/MonitorUI';
+import { RiskBadge } from '../../../components/admin/monitor/RiskUI';
 import { levelOf } from '../../../components/knowledge/knowledgeUtils';
 import { useLoad } from '../../../hooks/useLoad';
 import SyntheticToggle from './SyntheticToggle';
@@ -47,6 +49,8 @@ export default function OverviewPage() {
 
   const { kpis, topics, distribution, bands } = data;
   const real = kpis.total_students - kpis.synthetic_students;
+  const shortlist = data.students.filter((s) => s.risk?.at_risk)
+    .sort((a, b) => b.risk.probability - a.risk.probability).slice(0, 6);
   const byStudent = data.students.reduce((acc, s) => {
     const lvl = levelOf(s.knowledge, bands);
     acc[lvl] = (acc[lvl] ?? 0) + 1;
@@ -71,14 +75,11 @@ export default function OverviewPage() {
           hint={`Share of the last ${data.engagement_window_days} days with activity`} />
         <Kpi label="Topics needing attention" value={`${kpis.topics_needing_attention}/${kpis.topics_total}`} icon={AlertTriangle} accent="red"
           hint="At least 2 in 3 assessed students weak in them" />
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 p-5 bg-slate-50/60 dark:bg-slate-900/30">
-          <div className="flex items-start justify-between">
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">At-risk students</p>
-            <ShieldAlert className="w-5 h-5 text-slate-400" />
-          </div>
-          <p className="text-3xl font-bold text-slate-300 dark:text-slate-600 mt-1">—</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Coming with the at-risk model (#4)</p>
-        </div>
+        <Link to="/admin/monitor/students?sort=risk" className="block rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand-500">
+          <Kpi label="At-risk students" value={kpis.at_risk ?? '—'} icon={ShieldAlert} accent="red"
+            hint={kpis.at_risk === null ? 'At-risk model unavailable'
+              : `${kpis.at_risk_high} high risk · ${Math.round((100 * kpis.at_risk) / Math.max(1, kpis.total_students))}% of students`} />
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -118,9 +119,31 @@ export default function OverviewPage() {
             <StackedBar counts={byStudent} />
             <Legend counts={byStudent} order={['weak', 'developing', 'strong', 'unassessed']} />
           </Panel>
-          <Placeholder title="Needs attention" feature="the at-risk model (#4)">
-            A shortlist of students to check in with will appear here.
-          </Placeholder>
+          <Panel title="Needs attention" subtitle="Highest at-risk probability first, with the signals behind it"
+            action={<Link to="/admin/monitor/students?sort=risk" className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap">All by risk</Link>}>
+            {data.risk_error ? (
+              <p className="text-sm text-amber-700 dark:text-amber-300">The at-risk model is unavailable: {data.risk_error}</p>
+            ) : shortlist.length ? (
+              <ul className="-my-2 divide-y divide-slate-100 dark:divide-slate-700/60">
+                {shortlist.map((s) => (
+                  <li key={s.id}>
+                    <Link to={`/admin/monitor/students/${s.id}`} className="flex items-center gap-3 py-2.5 group">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate group-hover:text-brand-600 dark:group-hover:text-brand-400">
+                          {s.name}
+                          {!s.is_synthetic && <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">real</span>}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {s.risk.top_factors.map((f) => f.label).join(' · ') || 'No single dominant signal'}
+                        </p>
+                      </div>
+                      <RiskBadge risk={s.risk} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-slate-500">No students are flagged at risk.</p>}
+          </Panel>
         </div>
       </div>
     </div>

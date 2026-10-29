@@ -54,3 +54,42 @@ export const getMyKtState = (req, res) => ktState(req.user.id, res);
 
 /** GET /api/ml/kt/me/trajectory: the signed-in student's own knowledge over time. */
 export const getMyKtTrajectory = (req, res) => ktTrajectory(req.user.id, req, res);
+
+/**
+ * GET /api/ml/atrisk/metrics
+ * At-risk model (#4) held-out metrics, early-warning check, and the feature-selection report (#8).
+ */
+export const getAtRiskMetrics = async (req, res) => {
+  const data = await mlRequest('/atrisk/metrics');
+  res.json({ success: true, data });
+};
+
+/**
+ * GET /api/ml/atrisk/cohort?include_synthetic=1
+ * Every student's risk probability and band, highest first, with their top risk factors.
+ */
+export const getAtRiskCohort = async (req, res) => {
+  const data = await mlRequest('/atrisk/cohort', { query: { include_synthetic: req.query.include_synthetic } });
+  res.json({ success: true, data });
+};
+
+/**
+ * GET /api/ml/atrisk/students/:studentId
+ * One student's risk and the signals behind it.
+ */
+export const getAtRiskStudent = async (req, res) => {
+  const data = await mlRequest(`/atrisk/student/${studentId(req)}`);
+  res.json({ success: true, data });
+};
+
+/** POST /api/ml/atrisk/train: retrain feature selection + the at-risk model in the background. */
+export const startAtRiskTraining = async (req, res) => {
+  const data = await mlRequest('/atrisk/train', { method: 'POST' });
+  res.status(202).json({ success: true, data });
+};
+
+/** GET /api/ml/atrisk/train: the background training job's status. */
+export const getAtRiskTraining = async (req, res) => {
+  const data = await mlRequest('/atrisk/train');
+  res.json({ success: true, data });
+};

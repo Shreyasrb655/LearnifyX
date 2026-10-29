@@ -3,6 +3,7 @@ import { Brain, CheckCircle2, Info } from 'lucide-react';
 import { knowledgeService } from '../../../services/knowledgeService';
 import { Loading, MonitorError, Panel, Placeholder } from '../../../components/admin/monitor/MonitorUI';
 import { useLoad } from '../../../hooks/useLoad';
+import { AtRiskModelPanel, FeatureSelectionPanel } from './RiskModels';
 
 // Rows of the comparison table, in display order; keys match the training report's variants.
 const VARIANTS = [
@@ -28,11 +29,19 @@ const LIMITATIONS = [
 const pct = (v) => (v === null || v === undefined ? '—' : v.toFixed(3));
 
 export default function ModelsPage() {
-  const load = useCallback(() => knowledgeService.metrics(), []);
-  const { data: m, error, reload } = useLoad(load);
+  // KT metrics are required; the at-risk report is best-effort (it may not be trained yet).
+  const load = useCallback(async () => {
+    const [kt, risk] = await Promise.all([
+      knowledgeService.metrics(),
+      knowledgeService.riskMetrics().catch((err) => ({ error: err.response?.data?.message || 'The at-risk report is unavailable.' })),
+    ]);
+    return { kt, risk };
+  }, []);
+  const { data, error, reload } = useLoad(load);
 
   if (error) return <MonitorError message={error.response?.data?.message || 'Failed to load model metrics.'} onRetry={reload} />;
-  if (!m) return <Loading label="model metrics" />;
+  if (!data) return <Loading label="model metrics" />;
+  const { kt: m, risk } = data;
 
   const ev = m.evaluation;
   const v = ev.variants;
@@ -138,11 +147,18 @@ export default function ModelsPage() {
         </div>
       </Panel>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Placeholder title="At-risk model (#4)" feature="the at-risk model (#4)">Its metrics and baselines will appear here.</Placeholder>
-        <Placeholder title="Model #8" feature="model #8">Its metrics will appear here.</Placeholder>
-        <Placeholder title="Recommendations (#14)" feature="the recommendations model (#14)">Its evaluation will appear here.</Placeholder>
-      </div>
+      {risk.error ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 p-4 text-sm text-amber-800 dark:text-amber-200">
+          At-risk model (#4) and feature selection (#8): {risk.error}
+        </div>
+      ) : (
+        <>
+          <AtRiskModelPanel m={risk} />
+          <FeatureSelectionPanel m={risk} />
+        </>
+      )}
+
+      <Placeholder title="Recommendations (#14)" feature="the recommendations model (#14)">Its evaluation will appear here.</Placeholder>
     </div>
   );
 }

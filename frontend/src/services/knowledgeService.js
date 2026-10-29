@@ -16,4 +16,8 @@ export const knowledgeService = {
   cohort: (includeSynthetic = true) =>
     api.get(`/admin/monitor/cohort?include_synthetic=${includeSynthetic ? 1 : 0}`).then(data),
   metrics: () => api.get('/ml/kt/metrics').then(data),
+
+  // Admin: at-risk early warning (#4) and its feature selection (#8)
+  riskMetrics: () => api.get('/ml/atrisk/metrics').then(data),
+  studentRisk: (id) => api.get(`/ml/atrisk/students/${id}`).then(data),
 };

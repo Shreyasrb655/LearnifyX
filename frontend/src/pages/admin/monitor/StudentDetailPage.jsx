@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { knowledgeService } from '../../../services/knowledgeService';
 import { LevelPill, Loading, MonitorError, Panel, Placeholder } from '../../../components/admin/monitor/MonitorUI';
+import { RiskBadge, RiskFactors } from '../../../components/admin/monitor/RiskUI';
 import KnowledgeChart from '../../../components/knowledge/KnowledgeChart';
 import TopicsToStrengthen from '../../../components/knowledge/TopicsToStrengthen';
 import { KnowledgeSummary, TopicLevels } from '../../../components/knowledge/KnowledgeState';
@@ -31,16 +32,19 @@ function Stat({ label, value, hint }) {
 /** One student: knowledge state, topics to strengthen, knowledge over time and activity stats. */
 export default function StudentDetailPage() {
   const { studentId } = useParams();
-  // Activity stats are required; knowledge is best-effort (the ML service may be down).
+  // Activity stats are required; knowledge and risk are best-effort (the ML service may be down).
   const load = useCallback(async () => {
     const stats = await knowledgeService.studentStats(studentId);
+    const riskReq = knowledgeService.studentRisk(studentId)
+      .then((risk) => ({ risk, riskError: '' }))
+      .catch((err) => ({ risk: null, riskError: err.response?.data?.message || 'The at-risk model is unavailable.' }));
     try {
-      const [kt, trajectory] = await Promise.all([
-        knowledgeService.studentState(studentId), knowledgeService.studentTrajectory(studentId),
+      const [kt, trajectory, r] = await Promise.all([
+        knowledgeService.studentState(studentId), knowledgeService.studentTrajectory(studentId), riskReq,
       ]);
-      return { stats, kt, trajectory, ktError: '' };
+      return { stats, kt, trajectory, ktError: '', ...r };
     } catch (err) {
-      return { stats, kt: null, trajectory: null, ktError: err.response?.data?.message || 'Knowledge data is unavailable.' };
+      return { stats, kt: null, trajectory: null, ktError: err.response?.data?.message || 'Knowledge data is unavailable.', ...(await riskReq) };
     }
   }, [studentId]);
   const { data, error, reload } = useLoad(load);
@@ -49,7 +53,7 @@ export default function StudentDetailPage() {
     return <MonitorError message={error.response?.status === 404 ? 'Student not found.' : 'Failed to load this student.'} onRetry={reload} />;
   }
   if (!data) return <Loading label="student" />;
-  const { stats, kt, trajectory, ktError } = data;
+  const { stats, kt, trajectory, ktError, risk, riskError } = data;
 
   const bands = kt?.bands;
   const overall = kt?.overall?.knowledge ?? null;
@@ -87,8 +91,9 @@ export default function StudentDetailPage() {
             <HeaderStat label="Engagement">{stats.engagement}%</HeaderStat>
             <HeaderStat label="Last active">{daysAgo(stats.last_active)}</HeaderStat>
             <HeaderStat label="Risk">
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-400" title="Coming with the at-risk model (#4)">
-                <ShieldAlert className="w-4 h-4" /> Coming with #4
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+                <ShieldAlert className={`w-4 h-4 ${risk?.at_risk ? 'text-red-500' : 'text-slate-400'}`} />
+                <RiskBadge risk={risk} />
               </span>
             </HeaderStat>
           </div>
@@ -140,9 +145,27 @@ export default function StudentDetailPage() {
             <Stat label="XP" value={stats.total_xp} hint={`joined ${shortDate(stats.joined_at)}`} />
           </div>
         </Panel>
-        <Placeholder title="At-risk factors" feature="the at-risk model (#4)">
-          The reasons behind this student's risk level will appear here.
-        </Placeholder>
+        <Panel title="At-risk factors"
+          subtitle={risk ? `${risk.model.classifier} early-warning model · points = change in risk if the signal were typical` : undefined}>
+          {risk ? (
+            <>
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div>
+                  <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-white">{Math.round(100 * risk.probability)}%</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">chance of being at risk</p>
+                </div>
+                <RiskBadge risk={risk} showProbability={false} />
+              </div>
+              <RiskFactors factors={risk.factors} />
+              <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+                {risk.label
+                  ? <>Simulator ground truth: <strong>{risk.label.at_risk ? `at risk (${risk.label.reason})` : 'not at risk'}</strong>.</>
+                  : 'Real student: a prediction only, there is no ground-truth label.'}
+                {' '}Typical = median of students who are not at risk.
+              </p>
+            </>
+          ) : <p className="text-sm text-amber-700 dark:text-amber-300">{riskError}</p>}
+        </Panel>
       </div>
     </div>
   );

@@ -87,6 +87,26 @@ payoff (selected vs all features, same folds) is measured with nested CV: the
 selection is redone inside every training fold. It takes about 3 minutes and
 writes `models/atrisk_selection.json`.
 
+## At-risk early warning (#4)
+
+```powershell
+cd ml-service
+.venv\Scripts\python -m app.atrisk.train
+```
+
+This runs the #8 selection, then KNN, random forest and an RBF SVM on the
+selected features against `sim_labels.at_risk`, with stratified 5-fold x 3
+nested CV (selection redone inside every training fold). It scores two settings:
+the full timeline, and an early warning that uses only each student's first 14
+(and 21) days to predict their final status. The best full-timeline classifier
+by F1 is refitted on every labelled student and saved to
+`models/atrisk_model.joblib`, with the report in `models/atrisk_model.json`. It
+takes about 14 minutes. `POST /atrisk/train` runs the same job in the background.
+
+Predictions are live (features as of now). A student's factors come from
+occlusion: the drop in risk probability if one signal were at the median of the
+students who are not at risk. Real students get predictions without a label.
+
 ## Endpoints
 
 | Service path | Through Node | Who |
@@ -97,6 +117,10 @@ writes `models/atrisk_selection.json`.
 | `GET /kt/student/{id}/trajectory?days=42&points_per_day=4` | `GET /api/ml/kt/students/:id/trajectory` | ADMIN |
 | (same, signed-in student) | `GET /api/ml/kt/me/state`, `/api/ml/kt/me/trajectory` | STUDENT (own data only) |
 | `GET /kt/cohort?include_synthetic=true` | via `GET /api/admin/monitor/cohort` | ADMIN |
+| `GET /atrisk/metrics` | `GET /api/ml/atrisk/metrics` | ADMIN |
+| `GET /atrisk/cohort?include_synthetic=true` | `GET /api/ml/atrisk/cohort` (and merged into `/api/admin/monitor/cohort`) | ADMIN |
+| `GET /atrisk/student/{id}` | `GET /api/ml/atrisk/students/:id` | ADMIN |
+| `POST /atrisk/train`, `GET /atrisk/train` | `POST`/`GET /api/ml/atrisk/train` | ADMIN |
 
 `GET /health` checks the database and returns student counts. Interactive API
 docs are at http://127.0.0.1:8000/docs while the service runs.

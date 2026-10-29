@@ -80,18 +80,37 @@ async function ktCohort(includeSynthetic) {
   }
 }
 
+/** At-risk predictions from the ML service (#4), or null with the reason when unavailable. */
+async function riskCohort(includeSynthetic) {
+  try {
+    return { risk: await mlRequest('/atrisk/cohort', { query: { include_synthetic: includeSynthetic } }), riskError: null };
+  } catch (error) {
+    return { risk: null, riskError: error.message };
+  }
+}
+
 const average = (xs) => (xs.length ? Math.round((10 * xs.reduce((a, b) => a + b, 0)) / xs.length) / 10 : null);
+
+const riskOf = (r) => (r ? {
+  probability: r.probability,
+  at_risk: r.at_risk,
+  level: r.level,
+  top_factors: r.top_factors,
+  label: r.label,
+} : null);
 
 /**
  * Everything the Overview and Students pages need: one row per student (activity + KT),
  * cohort KPIs, the hardest topics and the cohort's strong/developing/weak distribution.
  */
 export async function cohort({ includeSynthetic, adminId }) {
-  const [stats, { kt, error }] = await Promise.all([
+  const [stats, { kt, error }, { risk, riskError }] = await Promise.all([
     activityStats({ includeSynthetic, excludeUserId: adminId }),
     ktCohort(includeSynthetic),
+    riskCohort(includeSynthetic),
   ]);
   const ktById = new Map((kt?.students ?? []).map((s) => [s.id, s]));
+  const riskById = new Map((risk?.students ?? []).map((s) => [s.id, s]));
   const students = stats.map((s) => {
     const k = ktById.get(s.id);
     return {
@@ -101,7 +120,7 @@ export async function cohort({ includeSynthetic, adminId }) {
       weak_topics: k ? k.summary.weak : null,
       knowledge_summary: k?.summary ?? null,
       weakest_topics: k?.weakest ?? [],
-      risk: null, // filled by the at-risk model (#4)
+      risk: riskOf(riskById.get(s.id)),
     };
   });
   const assessed = students.filter((s) => s.knowledge !== null);
@@ -116,7 +135,8 @@ export async function cohort({ includeSynthetic, adminId }) {
       // a topic "needs attention" when at least two in three students assessed on it are weak in it
       topics_needing_attention: topics.filter((t) => (t.weak_share ?? 0) >= ATTENTION_WEAK_SHARE).length,
       topics_total: topics.length,
-      at_risk: null, // filled by the at-risk model (#4)
+      at_risk: risk ? students.filter((s) => s.risk?.at_risk).length : null,
+      at_risk_high: risk ? students.filter((s) => s.risk?.level === 'high').length : null,
     },
     students,
     topics,
@@ -125,7 +145,9 @@ export async function cohort({ includeSynthetic, adminId }) {
     model: kt?.model ?? null,
     engagement_window_days: ENGAGEMENT_DAYS,
     attention_weak_share: ATTENTION_WEAK_SHARE,
+    risk_model: risk?.model ?? null,
     ml_error: error,
+    risk_error: riskError,
   };
 }
 

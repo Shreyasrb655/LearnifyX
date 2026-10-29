@@ -10,10 +10,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from . import config, db
+from .atrisk.api import router as atrisk_router
 from .kt.api import router as kt_router
 
 app = FastAPI(title="LearnifyX ML service", version="0.1.0", docs_url="/docs", redoc_url=None)
 app.include_router(kt_router)
+app.include_router(atrisk_router)
 
 STARTED_AT = time.time()
 

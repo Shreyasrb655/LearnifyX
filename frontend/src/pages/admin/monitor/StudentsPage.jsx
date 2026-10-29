@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { knowledgeService } from '../../../services/knowledgeService';
 import { LevelPill, Loading, MonitorError, Panel } from '../../../components/admin/monitor/MonitorUI';
 import { daysAgo, fmtKnowledge, levelOf } from '../../../components/knowledge/knowledgeUtils';
+import { RiskBadge } from '../../../components/admin/monitor/RiskUI';
 import { useLoad } from '../../../hooks/useLoad';
 import SyntheticToggle from './SyntheticToggle';
 import { useIncludeSynthetic } from './useIncludeSynthetic';
@@ -18,6 +19,7 @@ const COLUMNS = [
   { key: 'engagement', label: 'Engagement', sortValue: (s) => s.engagement },
   { key: 'last_active', label: 'Last active', sortValue: (s) => (s.last_active ? new Date(s.last_active).getTime() : null) },
   { key: 'tests', label: 'Tests', sortValue: (s) => s.tests },
+  { key: 'risk', label: 'Risk', sortValue: (s) => s.risk?.probability, title: 'At-risk probability from the early-warning model (#4)' },
 ];
 
 function compare(a, b, dir) {
@@ -31,7 +33,10 @@ export default function StudentsPage() {
   const [includeSynthetic] = useIncludeSynthetic();
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState('all');
-  const [sort, setSort] = useState({ key: 'knowledge', dir: 1 });
+  const [riskFilter, setRiskFilter] = useState('all');
+  const [searchParams] = useSearchParams();
+  // ?sort=risk (the Overview's at-risk links) opens the list riskiest first.
+  const [sort, setSort] = useState(searchParams.get('sort') === 'risk' ? { key: 'risk', dir: -1 } : { key: 'knowledge', dir: 1 });
   const [page, setPage] = useState(0);
 
   const load = useCallback(() => knowledgeService.cohort(includeSynthetic), [includeSynthetic]);
@@ -44,8 +49,9 @@ export default function StudentsPage() {
     return data.students
       .filter((s) => !q || [s.name, s.usn, s.email].some((v) => v?.toLowerCase().includes(q)))
       .filter((s) => level === 'all' || levelOf(s.knowledge, data.bands) === level)
+      .filter((s) => riskFilter === 'all' || (riskFilter === 'at_risk' ? s.risk?.at_risk : s.risk?.level === riskFilter))
       .sort((a, b) => compare(col.sortValue(a), col.sortValue(b), sort.dir) || a.id - b.id);
-  }, [data, query, level, sort]);
+  }, [data, query, level, riskFilter, sort]);
 
   if (error) return <MonitorError message="Failed to load students." onRetry={reload} />;
   if (!data) return <Loading label="students" />;
@@ -67,6 +73,9 @@ export default function StudentsPage() {
     >
       {data.ml_error && (
         <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">Knowledge columns are unavailable: {data.ml_error}</p>
+      )}
+      {data.risk_error && (
+        <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">The risk column is unavailable: {data.risk_error}</p>
       )}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
@@ -91,6 +100,17 @@ export default function StudentsPage() {
           <option value="strong">Strong overall</option>
           <option value="unassessed">Not assessed yet</option>
         </select>
+        <select
+          value={riskFilter}
+          onChange={(e) => { setRiskFilter(e.target.value); setPage(0); }}
+          aria-label="Filter by risk"
+          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+        >
+          <option value="all">Any risk</option>
+          <option value="at_risk">At risk (any)</option>
+          <option value="high">High risk</option>
+          <option value="low">Low risk</option>
+        </select>
       </div>
 
       <div className="overflow-x-auto -mx-5 sm:-mx-6">
@@ -98,14 +118,13 @@ export default function StudentsPage() {
           <thead>
             <tr className="border-y border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
               {COLUMNS.map((c) => (
-                <th key={c.key} className="px-4 first:pl-5 sm:first:pl-6 py-2.5 font-semibold whitespace-nowrap">
+                <th key={c.key} title={c.title} className="px-4 first:pl-5 sm:first:pl-6 last:pr-5 sm:last:pr-6 py-2.5 font-semibold whitespace-nowrap">
                   <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white">
                     {c.label}
                     {sort.key === c.key && (sort.dir === 1 ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
                   </button>
                 </th>
               ))}
-              <th className="px-4 pr-5 sm:pr-6 py-2.5 font-semibold whitespace-nowrap" title="Coming with the at-risk model (#4)">Risk</th>
             </tr>
           </thead>
           <tbody>
@@ -143,19 +162,21 @@ export default function StudentsPage() {
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-slate-700 dark:text-slate-200">{daysAgo(s.last_active)}</td>
                   <td className="px-4 py-3 tabular-nums text-slate-700 dark:text-slate-200">{s.tests}</td>
-                  <td className="px-4 pr-5 sm:pr-6 py-3 text-slate-300 dark:text-slate-600" title="Coming with the at-risk model (#4)">—</td>
+                  <td className="px-4 pr-5 sm:pr-6 py-3" title={s.risk?.top_factors?.length ? `Top factors: ${s.risk.top_factors.map((f) => f.label).join(', ')}` : undefined}>
+                    <RiskBadge risk={s.risk} />
+                  </td>
                 </tr>
               );
             })}
             {!visible.length && (
-              <tr><td colSpan={COLUMNS.length + 1} className="py-10 text-center text-slate-500">No students match.</td></tr>
+              <tr><td colSpan={COLUMNS.length} className="py-10 text-center text-slate-500">No students match.</td></tr>
             )}
           </tbody>
         </table>
       </div>
 
       <div className="flex items-center justify-between mt-4 text-sm text-slate-500 dark:text-slate-400">
-        <p>Engagement is the share of the last {data.engagement_window_days} days with a test or a study session. Risk arrives with the at-risk model (#4).</p>
+        <p>Engagement is the share of the last {data.engagement_window_days} days with a test or a study session. Risk is the early-warning model's probability (#4); hover a badge for its top factors.</p>
         {pages > 1 && (
           <div className="flex items-center gap-2 shrink-0 ml-4">
             <button type="button" disabled={shown === 0} onClick={() => setPage(shown - 1)} aria-label="Previous page"
