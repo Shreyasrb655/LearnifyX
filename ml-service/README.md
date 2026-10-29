@@ -67,6 +67,26 @@ restart. Until a model exists, the `/kt/*` endpoints return 503.
 The shipped model is described at the top of `app/kt/logit.py`; the BKT
 baseline is in `app/kt/bkt.py`.
 
+## At-risk features and adaptive feature selection (#8)
+
+`app/atrisk/features.py` builds one vector per student (15 signals: KT knowledge
+and weak topics, test scores, tests and abandoned tests, engagement, study time
+and sessions, streak, consistency, pace, score trend, days inactive, evaluation
+score), each from activity up to a cut-off only. The label is `sim_labels.at_risk`
+(synthetic students only). It needs the KT model trained first.
+
+```powershell
+cd ml-service
+.venv\Scripts\python -m app.atrisk.selection
+```
+
+This ranks the features by mutual information, chi-square, random-forest Gini
+importance and RFE, averages the four scaled rankings, and keeps the smallest
+top-k whose inner-CV F1 (mean of DT, KNN, LR) is within 0.01 of the best k. The
+payoff (selected vs all features, same folds) is measured with nested CV: the
+selection is redone inside every training fold. It takes about 3 minutes and
+writes `models/atrisk_selection.json`.
+
 ## Endpoints
 
 | Service path | Through Node | Who |
