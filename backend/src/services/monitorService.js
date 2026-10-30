@@ -71,10 +71,37 @@ async function activityStats({ includeSynthetic = true, excludeUserId = null, us
   }));
 }
 
+// The ML cohort calls recompute every student (about 3 s together). Overview and Students share them, so a
+// result is reused while fresh and served while stale as it refreshes in the background. Activity stats stay live.
+const ML_FRESH_MS = 60 * 1000;
+const ML_STALE_MS = 5 * 60 * 1000;
+const mlCohorts = new Map();
+
+/** One ML cohort call, shared by concurrent callers. A failed call is not kept. */
+function cachedMlCohort(path, includeSynthetic) {
+  const key = `${path}:${includeSynthetic}`;
+  const entry = mlCohorts.get(key) ?? {};
+  mlCohorts.set(key, entry);
+  const age = entry.at ? Date.now() - entry.at : Infinity;
+  if (age < ML_FRESH_MS) return Promise.resolve(entry.data);
+  entry.pending ??= mlRequest(path, { query: { include_synthetic: includeSynthetic } })
+    .then((data) => {
+      entry.data = data;
+      entry.at = Date.now();
+      return data;
+    })
+    .finally(() => { entry.pending = null; });
+  if (age < ML_STALE_MS) {
+    entry.pending.catch(() => {});
+    return Promise.resolve(entry.data);
+  }
+  return entry.pending;
+}
+
 /** KT cohort from the ML service, or null with the reason when it can't be reached. */
 async function ktCohort(includeSynthetic) {
   try {
-    return { kt: await mlRequest('/kt/cohort', { query: { include_synthetic: includeSynthetic } }), error: null };
+    return { kt: await cachedMlCohort('/kt/cohort', includeSynthetic), error: null };
   } catch (error) {
     return { kt: null, error: error.message };
   }
@@ -83,7 +110,7 @@ async function ktCohort(includeSynthetic) {
 /** At-risk predictions from the ML service (#4), or null with the reason when unavailable. */
 async function riskCohort(includeSynthetic) {
   try {
-    return { risk: await mlRequest('/atrisk/cohort', { query: { include_synthetic: includeSynthetic } }), riskError: null };
+    return { risk: await cachedMlCohort('/atrisk/cohort', includeSynthetic), riskError: null };
   } catch (error) {
     return { risk: null, riskError: error.message };
   }
