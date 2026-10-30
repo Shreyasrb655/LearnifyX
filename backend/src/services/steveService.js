@@ -14,15 +14,16 @@ export const STEVE_MODELS = ['gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-fla
 
 /**
  * How long Steve may spend per call, per model, and in total.
- * - hint: the learner is mid-test, so fail over fast: no 503 retry, 5s per model, ~20s overall,
+ * Most replies take 2-3s, but longer ones reach 6s, so 8s per model; at 5s they failed outright.
+ * - hint: the learner is mid-test, so fail over fast: no 503 retry, 8s per model, ~20s overall,
  *   and hedged: if a model hasn't answered after hedgeAfterMs, the next one starts in parallel
  *   and the first success wins (the slower call is left to finish or time out on its own).
  * - chat: teaching can afford patience (one 503 retry per model) but every attempt and the
  *   whole request are still capped, so a stalled model can't hold the chat open for minutes.
  */
 export const STEVE_PROFILES = {
-  hint: { perCallTimeoutMs: 5000, retryOverloaded: false, totalBudgetMs: 20000, hedgeAfterMs: 3000 },
-  chat: { perCallTimeoutMs: 5000, retryOverloaded: true, totalBudgetMs: 20000 },
+  hint: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 20000, hedgeAfterMs: 3000 },
+  chat: { perCallTimeoutMs: 8000, retryOverloaded: true, totalBudgetMs: 20000 },
 };
 // Not worth starting a call with less time than this left in the budget.
 const MIN_CALL_MS = 2000;

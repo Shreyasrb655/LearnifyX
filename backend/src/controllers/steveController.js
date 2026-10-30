@@ -51,7 +51,7 @@ export const chat = catchAsync(async (req, res) => {
 // Facts for the lesson opener. No AI call: it runs on every lesson open.
 export const brief = catchAsync(async (req, res) => {
   const state = await getKnowledgeState(req.user);
-  ApiResponse.success(res, knowledgeToBrief(state, req.query.topic_id), 'Steve brief');
+  ApiResponse.success(res, knowledgeToBrief(state, Number(req.query.topic_id)), 'Steve brief');
 });
 
 export const hint = catchAsync(async (req, res) => {
