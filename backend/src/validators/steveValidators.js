@@ -1,4 +1,4 @@
-import { body } from 'express-validator';
+import { body, query } from 'express-validator';
 
 export const steveChatValidator = [
   body('topic_id').optional({ values: 'null' }).isInt({ min: 1 }).withMessage('topic_id must be a positive integer'),
@@ -6,6 +6,10 @@ export const steveChatValidator = [
   body('history').optional().isArray({ max: 50 }).withMessage('history must be an array'),
   body('history.*.role').optional().isIn(['user', 'assistant', 'model']).withMessage('history role must be user, assistant or model'),
   body('history.*.text').optional().isString().isLength({ max: 4000 }).withMessage('history text must be a string')
+];
+
+export const steveBriefValidator = [
+  query('topic_id').isInt({ min: 1 }).toInt().withMessage('topic_id must be a positive integer')
 ];
 
 export const steveHintValidator = [

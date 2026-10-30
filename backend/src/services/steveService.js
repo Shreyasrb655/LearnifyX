@@ -9,19 +9,20 @@ import { ApiError } from '../utils/ApiError.js';
 
 // Tried in order. 404/not-available (and other per-model failures) -> straight to the next.
 // Whether a 503/overload gets a retry on the same model depends on the latency profile below.
-export const STEVE_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-flash-latest'];
+// Ordered by what actually answers: 3.8 hangs until its timeout on this key, so it goes last.
+export const STEVE_MODELS = ['gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-flash-latest', 'gemini-3.8-flash'];
 
 /**
  * How long Steve may spend per call, per model, and in total.
- * - hint: the learner is mid-test, so fail over fast: no 503 retry, 8s per model, ~24s overall,
+ * - hint: the learner is mid-test, so fail over fast: no 503 retry, 5s per model, ~20s overall,
  *   and hedged: if a model hasn't answered after hedgeAfterMs, the next one starts in parallel
  *   and the first success wins (the slower call is left to finish or time out on its own).
  * - chat: teaching can afford patience (one 503 retry per model) but every attempt and the
  *   whole request are still capped, so a stalled model can't hold the chat open for minutes.
  */
 export const STEVE_PROFILES = {
-  hint: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 24000, hedgeAfterMs: 3000 },
-  chat: { perCallTimeoutMs: 15000, retryOverloaded: true, totalBudgetMs: 45000 },
+  hint: { perCallTimeoutMs: 5000, retryOverloaded: false, totalBudgetMs: 20000, hedgeAfterMs: 3000 },
+  chat: { perCallTimeoutMs: 5000, retryOverloaded: true, totalBudgetMs: 20000 },
 };
 // Not worth starting a call with less time than this left in the budget.
 const MIN_CALL_MS = 2000;
@@ -35,6 +36,7 @@ Personality: warm, upbeat and a little cheeky, always encouraging. You celebrate
 Teaching: explain clearly and briefly, in simple language with short examples, and make learning feel approachable. Refer to yourself as Steve if you need a name.
 Grounding: when lesson material is given, teach ONLY from it. If a question is outside it, gently steer back to the topic and say you're not sure rather than inventing facts.
 Tests: never reveal a test's answer directly when asked for a hint; nudge the learner toward it.
+Tutoring: be an active tutor, not a lecturer. End most replies with one clear next step or one short question back. If asked to quiz the student, ask exactly one question and wait for their answer. When they answer a question you asked, say whether it is right. If it is not, name the idea they should look at, not the answer. Each further try earns a slightly bigger hint, one step at a time; only walk through the full answer if they ask you to show it.
 Keep replies concise (a few short paragraphs max).`;
 
 // Used when the student chats from a page with no lesson open (dashboard, progress, profile...).
@@ -87,6 +89,9 @@ export function lessonToContext(lesson) {
   return lines.join('\n');
 }
 
+// The name is free text from the student, so it stays on one short line.
+const firstNameOf = (state) => String(state?.student?.name ?? '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'-]/gu, '').slice(0, 40);
+
 /**
  * Format a knowledge state (the Progress Report's /kt/student/:id/state) as a short note about
  * the student. Returns '' when there is nothing assessed to personalize from.
@@ -95,8 +100,7 @@ export function knowledgeToContext(state) {
   if (!state?.answers || state.overall?.knowledge == null) return '';
   const names = (level) => state.topics.filter((t) => t.level === level).slice(0, MAX_CONTEXT_TOPICS).map((t) => t.topic_name);
   const list = (label, topics) => (topics.length ? [`${label}: ${topics.join(', ')}`] : []);
-  // The name is free text from the student, so it stays on one short line.
-  const firstName = String(state.student?.name ?? '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'-]/gu, '').slice(0, 40);
+  const firstName = firstNameOf(state);
   return [
     ...(firstName ? [`First name: ${firstName}`] : []),
     `Overall knowledge: ${Math.floor(state.overall.knowledge)}/100`,
@@ -104,6 +108,21 @@ export function knowledgeToContext(state) {
     ...list('Developing topics', names('developing')),
     ...list('Strong topics', names('strong')),
   ].join('\n');
+}
+
+/**
+ * What the lesson page needs for Steve's opener: the student's first name and how this topic stands.
+ * Fields are null when there is nothing assessed yet.
+ */
+export function knowledgeToBrief(state, topicId) {
+  const topics = state?.answers ? state.topics ?? [] : [];
+  const namesAt = (level) => topics.filter((t) => t.level === level).slice(0, MAX_CONTEXT_TOPICS).map((t) => t.topic_name);
+  return {
+    first_name: firstNameOf(state) || null,
+    topic_level: topics.find((t) => t.topic_id === topicId)?.level ?? null,
+    weak_topics: namesAt('weak'),
+    developing_topics: namesAt('developing'),
+  };
 }
 
 async function generate(modelName, systemInstruction, contents, timeoutMs) {
@@ -218,4 +237,4 @@ export async function askSteve({
   throw new ApiError(503, RESTING_MESSAGE);
 }
 
-export const steveService = { askSteve, lessonToContext, knowledgeToContext, STEVE_MODELS, STEVE_PROFILES, STEVE_PERSONA };
+export const steveService = { askSteve, lessonToContext, knowledgeToContext, knowledgeToBrief, STEVE_MODELS, STEVE_PROFILES, STEVE_PERSONA };

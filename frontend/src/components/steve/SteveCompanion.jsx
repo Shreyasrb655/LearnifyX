@@ -303,7 +303,7 @@ export default function SteveCompanion() {
   }, [pathname, chatLocked, dodge]);
 
   if (!steve) return null;
-  const { mood, bubble, dismissBubble, panelOpen, openPanel, closePanel, topic } = steve;
+  const { mood, bubble, dismissBubble, runAction, panelOpen, openPanel, closePanel, topic } = steve;
 
   const placedByHand = () => {
     pausedUntil.current = Date.now() + DRAG_PAUSE_MS;
@@ -381,7 +381,7 @@ export default function SteveCompanion() {
             </button>
           </div>
           {bubble.action?.type === 'openChat' && (
-            <button type="button" onClick={() => { dismissBubble(); openPanel(); }}
+            <button type="button" onClick={() => { dismissBubble(); runAction(bubble.action); }}
               className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sage-accent px-3 py-1 text-xs font-semibold text-btn-primary-text hover:bg-sage-accent/90">
               <MessageCircle className="h-3.5 w-3.5" /> {bubble.action.label}
             </button>

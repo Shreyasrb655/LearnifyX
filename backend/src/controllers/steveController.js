@@ -2,7 +2,7 @@ import pool from '../config/database.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
-import { askSteve, knowledgeToContext, lessonToContext } from '../services/steveService.js';
+import { askSteve, knowledgeToBrief, knowledgeToContext, lessonToContext } from '../services/steveService.js';
 import { assessmentService } from '../services/assessmentService.js';
 import { mlRequest } from '../services/mlService.js';
 
@@ -20,18 +20,17 @@ async function getPublishedLesson(topicId) {
 }
 
 /**
- * The student's knowledge note for the prompt, from the Progress Report's knowledge state.
- * '' during a running test (no coaching mid-test) and on ANY failure, so Steve answers as usual.
+ * The student's knowledge state from the Progress Report's service.
+ * null during a running test (no coaching mid-test) and on ANY failure, so Steve answers as usual.
  */
-async function getStudentContext(user) {
-  if (user.role !== 'STUDENT') return '';
+async function getKnowledgeState(user) {
+  if (user.role !== 'STUDENT') return null;
   try {
-    if (await assessmentService.hasActiveAttempt(user.id)) return '';
-    const state = await mlRequest(`/kt/student/${user.id}/state`, { timeoutMs: KNOWLEDGE_TIMEOUT_MS });
-    return knowledgeToContext(state);
+    if (await assessmentService.hasActiveAttempt(user.id)) return null;
+    return await mlRequest(`/kt/student/${user.id}/state`, { timeoutMs: KNOWLEDGE_TIMEOUT_MS });
   } catch (err) {
     console.warn(`Steve: no student context: ${err?.message ?? err}`);
-    return '';
+    return null;
   }
 }
 
@@ -41,12 +40,18 @@ export const chat = catchAsync(async (req, res) => {
   const lesson = topic_id ? await getPublishedLesson(topic_id) : null;
   const { text, modelUsed } = await askSteve({
     groundingContext: lesson ? lessonToContext(lesson) : '',
-    studentContext: await getStudentContext(req.user),
+    studentContext: knowledgeToContext(await getKnowledgeState(req.user)),
     history,
     userMessage: message,
     profile: 'chat',
   });
   ApiResponse.success(res, { reply: text, modelUsed }, 'Steve replied');
+});
+
+// Facts for the lesson opener. No AI call: it runs on every lesson open.
+export const brief = catchAsync(async (req, res) => {
+  const state = await getKnowledgeState(req.user);
+  ApiResponse.success(res, knowledgeToBrief(state, req.query.topic_id), 'Steve brief');
 });
 
 export const hint = catchAsync(async (req, res) => {

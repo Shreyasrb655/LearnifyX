@@ -16,7 +16,7 @@ const CONFETTI = [
 /**
  * Steve, drawn by hand in SVG in whichever skin is equipped (the skin's Art supplies the character
  * for each mood). Animation lives in steve.css and is picked by data-mood, with per-skin extras on
- * data-skin: idle, wave, think, celebrate (+ confetti), encourage and rest (+ zzz).
+ * data-skin: idle, wave, think, happy, celebrate (+ confetti), encourage and rest (+ zzz).
  * skin: a skin key; defaults to the student's equipped skin.
  */
 export default function SteveCharacter({ mood = 'idle', skin, size = 88, className = '' }) {

@@ -21,6 +21,8 @@ export const steveEvents = {
   onTestComplete: (score, detail = {}) => emitSteve('testComplete', { score: Number(score), ...detail }),
   onBadgeEarned: (badge) => emitSteve('badgeEarned', { badge }),
   onLevelUp: (level) => emitSteve('levelUp', { level }),
+  /** A lesson widget changed in a way worth narrating: { line, mood? }. Canned, so no AI call. */
+  onWidget: (detail) => emitSteve('widget', detail),
   onRouteChange: (pathname) => emitSteve('routeChange', { pathname }),
   // An AI request (chat or hint) started / finished; Steve "thinks" while any are in flight.
   thinkStart: () => emitSteve('thinkStart'),

@@ -20,7 +20,7 @@ export default function MoodFace({ mood, eyes, rx = 5, ry = 6.5, ink = '#10162F'
           ))}
         </g>
       )}
-      {mood === 'wave' || mood === 'celebrate' ? (
+      {mood === 'wave' || mood === 'celebrate' || mood === 'happy' ? (
         <path d={`M${mx - w} ${my} Q${mx} ${my + w * 1.5} ${mx + w} ${my} Z`} fill={mouthInk} stroke={mouthInk} strokeWidth="2" strokeLinejoin="round" />
       ) : mood === 'think' ? (
         <ellipse cx={mx + 2} cy={my + 3} rx={w * 0.35} ry={w * 0.4} fill={mouthInk} />

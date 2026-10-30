@@ -33,6 +33,22 @@
   animation: steve-shadow 2.6s ease-in-out infinite;
 }
 
+/* idle: a light float on the whole character, under the bob */
+.steve[data-mood='idle'] {
+  animation: steve-idle-float 4.4s ease-in-out infinite;
+}
+
+/* happy: a small hop and a raised arm; quieter than celebrate, for narrating a lesson */
+.steve[data-mood='happy'] .steve-body {
+  animation: steve-hop 0.8s ease-in-out 2;
+}
+.steve[data-mood='happy'] .steve-arm-r {
+  transform: rotate(-100deg);
+}
+.steve[data-skin='sage'][data-mood='happy'] .steve-arm-r {
+  transform: rotate(-30deg);
+}
+
 /* wave: right arm waves, body leans in a little */
 .steve[data-mood='wave'] .steve-arm-r {
   transform: rotate(-120deg); /* the pose held under reduced motion */
@@ -111,6 +127,14 @@
   animation-delay: 2s;
 }
 
+@keyframes steve-idle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes steve-hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-8px); }
+}
 @keyframes steve-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
@@ -371,6 +395,7 @@
 
 /* Reduced motion: hold each mood's pose, no bobbing, no confetti. (index.css also clamps durations.) */
 @media (prefers-reduced-motion: reduce) {
+  .steve,
   .steve *,
   .steve-lean,
   .steve-bubble,

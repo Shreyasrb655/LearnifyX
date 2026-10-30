@@ -5,7 +5,7 @@ import { skinFor } from './steveSkins';
 import SteveCharacter from './SteveCharacter';
 import { useSteve, useSteveChat } from './steveContext';
 
-const TOPIC_STARTERS = ['Explain this topic simply', 'Walk me through the worked example', 'What should I remember most?'];
+const TOPIC_STARTERS = ['Quiz me on this topic', 'Explain this topic simply', 'What should I study next?'];
 const GENERAL_STARTERS = ['What should I study next?', 'Give me a study tip', "I'm feeling stuck"];
 
 /**
@@ -68,7 +68,9 @@ export default function SteveChatPanel({ topicId = null, topicName = null, varia
         {messages.length === 0 && !thinking && (
           <div className="space-y-3">
             <p className="text-sm text-text-muted">
-              {grounded ? "Hi! I'm Steve. Pick a starter or ask your own question." : "Hey, I'm Steve! Want a plan, a pep talk, or a study tip?"}
+              {grounded
+                ? steve?.openers?.[topicId] ?? "Hi! I'm Steve. Pick a starter or ask your own question."
+                : "Hey, I'm Steve! Want a plan, a pep talk, or a study tip?"}
             </p>
             <div className="flex flex-wrap gap-2">
               {(grounded ? TOPIC_STARTERS : GENERAL_STARTERS).map((s) => (

@@ -16,6 +16,35 @@ export const STEVE_LINES = {
   replied: ['Here you go!', 'Hope that helps!'],
 };
 
+// One line on what makes each lesson click, by topic name. Used by the opener.
+const TOPIC_HOOKS = {
+  'SQL and Relational Algebra': 'SQL is just asking a table a precise question. WHERE, JOIN and GROUP BY are the moves.',
+  'Transactions and Concurrency Control': 'Transactions are how a database keeps money from vanishing mid-transfer.',
+  Normalization: 'Normalization is the cure for repeating the same fact in ten places.',
+  'Introduction to DBMS and Data Models': 'Why not just use files? That question is this whole lesson.',
+  'The Relational Model and ER Modelling': 'Keys are the threads that tie one table to another.',
+  'Intelligent Agents': 'Every AI here is an agent: it senses, decides and acts.',
+  'Problem Solving and Search': 'Search is how a machine tries paths without getting lost.',
+  'Informed Search and Heuristics': 'A good heuristic is an educated guess that saves a lot of walking.',
+  'Knowledge Representation and Logic': 'This is how a machine writes down facts and reasons with them.',
+  'Reasoning under Uncertainty': 'Real life is rarely certain, so here we reason with probabilities.',
+  'Introduction to Machine Learning': 'Instead of writing rules, we let the data teach the machine.',
+};
+
+const LEVEL_NOTES = {
+  weak: 'This one needs some love, so we go step by step.',
+  developing: "You're getting there on this one.",
+  strong: "You're strong here, so let's sharpen it.",
+};
+
+/** The topic-specific line Steve opens a lesson with. brief is optional: without it he stays general. */
+export function topicOpener(topicName, brief) {
+  const hello = brief?.first_name ? `Hey ${brief.first_name}! ` : '';
+  const hook = TOPIC_HOOKS[topicName] ?? `Let's get into ${topicName}.`;
+  const note = LEVEL_NOTES[brief?.topic_level];
+  return `${hello}${hook}${note ? ` ${note}` : ''}`;
+}
+
 // For a brand-new student (no evaluation, no tests yet), by path prefix; other pages use ROUTE_LINES.
 const NEW_ROUTE_LINES = [
   ['/dashboard', ["Your first step: the evaluation card up top. It shows me where to start.", "Welcome in! Start with the evaluation and I'll build your roadmap."]],

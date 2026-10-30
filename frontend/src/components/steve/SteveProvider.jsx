@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SteveContext, chatKey } from './steveContext';
 import { steveEvents, subscribeSteve, isAiUnavailable } from './steveBus';
-import { STEVE_LINES, pickLine, routeLines, greetingLines } from './steveLines';
+import { STEVE_LINES, pickLine, routeLines, greetingLines, topicOpener } from './steveLines';
 import { steveService } from '../../services/steveService';
 import { rewardService } from '../../services/rewardService';
 import { assessmentService } from '../../services/assessmentService';
@@ -9,7 +9,15 @@ import { assessmentService } from '../../services/assessmentService';
 const DEFAULT_SKIN = { key: 'default', name: 'Steve' };
 const IDLE_REST_MS = 3 * 60 * 1000; // no input for this long -> Steve naps
 const AI_DOWN_MS = 60 * 1000; // how long Steve rests after the AI fails, unless a reply arrives sooner
+const OPENER_MS = 7000;
 const OPEN_CHAT = { label: 'Walk me through it', type: 'openChat' };
+const QUIZ_ME = 'Quiz me on this topic';
+// Sent for the student when they tap a wrong answer's nudge. Steve never sees the answer key.
+const nudgeAction = (prompt) => ({
+  label: 'Give me a nudge',
+  type: 'openChat',
+  ask: `I got this question wrong: "${prompt}". Don't tell me the answer. Point me to the idea I missed, one small hint at a time.`,
+});
 
 /** What Steve does for a bus event: { mood, text, action?, duration, replaceable? } or null. */
 function reactionFor(event, { greeted, isNew }) {
@@ -17,9 +25,17 @@ function reactionFor(event, { greeted, isNew }) {
     case 'routeChange':
       return { mood: 'wave', text: pickLine(greeted ? routeLines(event.pathname, isNew) : greetingLines(isNew)), duration: 3200, replaceable: true };
     case 'answerCorrect':
-      return { mood: 'celebrate', text: pickLine(STEVE_LINES.correct), duration: 2600, replaceable: true };
+      return { mood: 'celebrate', text: event.line ?? pickLine(STEVE_LINES.correct), duration: 3200, replaceable: true };
     case 'answerWrong':
-      return { mood: 'encourage', text: pickLine(STEVE_LINES.wrong), action: OPEN_CHAT, duration: 4500, replaceable: true };
+      return {
+        mood: 'encourage',
+        text: event.line ?? pickLine(STEVE_LINES.wrong),
+        action: event.prompt ? nudgeAction(event.prompt) : OPEN_CHAT,
+        duration: 6000,
+        replaceable: true,
+      };
+    case 'widget':
+      return { mood: event.mood ?? 'happy', text: event.line, duration: 4500, replaceable: true };
     case 'testComplete': {
       if (event.score >= 80) return { mood: 'celebrate', text: pickLine(STEVE_LINES.testStrong), duration: 4000 };
       if (event.score >= 50) return { mood: 'celebrate', text: pickLine(STEVE_LINES.testPassed), duration: 4000 };
@@ -214,12 +230,34 @@ export default function SteveProvider({ children }) {
     setPanelOpen(true);
   }, [chatLocked, say]);
 
+  // A bubble's button: opens the chat, and asks for the student if the action carries a question.
+  const runAction = useCallback((action) => {
+    openPanel();
+    if (action?.ask) ask(topic?.id ?? null, action.ask);
+  }, [openPanel, ask, topic]);
+
+  // ---- lesson openers, by topic id: a bubble on arrival, and the first line in that lesson's chat ----
+  const [openers, setOpeners] = useState({});
+  const openLesson = useCallback(async ({ id, name }) => {
+    // The brief only personalizes the line, so a failed fetch still gets a topic-specific opener.
+    const brief = await steveService.brief(id).then((res) => res.data).catch(() => null);
+    const text = topicOpener(name, brief);
+    setOpeners((all) => ({ ...all, [id]: text }));
+    enqueue({
+      mood: brief?.topic_level === 'weak' ? 'encourage' : 'wave',
+      text,
+      action: { label: QUIZ_ME, type: 'openChat', ask: QUIZ_ME },
+      duration: OPENER_MS,
+      replaceable: true,
+    });
+  }, [enqueue]);
+
   const value = useMemo(() => ({
-    mood, bubble: current?.text ? current : null, dismissBubble, say,
-    skin, chats, ask, topic, setTopic, chatLocked, setChatLocked,
+    mood, bubble: current?.text ? current : null, dismissBubble, say, runAction,
+    skin, chats, ask, topic, setTopic, chatLocked, setChatLocked, openers, openLesson,
     panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false),
     reveal: reveals[0] ?? null, revealCount: reveals.length, nextReveal,
-  }), [mood, current, dismissBubble, say, skin, chats, ask, topic, chatLocked, panelOpen, openPanel, reveals, nextReveal]);
+  }), [mood, current, dismissBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal]);
 
   return <SteveContext.Provider value={value}>{children}</SteveContext.Provider>;
 }

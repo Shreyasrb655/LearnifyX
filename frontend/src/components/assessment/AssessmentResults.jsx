@@ -44,7 +44,7 @@ function AnswerReview({ answers, questions = [] }) {
   const pick = (a) => {
     setSelected(a.question_id);
     if (a.is_correct) steveEvents.onAnswerCorrect({ questionId: a.question_id });
-    else steveEvents.onAnswerWrong({ questionId: a.question_id, skipped: !a.answered });
+    else steveEvents.onAnswerWrong({ questionId: a.question_id, skipped: !a.answered, prompt: promptOf.get(a.question_id) });
   };
   const current = answers.find((a) => a.question_id === selected);
 

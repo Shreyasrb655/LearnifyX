@@ -4,7 +4,7 @@ import { AlertCircle, ArrowRight, BookOpen, Lightbulb, ListChecks, RotateCw } fr
 import { topicService } from '../../services/topicService';
 import Markdown from '../../components/common/Markdown';
 import SteveChatPanel from '../../components/steve/SteveChatPanel';
-import { useSteveTopic } from '../../components/steve/steveContext';
+import { useSteve, useSteveTopic } from '../../components/steve/steveContext';
 import { MasteryBadge } from '../../components/assessment/MasteryBadge';
 import TopicDetailPage from './TopicDetailPage';
 
@@ -39,7 +39,15 @@ export default function TopicLearnPage() {
   const data = current ? result.data : null;
   const load = useCallback(() => setRetries((n) => n + 1), []);
   // Ground the floating Steve's chat in this lesson while it's open.
-  useSteveTopic(status === 'ready' ? data.topic : null);
+  const openTopic = status === 'ready' ? data.topic : null;
+  useSteveTopic(openTopic);
+  // Steve opens each lesson with a line about this topic.
+  const openLesson = useSteve()?.openLesson;
+  const openTopicId = openTopic?.id;
+  const openTopicName = openTopic?.name;
+  useEffect(() => {
+    if (openTopicId) openLesson?.({ id: openTopicId, name: openTopicName });
+  }, [openLesson, openTopicId, openTopicName]);
 
   if (status === 'no-lesson') return <TopicDetailPage />;
 
