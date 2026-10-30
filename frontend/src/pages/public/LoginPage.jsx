@@ -19,7 +19,7 @@ export default function LoginPage() {
 
     try {
       const user = await login(formData.email, formData.password);
-      navigate(user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard');
+      navigate(user.role === 'ADMIN' ? '/admin/monitor' : '/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to sign in. Please try again.');
     } finally {

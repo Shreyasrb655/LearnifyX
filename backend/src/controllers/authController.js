@@ -3,7 +3,10 @@ import { authService } from '../services/authService.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 
 export const register = catchAsync(async (req, res) => {
-  const data = await authService.register(req.body);
+  // requireAdminCode has already verified the access code for role=ADMIN.
+  const data = req.body.role === 'ADMIN'
+    ? await authService.registerAdmin(req.body)
+    : await authService.register(req.body);
   ApiResponse.created(res, data, 'Registration successful');
 });
 

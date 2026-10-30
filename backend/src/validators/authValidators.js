@@ -4,6 +4,10 @@ export const BRANCHES = ['CSE', 'CSAI', 'CSDS', 'CSBS', 'ISE', 'CE', 'CSE-AIML',
 export const CYCLES = ['physics', 'chemistry'];
 
 export const registerValidator = [
+  // Only ADMIN gets a different path; any other non-student value is refused rather than ignored.
+  body('role')
+    .optional()
+    .isIn(['STUDENT']).withMessage('Invalid account type'),
   // Legacy single-name field, still sent by the old RegisterPage. Ignored by the service.
   body('name')
     .optional()
@@ -51,6 +55,34 @@ export const registerValidator = [
       }
       return true;
     }),
+  body('password')
+    .notEmpty().withMessage('Password is required').bail()
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+    .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
+    .matches(/[0-9]/).withMessage('Password must contain at least one number')
+    .matches(/[^A-Za-z0-9]/).withMessage('Password must contain at least one special character'),
+  body('confirmPassword')
+    .optional()
+    .custom((value, { req }) => {
+      if (value !== req.body.password) throw new Error('Passwords do not match');
+      return true;
+    }),
+];
+
+export const adminRegisterValidator = [
+  body('first_name')
+    .trim()
+    .notEmpty().withMessage('First name is required').bail()
+    .isLength({ min: 1, max: 100 }).withMessage('First name must be 1-100 characters'),
+  body('last_name')
+    .trim()
+    .notEmpty().withMessage('Last name is required').bail()
+    .isLength({ min: 1, max: 100 }).withMessage('Last name must be 1-100 characters'),
+  body('email')
+    .trim()
+    .notEmpty().withMessage('Email is required').bail()
+    .isEmail().withMessage('Please provide a valid email')
+    .normalizeEmail(),
   body('password')
     .notEmpty().withMessage('Password is required').bail()
     .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')

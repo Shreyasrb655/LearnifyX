@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { register, login, getMe, forgotPassword, verifyResetToken, resetPassword } from '../controllers/authController.js';
 import {
   registerValidator,
+  adminRegisterValidator,
   loginValidator,
   forgotPasswordValidator,
   verifyResetTokenValidator,
@@ -9,6 +10,7 @@ import {
 } from '../validators/authValidators.js';
 import { validate } from '../middleware/validate.js';
 import { authenticate } from '../middleware/authenticate.js';
+import { requireAdminCode } from '../middleware/requireAdminCode.js';
 import pool from '../config/database.js';
 import { catchAsync } from '../utils/catchAsync.js';
 
@@ -19,7 +21,14 @@ router.get('/subjects', catchAsync(async (req, res) => {
   res.json({ success: true, data: subjects });
 }));
 
-router.post('/register', registerValidator, validate, register);
+const runRegisterValidator = catchAsync(async (req, res, next) => {
+  const rules = req.body?.role === 'ADMIN' ? adminRegisterValidator : registerValidator;
+  for (const rule of rules) await rule.run(req);
+  next();
+});
+
+// The access code is checked first, so a request without it learns nothing from field or duplicate-email errors.
+router.post('/register', requireAdminCode, runRegisterValidator, validate, register);
 router.post('/login', loginValidator, validate, login);
 router.get('/me', authenticate, getMe);
 router.post('/forgot-password', forgotPasswordValidator, validate, forgotPassword);

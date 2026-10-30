@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import {
   Mail, Lock, User, AlertCircle, Eye, EyeOff, Hash, IdCard, GraduationCap,
   Layers, FlaskConical, Check, X, Loader2, BookOpen, Info, RotateCw, ClipboardCheck, ArrowRight,
+  ShieldCheck, KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { subjectService } from '../../services/subjectService';
@@ -85,7 +86,223 @@ function SummaryRow({ label, value }) {
   );
 }
 
+function AccountTypeStep({ onSelect }) {
+  const options = [
+    { value: 'STUDENT', label: 'Student', blurb: 'Learn topics, take tests, track your progress', icon: GraduationCap },
+    { value: 'ADMIN', label: 'Administrator', blurb: 'Monitor students and view analytics', icon: ShieldCheck },
+  ];
+
+  return (
+    <AuthCard
+      title="Create Account"
+      subtitle="Who is this account for?"
+      footerText="Already have an account?"
+      footerLinkText="Sign In"
+      footerLinkTo="/login"
+    >
+      <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2">
+        {options.map(({ value, label, blurb, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onSelect(value)}
+            className="w-full flex items-center gap-4 p-4 text-left rounded-2xl border border-card-border bg-app-bg/60 hover:border-sage-accent/60 hover:bg-card-bg focus:outline-none focus:ring-2 focus:ring-sage-accent transition-colors"
+          >
+            <span className="shrink-0 flex items-center justify-center h-11 w-11 rounded-xl bg-sage-accent/15 text-accent-ink">
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-text-main">{label}</span>
+              <span className="block text-sm text-text-muted">{blurb}</span>
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-text-muted" />
+          </button>
+        ))}
+      </div>
+    </AuthCard>
+  );
+}
+
+const EMPTY_ADMIN_FORM = {
+  first_name: '', last_name: '', email: '', password: '', confirmPassword: '', admin_access_code: '',
+};
+
+function validateAdmin(form) {
+  const errors = {};
+  if (!form.first_name.trim()) errors.first_name = 'First name is required';
+  if (!form.last_name.trim()) errors.last_name = 'Last name is required';
+  if (!form.email.trim()) errors.email = 'Email is required';
+  else if (!EMAIL_RE.test(form.email.trim())) errors.email = 'Please enter a valid email';
+  if (!form.password) errors.password = 'Password is required';
+  else if (!PASSWORD_RULES.every((r) => r.test(form.password))) errors.password = 'Password does not meet all the rules below';
+  if (!form.confirmPassword) errors.confirmPassword = 'Please confirm your password';
+  else if (form.confirmPassword !== form.password) errors.confirmPassword = 'Passwords do not match';
+  if (!form.admin_access_code.trim()) errors.admin_access_code = 'Admin access code is required';
+  return errors;
+}
+
+function AdminRegisterForm({ onBack }) {
+  const [form, setForm] = useState(EMPTY_ADMIN_FORM);
+  const [touched, setTouched] = useState({});
+  const [serverErrors, setServerErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showCode, setShowCode] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const { register } = useAuth();
+  const navigate = useNavigate();
+
+  const errors = { ...validateAdmin(form), ...serverErrors };
+  const showError = (field) => (touched[field] || serverErrors[field] ? errors[field] : undefined);
+
+  const update = (field) => (e) => {
+    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+    setServerErrors((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+  const blur = (field) => () => setTouched((prev) => ({ ...prev, [field]: true }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitError('');
+    if (Object.keys(validateAdmin(form)).length > 0) {
+      setTouched(Object.fromEntries(Object.keys(EMPTY_ADMIN_FORM).map((k) => [k, true])));
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await register({
+        role: 'ADMIN',
+        first_name: form.first_name.trim(),
+        last_name: form.last_name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        confirmPassword: form.confirmPassword,
+        admin_access_code: form.admin_access_code,
+      });
+      navigate('/admin/monitor');
+    } catch (err) {
+      const status = err.response?.status;
+      const message = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Registration failed. Please try again.';
+      if (status === 403) setServerErrors({ admin_access_code: message });
+      else if (status === 409) setServerErrors({ email: message });
+      else setSubmitError(message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <AuthCard
+      title="Create Admin Account"
+      subtitle="An admin access code is required."
+      footerText="Already have an account?"
+      footerLinkText="Sign In"
+      footerLinkTo="/login"
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
+        {submitError && (
+          <div className="bg-red-500/10 border border-red-500/50 text-red-400 p-3 rounded-xl flex items-start gap-2 text-sm">
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            <p>{submitError}</p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="First name" icon={User} error={showError('first_name')}>
+            <input type="text" autoComplete="given-name" placeholder="John"
+              className={inputClass(!!showError('first_name'))}
+              value={form.first_name} onChange={update('first_name')} onBlur={blur('first_name')} />
+          </Field>
+          <Field label="Last name" icon={User} error={showError('last_name')}>
+            <input type="text" autoComplete="family-name" placeholder="Doe"
+              className={inputClass(!!showError('last_name'))}
+              value={form.last_name} onChange={update('last_name')} onBlur={blur('last_name')} />
+          </Field>
+        </div>
+
+        <Field label="Email" icon={Mail} error={showError('email')}>
+          <input type="email" autoComplete="email" placeholder="you@example.com"
+            className={inputClass(!!showError('email'))}
+            value={form.email} onChange={update('email')} onBlur={blur('email')} />
+        </Field>
+
+        <div>
+          <Field label="Password" icon={Lock} error={showError('password')}>
+            <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="••••••••"
+              className={inputClass(!!showError('password'), true)}
+              value={form.password} onChange={update('password')} onBlur={blur('password')} />
+            <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-text-muted hover:text-text-main transition-colors"
+              onClick={() => setShowPassword(!showPassword)}>
+              {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+          </Field>
+          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+            {PASSWORD_RULES.map((rule) => {
+              const ok = rule.test(form.password);
+              return (
+                <li key={rule.label} className={`flex items-center gap-1.5 text-xs ${ok ? 'text-accent-ink' : 'text-text-muted'}`}>
+                  {ok ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                  {rule.label}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <Field label="Confirm password" icon={Lock} error={showError('confirmPassword')}>
+          <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="••••••••"
+            className={inputClass(!!showError('confirmPassword'))}
+            value={form.confirmPassword} onChange={update('confirmPassword')} onBlur={blur('confirmPassword')} />
+        </Field>
+
+        <Field label="Admin Access Code" icon={KeyRound} error={showError('admin_access_code')}>
+          <input type={showCode ? 'text' : 'password'} autoComplete="off" placeholder="Enter your access code"
+            className={inputClass(!!showError('admin_access_code'), true)}
+            value={form.admin_access_code} onChange={update('admin_access_code')} onBlur={blur('admin_access_code')} />
+          <button type="button" aria-label={showCode ? 'Hide access code' : 'Show access code'}
+            className="absolute inset-y-0 right-0 pr-3 flex items-center text-text-muted hover:text-text-main transition-colors"
+            onClick={() => setShowCode(!showCode)}>
+            {showCode ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
+        </Field>
+
+        <div className="flex gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onBack}
+            disabled={submitting}
+            className="flex-1 flex justify-center py-2.5 px-4 border border-card-border rounded-full shadow-sm text-sm font-medium text-text-main bg-card-bg hover:bg-card-bg/80 disabled:opacity-50 transition-colors"
+          >
+            Back
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn-gradient flex-[2] flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {submitting ? 'Creating...' : 'Create Admin Account'}
+          </button>
+        </div>
+      </form>
+    </AuthCard>
+  );
+}
+
 export default function RegisterPage() {
+  const [accountType, setAccountType] = useState(null);
+
+  if (accountType === 'ADMIN') return <AdminRegisterForm onBack={() => setAccountType(null)} />;
+  if (accountType === 'STUDENT') return <StudentRegisterForm onChangeType={() => setAccountType(null)} />;
+  return <AccountTypeStep onSelect={setAccountType} />;
+}
+
+function StudentRegisterForm({ onChangeType }) {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(EMPTY_FORM);
   const [touched, setTouched] = useState({});
@@ -353,6 +570,13 @@ export default function RegisterPage() {
             className="w-full flex justify-center py-2.5 px-4 mt-6 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg transition-colors"
           >
             Continue
+          </button>
+          <button
+            type="button"
+            onClick={onChangeType}
+            className="w-full py-1 text-sm font-medium text-text-muted hover:text-text-main transition-colors"
+          >
+            Change account type
           </button>
         </form>
       )}

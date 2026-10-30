@@ -114,6 +114,31 @@ export const authService = {
     }
   },
 
+  // Separate from register so the unvalidated callers of register can never reach the ADMIN role.
+  // The access code is checked by requireAdminCode before this runs.
+  async registerAdmin({ first_name, last_name, email, password }) {
+    const [existing] = await pool.execute(
+      'SELECT id FROM users WHERE email = ?', [email]
+    );
+    if (existing.length > 0) {
+      throw ApiError.conflict('An account with this email already exists');
+    }
+
+    const password_hash = await bcrypt.hash(password, SALT_ROUNDS);
+    const name = `${first_name} ${last_name}`;
+
+    const [result] = await pool.execute(
+      `INSERT INTO users (name, first_name, last_name, email, password_hash, role)
+       VALUES (?, ?, ?, ?, ?, 'ADMIN')`,
+      [name, first_name, last_name, email, password_hash]
+    );
+
+    const [users] = await pool.execute(USER_PROFILE_SELECT, [result.insertId]);
+    const user = users[0];
+
+    return { user, token: generateToken(user) };
+  },
+
   async login({ email, password }) {
     // Find user
     const [users] = await pool.execute(

@@ -23,6 +23,9 @@ function requireEnv(name) {
 }
 
 export const env = {
+  // Admin self-signup access code. Empty disables admin sign-up.
+  ADMIN_SIGNUP_CODE: (process.env.ADMIN_SIGNUP_CODE || '').trim(),
+
   // Server
   PORT: parseInt(process.env.PORT || '5000', 10),
   NODE_ENV: process.env.NODE_ENV || 'development',
