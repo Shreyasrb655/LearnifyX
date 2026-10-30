@@ -5,6 +5,7 @@ import { topicService } from '../../services/topicService';
 import Markdown from '../../components/common/Markdown';
 import SteveChatPanel from '../../components/steve/SteveChatPanel';
 import { useSteve, useSteveTopic } from '../../components/steve/steveContext';
+import LessonWidget from '../../components/lessonWidgets/LessonWidget';
 import { MasteryBadge } from '../../components/assessment/MasteryBadge';
 import TopicDetailPage from './TopicDetailPage';
 
@@ -117,6 +118,8 @@ export default function TopicLearnPage() {
             <h2 className="text-xl font-semibold text-text-main mb-3">{lesson.title}</h2>
             {lesson.summary && <Markdown className="text-text-muted">{lesson.summary}</Markdown>}
           </section>
+
+          <LessonWidget subject={topic.subject_name} topic={topic} />
 
           {lesson.body_md && (
             <section className="bg-card-bg border border-card-border rounded-2xl p-6 text-text-main">
