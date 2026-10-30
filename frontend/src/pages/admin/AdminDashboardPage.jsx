@@ -85,7 +85,7 @@ export default function AdminDashboardPage() {
               <div key={idx} className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
                 <div>
                   <p className="font-medium text-slate-900 dark:text-white">{topic.name}</p>
-                  <p className="text-sm text-slate-500">Avg Score: {parseFloat(topic.avg_score).toFixed(1)}%</p>
+                  <p className="text-sm text-slate-500">Avg Diagnostic Score: {parseFloat(topic.avg_score).toFixed(1)}%</p>
                 </div>
               </div>
             ))}
@@ -101,7 +101,7 @@ export default function AdminDashboardPage() {
               <div key={idx} className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
                 <div>
                   <p className="font-medium text-slate-900 dark:text-white">{res.title}</p>
-                  <p className="text-sm text-slate-500">Type: {res.type} | Views: {res.view_count}</p>
+                  <p className="text-sm text-slate-500">Type: {res.type} | Completions: {res.completions}</p>
                 </div>
               </div>
             ))}

@@ -1,4 +1,5 @@
 import { mlRequest } from '../services/mlService.js';
+import { cachedMl } from '../services/monitorService.js';
 import { ApiError } from '../utils/ApiError.js';
 
 const studentId = (req) => {
@@ -41,13 +42,21 @@ const ktTrajectory = async (id, req, res) => {
  * GET /api/ml/kt/students/:studentId/state
  * A student's current knowledge per topic (strong / developing / weak), weakest first.
  */
-export const getKtState = (req, res) => ktState(studentId(req), res);
+export const getKtState = async (req, res) => {
+  const data = await cachedMl(`/kt/student/${studentId(req)}/state`);
+  res.json({ success: true, data });
+};
 
 /**
  * GET /api/ml/kt/students/:studentId/trajectory
  * A student's per-topic knowledge over time.
  */
-export const getKtTrajectory = (req, res) => ktTrajectory(studentId(req), req, res);
+export const getKtTrajectory = async (req, res) => {
+  const data = await cachedMl(`/kt/student/${studentId(req)}/trajectory`, {
+    days: req.query.days, points_per_day: req.query.points_per_day,
+  });
+  res.json({ success: true, data });
+};
 
 /** GET /api/ml/kt/me/state: the signed-in student's own knowledge state. */
 export const getMyKtState = (req, res) => ktState(req.user.id, res);
@@ -78,7 +87,7 @@ export const getAtRiskCohort = async (req, res) => {
  * One student's risk and the signals behind it.
  */
 export const getAtRiskStudent = async (req, res) => {
-  const data = await mlRequest(`/atrisk/student/${studentId(req)}`);
+  const data = await cachedMl(`/atrisk/student/${studentId(req)}`);
   res.json({ success: true, data });
 };
 
@@ -103,7 +112,10 @@ const recommendations = async (id, req, res) => {
  * GET /api/ml/reco/student/:studentId?limit=5
  * KNN next-topic recommendations for any student, each with a reason (admin).
  */
-export const getStudentRecommendations = (req, res) => recommendations(studentId(req), req, res);
+export const getStudentRecommendations = async (req, res) => {
+  const data = await cachedMl(`/reco/student/${studentId(req)}`, { limit: req.query.limit });
+  res.json({ success: true, data });
+};
 
 /** GET /api/ml/reco/me: the signed-in student's own next-topic recommendations. */
 export const getMyRecommendations = (req, res) => recommendations(req.user.id, req, res);

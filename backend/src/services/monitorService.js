@@ -71,20 +71,21 @@ async function activityStats({ includeSynthetic = true, excludeUserId = null, us
   }));
 }
 
-// The ML cohort calls recompute every student (about 3 s together). Overview and Students share them, so a
-// result is reused while fresh and served while stale as it refreshes in the background. Activity stats stay live.
+// The ML calls behind the admin pages recompute from the database: about 3 s for the cohort, about 6 s for one
+// student's detail page. A result is reused while fresh and served while stale as it refreshes in the background.
+// Activity stats stay live, and a student's own pages don't go through this.
 const ML_FRESH_MS = 60 * 1000;
 const ML_STALE_MS = 5 * 60 * 1000;
-const mlCohorts = new Map();
+const mlResults = new Map();
 
-/** One ML cohort call, shared by concurrent callers. A failed call is not kept. */
-function cachedMlCohort(path, includeSynthetic) {
-  const key = `${path}:${includeSynthetic}`;
-  const entry = mlCohorts.get(key) ?? {};
-  mlCohorts.set(key, entry);
+/** One ML call, shared by concurrent callers. A failed call is not kept. */
+export function cachedMl(path, query) {
+  const key = `${path}:${JSON.stringify(query ?? {})}`;
+  const entry = mlResults.get(key) ?? {};
+  mlResults.set(key, entry);
   const age = entry.at ? Date.now() - entry.at : Infinity;
   if (age < ML_FRESH_MS) return Promise.resolve(entry.data);
-  entry.pending ??= mlRequest(path, { query: { include_synthetic: includeSynthetic } })
+  entry.pending ??= mlRequest(path, { query })
     .then((data) => {
       entry.data = data;
       entry.at = Date.now();
@@ -101,7 +102,7 @@ function cachedMlCohort(path, includeSynthetic) {
 /** KT cohort from the ML service, or null with the reason when it can't be reached. */
 async function ktCohort(includeSynthetic) {
   try {
-    return { kt: await cachedMlCohort('/kt/cohort', includeSynthetic), error: null };
+    return { kt: await cachedMl('/kt/cohort', { include_synthetic: includeSynthetic }), error: null };
   } catch (error) {
     return { kt: null, error: error.message };
   }
@@ -110,7 +111,7 @@ async function ktCohort(includeSynthetic) {
 /** At-risk predictions from the ML service (#4), or null with the reason when unavailable. */
 async function riskCohort(includeSynthetic) {
   try {
-    return { risk: await cachedMlCohort('/atrisk/cohort', includeSynthetic), riskError: null };
+    return { risk: await cachedMl('/atrisk/cohort', { include_synthetic: includeSynthetic }), riskError: null };
   } catch (error) {
     return { risk: null, riskError: error.message };
   }
