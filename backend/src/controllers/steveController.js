@@ -2,7 +2,12 @@ import pool from '../config/database.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
-import { askSteve, lessonToContext } from '../services/steveService.js';
+import { askSteve, knowledgeToContext, lessonToContext } from '../services/steveService.js';
+import { assessmentService } from '../services/assessmentService.js';
+import { mlRequest } from '../services/mlService.js';
+
+// Personalizing is a nice-to-have, so a slow ML service must not hold up the reply.
+const KNOWLEDGE_TIMEOUT_MS = 2500;
 
 async function getPublishedLesson(topicId) {
   const [[lesson]] = await pool.execute(
@@ -14,12 +19,29 @@ async function getPublishedLesson(topicId) {
   return lesson;
 }
 
+/**
+ * The student's knowledge note for the prompt, from the Progress Report's knowledge state.
+ * '' during a running test (no coaching mid-test) and on ANY failure, so Steve answers as usual.
+ */
+async function getStudentContext(user) {
+  if (user.role !== 'STUDENT') return '';
+  try {
+    if (await assessmentService.hasActiveAttempt(user.id)) return '';
+    const state = await mlRequest(`/kt/student/${user.id}/state`, { timeoutMs: KNOWLEDGE_TIMEOUT_MS });
+    return knowledgeToContext(state);
+  } catch (err) {
+    console.warn(`Steve: no student context: ${err?.message ?? err}`);
+    return '';
+  }
+}
+
 // With topic_id: grounded in that topic's lesson. Without: general study-buddy chat.
 export const chat = catchAsync(async (req, res) => {
   const { topic_id, message, history = [] } = req.body;
   const lesson = topic_id ? await getPublishedLesson(topic_id) : null;
   const { text, modelUsed } = await askSteve({
     groundingContext: lesson ? lessonToContext(lesson) : '',
+    studentContext: await getStudentContext(req.user),
     history,
     userMessage: message,
     profile: 'chat',

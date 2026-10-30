@@ -5,7 +5,7 @@ import { ApiError } from '../utils/ApiError.js';
  * Thin client for the internal Python ML service (ml-service/).
  * The browser never calls it directly; controllers call this after auth.
  */
-export async function mlRequest(path, { method = 'GET', body, query } = {}) {
+export async function mlRequest(path, { method = 'GET', body, query, timeoutMs = env.ML_SERVICE_TIMEOUT_MS } = {}) {
   const url = new URL(env.ML_SERVICE_URL + path);
   for (const [key, value] of Object.entries(query || {})) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
@@ -21,7 +21,7 @@ export async function mlRequest(path, { method = 'GET', body, query } = {}) {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(env.ML_SERVICE_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const reason = error.name === 'TimeoutError' ? 'timed out' : 'is not reachable';

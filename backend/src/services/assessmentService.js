@@ -584,6 +584,20 @@ export async function getMasteryOverview(userId) {
   };
 }
 
+// Abandoned attempts stay in_progress forever, so only a recently started one counts as running.
+const ACTIVE_ATTEMPT_HOURS = 1;
+
+/** Is the student sitting an evaluation or topic test right now? */
+async function hasActiveAttempt(userId) {
+  const [[row]] = await pool.execute(
+    `SELECT 1 AS active FROM assessment_attempts
+     WHERE user_id = ? AND status = 'in_progress' AND started_at > NOW() - INTERVAL ${ACTIVE_ATTEMPT_HOURS} HOUR
+     LIMIT 1`,
+    [userId]
+  );
+  return Boolean(row);
+}
+
 export const assessmentService = {
   buildEvaluationBlueprint,
   startEvaluation,
@@ -594,4 +608,5 @@ export const assessmentService = {
   computeMastery,
   recomputeMastery,
   getMasteryOverview,
+  hasActiveAttempt,
 };

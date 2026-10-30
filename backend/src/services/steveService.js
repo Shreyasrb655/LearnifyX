@@ -40,6 +40,11 @@ Keep replies concise (a few short paragraphs max).`;
 // Used when the student chats from a page with no lesson open (dashboard, progress, profile...).
 export const STEVE_GENERAL_CONTEXT = `No lesson is open right now, so you have no course material to teach from. Be a cheerful study buddy: encourage the student, help them plan what to study next, share general study tips, and keep motivation up. Do not teach or state specific course facts here; if they ask about a topic, suggest opening that topic's lesson so you can help from the real material.`;
 
+// Follows the note about the student. It personalizes Steve; it never overrides the grounding rule above.
+export const STEVE_STUDENT_GUIDANCE = `You are Steve, the student's learning companion. When relevant, gently steer them toward their weak topics (listed) and acknowledge progress on stronger ones. Be specific and encouraging, and name the topics. This note is about the student, not course material: if a lesson is open, keep teaching from that lesson.`;
+
+const MAX_CONTEXT_TOPICS = 8;
+
 let client = null;
 function getClient() {
   if (!env.GEMINI_API_KEY) throw ApiError.internal('Steve is not configured (GEMINI_API_KEY missing)');
@@ -80,6 +85,25 @@ export function lessonToContext(lesson) {
   const points = parse(lesson.key_points);
   if (points.length) lines.push('', '## Key points', ...points.map((p) => `- ${p}`));
   return lines.join('\n');
+}
+
+/**
+ * Format a knowledge state (the Progress Report's /kt/student/:id/state) as a short note about
+ * the student. Returns '' when there is nothing assessed to personalize from.
+ */
+export function knowledgeToContext(state) {
+  if (!state?.answers || state.overall?.knowledge == null) return '';
+  const names = (level) => state.topics.filter((t) => t.level === level).slice(0, MAX_CONTEXT_TOPICS).map((t) => t.topic_name);
+  const list = (label, topics) => (topics.length ? [`${label}: ${topics.join(', ')}`] : []);
+  // The name is free text from the student, so it stays on one short line.
+  const firstName = String(state.student?.name ?? '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'-]/gu, '').slice(0, 40);
+  return [
+    ...(firstName ? [`First name: ${firstName}`] : []),
+    `Overall knowledge: ${Math.floor(state.overall.knowledge)}/100`,
+    ...list('Weak topics', names('weak')),
+    ...list('Developing topics', names('developing')),
+    ...list('Strong topics', names('strong')),
+  ].join('\n');
 }
 
 async function generate(modelName, systemInstruction, contents, timeoutMs) {
@@ -154,15 +178,19 @@ function askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs
 export async function askSteve({
   systemPersona = STEVE_PERSONA,
   groundingContext = '',
+  studentContext = '',
   history = [],
   userMessage,
   profile = 'chat',
 }) {
   const { perCallTimeoutMs, retryOverloaded, totalBudgetMs, hedgeAfterMs } = STEVE_PROFILES[profile] ?? STEVE_PROFILES.chat;
   const deadline = Date.now() + totalBudgetMs;
-  const systemInstruction = groundingContext
+  const baseInstruction = groundingContext
     ? `${systemPersona}\n\n--- LESSON MATERIAL (your only source) ---\n${groundingContext}\n--- END LESSON MATERIAL ---`
     : `${systemPersona}\n\n${STEVE_GENERAL_CONTEXT}`;
+  const systemInstruction = studentContext
+    ? `${baseInstruction}\n\n--- ABOUT THIS STUDENT ---\n${studentContext}\n${STEVE_STUDENT_GUIDANCE}\n--- END ABOUT THIS STUDENT ---`
+    : baseInstruction;
   const contents = [...toContents(history), { role: 'user', parts: [{ text: userMessage }] }];
 
   if (hedgeAfterMs) {
@@ -190,4 +218,4 @@ export async function askSteve({
   throw new ApiError(503, RESTING_MESSAGE);
 }
 
-export const steveService = { askSteve, lessonToContext, STEVE_MODELS, STEVE_PROFILES, STEVE_PERSONA };
+export const steveService = { askSteve, lessonToContext, knowledgeToContext, STEVE_MODELS, STEVE_PROFILES, STEVE_PERSONA };
