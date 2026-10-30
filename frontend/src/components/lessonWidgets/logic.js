@@ -109,6 +109,39 @@ export const flatStart = () => Object.fromEntries(VIEWS.map((v) => [v, PHONE]));
 /** Copies that still differ from the one edited last. */
 export const staleViews = (phones, edited) => (edited ? VIEWS.filter((v) => phones[v] !== phones[edited]) : []);
 
+// ---------- Search Explorer ----------
+export const SEARCH_EDGES = [['A', 'B'], ['A', 'C'], ['B', 'D'], ['B', 'E'], ['C', 'F'], ['E', 'G'], ['F', 'G']];
+export const SEARCH_POSITIONS = {
+  A: [240, 30], B: [140, 95], C: [340, 95], D: [60, 165], E: [200, 165], F: [340, 165], G: [270, 205],
+};
+
+const neighbours = (node) => SEARCH_EDGES.flatMap(([a, b]) => (a === node ? [b] : b === node ? [a] : [])).sort();
+
+/** Every step of a graph search from A to G, the goal tested as a node is expanded. mode: 'bfs' | 'dfs'. */
+export function searchTrace(mode, start = 'A', goal = 'G') {
+  const parent = { [start]: null };
+  let frontier = [start];
+  const visited = [];
+  const steps = [{ current: null, frontier: [...frontier], visited: [], path: [] }];
+  while (frontier.length) {
+    const current = mode === 'bfs' ? frontier[0] : frontier[frontier.length - 1];
+    frontier = mode === 'bfs' ? frontier.slice(1) : frontier.slice(0, -1);
+    visited.push(current);
+    if (current === goal) {
+      const path = [];
+      for (let n = goal; n; n = parent[n]) path.unshift(n);
+      steps.push({ current, frontier: [...frontier], visited: [...visited], path });
+      break;
+    }
+    // DFS takes from the end of the frontier, so children go on reversed to explore in A-Z order.
+    const fresh = neighbours(current).filter((n) => !(n in parent));
+    for (const n of fresh) parent[n] = current;
+    frontier = [...frontier, ...(mode === 'bfs' ? fresh : [...fresh].reverse())];
+    steps.push({ current, frontier: [...frontier], visited: [...visited], path: [] });
+  }
+  return steps;
+}
+
 // ---------- Keys and referential integrity ----------
 export const STUDENTS = [
   { sid: 1, name: 'Asha' },

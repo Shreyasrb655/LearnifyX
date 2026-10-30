@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ATOMICITY_START, atomicityStep, ENROLLMENTS, flatStart, inconsistentDepts, joinStudents, normalize, orphans,
-  runSql, SQL_DEFAULTS, staleViews, STUDENTS, UNNORMALIZED,
+  runSql, searchTrace, SQL_DEFAULTS, staleViews, STUDENTS, UNNORMALIZED,
 } from './logic.js';
 
 test('default query: departments with average salary over 50000', () => {
@@ -59,6 +59,15 @@ test('flat files go stale', () => {
   const phones = { ...flatStart(), Exam: '12345' };
   assert.deepEqual(staleViews(phones, 'Exam'), ['Library', 'Hostel']);
   assert.deepEqual(staleViews(flatStart(), null), []);
+});
+
+test('search: BFS and DFS reach G', () => {
+  const bfs = searchTrace('bfs');
+  assert.deepEqual(bfs.at(-1).path, ['A', 'B', 'E', 'G']);
+  assert.deepEqual(bfs.at(-1).visited, ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+  assert.deepEqual(bfs[1].frontier, ['B', 'C']);
+  const dfs = searchTrace('dfs');
+  assert.deepEqual(dfs.at(-1).visited, ['A', 'B', 'D', 'E', 'G']);
 });
 
 test('deleting student 1 orphans E1 and E2', () => {
