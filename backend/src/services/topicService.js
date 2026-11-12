@@ -113,7 +113,7 @@ class TopicService {
     if (!topic) throw new ApiError(404, 'Topic not found');
 
     const [[lesson]] = await pool.execute(
-      `SELECT title, summary, body_md, sections, worked_examples, key_points, source, version, updated_at
+      `SELECT title, summary, body_md, sections, worked_examples, key_points, steps, source, version, updated_at
        FROM lessons WHERE topic_id = ? AND is_published = 1`,
       [id]
     );
@@ -139,6 +139,8 @@ class TopicService {
         sections: json(lesson.sections),
         worked_examples: json(lesson.worked_examples),
         key_points: json(lesson.key_points),
+        // Lesson flow steps; null keeps the classic one-page lesson.
+        steps: lesson.steps == null ? null : typeof lesson.steps === 'string' ? JSON.parse(lesson.steps) : lesson.steps,
       },
       mastery: mastery
         ? {

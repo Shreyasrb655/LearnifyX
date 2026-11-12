@@ -17,6 +17,13 @@
 // is_evaluation=1 (the one-time diagnostic, never served in topic tests). Topics must already
 // exist, they are never created or changed, and lessons are not touched. Dedupe is by
 // (topic_id, prompt) within the evaluation pool.
+// Lesson flow steps: a topic may carry `steps` (a sibling of `lesson`, i.e. topic.steps) - the ordered
+// step-by-step flow written to lessons.steps as JSON. Each step: { id (unique string), type, ... }
+//   concept    { title, body_md, visual?: {kind: code|image|table, ...}, reveal_md? }
+//   widget     { widget (lessonWidgetsById key), intro_md? }
+//   checkpoint { question: {qtype: mcq|numeric|fill_blank|ordering, prompt, options?, correct},
+//                hints: [1-3 strings], praise, explanation_md, widget? }
+// Steps need the topic's lesson in the same file. When `steps` is absent, lessons.steps is left as-is.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pool from '../src/config/database.js';
@@ -26,6 +33,9 @@ const Q_DIFFICULTIES = ['easy', 'medium', 'hard'];
 const OPTION_TYPES = ['mcq', 'multi', 'ordering'];
 const NO_OPTION_TYPES = ['fill_blank', 'numeric', 'code_output'];
 const POOLS = ['topic', 'evaluation'];
+const STEP_TYPES = ['concept', 'widget', 'checkpoint'];
+const CHECKPOINT_QTYPES = ['mcq', 'numeric', 'fill_blank', 'ordering'];
+const VISUAL_KINDS = ['code', 'image', 'table'];
 
 const isStr = (v) => typeof v === 'string' && v.trim() !== '';
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -90,6 +100,41 @@ function validateLesson(l, where, errors) {
     err('lesson.key_points must be an array of strings');
 }
 
+function validateSteps(steps, where, errors) {
+  const err = (msg) => errors.push(`${where}: ${msg}`);
+  if (!Array.isArray(steps) || steps.length === 0) return err('steps must be a non-empty array');
+  const ids = new Set();
+  steps.forEach((st, i) => {
+    const sw = `steps[${i}] "${st?.id ?? '?'}"`;
+    if (!st || typeof st !== 'object') return err(`${sw}: must be an object`);
+    if (!isStr(st.id)) err(`${sw}: id is required`);
+    else if (ids.has(st.id)) err(`${sw}: duplicate step id`);
+    else ids.add(st.id);
+    if (!STEP_TYPES.includes(st.type)) return err(`${sw}: type must be one of ${STEP_TYPES.join('|')}`);
+    if (st.type === 'concept') {
+      if (!isStr(st.title)) err(`${sw}: concept needs a title`);
+      if (!isStr(st.body_md)) err(`${sw}: concept needs body_md`);
+      if (st.reveal_md !== undefined && !isStr(st.reveal_md)) err(`${sw}: reveal_md must be a string`);
+      if (st.visual !== undefined && !(st.visual && VISUAL_KINDS.includes(st.visual.kind)))
+        err(`${sw}: visual.kind must be one of ${VISUAL_KINDS.join('|')}`);
+    } else if (st.type === 'widget') {
+      if (!isStr(st.widget)) err(`${sw}: widget step needs a widget id`);
+      if (st.intro_md !== undefined && !isStr(st.intro_md)) err(`${sw}: intro_md must be a string`);
+    } else {
+      const q = st.question;
+      if (!q || typeof q !== 'object') err(`${sw}: checkpoint needs a question`);
+      else if (!CHECKPOINT_QTYPES.includes(q.qtype)) err(`${sw}: question.qtype must be one of ${CHECKPOINT_QTYPES.join('|')}`);
+      // Same shape rules as a test question (difficulty isn't used for checkpoints).
+      else validateQuestion({ difficulty: 'easy', ...q }, `${where} ${sw} question`, errors);
+      if (!Array.isArray(st.hints) || st.hints.length < 1 || st.hints.length > 3 || !st.hints.every(isStr))
+        err(`${sw}: hints must be an array of 1-3 strings`);
+      if (!isStr(st.praise)) err(`${sw}: praise is required`);
+      if (!isStr(st.explanation_md)) err(`${sw}: explanation_md is required`);
+      if (st.widget !== undefined && !isStr(st.widget)) err(`${sw}: widget must be a widget id`);
+    }
+  });
+}
+
 function validateSubject(s, where) {
   const errors = [];
   const err = (msg) => errors.push(`${where}: ${msg}`);
@@ -109,10 +154,15 @@ function validateSubject(s, where) {
     names.add(t.name.trim().toLowerCase());
     if (evaluation) {
       if (t.lesson !== undefined) errors.push(`${tw}: an evaluation pool must not carry lessons`);
+      if (t.steps !== undefined) errors.push(`${tw}: an evaluation pool must not carry lesson steps`);
     } else {
       if (!Number.isInteger(t.order) || t.order < 0) errors.push(`${tw}: order must be an integer >= 0`);
       if (!TOPIC_DIFFICULTIES.includes(t.difficulty)) errors.push(`${tw}: difficulty must be one of ${TOPIC_DIFFICULTIES.join('|')}`);
       if (t.lesson !== undefined) validateLesson(t.lesson, tw, errors);
+      if (t.steps !== undefined) {
+        if (t.lesson === undefined) errors.push(`${tw}: steps need a lesson in the same topic`);
+        validateSteps(t.steps, tw, errors);
+      }
     }
     if (t.questions !== undefined && !Array.isArray(t.questions)) errors.push(`${tw}: questions must be an array`);
     (t.questions ?? []).forEach((q, qi) => validateQuestion(q ?? {}, `${tw} question[${qi}]`, errors));
@@ -180,16 +230,21 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
         sections: l.sections ?? null, worked_examples: l.worked_examples ?? null, key_points: l.key_points ?? null,
       };
       const [[lesson]] = topicId
-        ? await conn.execute('SELECT id, title, summary, sections, worked_examples, key_points, source, is_published, version FROM lessons WHERE topic_id = ?', [topicId])
+        ? await conn.execute('SELECT id, title, summary, sections, worked_examples, key_points, steps, source, is_published, version FROM lessons WHERE topic_id = ?', [topicId])
         : [[undefined]];
       if (!lesson) {
         counts.lessons.created++;
         log(`    lesson "${wanted.title}": CREATE (${wanted.sections?.length ?? 0} sections, ${wanted.worked_examples?.length ?? 0} worked examples, ${wanted.key_points?.length ?? 0} key points)`);
         if (!dry) {
           await conn.execute(
-            `INSERT INTO lessons (topic_id, title, summary, sections, worked_examples, key_points, source, is_published)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-            [topicId, wanted.title, wanted.summary, jsonOrNull(wanted.sections), jsonOrNull(wanted.worked_examples), jsonOrNull(wanted.key_points), source]);
+            `INSERT INTO lessons (topic_id, title, summary, sections, worked_examples, key_points, steps, source, is_published)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+            [topicId, wanted.title, wanted.summary, jsonOrNull(wanted.sections), jsonOrNull(wanted.worked_examples), jsonOrNull(wanted.key_points),
+              jsonOrNull(t.steps), source]);
+        }
+        if (t.steps) {
+          counts.steps.updated++;
+          log(`    lesson steps: SET (${t.steps.length} steps)`);
         }
       } else {
         const current = {
@@ -210,6 +265,17 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
         } else {
           counts.lessons.unchanged++;
           log(`    lesson #${lesson.id}: unchanged`);
+        }
+        // Steps are only written when the file has them; an absent `steps` leaves the column alone.
+        if (t.steps) {
+          if (JSON.stringify(parseJson(lesson.steps)) !== JSON.stringify(t.steps)) {
+            counts.steps.updated++;
+            log(`    lesson #${lesson.id} steps: ${lesson.steps == null ? 'SET' : 'UPDATE'} (${t.steps.length} steps)`);
+            if (!dry) await conn.execute('UPDATE lessons SET steps = ? WHERE id = ?', [JSON.stringify(t.steps), lesson.id]);
+          } else {
+            counts.steps.unchanged++;
+            log(`    lesson #${lesson.id} steps: unchanged`);
+          }
         }
       }
     }
@@ -285,6 +351,7 @@ try {
       topics: { created: 0, updated: 0, unchanged: 0 },
       lessons: { created: 0, updated: 0, unchanged: 0 },
       questions: { inserted: 0, skipped: 0 },
+      steps: { updated: 0, unchanged: 0 },
     };
     for (const s of subjects) {
       const conn = await pool.getConnection();
@@ -303,6 +370,7 @@ try {
     console.log(`\n${dry ? 'Would do' : 'Done'}:`);
     console.log(`  topics    created ${counts.topics.created}, updated ${counts.topics.updated}, unchanged ${counts.topics.unchanged}`);
     console.log(`  lessons   created ${counts.lessons.created}, updated ${counts.lessons.updated}, unchanged ${counts.lessons.unchanged}`);
+    console.log(`  steps     set/updated ${counts.steps.updated}, unchanged ${counts.steps.unchanged}`);
     console.log(`  questions inserted ${counts.questions.inserted}, skipped ${counts.questions.skipped}`);
   }
 } catch (e) {
