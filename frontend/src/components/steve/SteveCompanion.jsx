@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { MessageCircle, X } from 'lucide-react';
 import SteveCharacter from './SteveCharacter';
 import SteveChatPanel from './SteveChatPanel';
 import { useSteve } from './steveContext';
 import { steveEvents } from './steveBus';
+import { isLessonFlowLayout, lessonFlowLayout } from './lessonFlowLayout';
 
 const MARGIN = 12; // the edge band Steve lives in
 const PAD = 12; // breathing room he keeps around anything he must not cover
@@ -246,7 +247,7 @@ export default function SteveCompanion() {
 
   // Step aside if something he must not cover is under him now.
   const dodge = useCallback(() => {
-    if (drag.current || busy.current.panelOpen) return;
+    if (drag.current || busy.current.panelOpen || isLessonFlowLayout()) return;
     const spot = pickSpot({ mode: 'dodge', current: posRef.current, size, calm: busy.current.calm, rects: obstacles(rootRef.current) });
     if (spot.scale !== scale || dist(spot.pos, posRef.current) >= 2) moveTo(spot.pos, spot.scale, { animate: spot.glide && !reducedMotion });
   }, [size, scale, moveTo, reducedMotion]);
@@ -262,7 +263,7 @@ export default function SteveCompanion() {
     const tick = () => {
       const b = busy.current;
       const skip = drag.current || hovered.current || document.hidden || b.panelOpen || b.bubble || b.resting
-        || Date.now() < pausedUntil.current;
+        || Date.now() < pausedUntil.current || isLessonFlowLayout();
       if (!skip) {
         const spot = pickSpot({
           mode: 'wander', current: posRef.current, size, calm: b.calm,
@@ -301,6 +302,59 @@ export default function SteveCompanion() {
     const t = setTimeout(dodge, 400); // let the new page render first
     return () => clearTimeout(t);
   }, [pathname, chatLocked, dodge]);
+
+  // Lesson flow: Steve's spot is set by the flow's layout (see lessonFlowLayout.js), not by wandering.
+  // Narrow layout: the bubble sits above the bar, or under the header, whichever covers no control or
+  // question; if both would, it waits behind a chip on Steve until tapped. Re-checked on every
+  // scroll, resize and poll, since content moves under a fixed bubble.
+  const [lessonGeo, setLessonGeo] = useState(null);
+  const [bubbleFit, setBubbleFit] = useState({ id: null, place: 'bottom', expanded: false });
+  const bubbleRef = useRef(null);
+  const bubbleIdRef = useRef(null);
+  const bubbleId = steve?.bubble?.id ?? null;
+  const fitBubble = useCallback((geo) => {
+    const id = bubbleIdRef.current;
+    if (geo?.kind !== 'dock' || !id || !bubbleRef.current) return;
+    const height = bubbleRef.current.offsetHeight;
+    const { w: vw } = viewport();
+    const rects = obstacles(rootRef.current);
+    const fits = (top) => top >= 0 && overlap({ left: 16, right: vw - 16, top, bottom: top + height }, rects) === 0;
+    const place = fits(geo.barTop - 8 - height) ? 'bottom' : fits(geo.top) ? 'top' : 'collapsed';
+    setBubbleFit((prev) => {
+      if (prev.id === id && (prev.expanded || prev.place === place)) return prev;
+      return { id, place, expanded: prev.id === id && prev.expanded };
+    });
+  }, []);
+  useEffect(() => {
+    let raf;
+    const measure = () => {
+      const next = lessonFlowLayout(size, Math.max(0, frame().top));
+      setLessonGeo((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      fitBubble(next);
+    };
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['data-steve-layout'] });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, true);
+    const poll = setInterval(() => { if (isLessonFlowLayout()) schedule(); }, 400);
+    schedule();
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      clearInterval(poll);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule, true);
+    };
+  }, [size, fitBubble]);
+  // A new bubble is placed before it paints.
+  useLayoutEffect(() => {
+    bubbleIdRef.current = bubbleId;
+    fitBubble(lessonGeo);
+  }, [lessonGeo, bubbleId, fitBubble]);
 
   if (!steve) return null;
   const { mood, bubble, dismissBubble, runAction, panelOpen, openPanel, closePanel, topic } = steve;
@@ -351,8 +405,65 @@ export default function SteveCompanion() {
 
   if (panelOpen) {
     return (
-      <div className="fixed z-40 right-2 bottom-2 sm:right-4 sm:bottom-4 w-[calc(100vw-1rem)] sm:w-[24rem] h-[min(36rem,calc(100dvh-5rem))]">
+      <div className={`fixed ${lessonGeo ? 'z-[60]' : 'z-40'} right-2 bottom-2 sm:right-4 sm:bottom-4 w-[calc(100vw-1rem)] sm:w-[24rem] h-[min(36rem,calc(100dvh-5rem))]`}>
         <SteveChatPanel variant="floating" topicId={topic?.id ?? null} topicName={topic?.name ?? null} onClose={closePanel} />
+      </div>
+    );
+  }
+
+  const bubbleBody = bubble && (
+    <>
+      <div className="flex items-start gap-2">
+        <p className="leading-snug">{bubble.text}</p>
+        <button type="button" onClick={dismissBubble} aria-label="Dismiss"
+          className="-mr-1 -mt-0.5 p-0.5 rounded text-text-muted hover:text-text-main shrink-0">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      {bubble.action?.type === 'openChat' && (
+        <button type="button" onClick={() => { dismissBubble(); runAction(bubble.action); }}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sage-accent px-3 py-1 text-xs font-semibold text-btn-primary-text hover:bg-sage-accent/90">
+          <MessageCircle className="h-3.5 w-3.5" /> {bubble.action.label}
+        </button>
+      )}
+    </>
+  );
+
+  if (lessonGeo) {
+    const L = lessonGeo;
+    const place = L.kind === 'margin' ? 'margin' : bubbleFit.id === bubble?.id && bubbleFit.expanded ? 'bottom' : bubbleFit.id === bubble?.id ? bubbleFit.place : 'bottom';
+    const hidden = place === 'collapsed';
+    const bubbleStyle = place === 'margin' ? L.bubble
+      : place === 'top' ? { left: 16, right: 16, top: L.top } : L.bubble;
+    return (
+      <div ref={rootRef} className="contents" data-steve-own>
+        {bubble && (
+          <div ref={bubbleRef} role="status" aria-live="polite" key={bubble.id} data-steve-bubble={place}
+            className={`steve-bubble fixed z-40 rounded-2xl border border-card-border bg-card-bg px-3.5 py-2.5 text-sm text-text-main shadow-xl shadow-black/30 ${L.kind === 'margin' ? 'w-max rounded-br-sm' : ''}`}
+            style={{ ...bubbleStyle, visibility: hidden ? 'hidden' : undefined, pointerEvents: hidden ? 'none' : 'auto' }}>
+            {bubbleBody}
+          </div>
+        )}
+        <div data-steve-fox={L.kind} className="fixed z-[55] left-0 top-0 pointer-events-none"
+          style={{ width: L.w, transform: `translate3d(${L.x}px, ${L.y}px, 0)` }}>
+          <button type="button" aria-label="Steve, your learning buddy. Click to chat." onClick={openPanel}
+            className="pointer-events-auto block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-accent drop-shadow-[0_8px_16px_rgba(0,0,0,0.35)]">
+            <SteveCharacter mood={mood} size={L.w} title="Steve" />
+          </button>
+          {L.kind === 'margin' && (
+            <button type="button" onClick={openPanel} aria-label="Chat with Steve" title="Chat with Steve"
+              className="pointer-events-auto absolute -top-1 -left-2 h-9 w-9 rounded-full bg-gradient-to-br from-sage-accent to-accent-2 text-white flex items-center justify-center shadow-lg shadow-black/30 ring-2 ring-app-bg hover:brightness-110">
+              <MessageCircle className="h-4 w-4" />
+            </button>
+          )}
+          {bubble && hidden && (
+            <button type="button" data-steve-chip onClick={() => setBubbleFit({ id: bubble.id, place: 'bottom', expanded: true })}
+              aria-label="Show Steve's message" title="Steve has something to say"
+              className="pointer-events-auto absolute -top-2 -right-2 h-5 w-5 rounded-full bg-sage-accent text-white flex items-center justify-center ring-2 ring-app-bg">
+              <MessageCircle className="h-3 w-3" />
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -373,19 +484,7 @@ export default function SteveCompanion() {
           className={`steve-bubble pointer-events-auto absolute w-max max-w-[15rem] rounded-2xl border border-card-border bg-card-bg px-3.5 py-2.5 text-sm text-text-main shadow-xl shadow-black/30 ${
             bubbleLeftAligned ? 'left-0' : 'right-0'} ${
             bubbleBelow ? `top-full mt-2 ${bubbleLeftAligned ? 'rounded-tl-sm' : 'rounded-tr-sm'}` : `bottom-full mb-2 ${bubbleLeftAligned ? 'rounded-bl-sm' : 'rounded-br-sm'}`}`}>
-          <div className="flex items-start gap-2">
-            <p className="leading-snug">{bubble.text}</p>
-            <button type="button" onClick={dismissBubble} aria-label="Dismiss"
-              className="-mr-1 -mt-0.5 p-0.5 rounded text-text-muted hover:text-text-main shrink-0">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          {bubble.action?.type === 'openChat' && (
-            <button type="button" onClick={() => { dismissBubble(); runAction(bubble.action); }}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sage-accent px-3 py-1 text-xs font-semibold text-btn-primary-text hover:bg-sage-accent/90">
-              <MessageCircle className="h-3.5 w-3.5" /> {bubble.action.label}
-            </button>
-          )}
+          {bubbleBody}
         </div>
       )}
 

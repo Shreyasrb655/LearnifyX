@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, ChevronLeft, Lightbulb, ListChecks, MessageCircle, PartyPopper } from 'lucide-react';
 import Markdown from '../common/Markdown';
 import { MasteryBadge } from '../assessment/MasteryBadge';
 import SteveChatPanel from '../steve/SteveChatPanel';
+import { useSteve } from '../steve/steveContext';
+import { LESSON_FLOW_LAYOUT } from '../steve/lessonFlowLayout';
 import ProgressBar from './ProgressBar';
 import { lessonWidgetsById } from '../lessonWidgets/LessonWidget';
 import { CheckpointStep, ConceptStep, UnavailableStep, WidgetStep } from './steps';
@@ -84,7 +86,7 @@ function SteveDrawer({ topic, onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50" data-testid="steve-drawer">
+    <div className="fixed inset-0 z-[60]" data-testid="steve-drawer">
       <button type="button" aria-label="Close Steve" onClick={onClose} className="absolute inset-0 bg-black/40" />
       <motion.div role="dialog" aria-label="Ask Steve" initial={{ x: '100%' }} animate={{ x: 0 }} transition={{ duration: 0.2 }}
         className="absolute right-0 top-0 h-full w-full sm:w-[26rem] p-2 sm:p-4">
@@ -107,8 +109,37 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
   const [index, setIndex] = useState(() => progress.furthest_index);
   const [direction, setDirection] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const barRef = useRef(null);
+  const [barHeight, setBarHeight] = useState(88);
 
   useEffect(() => saveProgress(topic.id, progress), [topic.id, progress]);
+
+  // Tell the floating Steve to use the lesson layout (right margin on wide screens, docked in the
+  // bar on narrow ones). See steve/lessonFlowLayout.js.
+  useEffect(() => {
+    document.body.dataset.steveLayout = LESSON_FLOW_LAYOUT;
+    return () => {
+      if (document.body.dataset.steveLayout === LESSON_FLOW_LAYOUT) delete document.body.dataset.steveLayout;
+    };
+  }, []);
+
+  // Each step starts with a clean Steve: drop the shown bubble and anything queued from the last step.
+  const clearBubble = useSteve()?.clearBubble;
+  useEffect(() => {
+    clearBubble?.();
+  }, [index, clearBubble]);
+
+  // Content keeps clear of the fixed bar: bottom padding and scroll margins follow its real height.
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return undefined;
+    const update = () => setBarHeight(Math.ceil(el.getBoundingClientRect().height));
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const atEnd = index >= total;
   const step = atEnd ? null : steps[index];
@@ -175,7 +206,8 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
   else body = <CheckpointStep step={step} topicId={topic.id} saved={saved} onResolve={resolveCheckpoint} />;
 
   return (
-    <div className="max-w-[680px] mx-auto" data-testid="lesson-flow">
+    <div className="max-w-[680px] mx-auto" data-testid="lesson-flow" data-steve-column
+      style={{ '--flow-bar-h': `${barHeight}px`, paddingBottom: `${barHeight}px` }}>
       <header className="mb-6">
         <div className="flex items-center justify-between gap-3">
           <Link to={`/subjects/${topic.subject_id}`} className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text-main min-w-0">
@@ -192,7 +224,7 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
       </header>
 
       <div className="relative overflow-x-clip">
-        <AnimatePresence mode="wait" initial={false} custom={direction}>
+        <AnimatePresence mode="wait" initial={false} custom={direction} onExitComplete={() => clearBubble?.()}>
           <motion.div key={atEnd ? 'end' : `${step.id ?? 'step'}-${index}`} custom={direction}
             variants={{
               enter: (d) => ({ x: d * slide, opacity: 0 }),
@@ -206,13 +238,17 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
       </div>
 
       {/* Fixed, not sticky: the layout's <main> clips overflow, so sticky never engages. It spans the
-          content area (right of the lg sidebar), and the layout's bottom padding keeps content clear. */}
-      <div data-testid="flow-bar" className="fixed bottom-0 right-0 left-0 lg:left-64 z-30 bg-app-bg/90 backdrop-blur border-t border-card-border">
+          content area (right of the lg sidebar), sits above Steve's bubble (z-50), and the column's bottom
+          padding matches its height so content can always scroll clear of it. */}
+      <div ref={barRef} data-testid="flow-bar" data-steve-bar
+        className="fixed bottom-0 right-0 left-0 lg:left-64 z-50 bg-app-bg/90 backdrop-blur border-t border-card-border pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-[680px] mx-auto px-4 py-3 sm:py-4 flex items-center justify-between gap-3">
           <button type="button" onClick={back} disabled={index <= 0} data-testid="flow-back"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-text-muted font-medium hover:text-text-main hover:bg-card-bg disabled:opacity-30 disabled:hover:bg-transparent">
             <ArrowLeft className="h-4 w-4" /> Back
           </button>
+          {/* Steve's seat on narrow screens (he sits in the right margin when there's room). */}
+          <div data-steve-dock aria-hidden className="h-11 w-11 shrink-0" />
           {!atEnd && (
             <button type="button" onClick={next} disabled={gated} data-testid="flow-continue"
               title={gated ? 'Answer the question to continue' : undefined}

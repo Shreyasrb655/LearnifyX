@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useAnimate, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, BookOpen, CheckCircle2, Eye, HelpCircle, Lightbulb, Sparkles } from 'lucide-react';
 import Markdown from '../common/Markdown';
@@ -9,6 +9,14 @@ import { steveEvents } from '../steve/steveBus';
 import { gradeCheckpoint } from './gradeCheckpoint';
 
 export const MAX_TRIES = 3;
+
+// Steve's bubble only reacts; the card carries the actual hint, praise and explanation, so the two
+// never show the same text.
+const CORRECT_REACTIONS = ['Nice one!', 'You got it!', 'Spot on!'];
+const WRONG_REACTION = 'Not quite. The hint on the card points the way.';
+const REVIEW_REACTION = "Read the explanation on the card. Want to talk it through?";
+// Keeps feedback clear of the fixed Back/Continue bar when it scrolls into view.
+const clearOfBar = { scrollMarginBottom: 'calc(var(--flow-bar-h, 88px) + 16px)', scrollMarginTop: '80px' };
 
 const card = 'bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8';
 const eyebrow = 'flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-ink mb-3';
@@ -116,6 +124,8 @@ export function CheckpointStep({ step, topicId, saved, onResolve }) {
   const [value, setValue] = useState(saved?.value);
   const [tries, setTries] = useState(0);
   const [lastWrong, setLastWrong] = useState(undefined);
+  const feedbackRef = useRef(null);
+  const acted = useRef(false);
   const status = saved?.status ?? null; // correct | needs_review | null (open)
   const q = step.question;
   const hints = step.hints ?? [];
@@ -124,24 +134,33 @@ export function CheckpointStep({ step, topicId, saved, onResolve }) {
   const check = () => {
     if (value === undefined || status) return;
     if (gradeCheckpoint(q, value)) {
-      steveEvents.onAnswerCorrect({ line: step.praise });
+      steveEvents.onAnswerCorrect({ line: CORRECT_REACTIONS[tries % CORRECT_REACTIONS.length] });
+      acted.current = true;
       onResolve('correct', value);
       return;
     }
     const n = tries + 1;
     setTries(n);
     setLastWrong(value);
-    steveEvents.onAnswerWrong({ line: hints[Math.min(n - 1, hints.length - 1)], prompt: q.prompt });
+    steveEvents.onAnswerWrong({ line: n >= MAX_TRIES ? REVIEW_REACTION : WRONG_REACTION, prompt: q.prompt });
+    acted.current = true;
     if (!reduceMotion && scope.current) animate(scope.current, { x: [0, -10, 10, -6, 6, 0] }, { duration: 0.4 });
     if (n >= MAX_TRIES) onResolve('needs_review', value);
   };
+
+  // After a Check, bring the hint or explanation fully into view above the bar (not on a revisit).
+  useEffect(() => {
+    if (!acted.current) return;
+    acted.current = false;
+    feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [tries, status, reduceMotion]);
 
   const canCheck = !status && value !== undefined && !(lastWrong !== undefined && sameValue(value, lastWrong));
 
   return (
     <div className="space-y-4" data-testid="flow-checkpoint">
       {step.widget && <FlowWidget id={step.widget} topicId={topicId} />}
-      <section ref={scope} className={card}>
+      <section ref={scope} className={card} data-steve-avoid>
         <div className="flex items-center justify-between gap-3 mb-3">
           <p className={`${eyebrow} mb-0`}><Sparkles className="h-4 w-4" /> Check your understanding</p>
           {status === 'needs_review' && (
@@ -167,14 +186,14 @@ export function CheckpointStep({ step, topicId, saved, onResolve }) {
         )}
 
         {hint && (
-          <p role="status" data-testid="checkpoint-hint" className="mt-4 flex gap-2 rounded-xl bg-red-500/10 border border-red-400/30 p-3 text-sm text-text-main">
+          <p role="status" data-testid="checkpoint-hint" ref={feedbackRef} style={clearOfBar} className="mt-4 flex gap-2 rounded-xl bg-red-500/10 border border-red-400/30 p-3 text-sm text-text-main">
             <Lightbulb className="h-4 w-4 mt-0.5 shrink-0 text-amber-400" />
             <span><span className="font-semibold">Not quite.</span> {hint}</span>
           </p>
         )}
 
         {status && (
-          <div role="status" data-testid="checkpoint-result"
+          <div role="status" data-testid="checkpoint-result" ref={feedbackRef} style={clearOfBar}
             className={`mt-6 rounded-xl p-4 border ${status === 'correct' ? 'bg-positive/10 border-positive/40' : 'bg-amber-400/10 border-amber-400/40'}`}>
             <p className={`flex items-center gap-2 font-semibold mb-2 ${status === 'correct' ? 'text-positive' : 'text-amber-400'}`}>
               {status === 'correct' ? <CheckCircle2 className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}

@@ -84,6 +84,12 @@ export default function SteveProvider({ children }) {
 
   const say = useCallback((text, mood = 'wave', extra = {}) => enqueue({ mood, text, duration: 3200, replaceable: true, ...extra }), [enqueue]);
   const dismissBubble = useCallback(() => showNext(), [showNext]);
+  // Drops the shown bubble and everything queued behind it. Only the lesson flow calls this (between
+  // steps, so one step's line never lingers on the next); nothing else changes behaviour.
+  const clearBubble = useCallback(() => {
+    queue.current = [];
+    show(null);
+  }, [show]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   // ---- background states: thinking (AI calls in flight), resting (AI down or long idle) ----
@@ -253,11 +259,11 @@ export default function SteveProvider({ children }) {
   }, [enqueue]);
 
   const value = useMemo(() => ({
-    mood, bubble: current?.text ? current : null, dismissBubble, say, runAction,
+    mood, bubble: current?.text ? current : null, dismissBubble, clearBubble, say, runAction,
     skin, chats, ask, topic, setTopic, chatLocked, setChatLocked, openers, openLesson,
     panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false),
     reveal: reveals[0] ?? null, revealCount: reveals.length, nextReveal,
-  }), [mood, current, dismissBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal]);
+  }), [mood, current, dismissBubble, clearBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal]);
 
   return <SteveContext.Provider value={value}>{children}</SteveContext.Provider>;
 }
