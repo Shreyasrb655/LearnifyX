@@ -114,7 +114,7 @@ export default function TokenAssemblyStep({ step, saved, onResolve }) {
       <h2 className="text-lg sm:text-xl font-semibold text-text-main leading-relaxed mb-4">{step.prompt}</h2>
 
       {/* The skeleton with its blanks. Filled blanks are buttons: tap to send the chip back. */}
-      <div className="rounded-xl bg-app-bg border border-card-border p-4 font-mono text-xs sm:text-sm text-text-main whitespace-pre-wrap leading-8" data-testid="assembly-skeleton">
+      <div className="rounded-xl bg-app-bg border border-card-border p-4 font-mono text-xs sm:text-sm text-text-main whitespace-pre overflow-x-auto [scrollbar-width:none] leading-8" data-testid="assembly-skeleton">
         {parts.map((p, i) => {
           if (typeof p === 'string') return <span key={i}>{p}</span>;
           const t = filled[p.blank];
@@ -124,7 +124,7 @@ export default function TokenAssemblyStep({ step, saved, onResolve }) {
           ) : (
             <button key={i} type="button" onClick={() => clear(p.blank)} disabled={Boolean(status)} data-testid={`blank-${p.blank + 1}`}
               aria-label={`Blank ${p.blank + 1}: ${step.tokens[t]}. Tap to clear.`}
-              className="inline-flex items-center gap-1.5 align-middle rounded-md border border-sage-accent/60 bg-sage-accent/10 px-2 py-0.5 text-text-main hover:bg-sage-accent/20 disabled:hover:bg-sage-accent/10 whitespace-normal text-left">
+              className="inline-flex items-center gap-1.5 align-middle h-7 rounded-md border border-sage-accent/60 bg-sage-accent/10 px-2 py-0 leading-none text-text-main hover:bg-sage-accent/20 disabled:hover:bg-sage-accent/10 whitespace-nowrap text-left">
               {step.tokens[t]}
               {!status && <X className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden />}
             </button>
