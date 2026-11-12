@@ -205,18 +205,22 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
         </AnimatePresence>
       </div>
 
-      <div className="sticky bottom-0 z-20 mt-8 -mx-4 px-4 py-4 bg-app-bg/90 backdrop-blur border-t border-card-border flex items-center justify-between gap-3">
-        <button type="button" onClick={back} disabled={index <= 0} data-testid="flow-back"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-text-muted font-medium hover:text-text-main hover:bg-card-bg disabled:opacity-30 disabled:hover:bg-transparent">
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
-        {!atEnd && (
-          <button type="button" onClick={next} disabled={gated} data-testid="flow-continue"
-            title={gated ? 'Answer the question to continue' : undefined}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-semibold hover:bg-sage-accent/90 disabled:opacity-40 disabled:cursor-not-allowed">
-            {index === total - 1 ? 'Finish' : 'Continue'} <ArrowRight className="h-4 w-4" />
+      {/* Fixed, not sticky: the layout's <main> clips overflow, so sticky never engages. It spans the
+          content area (right of the lg sidebar), and the layout's bottom padding keeps content clear. */}
+      <div data-testid="flow-bar" className="fixed bottom-0 right-0 left-0 lg:left-64 z-30 bg-app-bg/90 backdrop-blur border-t border-card-border">
+        <div className="max-w-[680px] mx-auto px-4 py-3 sm:py-4 flex items-center justify-between gap-3">
+          <button type="button" onClick={back} disabled={index <= 0} data-testid="flow-back"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-text-muted font-medium hover:text-text-main hover:bg-card-bg disabled:opacity-30 disabled:hover:bg-transparent">
+            <ArrowLeft className="h-4 w-4" /> Back
           </button>
-        )}
+          {!atEnd && (
+            <button type="button" onClick={next} disabled={gated} data-testid="flow-continue"
+              title={gated ? 'Answer the question to continue' : undefined}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-semibold hover:bg-sage-accent/90 disabled:opacity-40 disabled:cursor-not-allowed">
+              {index === total - 1 ? 'Finish' : 'Continue'} <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {drawerOpen && <SteveDrawer topic={topic} onClose={closeDrawer} />}
