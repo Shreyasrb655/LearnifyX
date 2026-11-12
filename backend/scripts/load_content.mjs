@@ -23,6 +23,10 @@
 //   widget     { widget (lessonWidgetsById key), intro_md? }
 //   checkpoint { question: {qtype: mcq|numeric|fill_blank|ordering, prompt, options?, correct},
 //                hints: [1-3 strings], praise, explanation_md, widget? }
+//   predict    { prompt, question: {qtype, options?, correct}, reveal_md, praise }   (never gates)
+//   token_assembly { prompt, skeleton (text with blanks {{1}}..{{n}} in order), tokens: [unique strings],
+//                solution: [n distinct tokens, one per blank], hints: [1-3], praise, explanation_md,
+//                live_output?: {kind: 'sql'} }
 // Steps need the topic's lesson in the same file. When `steps` is absent, lessons.steps is left as-is.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -33,7 +37,8 @@ const Q_DIFFICULTIES = ['easy', 'medium', 'hard'];
 const OPTION_TYPES = ['mcq', 'multi', 'ordering'];
 const NO_OPTION_TYPES = ['fill_blank', 'numeric', 'code_output'];
 const POOLS = ['topic', 'evaluation'];
-const STEP_TYPES = ['concept', 'widget', 'checkpoint'];
+const STEP_TYPES = ['concept', 'widget', 'checkpoint', 'predict', 'token_assembly'];
+const LIVE_OUTPUT_KINDS = ['sql'];
 const CHECKPOINT_QTYPES = ['mcq', 'numeric', 'fill_blank', 'ordering'];
 const VISUAL_KINDS = ['code', 'image', 'table'];
 
@@ -120,6 +125,35 @@ function validateSteps(steps, where, errors) {
     } else if (st.type === 'widget') {
       if (!isStr(st.widget)) err(`${sw}: widget step needs a widget id`);
       if (st.intro_md !== undefined && !isStr(st.intro_md)) err(`${sw}: intro_md must be a string`);
+    } else if (st.type === 'predict') {
+      if (!isStr(st.prompt)) err(`${sw}: predict needs a prompt`);
+      const q = st.question;
+      if (!q || typeof q !== 'object') err(`${sw}: predict needs a question`);
+      else if (!CHECKPOINT_QTYPES.includes(q.qtype)) err(`${sw}: question.qtype must be one of ${CHECKPOINT_QTYPES.join('|')}`);
+      // The prompt lives on the step; the question carries options + the correct key.
+      else validateQuestion({ difficulty: 'easy', prompt: st.prompt, ...q }, `${where} ${sw} question`, errors);
+      if (!isStr(st.reveal_md)) err(`${sw}: predict needs reveal_md`);
+      if (!isStr(st.praise)) err(`${sw}: praise is required`);
+    } else if (st.type === 'token_assembly') {
+      if (!isStr(st.prompt)) err(`${sw}: token_assembly needs a prompt`);
+      const markers = isStr(st.skeleton) ? [...st.skeleton.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])) : null;
+      if (!markers || markers.length === 0) err(`${sw}: skeleton needs at least one {{1}} blank`);
+      else if (!markers.every((n, k) => n === k + 1)) err(`${sw}: skeleton blanks must be numbered {{1}}..{{${markers.length}}} in order`);
+      const tokensOk = Array.isArray(st.tokens) && st.tokens.length > 0 && st.tokens.every(isStr);
+      if (!tokensOk) err(`${sw}: tokens must be a non-empty array of strings`);
+      else if (new Set(st.tokens).size !== st.tokens.length) err(`${sw}: tokens must be unique`);
+      if (!Array.isArray(st.solution) || !st.solution.every(isStr)) err(`${sw}: solution must be an array of tokens, one per blank`);
+      else {
+        if (markers && st.solution.length !== markers.length) err(`${sw}: solution has ${st.solution.length} tokens but the skeleton has ${markers.length} blanks`);
+        if (new Set(st.solution).size !== st.solution.length) err(`${sw}: each token can be used once, so solution tokens must be distinct`);
+        if (tokensOk) st.solution.filter((t) => !st.tokens.includes(t)).forEach((t) => err(`${sw}: solution token "${t}" is not in tokens`));
+      }
+      if (!Array.isArray(st.hints) || st.hints.length < 1 || st.hints.length > 3 || !st.hints.every(isStr))
+        err(`${sw}: hints must be an array of 1-3 strings`);
+      if (!isStr(st.praise)) err(`${sw}: praise is required`);
+      if (!isStr(st.explanation_md)) err(`${sw}: explanation_md is required`);
+      if (st.live_output !== undefined && !(st.live_output && LIVE_OUTPUT_KINDS.includes(st.live_output.kind)))
+        err(`${sw}: live_output.kind must be one of ${LIVE_OUTPUT_KINDS.join('|')}`);
     } else {
       const q = st.question;
       if (!q || typeof q !== 'object') err(`${sw}: checkpoint needs a question`);

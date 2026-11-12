@@ -7,19 +7,9 @@ import { lessonWidgetsById } from '../lessonWidgets/LessonWidget';
 import { WidgetBoundary } from '../lessonWidgets/WidgetFrame';
 import { steveEvents } from '../steve/steveBus';
 import { gradeCheckpoint } from './gradeCheckpoint';
-
-export const MAX_TRIES = 3;
-
-// Steve's bubble only reacts; the card carries the actual hint, praise and explanation, so the two
-// never show the same text.
-const CORRECT_REACTIONS = ['Nice one!', 'You got it!', 'Spot on!'];
-const WRONG_REACTION = 'Not quite. The hint on the card points the way.';
-const REVIEW_REACTION = "Read the explanation on the card. Want to talk it through?";
-// Keeps feedback clear of the fixed Back/Continue bar when it scrolls into view.
-const clearOfBar = { scrollMarginBottom: 'calc(var(--flow-bar-h, 88px) + 16px)', scrollMarginTop: '80px' };
-
-const card = 'bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8';
-const eyebrow = 'flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-ink mb-3';
+import {
+  card, clearOfBar, CORRECT_REACTIONS, eyebrow, MAX_TRIES, REVIEW_REACTION, WRONG_REACTION,
+} from './flowCopy';
 
 function Visual({ visual }) {
   if (!visual) return null;

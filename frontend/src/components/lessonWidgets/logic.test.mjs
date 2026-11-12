@@ -74,3 +74,39 @@ test('deleting student 1 orphans E1 and E2', () => {
   assert.deepEqual(orphans(STUDENTS, ENROLLMENTS), []);
   assert.deepEqual(orphans(STUDENTS.filter((s) => s.sid !== 1), ENROLLMENTS).map((e) => e.eid), ['E1', 'E2']);
 });
+
+// ---------- assembled queries (lesson flow token assembly) ----------
+import { runQueryText } from './logic.js';
+
+const TARGET = 'SELECT d.dept_name, AVG(e.salary)\nFROM employees e\nJOIN departments d ON e.dept_id = d.id\nGROUP BY d.dept_name\nHAVING AVG(e.salary) > 50000;';
+
+test('assembled target query keeps Engineering and Research, drops Sales', () => {
+  const r = runQueryText(TARGET);
+  assert.equal(r.status, 'ok');
+  assert.deepEqual(r.columns.map((c) => c.label), ['dept_name', 'AVG(e.salary)']);
+  assert.deepEqual(r.rows.map((g) => [g.dept_name, g.avg]), [['Engineering', 56500], ['Research', 59500]]);
+});
+
+test('without HAVING all three departments show with their averages', () => {
+  const r = runQueryText('SELECT d.dept_name, AVG(e.salary) FROM employees e JOIN departments d ON e.dept_id = d.id GROUP BY d.dept_name;');
+  assert.deepEqual(r.rows.map((g) => [g.dept_name, g.avg]), [['Sales', 44000], ['Engineering', 56500], ['Research', 59500]]);
+});
+
+test('aggregate in WHERE is invalid with a reason', () => {
+  const r = runQueryText('SELECT d.dept_name, AVG(e.salary) FROM employees e JOIN departments d ON e.dept_id = d.id WHERE AVG(e.salary) > 50000 GROUP BY d.dept_name;');
+  assert.equal(r.status, 'invalid');
+  assert.match(r.reason, /HAVING/);
+});
+
+test('out-of-order clauses, missing JOIN, ungrouped column and HAVING without GROUP BY are invalid', () => {
+  assert.match(runQueryText('SELECT d.dept_name, AVG(e.salary) FROM employees e HAVING AVG(e.salary) > 50000 JOIN departments d ON e.dept_id = d.id GROUP BY d.dept_name;').reason, /out of order/);
+  assert.match(runQueryText('SELECT d.dept_name, AVG(e.salary) FROM employees e GROUP BY d.dept_name;').reason, /needs the JOIN/);
+  assert.match(runQueryText('SELECT d.dept_name, AVG(e.salary) FROM employees e JOIN departments d ON e.dept_id = d.id GROUP BY e.name;').reason, /isn't grouped/);
+  assert.match(runQueryText('SELECT e.name FROM employees e HAVING AVG(e.salary) > 50000;').reason, /needs a GROUP BY/);
+  assert.equal(runQueryText('DELETE FROM employees e').status, 'invalid');
+});
+
+test('plain row queries: WHERE and ORDER BY', () => {
+  const r = runQueryText('SELECT e.name, e.salary FROM employees e WHERE e.salary > 50000 ORDER BY e.salary;');
+  assert.deepEqual(r.rows.map((x) => x.name), ['John', 'Meena', 'Karan']);
+});

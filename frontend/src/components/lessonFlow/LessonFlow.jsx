@@ -10,15 +10,25 @@ import { LESSON_FLOW_LAYOUT } from '../steve/lessonFlowLayout';
 import ProgressBar from './ProgressBar';
 import { lessonWidgetsById } from '../lessonWidgets/LessonWidget';
 import { CheckpointStep, ConceptStep, UnavailableStep, WidgetStep } from './steps';
+import PredictStep from './PredictStep';
+import TokenAssemblyStep from './TokenAssemblyStep';
+import { parseSkeleton } from './gradeCheckpoint';
 import { loadProgress, saveProgress } from './flowProgress';
 
-const KNOWN_TYPES = ['concept', 'widget', 'checkpoint'];
+const KNOWN_TYPES = ['concept', 'widget', 'checkpoint', 'predict', 'token_assembly'];
+// Steps whose Continue stays locked until answered (or soft-gated after MAX_TRIES).
+const GATED_TYPES = ['checkpoint', 'token_assembly'];
 
 /** A step the flow can't render (unknown type, unknown widget, malformed checkpoint) never gates. */
 function isRenderable(step) {
   if (!step || !KNOWN_TYPES.includes(step.type)) return false;
   if (step.type === 'widget') return Boolean(lessonWidgetsById[step.widget]);
   if (step.type === 'checkpoint') return Boolean(step.question?.qtype && step.question?.prompt);
+  if (step.type === 'predict') return Boolean(step.question?.qtype && step.prompt);
+  if (step.type === 'token_assembly') {
+    const ok = Array.isArray(step.tokens) && Array.isArray(step.solution) && step.solution.length > 0 && typeof step.skeleton === 'string';
+    return ok && parseSkeleton(step.skeleton).filter((p) => typeof p !== 'string').length === step.solution.length;
+  }
   return true;
 }
 
@@ -145,7 +155,7 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
   const step = atEnd ? null : steps[index];
   const renderable = isRenderable(step);
   const saved = step ? progress.checkpoints[step.id] : undefined;
-  const gated = !atEnd && renderable && step.type === 'checkpoint' && !saved;
+  const gated = !atEnd && renderable && GATED_TYPES.includes(step.type) && !saved;
   const completed = useMemo(() => new Set(progress.completed_step_ids), [progress.completed_step_ids]);
   const review = useMemo(
     () => new Set(Object.entries(progress.checkpoints).filter(([, c]) => c.status === 'needs_review').map(([id]) => id)),
@@ -181,6 +191,11 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
     setProgress((p) => ({ ...p, checkpoints: { ...p.checkpoints, [step.id]: { status, value } } }));
   }, [step]);
 
+  const revealPrediction = useCallback(({ value, correct }) => {
+    if (!step) return;
+    setProgress((p) => ({ ...p, predictions: { ...p.predictions, [step.id]: { value, correct } } }));
+  }, [step]);
+
   // Enter = Continue, except while typing in a textarea, on a focused control (Enter already
   // activates it), or with the Steve drawer open.
   useEffect(() => {
@@ -203,6 +218,8 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
   else if (!renderable) body = <UnavailableStep />;
   else if (step.type === 'concept') body = <ConceptStep step={step} />;
   else if (step.type === 'widget') body = <WidgetStep step={step} topicId={topic.id} />;
+  else if (step.type === 'predict') body = <PredictStep step={step} saved={progress.predictions[step.id]} onReveal={revealPrediction} />;
+  else if (step.type === 'token_assembly') body = <TokenAssemblyStep step={step} saved={saved} onResolve={resolveCheckpoint} />;
   else body = <CheckpointStep step={step} topicId={topic.id} saved={saved} onResolve={resolveCheckpoint} />;
 
   return (

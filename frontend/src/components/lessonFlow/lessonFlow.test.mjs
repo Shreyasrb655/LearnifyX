@@ -1,7 +1,7 @@
 // Run with: node --test src/components/lessonFlow/lessonFlow.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeCheckpoint } from './gradeCheckpoint.js';
+import { fillSkeleton, gradeAssembly, gradeCheckpoint, parseSkeleton } from './gradeCheckpoint.js';
 import { sanitizeProgress } from './flowProgress.js';
 
 test('mcq compares option keys case-insensitively', () => {
@@ -45,7 +45,7 @@ test('unknown qtypes never pass', () => {
 });
 
 test('stored progress is sanitised', () => {
-  assert.deepEqual(sanitizeProgress(null, 5), { furthest_index: 0, completed_step_ids: [], checkpoints: {} });
+  assert.deepEqual(sanitizeProgress(null, 5), { furthest_index: 0, completed_step_ids: [], checkpoints: {}, predictions: {} });
   const p = sanitizeProgress({
     furthest_index: 99, completed_step_ids: ['a', 3, 'b'],
     checkpoints: { x: { status: 'correct', value: 'A' }, y: { status: 'bogus' }, z: null },
@@ -55,4 +55,26 @@ test('stored progress is sanitised', () => {
   assert.deepEqual(p.checkpoints, { x: { status: 'correct', value: 'A' } });
   assert.equal(sanitizeProgress({ furthest_index: -2 }, 5).furthest_index, 0);
   assert.equal(sanitizeProgress({ furthest_index: 'x' }, 5).furthest_index, 0);
+});
+
+test('predictions are kept only with a boolean result', () => {
+  const p = sanitizeProgress({ predictions: { a: { value: 'A', correct: true }, b: { value: 'B' }, c: null } }, 3);
+  assert.deepEqual(p.predictions, { a: { value: 'A', correct: true } });
+  assert.deepEqual(sanitizeProgress({ predictions: [] }, 3).predictions, {});
+});
+
+test('token assembly grades the exact token per blank, in order', () => {
+  const sol = ['d.dept_name, AVG(e.salary)', 'GROUP BY d.dept_name'];
+  assert.equal(gradeAssembly(sol, ['d.dept_name,  AVG(e.salary) ', 'GROUP BY d.dept_name']), true);
+  assert.equal(gradeAssembly(sol, ['GROUP BY d.dept_name', 'd.dept_name, AVG(e.salary)']), false);
+  assert.equal(gradeAssembly(sol, ['d.dept_name, AVG(e.salary)', null]), false);
+  assert.equal(gradeAssembly(sol, ['d.dept_name, AVG(e.salary)']), false);
+  assert.equal(gradeAssembly([], []), false);
+});
+
+test('skeleton blanks parse and fill in order', () => {
+  const sk = 'SELECT {{1}}\nFROM t\n{{2}};';
+  assert.deepEqual(parseSkeleton(sk), ['SELECT ', { blank: 0 }, '\nFROM t\n', { blank: 1 }, ';']);
+  assert.equal(fillSkeleton(sk, ['a', 'GROUP BY a']), 'SELECT a\nFROM t\nGROUP BY a;');
+  assert.equal(fillSkeleton(sk, ['a', null]), null);
 });

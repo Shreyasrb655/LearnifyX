@@ -47,6 +47,105 @@ export function runSql(params) {
   return { rows, count: kept.length, groups, sql: buildSql(params) };
 }
 
+// ---------- Assembled queries (lesson flow token assembly) ----------
+// A tiny interpreter for the handful of clauses the lesson's token chips can produce, run over the
+// same EMPLOYEES / DEPARTMENTS data as the SQL Explorer. Anything outside that grammar is reported
+// as invalid with a short reason; it never guesses.
+
+const CLAUSE_ORDER = ['SELECT', 'FROM', 'JOIN', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY'];
+const CLAUSE_RE = /\b(SELECT|FROM|JOIN|WHERE|GROUP BY|HAVING|ORDER BY)\b/g;
+const COLUMNS = {
+  'e.id': { key: 'id', label: 'id', numeric: true },
+  'e.name': { key: 'name', label: 'name' },
+  'e.dept_id': { key: 'dept_id', label: 'dept_id', numeric: true },
+  'e.salary': { key: 'salary', label: 'salary', numeric: true },
+  'd.dept_name': { key: 'dept_name', label: 'dept_name', needsJoin: true },
+};
+const AVG = 'AVG(e.salary)';
+const norm = (s) => s.trim().replace(/\s+/g, ' ');
+const invalid = (reason) => ({ status: 'invalid', reason });
+
+function splitClauses(sql) {
+  const text = norm(sql.replace(/;\s*$/, ''));
+  const marks = [...text.matchAll(CLAUSE_RE)];
+  if (!marks.length || marks[0].index !== 0) return null;
+  return marks.map((m, i) => ({ kw: m[1], body: text.slice(m.index + m[1].length, marks[i + 1]?.index ?? text.length).trim() }));
+}
+
+/**
+ * Runs a query over the fixed employees data.
+ * -> { status: 'ok', columns: [{key,label,numeric?}], rows: [...] } | { status: 'invalid', reason }
+ */
+export function runQueryText(sql) {
+  const clauses = splitClauses(String(sql ?? ''));
+  if (!clauses) return invalid('A query starts with SELECT.');
+  const seen = clauses.map((c) => c.kw);
+  if (new Set(seen).size !== seen.length) return invalid('Each clause can appear only once here.');
+  const order = seen.map((kw) => CLAUSE_ORDER.indexOf(kw));
+  if (order.some((n, i) => i > 0 && n < order[i - 1])) return invalid(`The clauses are out of order: SQL is written ${CLAUSE_ORDER.join(', ')}.`);
+  const c = Object.fromEntries(clauses.map((x) => [x.kw, x.body]));
+  if (c.FROM !== 'employees e') return invalid('This data only has FROM employees e.');
+
+  const join = 'JOIN' in c;
+  if (join && c.JOIN !== 'departments d ON e.dept_id = d.id') return invalid('That JOIN isn\'t one this data supports.');
+
+  let threshold = null;
+  if ('WHERE' in c) {
+    if (/AVG\s*\(/i.test(c.WHERE)) return invalid('WHERE runs before grouping, so it can\'t test AVG(). Group filters belong in HAVING.');
+    const m = c.WHERE.match(/^e\.salary > (\d+)$/);
+    if (!m) return invalid('That WHERE condition isn\'t supported here.');
+    threshold = Number(m[1]);
+  }
+
+  const items = c.SELECT.split(',').map(norm);
+  for (const it of items) {
+    if (it !== AVG && !COLUMNS[it]) return invalid(`${it} isn't a column here.`);
+    if (COLUMNS[it]?.needsJoin && !join) return invalid(`${it} comes from departments, so the query needs the JOIN.`);
+  }
+  const groupCol = 'GROUP BY' in c ? c['GROUP BY'] : null;
+  if (groupCol !== null && !COLUMNS[groupCol]) return invalid(`Can't group by ${groupCol}.`);
+  if (groupCol && COLUMNS[groupCol].needsJoin && !join) return invalid(`${groupCol} comes from departments, so the query needs the JOIN.`);
+  const hasAgg = items.includes(AVG);
+
+  let having = null;
+  if ('HAVING' in c) {
+    if (!groupCol) return invalid('HAVING filters groups, so it needs a GROUP BY.');
+    const m = c.HAVING.match(/^AVG\(e\.salary\) > (\d+)$/);
+    if (!m) return invalid('That HAVING condition isn\'t supported here.');
+    having = Number(m[1]);
+  }
+  if (groupCol || hasAgg) {
+    const loose = items.find((it) => it !== AVG && it !== groupCol);
+    if (loose) return invalid(`${loose} isn't grouped, so it can't sit beside AVG() in the SELECT list.`);
+  }
+
+  let rows = EMPLOYEES
+    .map((e) => ({ ...e, dept_name: DEPARTMENTS[e.dept_id] }))
+    .filter((r) => threshold === null || r.salary > threshold);
+  if (groupCol || hasAgg) {
+    const keyOf = (r) => (groupCol ? r[COLUMNS[groupCol].key] : 'all');
+    const keys = [...new Set(rows.map(keyOf))];
+    rows = keys.map((k) => {
+      const members = rows.filter((r) => keyOf(r) === k);
+      const avg = members.reduce((s, r) => s + r.salary, 0) / members.length;
+      return { ...(groupCol ? { [COLUMNS[groupCol].key]: k } : {}), avg, _key: k };
+    }).filter((g) => having === null || g.avg > having);
+  } else {
+    rows = rows.map((r) => ({ ...r, _key: r.id }));
+  }
+
+  if ('ORDER BY' in c) {
+    const m = c['ORDER BY'].match(/^(.+?)( ASC| DESC)?$/);
+    const col = m[1] === AVG ? 'avg' : COLUMNS[m[1]]?.key;
+    if (!col || !(col === 'avg' ? hasAgg || groupCol : !groupCol || m[1] === groupCol)) return invalid(`Can't ORDER BY ${m[1]} in this query.`);
+    const dir = m[2] === ' DESC' ? -1 : 1;
+    rows = [...rows].sort((a, b) => (a[col] > b[col] ? dir : a[col] < b[col] ? -dir : 0));
+  }
+
+  const columns = items.map((it) => (it === AVG ? { key: 'avg', label: AVG, numeric: true } : { key: COLUMNS[it].key, label: COLUMNS[it].label, numeric: COLUMNS[it].numeric }));
+  return { status: 'ok', columns, rows };
+}
+
 // ---------- Atomicity simulator ----------
 export const ATOMICITY_START = { a: 500, b: 300, stage: 0, outcome: null, log: [] };
 const AMOUNT = 100;

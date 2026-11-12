@@ -48,3 +48,33 @@ export function gradeCheckpoint(question, response) {
 }
 
 export default gradeCheckpoint;
+
+const tokenText = (t) => String(t ?? '').trim().replace(/\s+/g, ' ');
+
+/**
+ * Token assembly: right only when every blank holds the solution's token for it, in order.
+ * filled: one token string (or null for an empty blank) per blank.
+ */
+export function gradeAssembly(solution, filled) {
+  if (!Array.isArray(solution) || !Array.isArray(filled) || solution.length === 0 || filled.length !== solution.length) return false;
+  return solution.every((want, i) => filled[i] != null && tokenText(filled[i]) === tokenText(want));
+}
+
+/** Splits a skeleton on its {{n}} blank markers: ['SELECT ', {blank: 0}, '\nFROM ...']. */
+export function parseSkeleton(skeleton) {
+  const parts = [];
+  let last = 0;
+  for (const m of String(skeleton ?? '').matchAll(/\{\{(\d+)\}\}/g)) {
+    if (m.index > last) parts.push(skeleton.slice(last, m.index));
+    parts.push({ blank: Number(m[1]) - 1 });
+    last = m.index + m[0].length;
+  }
+  if (last < String(skeleton ?? '').length) parts.push(skeleton.slice(last));
+  return parts;
+}
+
+/** The skeleton with each blank replaced by its token, or null while any blank is empty. */
+export function fillSkeleton(skeleton, filled) {
+  if (filled.some((t) => t == null)) return null;
+  return parseSkeleton(skeleton).map((p) => (typeof p === 'string' ? p : filled[p.blank] ?? '')).join('');
+}
