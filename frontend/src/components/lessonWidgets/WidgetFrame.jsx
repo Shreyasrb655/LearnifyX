@@ -54,8 +54,9 @@ function QuickCheck({ check }) {
   );
 }
 
-/** The card every lesson widget sits in: heading, the visual, reset, "ask Steve", and a quick check. */
-export function WidgetFrame({ title, intro, children, onReset, topicId, describe, check }) {
+/** The card every lesson widget sits in: heading, the visual, reset, "ask Steve", and a quick check
+ * (hideCheck drops the quick check, e.g. when the lesson flow asks its own checkpoint). */
+export function WidgetFrame({ title, intro, children, onReset, topicId, describe, check, hideCheck = false }) {
   const steve = useSteve();
   const askSteve = () => steve?.ask(topicId, `I'm trying the ${title} and I see this: ${describe()} Help me understand what's going on here.`);
   return (
@@ -78,7 +79,7 @@ export function WidgetFrame({ title, intro, children, onReset, topicId, describe
           </button>
         )}
       </div>
-      {check && <QuickCheck check={check} />}
+      {check && !hideCheck && <QuickCheck check={check} />}
     </section>
   );
 }

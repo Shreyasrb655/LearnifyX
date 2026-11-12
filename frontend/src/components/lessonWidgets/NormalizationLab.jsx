@@ -16,7 +16,7 @@ const CHECK = {
   praise: 'Exactly. dept_head depends on dept, not on the student, so it belongs in its own table.',
 };
 
-export default function NormalizationLab({ topicId }) {
+export default function NormalizationLab({ topicId, hideCheck = false }) {
   const [rows, setRows] = useState(UNNORMALIZED);
   const [lastEdited, setLastEdited] = useState(null);
   const [split, setSplit] = useState(null); // { students, departments } once normalized
@@ -41,7 +41,7 @@ export default function NormalizationLab({ topicId }) {
       : 'Everything agrees again.', split || !bad.length ? 'happy' : 'encourage');
 
   return (
-    <WidgetFrame title="Anomaly and Decompose" topicId={topicId} onReset={reset} check={CHECK}
+    <WidgetFrame title="Anomaly and Decompose" topicId={topicId} hideCheck={hideCheck} onReset={reset} check={CHECK}
       intro="Edit a dept_head in the table below, then normalize it and edit again."
       describe={() => (split
         ? `the table is normalized into Students and Departments: ${split.departments.map((d) => `${d.dept}=${d.dept_head}`).join(', ')}.`

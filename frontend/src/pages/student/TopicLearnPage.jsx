@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { AlertCircle, ArrowRight, BookOpen, Lightbulb, ListChecks, RotateCw } from 'lucide-react';
 import { topicService } from '../../services/topicService';
 import Markdown from '../../components/common/Markdown';
@@ -7,6 +7,7 @@ import SteveChatPanel from '../../components/steve/SteveChatPanel';
 import { useSteve, useSteveTopic } from '../../components/steve/steveContext';
 import LessonWidget from '../../components/lessonWidgets/LessonWidget';
 import { MasteryBadge } from '../../components/assessment/MasteryBadge';
+import LessonFlow from '../../components/lessonFlow/LessonFlow';
 import TopicDetailPage from './TopicDetailPage';
 
 const fmtScore = (n) => (n == null ? '-' : `${Math.round(Number(n) * 10) / 10}%`);
@@ -18,6 +19,7 @@ const fmtScore = (n) => (n == null ? '-' : `${Math.round(Number(n) * 10) / 10}%`
  */
 export default function TopicLearnPage() {
   const { topicId } = useParams();
+  const [searchParams] = useSearchParams();
   // Keyed by topic + retry count, so navigating or retrying shows the loading state without
   // resetting state inside the effect.
   const requestKey = `${topicId}`;
@@ -78,6 +80,11 @@ export default function TopicLearnPage() {
 
   const { topic, lesson, mastery, test } = data;
   const isDraft = lesson.source === 'ai_generated';
+
+  // Lessons with flow steps open step by step; ?view=classic (and lessons without steps) keep the full page.
+  if (lesson.steps?.length > 0 && searchParams.get('view') !== 'classic') {
+    return <LessonFlow key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />;
+  }
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

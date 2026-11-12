@@ -10,7 +10,7 @@ const CHECK = {
   praise: 'Yes. One stored fact, three views of it. That is controlled redundancy.',
 };
 
-export default function FlatFilesVsDbms({ topicId }) {
+export default function FlatFilesVsDbms({ topicId, hideCheck = false }) {
   const [dbms, setDbms] = useState(false);
   const [phones, setPhones] = useState(flatStart);
   const [edited, setEdited] = useState(null);
@@ -38,7 +38,7 @@ export default function FlatFilesVsDbms({ topicId }) {
   stale.length ? 'encourage' : 'happy');
 
   return (
-    <WidgetFrame title="Flat Files vs DBMS" topicId={topicId} onReset={() => { reset(); setDbms(false); }} check={CHECK}
+    <WidgetFrame title="Flat Files vs DBMS" topicId={topicId} hideCheck={hideCheck} onReset={() => { reset(); setDbms(false); }} check={CHECK}
       intro="The library, exam cell and hostel all need Asha's phone number. Edit one and see what happens."
       describe={() => `mode is ${dbms ? 'DBMS' : 'flat files'}, and the phone shows ${VIEWS.map((v) => `${v}: ${valueOf(v)}`).join(', ')}.`}>
       <ControlRow>

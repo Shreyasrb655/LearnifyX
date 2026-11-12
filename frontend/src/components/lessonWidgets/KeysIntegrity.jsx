@@ -28,7 +28,7 @@ const MANY_TO_MANY = {
   edges: [{ from: 's', to: 'e', label: '1 : N', tone: 'hi' }, { from: 'e', to: 'c', label: 'N : 1', tone: 'hi' }],
 };
 
-export default function KeysIntegrity({ topicId }) {
+export default function KeysIntegrity({ topicId, hideCheck = false }) {
   const [selected, setSelected] = useState(null); // the sid the clicked FK points at
   const [deleted, setDeleted] = useState(false);
   const [manyToMany, setManyToMany] = useState(false);
@@ -50,7 +50,7 @@ export default function KeysIntegrity({ topicId }) {
 
   const diagram = manyToMany ? MANY_TO_MANY : ONE_TO_MANY;
   return (
-    <WidgetFrame title="Keys and Referential Integrity" topicId={topicId} onReset={reset} check={CHECK}
+    <WidgetFrame title="Keys and Referential Integrity" topicId={topicId} hideCheck={hideCheck} onReset={reset} check={CHECK}
       intro="Click a sid in Enrollments to follow the foreign key to its primary key. Then try deleting a student."
       describe={() => `student 1 is ${deleted ? 'deleted' : 'present'}, orphaned enrollments: ${orphaned.join(', ') || 'none'}.`}>
       <ControlRow>

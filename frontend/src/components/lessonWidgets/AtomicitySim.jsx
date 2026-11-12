@@ -18,7 +18,7 @@ const CHECK = {
   praise: 'Right! The debit landed and the credit never did, so 100 is gone.',
 };
 
-export default function AtomicitySim({ topicId }) {
+export default function AtomicitySim({ topicId, hideCheck = false }) {
   const [crash, setCrash] = useState(false);
   const [atomicity, setAtomicity] = useState(false);
   const [sim, setSim] = useState(ATOMICITY_START);
@@ -33,7 +33,7 @@ export default function AtomicitySim({ topicId }) {
 
   const accounts = [{ name: 'A', balance: sim.a }, { name: 'B', balance: sim.b }];
   return (
-    <WidgetFrame title="Atomicity Simulator" topicId={topicId} check={CHECK}
+    <WidgetFrame title="Atomicity Simulator" topicId={topicId} hideCheck={hideCheck} check={CHECK}
       onReset={() => { reset(); setCrash(false); setAtomicity(false); }}
       intro="Transfer 100 from account A to account B. It takes two steps, and a crash can land between them."
       describe={() => `crash ${crash ? 'on' : 'off'}, atomicity ${atomicity ? 'on' : 'off'}, A=${sim.a}, B=${sim.b}, total ${total}. ${outcome?.text ?? ''}`}>

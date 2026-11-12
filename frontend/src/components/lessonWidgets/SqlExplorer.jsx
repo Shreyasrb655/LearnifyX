@@ -13,7 +13,7 @@ const CHECK = {
   praise: 'Yes! Nobody in that department earns over 50,000, so no row reaches GROUP BY.',
 };
 
-export default function SqlExplorer({ topicId }) {
+export default function SqlExplorer({ topicId, hideCheck = false }) {
   const [params, setParams] = useState(SQL_DEFAULTS);
   const set = (patch) => setParams((p) => ({ ...p, ...patch }));
   const { threshold, join, groupBy, having } = params;
@@ -36,7 +36,7 @@ export default function SqlExplorer({ topicId }) {
   ];
 
   return (
-    <WidgetFrame title="SQL Explorer" topicId={topicId} onReset={() => setParams(SQL_DEFAULTS)} check={CHECK}
+    <WidgetFrame title="SQL Explorer" topicId={topicId} hideCheck={hideCheck} onReset={() => setParams(SQL_DEFAULTS)} check={CHECK}
       intro="Change the query and watch the result. At the start it answers: which departments have an average salary over 50,000?"
       describe={() => `the query is ${sql} and the result is: ${summary}`}>
       <ControlRow>

@@ -3,7 +3,7 @@ import { ActionButton, ControlRow, GraphCanvas, Toggle } from './primitives';
 import { useNarration, WidgetFrame } from './WidgetFrame';
 import { SEARCH_EDGES, SEARCH_POSITIONS, searchTrace } from './logic';
 
-export default function SearchExplorer({ topicId }) {
+export default function SearchExplorer({ topicId, hideCheck = false }) {
   const [dfs, setDfs] = useState(false);
   const [step, setStep] = useState(0);
   const trace = useMemo(() => searchTrace(dfs ? 'dfs' : 'bfs'), [dfs]);
@@ -24,7 +24,7 @@ export default function SearchExplorer({ topicId }) {
     : dfs ? 'DFS expands the deepest node first.' : 'BFS expands the shallowest node first.');
 
   return (
-    <WidgetFrame title="Search Explorer" topicId={topicId} onReset={() => setStep(0)}
+    <WidgetFrame title="Search Explorer" topicId={topicId} hideCheck={hideCheck} onReset={() => setStep(0)}
       intro="Search from A to G. Step through it and watch the frontier and the explored set."
       describe={() => `${dfs ? 'DFS' : 'BFS'} at step ${step}: expanded ${now.current ?? 'nothing yet'}, frontier ${now.frontier.join(', ') || 'empty'}, explored ${now.visited.join(', ') || 'empty'}.`}>
       <ControlRow>
