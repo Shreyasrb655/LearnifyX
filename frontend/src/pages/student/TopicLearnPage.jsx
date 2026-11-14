@@ -48,9 +48,11 @@ export default function TopicLearnPage() {
   const openLesson = useSteve()?.openLesson;
   const openTopicId = openTopic?.id;
   const openTopicName = openTopic?.name;
+  // The step-by-step flow has Steve speak per step instead, so the opener only seeds the chat there.
+  const flowOpens = status === 'ready' && data.lesson?.steps?.length > 0 && searchParams.get('view') !== 'classic';
   useEffect(() => {
-    if (openTopicId) openLesson?.({ id: openTopicId, name: openTopicName });
-  }, [openLesson, openTopicId, openTopicName]);
+    if (openTopicId) openLesson?.({ id: openTopicId, name: openTopicName, bubble: !flowOpens });
+  }, [openLesson, openTopicId, openTopicName, flowOpens]);
 
   if (status === 'no-lesson') return <TopicDetailPage />;
 

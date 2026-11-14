@@ -7,6 +7,7 @@ import { lessonWidgetsById } from '../lessonWidgets/LessonWidget';
 import { WidgetBoundary } from '../lessonWidgets/WidgetFrame';
 import { steveEvents } from '../steve/steveBus';
 import { gradeCheckpoint } from './gradeCheckpoint';
+import WhyExplainer from './WhyExplainer';
 import {
   card, clearOfBar, CORRECT_REACTIONS, eyebrow, MAX_TRIES, REVIEW_REACTION, WRONG_REACTION,
 } from './flowCopy';
@@ -57,6 +58,7 @@ export function ConceptStep({ step }) {
           <div className="mt-6 rounded-xl bg-sage-accent/5 border border-sage-accent/30 p-4" data-testid="flow-reveal">
             <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">Solution</p>
             <Markdown className="text-text-main/90">{step.reveal_md}</Markdown>
+            <WhyExplainer md={step.reveal_md} stepId={step.id} />
           </div>
         ) : (
           <button type="button" onClick={() => setRevealed(true)}
@@ -124,7 +126,7 @@ export function CheckpointStep({ step, topicId, saved, onResolve }) {
   const check = () => {
     if (value === undefined || status) return;
     if (gradeCheckpoint(q, value)) {
-      steveEvents.onAnswerCorrect({ line: CORRECT_REACTIONS[tries % CORRECT_REACTIONS.length] });
+      steveEvents.onAnswerCorrect({ line: CORRECT_REACTIONS[tries % CORRECT_REACTIONS.length], mood: 'happy' });
       acted.current = true;
       onResolve('correct', value);
       return;
@@ -190,6 +192,7 @@ export function CheckpointStep({ step, topicId, saved, onResolve }) {
               {status === 'correct' ? step.praise : "Here's how it works. We've marked this one to review."}
             </p>
             <Markdown className="text-sm text-text-main/90">{step.explanation_md}</Markdown>
+            <WhyExplainer md={step.explanation_md} stepId={step.id} />
           </div>
         )}
       </section>

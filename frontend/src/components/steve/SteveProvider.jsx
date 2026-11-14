@@ -10,6 +10,20 @@ const DEFAULT_SKIN = { key: 'default', name: 'Steve' };
 const IDLE_REST_MS = 3 * 60 * 1000; // no input for this long -> Steve naps
 const AI_DOWN_MS = 60 * 1000; // how long Steve rests after the AI fails, unless a reply arrives sooner
 const OPENER_MS = 7000;
+const STEP_LINE_MS = 7000;
+
+// Poses: short framer-motion gestures layered over the mood (see StevePose.jsx). Each event plays a
+// sequence of [pose, ms] and then settles back to idle.
+const POSE_FOR = {
+  answerCorrect: () => [['happy', 1100]],
+  answerWrong: () => [['encourage', 1300]],
+  widget: (e) => [[e.pose === 'encourage' ? 'encourage' : 'point', 1500]],
+  step: (e) => (e.point ? [['think', 650], ['point', 2600]] : [['think', 900]]),
+  explain: (e) => [[{ open: 'think', yes: 'happy', no: 'encourage' }[e.beat] ?? 'think', e.beat === 'yes' ? 800 : 1100]],
+  testComplete: (e) => [[e.score >= 50 ? 'happy' : 'encourage', 1300]],
+  badgeEarned: () => [['happy', 1300]],
+  levelUp: () => [['happy', 1300]],
+};
 const OPEN_CHAT = { label: 'Walk me through it', type: 'openChat' };
 const QUIZ_ME = 'Quiz me on this topic';
 // Sent for the student when they tap a wrong answer's nudge. Steve never sees the answer key.
@@ -25,10 +39,10 @@ function reactionFor(event, { greeted, isNew }) {
     case 'routeChange':
       return { mood: 'wave', text: pickLine(greeted ? routeLines(event.pathname, isNew) : greetingLines(isNew)), duration: 3200, replaceable: true };
     case 'answerCorrect':
-      return { mood: 'celebrate', text: event.line ?? pickLine(STEVE_LINES.correct), duration: 3200, replaceable: true };
+      return { mood: event.mood ?? 'celebrate', text: event.line ?? pickLine(STEVE_LINES.correct), duration: 3200, replaceable: true };
     case 'answerWrong':
       return {
-        mood: 'encourage',
+        mood: event.mood ?? 'encourage',
         text: event.line ?? pickLine(STEVE_LINES.wrong),
         action: event.prompt ? nudgeAction(event.prompt) : OPEN_CHAT,
         duration: 6000,
@@ -36,6 +50,9 @@ function reactionFor(event, { greeted, isNew }) {
       };
     case 'widget':
       return { mood: event.mood ?? 'happy', text: event.line, duration: 4500, replaceable: true };
+    case 'step':
+      // The lesson flow's line for the step that just loaded; the pose layer does the body language.
+      return event.line ? { mood: 'idle', text: event.line, duration: STEP_LINE_MS, replaceable: true } : null;
     case 'testComplete': {
       if (event.score >= 80) return { mood: 'celebrate', text: pickLine(STEVE_LINES.testStrong), duration: 4000 };
       if (event.score >= 50) return { mood: 'celebrate', text: pickLine(STEVE_LINES.testPassed), duration: 4000 };
@@ -92,6 +109,20 @@ export default function SteveProvider({ children }) {
   }, [show]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // ---- pose: { name, n }; n changes on every play so a repeated pose replays ----
+  const [pose, setPose] = useState({ name: 'idle', n: 0 });
+  const poseTimers = useRef([]);
+  const playPose = useCallback((sequence) => {
+    poseTimers.current.forEach(clearTimeout);
+    poseTimers.current = [];
+    let at = 0;
+    for (const [name, ms] of [...sequence, ['idle', 0]]) {
+      poseTimers.current.push(setTimeout(() => setPose((p) => ({ name, n: p.n + 1 })), at));
+      at += ms;
+    }
+  }, []);
+  useEffect(() => () => poseTimers.current.forEach(clearTimeout), []);
+
   // ---- background states: thinking (AI calls in flight), resting (AI down or long idle) ----
   const [thinkingCount, setThinkingCount] = useState(0);
   const [aiDown, setAiDown] = useState(false);
@@ -127,7 +158,10 @@ export default function SteveProvider({ children }) {
   // Layout effect so the subscription exists before children's effects fire (the companion
   // announces the first route from its own effect).
   useLayoutEffect(() => subscribeSteve((event) => {
+    const poseSequence = POSE_FOR[event.type]?.(event);
+    if (poseSequence) playPose(poseSequence);
     switch (event.type) {
+      case 'explain': return;
       case 'thinkStart': setThinkingCount((n) => n + 1); return;
       case 'thinkEnd': setThinkingCount((n) => Math.max(0, n - 1)); return;
       case 'replied':
@@ -153,7 +187,7 @@ export default function SteveProvider({ children }) {
     const reaction = reactionFor(event, { greeted: greeted.current, isNew: isNew.current });
     if (event.type === 'routeChange') greeted.current = true;
     if (reaction) enqueue(reaction);
-  }), [enqueue, loadSkin]);
+  }), [enqueue, loadSkin, playPose]);
   useEffect(() => () => clearTimeout(aiDownTimer.current), []);
 
   // Long idle -> nap; any input wakes him with a wave.
@@ -184,6 +218,8 @@ export default function SteveProvider({ children }) {
   }, [say]);
 
   const mood = current?.mood ?? (thinkingCount > 0 ? 'think' : aiDown || idle ? 'rest' : 'idle');
+  // An AI call in flight keeps him thinking between gestures.
+  const poseName = pose.name !== 'idle' ? pose.name : thinkingCount > 0 ? 'think' : 'idle';
 
   // ---- chats, keyed by topic ('general' when no lesson is open) ----
   const [chats, setChats] = useState({});
@@ -244,11 +280,13 @@ export default function SteveProvider({ children }) {
 
   // ---- lesson openers, by topic id: a bubble on arrival, and the first line in that lesson's chat ----
   const [openers, setOpeners] = useState({});
-  const openLesson = useCallback(async ({ id, name }) => {
+  // bubble: false records the opener for the chat but says nothing (the lesson flow speaks per step).
+  const openLesson = useCallback(async ({ id, name, bubble = true }) => {
     // The brief only personalizes the line, so a failed fetch still gets a topic-specific opener.
     const brief = await steveService.brief(id).then((res) => res.data).catch(() => null);
     const text = topicOpener(name, brief);
     setOpeners((all) => ({ ...all, [id]: text }));
+    if (!bubble) return;
     enqueue({
       mood: brief?.topic_level === 'weak' ? 'encourage' : 'wave',
       text,
@@ -259,11 +297,11 @@ export default function SteveProvider({ children }) {
   }, [enqueue]);
 
   const value = useMemo(() => ({
-    mood, bubble: current?.text ? current : null, dismissBubble, clearBubble, say, runAction,
+    mood, pose: poseName, poseKey: pose.n, bubble: current?.text ? current : null, dismissBubble, clearBubble, say, runAction,
     skin, chats, ask, topic, setTopic, chatLocked, setChatLocked, openers, openLesson,
     panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false),
     reveal: reveals[0] ?? null, revealCount: reveals.length, nextReveal,
-  }), [mood, current, dismissBubble, clearBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal]);
+  }), [mood, poseName, pose.n, current, dismissBubble, clearBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal]);
 
   return <SteveContext.Provider value={value}>{children}</SteveContext.Provider>;
 }

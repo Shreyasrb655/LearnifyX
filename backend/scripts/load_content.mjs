@@ -27,6 +27,8 @@
 //   token_assembly { prompt, skeleton (text with blanks {{1}}..{{n}} in order), tokens: [unique strings],
 //                solution: [n distinct tokens, one per blank], hints: [1-3], praise, explanation_md,
 //                live_output?: {kind: 'sql'} }
+// Any step may carry steve_line (<=160 chars): Steve's line when it loads. The first step must be a
+// predict, widget or token_assembly (a flow opens with something to do, not to read).
 // Steps need the topic's lesson in the same file. When `steps` is absent, lessons.steps is left as-is.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -38,6 +40,7 @@ const OPTION_TYPES = ['mcq', 'multi', 'ordering'];
 const NO_OPTION_TYPES = ['fill_blank', 'numeric', 'code_output'];
 const POOLS = ['topic', 'evaluation'];
 const STEP_TYPES = ['concept', 'widget', 'checkpoint', 'predict', 'token_assembly'];
+const OPENER_TYPES = ['predict', 'widget', 'token_assembly'];
 const LIVE_OUTPUT_KINDS = ['sql'];
 const CHECKPOINT_QTYPES = ['mcq', 'numeric', 'fill_blank', 'ordering'];
 const VISUAL_KINDS = ['code', 'image', 'table'];
@@ -108,6 +111,8 @@ function validateLesson(l, where, errors) {
 function validateSteps(steps, where, errors) {
   const err = (msg) => errors.push(`${where}: ${msg}`);
   if (!Array.isArray(steps) || steps.length === 0) return err('steps must be a non-empty array');
+  // A flow opens with something the student does, never a block of reading.
+  if (!OPENER_TYPES.includes(steps[0]?.type)) err(`steps[0] must be one of ${OPENER_TYPES.join('|')} (an interactive opener)`);
   const ids = new Set();
   steps.forEach((st, i) => {
     const sw = `steps[${i}] "${st?.id ?? '?'}"`;
@@ -116,6 +121,8 @@ function validateSteps(steps, where, errors) {
     else if (ids.has(st.id)) err(`${sw}: duplicate step id`);
     else ids.add(st.id);
     if (!STEP_TYPES.includes(st.type)) return err(`${sw}: type must be one of ${STEP_TYPES.join('|')}`);
+    // Steve's one line when the step loads (optional; the app builds one from the step when absent).
+    if (st.steve_line !== undefined && !(isStr(st.steve_line) && st.steve_line.length <= 160)) err(`${sw}: steve_line must be a string of at most 160 characters`);
     if (st.type === 'concept') {
       if (!isStr(st.title)) err(`${sw}: concept needs a title`);
       if (!isStr(st.body_md)) err(`${sw}: concept needs body_md`);

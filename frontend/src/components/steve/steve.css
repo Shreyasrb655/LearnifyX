@@ -18,6 +18,14 @@
   transform-origin: center;
   animation: steve-blink 5s infinite;
 }
+/* Inside StevePose (the floating companion) blinks come at random from JS via data-blink instead. */
+[data-steve-pose] .steve-eye {
+  animation: none;
+  transition: transform 70ms ease-in;
+}
+[data-steve-pose] .steve[data-blink]:not([data-mood='rest']) .steve-eye {
+  transform: scaleY(0.1);
+}
 .steve-arm-l {
   transform-origin: 100% 0%;
 }

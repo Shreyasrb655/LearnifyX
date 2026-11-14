@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useLocation } from 'react-router';
 import { MessageCircle, X } from 'lucide-react';
 import SteveCharacter from './SteveCharacter';
+import StevePose from './StevePose';
 import SteveChatPanel from './SteveChatPanel';
 import { useSteve } from './steveContext';
 import { steveEvents } from './steveBus';
@@ -18,6 +19,8 @@ const AVOID = [
   '[data-steve-avoid]', 'button', 'a[href]', 'input', 'select', 'textarea', 'label', 'summary',
   '[role="button"]', '[role="radio"]', '[role="checkbox"]', '[role="tab"]', '[role="dialog"]', '[role="alertdialog"]',
 ].join(',');
+// In the narrow lesson layout the bubble also keeps off the step's cards (only controls otherwise).
+const LESSON_BUBBLE_AVOID = `${AVOID}, [data-steve-column] section, [data-testid="flow-widget"]`;
 // Content he may sit over if he must, but prefers to leave readable.
 const SOFT = 'main h1, main h2, main h3, main p, main li, main td, main img, main .recharts-surface';
 // The current page's root inside the layout's scroll panel: outside it are the page gutters.
@@ -317,7 +320,8 @@ export default function SteveCompanion() {
     if (geo?.kind !== 'dock' || !id || !bubbleRef.current) return;
     const height = bubbleRef.current.offsetHeight;
     const { w: vw } = viewport();
-    const rects = obstacles(rootRef.current);
+    // The step's cards count too: the bubble may sit over the lesson header, never over a card.
+    const rects = obstacles(rootRef.current, LESSON_BUBBLE_AVOID);
     const fits = (top) => top >= 0 && overlap({ left: 16, right: vw - 16, top, bottom: top + height }, rects) === 0;
     const place = fits(geo.barTop - 8 - height) ? 'bottom' : fits(geo.top) ? 'top' : 'collapsed';
     setBubbleFit((prev) => {
@@ -357,7 +361,7 @@ export default function SteveCompanion() {
   }, [lessonGeo, bubbleId, fitBubble]);
 
   if (!steve) return null;
-  const { mood, bubble, dismissBubble, runAction, panelOpen, openPanel, closePanel, topic } = steve;
+  const { mood, pose, poseKey, bubble, dismissBubble, runAction, panelOpen, openPanel, closePanel, topic } = steve;
 
   const placedByHand = () => {
     pausedUntil.current = Date.now() + DRAG_PAUSE_MS;
@@ -448,7 +452,10 @@ export default function SteveCompanion() {
           style={{ width: L.w, transform: `translate3d(${L.x}px, ${L.y}px, 0)` }}>
           <button type="button" aria-label="Steve, your learning buddy. Click to chat." onClick={openPanel}
             className="pointer-events-auto block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-accent drop-shadow-[0_8px_16px_rgba(0,0,0,0.35)]">
-            <SteveCharacter mood={mood} size={L.w} title="Steve" />
+            {/* The column is always to his left (margin) or above-left (dock). */}
+            <StevePose pose={pose} poseKey={poseKey} towards={-1}>
+              <SteveCharacter mood={mood} size={L.w} title="Steve" />
+            </StevePose>
           </button>
           {L.kind === 'margin' && (
             <button type="button" onClick={openPanel} aria-label="Chat with Steve" title="Chat with Steve"
@@ -496,7 +503,9 @@ export default function SteveCompanion() {
           onKeyDown={onKeyDown}
           onClick={(e) => { if (e.detail === 0) openPanel(); /* keyboard activation; pointer clicks are handled on pointerup */ }}
           className="pointer-events-auto block cursor-grab active:cursor-grabbing touch-none rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-accent drop-shadow-[0_8px_16px_rgba(0,0,0,0.35)]">
-          <SteveCharacter mood={mood} size={w} title="Steve" />
+          <StevePose pose={pose} poseKey={poseKey} towards={bubbleLeftAligned ? 1 : -1}>
+            <SteveCharacter mood={mood} size={w} title="Steve" />
+          </StevePose>
         </button>
       </div>
 

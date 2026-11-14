@@ -5,6 +5,7 @@ import Markdown from '../common/Markdown';
 import QuestionRenderer from '../assessment/QuestionRenderer';
 import { steveEvents } from '../steve/steveBus';
 import { gradeCheckpoint } from './gradeCheckpoint';
+import WhyExplainer from './WhyExplainer';
 import { card, clearOfBar, eyebrow, PREDICT_RIGHT_REACTION, PREDICT_WRONG_REACTION, primaryButton } from './flowCopy';
 
 /**
@@ -23,8 +24,8 @@ export default function PredictStep({ step, saved, onReveal }) {
     if (value === undefined || revealed) return;
     const correct = gradeCheckpoint(step.question, value);
     // One short line from Steve; the card holds the explanation.
-    if (correct) steveEvents.onAnswerCorrect({ line: PREDICT_RIGHT_REACTION });
-    else steveEvents.onWidget({ line: PREDICT_WRONG_REACTION });
+    if (correct) steveEvents.onAnswerCorrect({ line: PREDICT_RIGHT_REACTION, mood: 'happy' });
+    else steveEvents.onWidget({ line: PREDICT_WRONG_REACTION, mood: 'encourage', pose: 'encourage' });
     acted.current = true;
     onReveal({ value, correct });
   };
@@ -58,6 +59,7 @@ export default function PredictStep({ step, saved, onReveal }) {
             {saved.correct ? step.praise : "Not quite. Here's what really happens."}
           </p>
           <Markdown className="text-sm text-text-main/90">{step.reveal_md}</Markdown>
+          <WhyExplainer md={step.reveal_md} stepId={step.id} />
         </div>
       )}
     </section>

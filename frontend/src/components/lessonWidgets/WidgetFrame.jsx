@@ -3,18 +3,20 @@ import { Check, MessageCircle, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useSteve } from '../steve/steveContext';
 import { steveEvents } from '../steve/steveBus';
 
-/** Steve narrates when key changes (not on first render), once the student stops moving a control. */
+/**
+ * Steve narrates when key changes (never for the initial state), once the student stops moving a
+ * control. Compares against the last key seen rather than a "first render" flag, so StrictMode's
+ * double-run of effects in dev can't make the initial state narrate.
+ */
 export function useNarration(key, line, mood) {
-  const first = useRef(true);
+  const lastKey = useRef(key);
   const latest = useRef({ line, mood });
   useEffect(() => {
     latest.current = { line, mood };
   });
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return undefined;
-    }
+    if (lastKey.current === key) return undefined;
+    lastKey.current = key;
     const timer = setTimeout(() => steveEvents.onWidget(latest.current), 350);
     return () => clearTimeout(timer);
   }, [key]);

@@ -6,6 +6,8 @@ import Markdown from '../common/Markdown';
 import { MasteryBadge } from '../assessment/MasteryBadge';
 import SteveChatPanel from '../steve/SteveChatPanel';
 import { useSteve } from '../steve/steveContext';
+import { steveEvents } from '../steve/steveBus';
+import { pointsAtStep, stepLine } from './stepLines';
 import { LESSON_FLOW_LAYOUT } from '../steve/lessonFlowLayout';
 import ProgressBar from './ProgressBar';
 import { lessonWidgetsById } from '../lessonWidgets/LessonWidget';
@@ -15,6 +17,7 @@ import TokenAssemblyStep from './TokenAssemblyStep';
 import { parseSkeleton } from './gradeCheckpoint';
 import { loadProgress, saveProgress } from './flowProgress';
 
+const END_LINE = "That's the lesson. The topic test is where your mastery is measured, whenever you're ready.";
 const KNOWN_TYPES = ['concept', 'widget', 'checkpoint', 'predict', 'token_assembly'];
 // Steps whose Continue stays locked until answered (or soft-gated after MAX_TRIES).
 const GATED_TYPES = ['checkpoint', 'token_assembly'];
@@ -133,11 +136,6 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
     };
   }, []);
 
-  // Each step starts with a clean Steve: drop the shown bubble and anything queued from the last step.
-  const clearBubble = useSteve()?.clearBubble;
-  useEffect(() => {
-    clearBubble?.();
-  }, [index, clearBubble]);
 
   // Content keeps clear of the fixed bar: bottom padding and scroll margins follow its real height.
   useLayoutEffect(() => {
@@ -210,6 +208,35 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [next, drawerOpen]);
 
+  // Each step starts with a clean Steve (the last step's bubble and queue dropped), then he says one
+  // line about the new step once it has slid in, leaning toward it if it has something to work with.
+  // Announced once per step: the ref keeps StrictMode's double effects and the exit callback from
+  // repeating it.
+  const clearBubble = useSteve()?.clearBubble;
+  const stepKey = atEnd ? 'end' : `${step?.id ?? 'step'}-${index}`;
+  const announced = useRef(null);
+  const latest = useRef({});
+  useLayoutEffect(() => {
+    latest.current = { stepKey, step, index, atEnd };
+  });
+  const announce = useCallback(() => {
+    const { stepKey: key, step: s, index: i, atEnd: end } = latest.current;
+    if (announced.current === key) return;
+    announced.current = key;
+    if (end) steveEvents.onStep({ line: END_LINE });
+    else steveEvents.onStep({ line: stepLine(s, { index: i }), point: pointsAtStep(s) });
+  }, []);
+  useEffect(() => {
+    clearBubble?.();
+    const t = setTimeout(announce, reduceMotion ? 0 : 240); // after the 200ms slide
+    return () => clearTimeout(t);
+  }, [stepKey, clearBubble, announce, reduceMotion]);
+  const onExitComplete = useCallback(() => {
+    if (announced.current === latest.current.stepKey) return;
+    clearBubble?.();
+    announce();
+  }, [clearBubble, announce]);
+
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const slide = reduceMotion ? 0 : 40;
 
@@ -241,7 +268,7 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
       </header>
 
       <div className="relative overflow-x-clip">
-        <AnimatePresence mode="wait" initial={false} custom={direction} onExitComplete={() => clearBubble?.()}>
+        <AnimatePresence mode="wait" initial={false} custom={direction} onExitComplete={onExitComplete}>
           <motion.div key={atEnd ? 'end' : `${step.id ?? 'step'}-${index}`} custom={direction}
             variants={{
               enter: (d) => ({ x: d * slide, opacity: 0 }),

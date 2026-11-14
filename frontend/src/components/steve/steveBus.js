@@ -24,6 +24,10 @@ export const steveEvents = {
   /** A lesson widget changed in a way worth narrating: { line, mood? }. Canned, so no AI call. */
   onWidget: (detail) => emitSteve('widget', detail),
   onRouteChange: (pathname) => emitSteve('routeChange', { pathname }),
+  /** A lesson-flow step loaded: { line, point? }. Steve says the line and leans toward the step if point. */
+  onStep: (detail) => emitSteve('step', detail),
+  /** The "Why?" walkthrough moved: 'open' | 'yes' | 'no'. Body language only, never a bubble. */
+  onExplain: (beat) => emitSteve('explain', { beat }),
   // An AI request (chat or hint) started / finished; Steve "thinks" while any are in flight.
   thinkStart: () => emitSteve('thinkStart'),
   thinkEnd: () => emitSteve('thinkEnd'),

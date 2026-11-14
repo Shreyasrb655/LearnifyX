@@ -6,6 +6,7 @@ import { TableView } from '../lessonWidgets/primitives';
 import { runQueryText } from '../lessonWidgets/logic';
 import { steveEvents } from '../steve/steveBus';
 import { fillSkeleton, gradeAssembly, parseSkeleton } from './gradeCheckpoint';
+import WhyExplainer from './WhyExplainer';
 import {
   card, clearOfBar, CORRECT_REACTIONS, eyebrow, MAX_TRIES, primaryButton, REVIEW_REACTION, WRONG_REACTION,
 } from './flowCopy';
@@ -78,7 +79,7 @@ export default function TokenAssemblyStep({ step, saved, onResolve }) {
   const check = () => {
     if (!complete || status) return;
     if (gradeAssembly(step.solution, tokensIn)) {
-      steveEvents.onAnswerCorrect({ line: CORRECT_REACTIONS[tries % CORRECT_REACTIONS.length] });
+      steveEvents.onAnswerCorrect({ line: CORRECT_REACTIONS[tries % CORRECT_REACTIONS.length], mood: 'happy' });
       acted.current = true;
       onResolve('correct', tokensIn);
       return;
@@ -176,6 +177,7 @@ export default function TokenAssemblyStep({ step, saved, onResolve }) {
             {status === 'correct' ? step.praise : "Here's how it fits together. We've marked this one to review."}
           </p>
           <Markdown className="text-sm text-text-main/90">{step.explanation_md}</Markdown>
+          <WhyExplainer md={step.explanation_md} stepId={step.id} />
         </div>
       )}
     </section>

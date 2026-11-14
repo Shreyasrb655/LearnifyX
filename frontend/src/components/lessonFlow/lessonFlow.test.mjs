@@ -78,3 +78,44 @@ test('skeleton blanks parse and fill in order', () => {
   assert.equal(fillSkeleton(sk, ['a', 'GROUP BY a']), 'SELECT a\nFROM t\nGROUP BY a;');
   assert.equal(fillSkeleton(sk, ['a', null]), null);
 });
+
+// ---- Steve's per-step lines and the "Why?" walkthrough (both built from the step's own text) ----
+import { chunkExplanation, plainly, preview, simplerTake, splitSentences } from './explainChunks.js';
+import { pointsAtStep, stepLine } from './stepLines.js';
+
+test('sentences never split inside code, decimals or e.g.', () => {
+  assert.deepEqual(splitSentences('Use `a.b. c` here. P is 0.5 e.g. a coin. Done!'), ['Use `a.b. c` here.', 'P is 0.5 e.g. a coin.', 'Done!']);
+});
+
+test('chunks hold at most two sentences, a short tail joins, a code paragraph leads in', () => {
+  const md = 'One is first. Two is second. Three is a rather longer third sentence that keeps going on and on, well past the short-tail limit.\n\nShort tail.';
+  const chunks = chunkExplanation(md);
+  assert.equal(chunks.length, 3);
+  assert.equal(chunks[0], 'One is first. Two is second.');
+  assert.equal(chunks[2], 'Short tail.');
+  const withCode = chunkExplanation('`SELECT 1;`\n\nIt returns one row.');
+  assert.deepEqual(withCode, ['`SELECT 1;`\n\nIt returns one row.']);
+  assert.deepEqual(chunkExplanation(''), []);
+  assert.deepEqual(chunkExplanation(undefined), []);
+});
+
+test('a No gets a choice between parts, a plainer line, or an honest stuck', () => {
+  assert.deepEqual(simplerTake('WHERE runs first. Then SELECT picks columns.'), { kind: 'choose', parts: ['WHERE runs first.', 'Then SELECT picks columns.'] });
+  const split = simplerTake('The key is a single attribute here, so there is no partial dependency at all.');
+  assert.equal(split.kind, 'choose');
+  assert.equal(split.parts[1], 'So there is no partial dependency at all.');
+  assert.deepEqual(simplerTake('Plain file storage invites exactly this.'), { kind: 'stuck' });
+  assert.equal(plainly('It is called a **key** (or identifier).'), 'Put simply: It is called a **key**. The idea to hold onto is **key**.');
+  assert.equal(preview('One two three four five six seven eight.'), 'One two three four five six…');
+});
+
+test('every step type gets its own line; an authored steve_line wins', () => {
+  assert.equal(stepLine({ type: 'predict', steve_line: ' Authored. ', prompt: 'x' }), 'Authored.');
+  assert.match(stepLine({ type: 'concept', title: 'Keys', body_md: 'A **superkey** is...' }), /superkey/);
+  assert.match(stepLine({ type: 'widget', widget: 'SqlExplorer' }), /clause/);
+  assert.match(stepLine({ type: 'token_assembly', solution: ['a', 'b'] }), /2 blanks/);
+  assert.equal(stepLine(null), null);
+  assert.equal(pointsAtStep({ type: 'widget' }), true);
+  assert.equal(pointsAtStep({ type: 'checkpoint', widget: 'X' }), true);
+  assert.equal(pointsAtStep({ type: 'concept' }), false);
+});
