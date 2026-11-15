@@ -8,6 +8,10 @@ export const topicIdParamValidator = [
   param('topicId').isInt({ min: 1 }).withMessage('topicId must be a positive integer').toInt()
 ];
 
+export const topicTestPoolValidator = [
+  body('pool').optional({ values: 'null' }).isIn(['standard', 'visual']).withMessage('pool must be standard or visual')
+];
+
 export const submitAttemptValidator = [
   body('answers').isArray({ max: 100 }).withMessage('answers must be an array'),
   body('answers.*.question_id').isInt({ min: 1 }).withMessage('question_id must be a positive integer').toInt(),

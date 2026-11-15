@@ -17,6 +17,11 @@ function gesture(pose, towards) {
     case 'encourage': return [[{ x: 0, y: [0, 4, 0, 2, 0], rotate: [0, 3, 0, 2, 0], scaleX: 1, scaleY: [1, 0.98, 1, 0.99, 1] }, { duration: 1, ease: 'easeInOut' }]];
     // Lean toward the content and stay there until the pose ends.
     case 'point': return [[{ ...REST, x: towards * 10, y: -2, rotate: towards * 9 }, LEAN]];
+    // Talking (scene lessons): a small lively bob that repeats for as long as he's speaking.
+    case 'talk': return [
+      [{ x: 0, rotate: 0, scaleX: 1 }, SETTLE],
+      [{ y: [0, -3, 0, -1.5, 0], scaleY: [1, 1.025, 0.99, 1.01, 1] }, { duration: 0.9, repeat: Infinity, ease: 'easeInOut' }],
+    ];
     // Settle back, then breathe slowly.
     default: return [
       [{ x: 0, y: 0, rotate: 0, scaleX: 1 }, SETTLE],
@@ -27,7 +32,7 @@ function gesture(pose, towards) {
 
 /**
  * Body language for Steve, layered over his mood animation (steve.css moves his parts; this moves
- * the whole character). pose: idle | think | happy | encourage | point. poseKey replays a gesture
+ * the whole character). pose: idle | think | happy | encourage | point | talk. poseKey replays a gesture
  * when the same pose fires twice. towards: -1 / 1, which way "point" leans (toward the content).
  * Idle adds a slow breath and an occasional blink at random intervals. Reduced motion: no gestures.
  */

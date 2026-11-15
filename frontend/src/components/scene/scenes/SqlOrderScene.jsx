@@ -1,0 +1,86 @@
+import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Play, RotateCcw, TriangleAlert, Check } from 'lucide-react';
+import { SceneError, ToolButton } from './sceneUi';
+import { CLAUSES, RUN_ORDER, STAGE_MS, stageRows } from './SqlOrderScene.logic';
+
+// Ch6 Logical order. The query is written SELECT-first, but runs FROM -> WHERE -> GROUP BY -> HAVING
+// -> SELECT -> ORDER BY. Press play: each clause block lights up in run order and the result panel
+// shows the rows at that stage. Then tap the run order yourself, sort with ORDER BY, and see which
+// clauses can use the SELECT alias avg_salary.
+
+function SqlOrderScene({ state, dispatch }) {
+  const { playing, stage } = state;
+  // Play: advance one stage at a time.
+  useEffect(() => {
+    if (!playing) return undefined;
+    const t = setTimeout(() => dispatch({ type: 'tick', auto: true }), STAGE_MS);
+    return () => clearTimeout(t);
+  }, [playing, stage, dispatch]);
+
+  const activeKey = playing || state.played ? RUN_ORDER[stage] : null;
+  const shown = stage >= 0 ? stageRows(stage, state.sortDir) : null;
+  const orderText = `ORDER BY avg_salary${state.sortDir ? ` ${state.sortDir.toUpperCase()}` : ''}`;
+  const panel = state.played && !playing ? stageRows(5, state.sortDir) : shown;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
+      <section className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Written order (tap a block to build the run order)</p>
+        {CLAUSES.map((c) => {
+          const runIdx = RUN_ORDER.indexOf(c.key);
+          const tapped = state.taps.indexOf(c.key);
+          const lit = activeKey === c.key;
+          const ran = (playing || state.played) && runIdx <= stage;
+          return (
+            <motion.button key={c.key} type="button" data-scene-id={`clause-${c.key.replace(' ', '-')}`}
+              onClick={() => dispatch({ type: 'tapClause', clause: c.key })}
+              animate={{ scale: lit ? 1.03 : 1 }}
+              className={`w-full flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left font-mono text-[13px] sm:text-sm transition-colors ${
+                lit ? 'border-sage-accent bg-sage-accent/20 text-text-main' : tapped >= 0 ? 'border-sage-accent/50 bg-sage-accent/5 text-text-main' : ran ? 'border-card-border bg-card-bg text-text-main' : 'border-card-border bg-card-bg text-text-muted'}`}>
+              <span className={`shrink-0 h-7 w-7 rounded-full grid place-items-center font-sans text-xs font-bold ${tapped >= 0 || ran ? 'bg-sage-accent text-btn-primary-text' : 'bg-card-border text-text-muted'}`}>
+                {tapped >= 0 ? tapped + 1 : ran ? runIdx + 1 : '?'}
+              </span>
+              <span className="flex-1">{c.key === 'ORDER BY' ? orderText : c.text}</span>
+              {tapped >= 0 && <Check className="h-4 w-4 text-accent-ink" />}
+            </motion.button>
+          );
+        })}
+        <div className="flex flex-wrap gap-2 pt-1">
+          <ToolButton id="play-btn" active={playing} disabled={playing} onClick={() => dispatch({ type: 'play' })}><Play className="h-4 w-4" /> {state.played ? 'Play again' : 'Play'}</ToolButton>
+          {state.taps.length > 0 && <ToolButton id="reset-taps" onClick={() => dispatch({ type: 'resetTaps' })}><RotateCcw className="h-4 w-4" /> Clear my order</ToolButton>}
+          <ToolButton id="sort-desc" active={state.sortDir === 'desc'} onClick={() => dispatch({ type: 'setSort', dir: 'desc' })}><ArrowDownWideNarrow className="h-4 w-4" /> DESC</ToolButton>
+          <ToolButton id="sort-asc" active={state.sortDir === 'asc'} onClick={() => dispatch({ type: 'setSort', dir: 'asc' })}><ArrowUpNarrowWide className="h-4 w-4" /> ASC</ToolButton>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ToolButton id="alias-order" active={state.aliasOrder} onClick={() => dispatch({ type: 'tryAlias', where: 'order' })}>Use avg_salary in ORDER BY</ToolButton>
+          <ToolButton id="alias-where" tone="warn" onClick={() => dispatch({ type: 'tryAlias', where: 'where' })}><TriangleAlert className="h-4 w-4" /> Use avg_salary in WHERE</ToolButton>
+        </div>
+        {state.aliasWhere && <SceneError id="alias-error">ERROR: Unknown column &apos;avg_salary&apos; in &apos;where clause&apos;</SceneError>}
+      </section>
+
+      <section data-scene-id="stage-panel" className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
+        <header className="px-4 py-2 border-b border-card-border">
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+            {panel ? `After ${RUN_ORDER[playing ? stage : 5]}` : 'Rows at each stage'}
+          </p>
+          {panel && <p className="text-sm text-text-main">{panel.note}</p>}
+        </header>
+        <div className="p-3 space-y-1.5 min-h-[12rem]">
+          {!panel && <p className="text-sm text-text-muted">Press play to run the query one clause at a time.</p>}
+          <AnimatePresence mode="popLayout">
+            {panel?.rows.map((r) => (
+              <motion.div key={`${panel.kind}-${r.k}`} layout initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
+                className={`flex justify-between gap-3 rounded-lg px-3 py-1.5 text-sm ${panel.kind === 'result' ? 'bg-sage-accent/10' : 'bg-app-bg'}`}>
+                <span className="font-semibold text-text-main">{r.a}</span>
+                <span className="font-mono text-xs text-text-muted text-right">{r.b}</span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default SqlOrderScene;

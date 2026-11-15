@@ -1,0 +1,86 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronsLeftRight, EyeOff } from 'lucide-react';
+import { DEPARTMENTS, EMPLOYEES, EMP_COLUMNS, deptName, fmt } from './sqlData';
+import { QueryCard, ValueSlider } from './sceneUi';
+import { MIN, MAX, STEP } from './SqlFilterScene.logic';
+
+// Ch2 Selection & projection. Drag the salary bar: rows below it slide out (selection, sigma, WHERE).
+// Fold column headers: that column leaves the result but every row stays (projection, pi, SELECT list).
+
+function SqlFilterScene({ state, dispatch, derived }) {
+  const { threshold, folded } = state;
+  const { visibleCols, keptCount, filtering } = derived;
+  const selectList = visibleCols.length === EMP_COLUMNS.length ? '*' : visibleCols.join(', ');
+  const ra = `π ${visibleCols.length === EMP_COLUMNS.length ? 'all' : visibleCols.join(', ')} ( σ salary > ${threshold} ( employees ) )`;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 md:grid-cols-2">
+        <QueryCard lines={[
+          { id: 'sql-select', text: `SELECT ${selectList}`, active: folded.length > 0 },
+          { id: 'sql-from', text: 'FROM employees' },
+          { id: 'sql-where', text: filtering ? `WHERE salary > ${threshold}` : 'WHERE  (no filter yet)', active: filtering, dim: !filtering },
+        ]} />
+        <QueryCard title="Relational algebra" lines={[{ id: 'sql-ra', text: ra }]} />
+      </div>
+
+      <div data-scene-id="filter-bar" className="rounded-2xl border border-card-border bg-card-bg px-4 pt-3 pb-2">
+        <ValueSlider min={MIN} max={MAX} step={STEP} value={threshold} thumbId="filter-thumb" tickPrefix="tick-"
+          ticks={[40000, 45000, 50000, 55000, 60000, 65000, 70000, 75000]} format={(v) => `${v / 1000}k`}
+          label="WHERE salary >" onChange={(v) => dispatch({ type: 'setThreshold', value: v, live: true })} />
+      </div>
+
+      <section data-scene-id="table-employees" className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
+        <header className="px-4 py-2 border-b border-card-border flex items-center justify-between">
+          <span className="font-mono font-semibold text-text-main">result</span>
+          <motion.span key={keptCount} initial={{ scale: 1.3 }} animate={{ scale: 1 }} className="text-xs font-semibold text-text-muted">
+            {keptCount} of {EMPLOYEES.length} rows · {visibleCols.length} of {EMP_COLUMNS.length} columns
+          </motion.span>
+        </header>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-card-border">
+                {EMP_COLUMNS.map((c) => {
+                  const isFolded = folded.includes(c);
+                  return (
+                    <th key={c} className={`py-1.5 text-left transition-all ${isFolded ? 'w-10 px-1' : 'px-3'}`}>
+                      <button type="button" data-scene-id={`fold-${c}`}
+                        onClick={() => dispatch({ type: isFolded ? 'unfold' : 'fold', col: c })}
+                        aria-label={isFolded ? `Show column ${c}` : `Fold away column ${c}`}
+                        title={isFolded ? `Show ${c}` : `Fold ${c} away`}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-xs font-semibold transition-colors ${isFolded ? 'text-text-muted/60 bg-card-border/40' : 'text-text-muted hover:text-text-main hover:bg-card-border/50'}`}>
+                        {isFolded ? <ChevronsLeftRight className="h-3.5 w-3.5" /> : <>{c} <EyeOff className="h-3 w-3 opacity-50" /></>}
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              <AnimatePresence initial={false}>
+                {EMPLOYEES.filter((e) => e.salary > threshold).map((e) => (
+                  <motion.tr key={e.id} data-scene-id={`emp-row-${e.id}`} layout
+                    initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.35 } }}
+                    className="border-b border-card-border/60 last:border-0">
+                    {EMP_COLUMNS.map((c) => (
+                      <td key={c} className={`py-2 font-mono transition-all ${folded.includes(c) ? 'px-1 text-transparent select-none w-10 bg-card-border/20' : 'px-4 text-text-main'}`}>
+                        {folded.includes(c) ? '·' : c === 'salary' ? fmt(e.salary) : e[c]}
+                      </td>
+                    ))}
+                  </motion.tr>
+                ))}
+              </AnimatePresence>
+            </tbody>
+          </table>
+          {keptCount === 0 && <p className="px-4 py-6 text-center text-sm text-text-muted">No rows earn more than {fmt(threshold)}.</p>}
+        </div>
+      </section>
+      <p className="text-xs text-text-muted">
+        Departments still in the result: {DEPARTMENTS.filter((d) => !derived.goneDepts.includes(d.name)).map((d) => deptName(d.id)).join(', ') || 'none'}
+      </p>
+    </div>
+  );
+}
+
+export default SqlFilterScene;

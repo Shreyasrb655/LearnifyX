@@ -1,0 +1,248 @@
+import { useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowDown, ArrowUp, CheckSquare, GripVertical, Minus, Plus, Square } from 'lucide-react';
+import { ValueSlider } from '../scenes/sceneUi';
+
+// Visual test questions. Each presentation kind is an interaction over an EXISTING graded qtype, and
+// reports its answer in exactly the shape backend/src/services/grading.js already grades:
+//   tap_rows / join_pick -> multi     ["E1","E5"]   (tap rows; keys are the option keys)
+//   clause_order         -> ordering  ["B","A",...] (drag blocks; every option key in order)
+//   having_slider        -> numeric   52000         (drag the bar)
+//   count_entry          -> numeric   3             (step a counter)
+//   venn_region          -> mcq       "A_ONLY"      (click one region)
+// The presentation never contains the answer; grading stays on the server.
+
+function Tables({ p, tapKeys, onTap }) {
+  return (
+    <div className={`grid gap-4 ${p.tables.length > 1 ? 'md:grid-cols-2' : ''}`}>
+      {p.tables.map((t) => {
+        const tappable = t.name === p.tap_table && onTap;
+        return (
+          <section key={t.name} className="rounded-2xl border border-card-border bg-card-bg overflow-hidden" data-visual-table={t.name}>
+            <header className="px-4 py-2 border-b border-card-border flex items-center justify-between">
+              <span className="font-mono font-semibold text-text-main">{t.name}</span>
+              {tappable && <span className="text-xs text-accent-ink">tap rows</span>}
+            </header>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-card-border">
+                    {tappable && <th className="w-10" />}
+                    {t.columns.map((c) => <th key={c} className="px-3 py-1.5 text-left font-mono text-xs text-text-muted">{c}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.rows.map((r, i) => {
+                    const on = tappable && tapKeys.includes(r.key);
+                    return (
+                      <tr key={r.key ?? i} data-row-key={r.key} role={tappable ? 'checkbox' : undefined} aria-checked={tappable ? on : undefined}
+                        tabIndex={tappable ? 0 : undefined}
+                        onClick={tappable ? () => onTap(r.key) : undefined}
+                        onKeyDown={tappable ? (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onTap(r.key); } } : undefined}
+                        className={`border-b border-card-border/60 last:border-0 transition-colors ${tappable ? 'cursor-pointer' : ''} ${on ? 'bg-sage-accent/20' : tappable ? 'hover:bg-app-bg/60' : ''}`}>
+                        {tappable && <td className="pl-3">{on ? <CheckSquare className="h-4 w-4 text-accent-ink" /> : <Square className="h-4 w-4 text-text-muted" />}</td>}
+                        {r.cells.map((c, j) => (
+                          <td key={j} className={`px-3 py-2 font-mono ${c === null ? 'text-amber-400' : 'text-text-main'}`}>{c === null ? 'NULL' : String(c)}</td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function SqlBox({ sql }) {
+  if (!sql) return null;
+  return <pre className="rounded-xl border border-card-border bg-app-bg/70 px-4 py-3 font-mono text-[13px] sm:text-sm text-text-main whitespace-pre-wrap">{sql}</pre>;
+}
+
+function TapRows({ question, value = [], onChange }) {
+  const p = question.presentation;
+  const order = question.options.map((o) => o.key);
+  const toggle = (key) => {
+    const next = value.includes(key) ? value.filter((k) => k !== key) : [...value, key];
+    onChange(next.length ? order.filter((k) => next.includes(k)) : undefined);
+  };
+  return (
+    <div className="space-y-4">
+      <SqlBox sql={p.sql} />
+      <Tables p={p} tapKeys={value} onTap={toggle} />
+      <p className="text-xs text-text-muted">{value.length} row{value.length === 1 ? '' : 's'} selected</p>
+    </div>
+  );
+}
+
+function ClauseOrder({ question, value, onChange }) {
+  const byKey = new Map(question.options.map((o) => [o.key, o]));
+  const order = value ?? question.options.map((o) => o.key);
+  const [dragKey, setDragKey] = useState(null);
+  const list = useRef(null);
+  const move = (from, to) => {
+    if (to < 0 || to >= order.length || from === to) return;
+    const next = [...order];
+    const [k] = next.splice(from, 1);
+    next.splice(to, 0, k);
+    onChange(next);
+  };
+  // Pointer drag: the block follows the pointer's row slot.
+  const onPointerDown = (e, key) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    setDragKey(key);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e) => {
+    if (!dragKey || !list.current) return;
+    const items = [...list.current.querySelectorAll('[data-order-key]')];
+    const from = order.indexOf(dragKey);
+    const to = items.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (to >= 0 && to !== from) move(from, to);
+  };
+  const end = () => setDragKey(null);
+  return (
+    <div className="space-y-3">
+      <SqlBox sql={question.presentation.sql} />
+      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">First to run at the top</p>
+      <ol ref={list} className="space-y-2" onPointerMove={onPointerMove} onPointerUp={end} onPointerCancel={end}>
+        {order.map((key, i) => (
+          <motion.li key={key} layout data-order-key={key} onPointerDown={(e) => onPointerDown(e, key)}
+            className={`touch-none select-none flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 bg-card-bg cursor-grab active:cursor-grabbing ${dragKey === key ? 'border-sage-accent shadow-lg' : value ? 'border-sage-accent/40' : 'border-card-border'}`}>
+            <GripVertical className="h-4 w-4 text-text-muted shrink-0" />
+            <span className="h-7 w-7 rounded-full grid place-items-center bg-sage-accent/20 text-accent-ink text-xs font-bold shrink-0">{i + 1}</span>
+            <span className="flex-1 font-mono text-sm text-text-main">{byKey.get(key)?.text ?? key}</span>
+            <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${byKey.get(key)?.text} up`} className="p-1.5 rounded-lg text-text-muted hover:text-text-main disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+            <button type="button" onClick={() => move(i, i + 1)} disabled={i === order.length - 1} aria-label={`Move ${byKey.get(key)?.text} down`} className="p-1.5 rounded-lg text-text-muted hover:text-text-main disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
+          </motion.li>
+        ))}
+      </ol>
+      {!value && (
+        <button type="button" onClick={() => onChange(order)} className="text-sm font-medium text-accent-ink hover:underline">This order is my answer</button>
+      )}
+    </div>
+  );
+}
+
+function HavingSlider({ question, value, onChange }) {
+  const p = question.presentation;
+  const { min, max, step } = p.slider;
+  const pos = (v) => `${((v - min) / (max - min)) * 100}%`;
+  const fmtK = (v) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k`;
+  return (
+    <div className="space-y-4">
+      <SqlBox sql={p.sql} />
+      <div className="rounded-2xl border border-card-border bg-card-bg p-4 space-y-3">
+        {p.groups.map((g) => (
+          <div key={g.label} className="flex items-center gap-3">
+            <span className="w-28 shrink-0 text-sm font-semibold text-text-main">{g.label}</span>
+            <div className="relative flex-1 h-8 rounded-lg bg-app-bg">
+              {g.values.map((v, i) => (
+                <span key={i} title={v.toLocaleString('en-US')} className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full bg-sky-400 ring-2 ring-card-bg" style={{ left: pos(v) }} />
+              ))}
+              {value != null && <span className="absolute top-0 bottom-0 w-0.5 bg-amber-300" style={{ left: pos(value) }} />}
+            </div>
+          </div>
+        ))}
+        <p className="text-xs text-text-muted">Each dot is one employee's salary.</p>
+      </div>
+      <div className="rounded-2xl border border-card-border bg-card-bg px-4 pt-3 pb-2">
+        <ValueSlider min={min} max={max} step={step} value={value ?? null} offLabel="drag to set" thumbId="visual-thumb"
+          ticks={p.slider.ticks ?? []} format={fmtK} label={p.slider.label ?? 'Value'} onChange={(v) => onChange(v)} />
+      </div>
+    </div>
+  );
+}
+
+function CountEntry({ question, value, onChange }) {
+  const p = question.presentation;
+  const n = value ?? null;
+  const set = (v) => onChange(Math.max(0, Math.min(99, v)));
+  return (
+    <div className="space-y-4">
+      <SqlBox sql={p.sql} />
+      <Tables p={p} tapKeys={[]} />
+      <div className="flex items-center gap-3">
+        <span className="text-sm font-semibold text-text-main">Rows returned:</span>
+        <button type="button" aria-label="One fewer" onClick={() => set((n ?? 1) - 1)} className="h-10 w-10 rounded-full border-2 border-card-border grid place-items-center text-text-main hover:border-sage-accent/60"><Minus className="h-4 w-4" /></button>
+        <input type="number" aria-label="Number of rows" inputMode="numeric" min={0} max={99} value={n ?? ''}
+          onChange={(e) => (e.target.value === '' ? onChange(undefined) : set(Number(e.target.value)))}
+          className="w-20 text-center rounded-xl border-2 border-card-border bg-app-bg px-2 py-2 text-xl font-bold text-text-main focus:border-sage-accent focus:outline-none" />
+        <button type="button" aria-label="One more" onClick={() => set((n ?? -1) + 1)} className="h-10 w-10 rounded-full border-2 border-card-border grid place-items-center text-text-main hover:border-sage-accent/60"><Plus className="h-4 w-4" /></button>
+      </div>
+    </div>
+  );
+}
+
+function VennRegion({ question, value, onChange }) {
+  const p = question.presentation;
+  const keys = new Set(question.options.map((o) => o.key));
+  const label = (k) => question.options.find((o) => o.key === k)?.text ?? k;
+  const a = p.sets.a.members ?? [];
+  const b = p.sets.b.members ?? [];
+  const names = {
+    A_ONLY: a.filter((n) => !b.includes(n)),
+    BOTH: a.filter((n) => b.includes(n)),
+    B_ONLY: b.filter((n) => !a.includes(n)),
+    NEITHER: p.sets.outside ?? [],
+  };
+  const fill = (k) => (value === k ? 'rgba(74,222,128,0.5)' : 'rgba(148,163,184,0.12)');
+  const region = (k, el) => keys.has(k) && (
+    <g key={k} role="radio" aria-checked={value === k} aria-label={label(k)} tabIndex={0} data-region={k} className="cursor-pointer outline-none"
+      onClick={() => onChange(k)} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChange(k); } }}>
+      {el}
+    </g>
+  );
+  const text = (k, x, y) => names[k].map((n, i) => (
+    <text key={n} x={x} y={y + i * 20} textAnchor="middle" fontSize="15" fontWeight="600" className="fill-current text-text-main pointer-events-none">{n}</text>
+  ));
+  return (
+    <div className="space-y-4">
+      <SqlBox sql={p.sql} />
+      <div className="rounded-2xl border border-card-border bg-card-bg p-3">
+        <svg viewBox="0 0 480 290" className="w-full max-w-xl mx-auto">
+          <defs>
+            <clipPath id="vqA"><circle cx="180" cy="150" r="110" /></clipPath>
+            <mask id="vqNotB"><rect width="480" height="290" fill="white" /><circle cx="300" cy="150" r="110" fill="black" /></mask>
+            <mask id="vqNotA"><rect width="480" height="290" fill="white" /><circle cx="180" cy="150" r="110" fill="black" /></mask>
+            <mask id="vqOutside"><rect width="480" height="290" fill="white" /><circle cx="180" cy="150" r="110" fill="black" /><circle cx="300" cy="150" r="110" fill="black" /></mask>
+          </defs>
+          {region('NEITHER', <rect x="4" y="4" width="472" height="282" rx="16" fill={fill('NEITHER')} mask="url(#vqOutside)" stroke="rgba(148,163,184,0.5)" />)}
+          {region('A_ONLY', <circle cx="180" cy="150" r="110" fill={fill('A_ONLY')} mask="url(#vqNotB)" />)}
+          {region('B_ONLY', <circle cx="300" cy="150" r="110" fill={fill('B_ONLY')} mask="url(#vqNotA)" />)}
+          {region('BOTH', <circle cx="300" cy="150" r="110" clipPath="url(#vqA)" fill={fill('BOTH')} />)}
+          <circle cx="180" cy="150" r="110" fill="none" stroke="rgb(56,189,248)" strokeWidth="2.5" className="pointer-events-none" />
+          <circle cx="300" cy="150" r="110" fill="none" stroke="rgb(167,139,250)" strokeWidth="2.5" className="pointer-events-none" />
+          <text x="90" y="30" fontSize="14" fontWeight="700" className="fill-current text-text-main pointer-events-none">A: {p.sets.a.label}</text>
+          <text x="300" y="30" fontSize="14" fontWeight="700" className="fill-current text-text-main pointer-events-none">B: {p.sets.b.label}</text>
+          {text('A_ONLY', 130, 140)}
+          {text('BOTH', 240, 145)}
+          {text('B_ONLY', 350, 140)}
+          {text('NEITHER', 440, 265)}
+        </svg>
+      </div>
+      <p className="text-sm text-text-muted">Selected: <span className="font-semibold text-text-main">{value ? label(value) : 'click a region'}</span></p>
+    </div>
+  );
+}
+
+const KINDS = {
+  tap_rows: TapRows,
+  join_pick: TapRows,
+  clause_order: ClauseOrder,
+  having_slider: HavingSlider,
+  count_entry: CountEntry,
+  venn_region: VennRegion,
+};
+/** null when the presentation kind is unknown (the caller falls back to the plain question). */
+export default function VisualQuestion({ question, value, onChange }) {
+  const Kind = KINDS[question.presentation?.kind];
+  if (!Kind) return null;
+  return <Kind question={question} value={value} onChange={onChange} />;
+}

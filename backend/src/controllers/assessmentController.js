@@ -9,7 +9,8 @@ export const startEvaluation = catchAsync(async (req, res) => {
 });
 
 export const startTopicTest = catchAsync(async (req, res) => {
-  const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId);
+  // pool: 'standard' (default, the text test) or 'visual' (the topic's scene questions).
+  const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId, req.body?.pool ?? 'standard');
   const send = data.resumed ? ApiResponse.success : ApiResponse.created;
   send(res, data, data.resumed ? 'Topic test resumed' : 'Topic test started');
 });

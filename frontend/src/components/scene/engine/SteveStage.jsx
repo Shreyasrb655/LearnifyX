@@ -1,0 +1,119 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { Mic, MicOff, MessageCircle, Volume2, VolumeX } from 'lucide-react';
+import SteveCharacter from '../../steve/SteveCharacter';
+import StevePose from '../../steve/StevePose';
+
+// Steve inside a scene lesson: the character (pose follows what he's doing), his caption bubble with
+// the spoken words lighting up, prediction chips, the push-to-talk mic (or tap chips where the
+// browser can't listen), and the voice settings.
+
+function Caption({ caption, speaking }) {
+  if (!caption) return null;
+  const { text, word } = caption;
+  // Split on spaces, keeping each word's start offset so boundary events can light words up.
+  const parts = [];
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(text))) parts.push({ w: m[0], at: m.index });
+  const lit = (p) => word >= p.at || (!speaking && word >= text.length);
+  return (
+    <motion.div key={caption.id} data-testid="steve-caption" initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0 }} transition={{ duration: 0.18 }} aria-live="polite"
+      className="relative rounded-2xl rounded-br-md border border-sage-accent/40 bg-card-bg px-4 py-3 text-[15px] leading-relaxed shadow-lg">
+      <p>
+        {parts.map((p, i) => (
+          <span key={i} className={`transition-colors duration-150 ${word < 0 ? 'text-text-main' : lit(p) ? 'text-text-main' : 'text-text-muted/70'}`}>{p.w} </span>
+        ))}
+      </p>
+    </motion.div>
+  );
+}
+
+const MOOD_FOR = { happy: 'celebrate', encourage: 'encourage', think: 'think', point: 'idle', talk: 'idle', idle: 'idle' };
+
+export default function SteveStage({
+  pose, poseKey, towards, mood, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, layout = 'side',
+}) {
+  const moodName = mood ?? MOOD_FOR[pose] ?? 'idle';
+  return (
+    <aside data-testid="steve-stage" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
+      className={layout === 'side' ? 'flex flex-col gap-3 lg:sticky lg:top-2 self-start' : 'flex flex-col gap-3'}>
+      <div className="min-h-[7.5rem] flex flex-col justify-end">
+        <AnimatePresence mode="wait">
+          <Caption key={caption?.id ?? 'none'} caption={caption} speaking={speaking} />
+        </AnimatePresence>
+      </div>
+
+      <div className="flex items-end justify-between gap-2">
+        <div data-scene-id="steve-stage-avatar" className="relative">
+          <StevePose pose={pose} poseKey={poseKey} towards={towards}>
+            <SteveCharacter mood={moodName} size={104} />
+          </StevePose>
+          {speaking && !settings.muted && (
+            <span className="absolute -top-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-sage-accent text-btn-primary-text shadow" title="Steve is speaking">
+              <Volume2 className="h-3.5 w-3.5" />
+            </span>
+          )}
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          {mic.supported ? (
+            <button type="button" data-testid="steve-mic" data-scene-id="steve-mic"
+              onPointerDown={(e) => { e.preventDefault(); mic.start(); }} onPointerUp={() => mic.stop()} onPointerLeave={() => mic.listening && mic.stop()}
+              onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
+              onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
+              aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
+              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-red-500 border-red-400 text-white animate-pulse' : 'border-sage-accent/50 text-accent-ink hover:bg-sage-accent/10'}`}>
+              {mic.listening ? <Mic className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[11px] text-text-muted" title="This browser can't listen, so use the chips"><MicOff className="h-3.5 w-3.5" /> tap to reply</span>
+          )}
+          <button type="button" onClick={onAsk} data-testid="ask-steve"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-sage-accent/40 text-xs font-semibold text-accent-ink hover:bg-sage-accent/10">
+            <MessageCircle className="h-3.5 w-3.5" /> Ask Steve
+          </button>
+        </div>
+      </div>
+
+      {chips?.length > 0 && (
+        <div data-scene-id="predict-chips" data-testid="predict-chips" className="rounded-2xl border border-amber-300/50 bg-amber-300/5 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-300 mb-2">{chipsLabel ?? 'Your prediction'}</p>
+          <div className="flex flex-wrap gap-2">
+            {chips.map((c) => (
+              <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
+                className="px-3.5 py-1.5 rounded-full border-2 border-amber-300/60 text-sm font-semibold text-text-main hover:bg-amber-300/15">
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!mic.supported && quickChips?.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="quick-chips">
+          {quickChips.map((q) => (
+            <button key={q} type="button" onClick={() => onQuick(q)}
+              className="px-3 py-1 rounded-full border border-card-border text-xs font-semibold text-text-main capitalize hover:border-sage-accent/60">{q}</button>
+          ))}
+        </div>
+      )}
+      {mic.listening && <p className="text-xs text-red-400">Listening… let go when you're done.</p>}
+
+      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-card-border/60">
+        <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
+          aria-pressed={settings.muted} title={settings.muted ? 'Unmute Steve' : 'Mute Steve'}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-text-muted hover:text-text-main hover:bg-card-border/40">
+          {settings.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} {settings.muted ? 'Muted' : 'Voice on'}
+        </button>
+        <div role="group" aria-label="How much Steve talks" className="inline-flex rounded-full border border-card-border p-0.5 text-xs font-semibold">
+          {['less', 'more'].map((t) => (
+            <button key={t} type="button" data-testid={`talk-${t}`} onClick={() => onSettings({ talk: t })} aria-pressed={settings.talk === t}
+              className={`px-2.5 py-0.5 rounded-full ${settings.talk === t ? 'bg-sage-accent text-btn-primary-text' : 'text-text-muted hover:text-text-main'}`}>
+              Talk {t}
+            </button>
+          ))}
+        </div>
+      </div>
+    </aside>
+  );
+}

@@ -262,6 +262,8 @@ export default function SteveProvider({ children }) {
 
   // ---- open lesson, chat lock, floating panel ----
   const [topic, setTopic] = useState(null);
+  // A scene lesson draws its own Steve inside the page; while one is open the floating companion hides.
+  const [embedded, setEmbedded] = useState(false);
   const [chatLocked, setChatLocked] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const openPanel = useCallback(() => {
@@ -299,9 +301,9 @@ export default function SteveProvider({ children }) {
   const value = useMemo(() => ({
     mood, pose: poseName, poseKey: pose.n, bubble: current?.text ? current : null, dismissBubble, clearBubble, say, runAction,
     skin, chats, ask, topic, setTopic, chatLocked, setChatLocked, openers, openLesson,
-    panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false),
+    panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false), embedded, setEmbedded,
     reveal: reveals[0] ?? null, revealCount: reveals.length, nextReveal,
-  }), [mood, poseName, pose.n, current, dismissBubble, clearBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal]);
+  }), [mood, poseName, pose.n, current, dismissBubble, clearBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal, embedded]);
 
   return <SteveContext.Provider value={value}>{children}</SteveContext.Provider>;
 }

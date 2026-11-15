@@ -1,4 +1,6 @@
 import { ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Square, SquareCheck } from 'lucide-react';
+import VisualQuestion from '../scene/visual/VisualQuestion';
+import { VISUAL_LABELS, hasVisual } from '../scene/visual/visualKinds';
 
 /**
  * Renders one assessment question and reports the learner's response in the exact shape
@@ -10,6 +12,8 @@ import { ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Square, SquareC
  *   code_output "line1\nline2"            (string; trailing spaces per line and outer blank lines ignored)
  *   ordering    ["B","A","C","D"]         (every option key in the chosen order; per-position partial)
  * `value` is undefined until the learner answers.
+ * A question with a presentation (the visual test pool) is drawn as a scene instead, but answers in
+ * the same shape for its qtype (see scene/visual/VisualQuestion.jsx).
  */
 
 const QTYPE_LABELS = {
@@ -121,8 +125,10 @@ function Ordering({ options, value, onChange }) {
 export default function QuestionRenderer({ question, value, onChange }) {
   const { qtype, prompt, options } = question;
 
+  const visual = hasVisual(question);
   let input;
-  switch (qtype) {
+  if (visual) input = <VisualQuestion question={question} value={value} onChange={onChange} />;
+  else switch (qtype) {
     case 'mcq':
       input = <SingleChoice options={options ?? []} value={value} onChange={onChange} />;
       break;
@@ -161,7 +167,7 @@ export default function QuestionRenderer({ question, value, onChange }) {
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">{QTYPE_LABELS[qtype] ?? qtype}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">{visual ? VISUAL_LABELS[question.presentation.kind] : QTYPE_LABELS[qtype] ?? qtype}</p>
       <h2 className={`text-lg sm:text-xl font-semibold text-text-main leading-relaxed mb-6 ${qtype === 'code_output' ? 'whitespace-pre-wrap' : ''}`}>
         {prompt}
       </h2>

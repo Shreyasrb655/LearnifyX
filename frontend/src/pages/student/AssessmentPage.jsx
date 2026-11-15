@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { AlertCircle, ClipboardCheck, Loader2, RotateCw, Sparkles } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
@@ -18,6 +18,10 @@ const COPY = {
     title: 'Topic test',
     blurb: 'Five questions on this topic. Your score updates your mastery for the topic. Steve can give you a hint on any question, never the answer.',
   },
+  visual: {
+    title: 'Visual test',
+    blurb: 'Six hands-on questions, one per chapter: tap rows, order clauses, drag a bar, pick a region. It is graded like any topic test, so your score updates your mastery and earns XP. Steve can give you a hint, never the answer.',
+  },
 };
 
 /**
@@ -26,6 +30,9 @@ const COPY = {
  */
 export default function AssessmentPage({ kind }) {
   const { topicId } = useParams();
+  const [searchParams] = useSearchParams();
+  // /assessments/topic/:id?pool=visual runs the topic's visual test (its own question pool, same grader).
+  const visual = kind === 'topic' && searchParams.get('pool') === 'visual';
   const [phase, setPhase] = useState('intro');
   const [attempt, setAttempt] = useState(null);
   const [result, setResult] = useState(null);
@@ -44,7 +51,7 @@ export default function AssessmentPage({ kind }) {
     try {
       const res = kind === 'evaluation'
         ? await assessmentService.startEvaluation()
-        : await assessmentService.startTopicTest(topicId);
+        : await assessmentService.startTopicTest(topicId, visual ? 'visual' : 'standard');
       setAttempt(res.data);
       setPhase('running');
     } catch (err) {
@@ -76,10 +83,10 @@ export default function AssessmentPage({ kind }) {
     setPhase('results');
   };
 
-  const copy = COPY[kind];
+  const copy = COPY[visual ? 'visual' : kind];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className={`${visual ? 'max-w-5xl' : 'max-w-3xl'} mx-auto space-y-6`}>
       <div className="flex items-center gap-3">
         <ClipboardCheck className="h-7 w-7 text-accent-ink" />
         <div>
@@ -136,7 +143,7 @@ export default function AssessmentPage({ kind }) {
             )}
             <button type="button" onClick={() => { setAttempt(null); setResult(null); setPhase('intro'); }}
               className="inline-flex items-center gap-2 text-sm text-text-muted hover:text-text-main">
-              <RotateCw className="h-4 w-4" /> Take another {kind === 'evaluation' ? 'evaluation' : 'topic test'}
+              <RotateCw className="h-4 w-4" /> Take another {kind === 'evaluation' ? 'evaluation' : visual ? 'visual test' : 'topic test'}
             </button>
           </div>
         </>

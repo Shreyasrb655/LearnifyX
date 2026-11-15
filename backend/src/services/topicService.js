@@ -113,7 +113,7 @@ class TopicService {
     if (!topic) throw new ApiError(404, 'Topic not found');
 
     const [[lesson]] = await pool.execute(
-      `SELECT title, summary, body_md, sections, worked_examples, key_points, steps, source, version, updated_at
+      `SELECT title, summary, body_md, sections, worked_examples, key_points, steps, scene, source, version, updated_at
        FROM lessons WHERE topic_id = ? AND is_published = 1`,
       [id]
     );
@@ -125,8 +125,10 @@ class TopicService {
        FROM topic_mastery WHERE user_id = ? AND topic_id = ?`,
       [userId, id]
     );
-    const [[{ questions }]] = await pool.execute(
-      'SELECT COUNT(*) AS questions FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0',
+    // Standard (text) and visual topic-test pools are counted apart; each is its own test.
+    const [[{ questions, visual }]] = await pool.execute(
+      `SELECT COALESCE(SUM(presentation IS NULL), 0) AS questions, COALESCE(SUM(presentation IS NOT NULL), 0) AS visual
+       FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0`,
       [id]
     );
 
@@ -141,6 +143,8 @@ class TopicService {
         key_points: json(lesson.key_points),
         // Lesson flow steps; null keeps the classic one-page lesson.
         steps: lesson.steps == null ? null : typeof lesson.steps === 'string' ? JSON.parse(lesson.steps) : lesson.steps,
+        // Scene lesson (chapters + missions); null keeps the step flow / classic page.
+        scene: lesson.scene == null ? null : typeof lesson.scene === 'string' ? JSON.parse(lesson.scene) : lesson.scene,
       },
       mastery: mastery
         ? {
@@ -151,7 +155,7 @@ class TopicService {
             last_topic_test_score: num(mastery.last_topic_test_score),
           }
         : { state: 'unassessed', mastery_score: null, attempts_count: 0 },
-      test: { question_count: Number(questions) },
+      test: { question_count: Number(questions), visual_question_count: Number(visual) },
     };
   }
 }

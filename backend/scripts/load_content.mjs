@@ -30,9 +30,15 @@
 // Any step may carry steve_line (<=160 chars): Steve's line when it loads. The first step must be a
 // predict, widget or token_assembly (a flow opens with something to do, not to read).
 // Steps need the topic's lesson in the same file. When `steps` is absent, lessons.steps is left as-is.
+// Scene lesson: a topic may carry `scene` (topic.scene, a sibling of `lesson`): chapters of missions,
+// written to lessons.scene. Rules in lib/sceneValidation.mjs. The lesson may come from this file or
+// already exist in the DB (a scene-only file never touches the lesson's text). Absent = left as-is.
+// Visual test questions: a topic-pool question may carry `presentation` (see lib/sceneValidation.mjs);
+// it goes into the topic's visual test pool instead of the standard topic test. Never in the evaluation.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pool from '../src/config/database.js';
+import { validatePresentation, validateScene } from './lib/sceneValidation.mjs';
 
 const TOPIC_DIFFICULTIES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
 const Q_DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -205,8 +211,19 @@ function validateSubject(s, where) {
         validateSteps(t.steps, tw, errors);
       }
     }
+    if (t.scene !== undefined) {
+      if (evaluation) errors.push(`${tw}: an evaluation pool must not carry a scene`);
+      else validateScene(t.scene, tw, errors);
+    }
     if (t.questions !== undefined && !Array.isArray(t.questions)) errors.push(`${tw}: questions must be an array`);
-    (t.questions ?? []).forEach((q, qi) => validateQuestion(q ?? {}, `${tw} question[${qi}]`, errors));
+    (t.questions ?? []).forEach((q, qi) => {
+      const qw = `${tw} question[${qi}]`;
+      const before = errors.length;
+      validateQuestion(q ?? {}, qw, errors);
+      if (q?.presentation === undefined || q.presentation === null) return;
+      if (evaluation) errors.push(`${qw}: visual questions (presentation) belong to the topic test, not the evaluation`);
+      else if (errors.length === before) validatePresentation(q, qw, errors);
+    });
   });
   return errors;
 }
@@ -321,13 +338,32 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
       }
     }
 
+    // --- scene (needs the lesson, from this file or already in the DB) ---
+    if (t.scene && !evaluation) {
+      const [[row]] = topicId ? await conn.execute('SELECT id, scene FROM lessons WHERE topic_id = ?', [topicId]) : [[undefined]];
+      const chapters = t.scene.chapters.length;
+      const missions = t.scene.chapters.reduce((n, c) => n + c.missions.length, 0);
+      if (!row && !(dry && t.lesson)) throw new Error(`Topic "${t.name}" has a scene but no lesson to attach it to. Nothing loaded.`);
+      if (!row) {
+        counts.scenes.updated++;
+        log(`    lesson scene: SET (${chapters} chapters, ${missions} missions)`);
+      } else if (JSON.stringify(parseJson(row.scene)) !== JSON.stringify(t.scene)) {
+        counts.scenes.updated++;
+        log(`    lesson #${row.id} scene: ${row.scene == null ? 'SET' : 'UPDATE'} (${chapters} chapters, ${missions} missions)`);
+        if (!dry) await conn.execute('UPDATE lessons SET scene = ? WHERE id = ?', [JSON.stringify(t.scene), row.id]);
+      } else {
+        counts.scenes.unchanged++;
+        log(`    lesson #${row.id} scene: unchanged`);
+      }
+    }
+
     // --- questions ---
     const [existing] = topicId
       ? await conn.execute('SELECT prompt FROM assessment_questions WHERE topic_id = ? AND is_evaluation = ?', [topicId, evaluation ? 1 : 0])
       : [[]];
     const prompts = existing.map((r) => r.prompt);
     for (const q of t.questions ?? []) {
-      const label = `${q.qtype}/${q.difficulty} "${q.prompt.slice(0, 60)}${q.prompt.length > 60 ? '…' : ''}"`;
+      const label = `${q.presentation ? `visual:${q.presentation.kind} ` : ''}${q.qtype}/${q.difficulty} "${q.prompt.slice(0, 60)}${q.prompt.length > 60 ? '…' : ''}"`;
       if (prompts.some((p) => samePrompt(p, q.prompt))) {
         counts.questions.skipped++;
         log(`    question ${label}: SKIP (same prompt exists)`);
@@ -338,10 +374,10 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
       log(`    question ${label}: INSERT`);
       if (!dry) {
         await conn.execute(
-          `INSERT INTO assessment_questions (topic_id, difficulty, qtype, prompt, options, correct, explanation, source, is_active, is_evaluation)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+          `INSERT INTO assessment_questions (topic_id, difficulty, qtype, prompt, options, presentation, correct, explanation, source, is_active, is_evaluation)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
           [topicId, q.difficulty, q.qtype, q.prompt.trim(), OPTION_TYPES.includes(q.qtype) ? JSON.stringify(q.options) : null,
-            JSON.stringify(q.correct), q.explanation ?? null, source, evaluation ? 1 : 0]);
+            jsonOrNull(q.presentation), JSON.stringify(q.correct), q.explanation ?? null, source, evaluation ? 1 : 0]);
       }
     }
   }
@@ -393,6 +429,7 @@ try {
       lessons: { created: 0, updated: 0, unchanged: 0 },
       questions: { inserted: 0, skipped: 0 },
       steps: { updated: 0, unchanged: 0 },
+      scenes: { updated: 0, unchanged: 0 },
     };
     for (const s of subjects) {
       const conn = await pool.getConnection();
@@ -412,6 +449,7 @@ try {
     console.log(`  topics    created ${counts.topics.created}, updated ${counts.topics.updated}, unchanged ${counts.topics.unchanged}`);
     console.log(`  lessons   created ${counts.lessons.created}, updated ${counts.lessons.updated}, unchanged ${counts.lessons.unchanged}`);
     console.log(`  steps     set/updated ${counts.steps.updated}, unchanged ${counts.steps.unchanged}`);
+    console.log(`  scenes    set/updated ${counts.scenes.updated}, unchanged ${counts.scenes.unchanged}`);
     console.log(`  questions inserted ${counts.questions.inserted}, skipped ${counts.questions.skipped}`);
   }
 } catch (e) {

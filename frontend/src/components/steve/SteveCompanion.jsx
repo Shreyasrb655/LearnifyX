@@ -360,7 +360,8 @@ export default function SteveCompanion() {
     fitBubble(lessonGeo);
   }, [lessonGeo, bubbleId, fitBubble]);
 
-  if (!steve) return null;
+  // A scene lesson has its own Steve in the page (SteveProvider.embedded).
+  if (!steve || steve.embedded) return null;
   const { mood, pose, poseKey, bubble, dismissBubble, runAction, panelOpen, openPanel, closePanel, topic } = steve;
 
   const placedByHand = () => {

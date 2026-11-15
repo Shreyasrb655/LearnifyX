@@ -1,0 +1,778 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "topics": [
+    {
+      "name": "SQL and Relational Algebra",
+      "order": 3,
+      "difficulty": "INTERMEDIATE",
+      "scene": {
+        "version": 1,
+        "chapters": [
+          {
+            "id": "ch-tables",
+            "title": "Tables & relations",
+            "scene": { "kind": "sql_tables" },
+            "missions": [
+              {
+                "id": "tables-1",
+                "arc": "discover",
+                "goal": "Tap any employee row to see one tuple.",
+                "success": { "path": "tappedCount", "op": "gte", "value": 1 },
+                "highlight": ["emp-row-1"],
+                "demo": { "tap": "emp-row-1" },
+                "concept_reveal": "Row = tuple",
+                "steve": {
+                  "start": "This is a real table. Every row is one employee. Tap any row.",
+                  "hint": "Tap a row in employees, like Asha's at the top.",
+                  "success": "That whole row is a tuple: one employee, four values that belong together."
+                }
+              },
+              {
+                "id": "tables-2",
+                "arc": "apply",
+                "goal": "Tap the salary column header.",
+                "success": { "path": "col", "op": "eq", "value": "salary" },
+                "highlight": ["emp-col-salary"],
+                "demo": { "tap": "emp-col-salary" },
+                "concept_reveal": "Column = attribute",
+                "wrong": [
+                  { "when": { "all": [{ "path": "col", "op": "truthy" }, { "path": "col", "op": "neq", "value": "salary" }] }, "line": "That's a column too, but we're after salary. Find its header on the right.", "highlight": ["emp-col-salary"] }
+                ],
+                "steve": {
+                  "start": "Columns are attributes. Tap the salary header and watch the whole column light up.",
+                  "hint": "The headers are the names along the top: id, name, dept_id, salary.",
+                  "success": "salary is an attribute: every employee has exactly one value for it."
+                }
+              },
+              {
+                "id": "tables-3",
+                "arc": "twist",
+                "goal": "Mark the column that can name every employee uniquely.",
+                "success": { "path": "key", "op": "eq", "value": "id" },
+                "hint_target": "emp-col-id",
+                "demo": { "tap": "emp-key-id" },
+                "concept_reveal": "Primary key",
+                "wrong": [
+                  { "when": { "path": "key", "op": "eq", "value": "name" }, "line": "Names look unique today, but a second Asha could join tomorrow. Pick a column that can never repeat.", "highlight": ["emp-col-id"] },
+                  { "when": { "path": "key", "op": "eq", "value": "dept_id" }, "line": "dept_id repeats: Asha and Ravi are both 10. A key can't repeat.", "highlight": ["emp-col-id"] },
+                  { "when": { "path": "key", "op": "eq", "value": "salary" }, "line": "Two people could easily earn the same. A key has to be different for every row.", "highlight": ["emp-col-id"] }
+                ],
+                "steve": {
+                  "start": "Twist: which column could be the primary key? Tap the little key icon next to its header.",
+                  "hint": "Look for a column where every value is different, and always will be.",
+                  "success": "id! It never repeats, so it names exactly one row. That's the primary key."
+                }
+              },
+              {
+                "id": "tables-4",
+                "arc": "predict",
+                "goal": "Tap Meena's dept_id to follow it into departments.",
+                "success": { "path": "followed", "op": "eq", "value": 3 },
+                "highlight": ["emp-fk-3"],
+                "demo": { "tap": "emp-fk-3" },
+                "concept_reveal": "Foreign key links tables",
+                "predict": {
+                  "prompt": "Before you tap: which department does Meena work in?",
+                  "chips": [
+                    { "id": "sales", "label": "Sales" },
+                    { "id": "engineering", "label": "Engineering" },
+                    { "id": "research", "label": "Research" }
+                  ],
+                  "answer": "engineering"
+                },
+                "wrong": [
+                  { "when": { "all": [{ "path": "followed", "op": "truthy" }, { "path": "followed", "op": "neq", "value": 3 }] }, "line": "That's someone else's link. Find Meena's row and tap her dept_id.", "highlight": ["emp-fk-3"] }
+                ],
+                "steve": {
+                  "start": "Tap the 20 in Meena's dept_id and follow the link across.",
+                  "hint": "Meena is the third row. Her dept_id is the underlined 20.",
+                  "success": "dept_id 20 points at id 20 in departments. A column that points at another table's key is a foreign key."
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-filter",
+            "title": "Selection & projection",
+            "scene": { "kind": "sql_filter" },
+            "missions": [
+              {
+                "id": "filter-1",
+                "arc": "discover",
+                "goal": "Drag the salary bar right until a row disappears.",
+                "success": { "path": "keptCount", "op": "lt", "value": 6 },
+                "highlight": ["filter-thumb"],
+                "demo": { "drag": ["filter-thumb", "tick-50000"] },
+                "concept_reveal": "σ selection = WHERE (rows)",
+                "steve": {
+                  "start": "This bar is a WHERE filter on salary. Drag it right and watch who drops out.",
+                  "hint": "Grab the round handle on the salary bar and slide it to the right.",
+                  "success": "That's selection: sigma in algebra, WHERE in SQL. It keeps the whole rows that pass."
+                }
+              },
+              {
+                "id": "filter-2",
+                "arc": "apply",
+                "goal": "Set the bar to exactly 50,000: WHERE salary > 50000.",
+                "success": { "path": "threshold", "op": "eq", "value": 50000 },
+                "highlight": ["tick-50000"],
+                "demo": { "drag": ["filter-thumb", "tick-50000"] },
+                "wrong": [
+                  { "when": { "path": "threshold", "op": "gt", "value": 50000 }, "line": "Too far! John earns 51,000, which is over 50,000, so he should stay. Ease the bar back.", "highlight": ["tick-50000"] },
+                  { "when": { "all": [{ "path": "threshold", "op": "lt", "value": 50000 }, { "path": "threshold", "op": "gte", "value": 47000 }] }, "line": "Close! Priya at 47,000 is still in, but she earns less than 50,000. Nudge it right.", "highlight": ["tick-50000"] }
+                ],
+                "steve": {
+                  "start": "Now make it precise. Set the bar to exactly 50,000.",
+                  "hint": "Line the handle up with the 50k mark under the bar.",
+                  "success": "Exactly WHERE salary > 50000: Meena, John and Karan. Sales vanished completely."
+                }
+              },
+              {
+                "id": "filter-3",
+                "arc": "apply",
+                "goal": "Fold away id and dept_id, keeping name and salary.",
+                "success": { "path": "visibleCols", "op": "set_eq", "value": ["name", "salary"] },
+                "highlight": ["fold-id", "fold-dept_id"],
+                "demo": { "tap": "fold-id" },
+                "concept_reveal": "π projection = SELECT list (columns)",
+                "wrong": [
+                  { "when": { "path": "folded", "op": "includes", "value": "name" }, "line": "We want to keep name. Tap its header again to bring it back.", "highlight": ["fold-name"] },
+                  { "when": { "path": "folded", "op": "includes", "value": "salary" }, "line": "Keep salary for this one. Tap it to unfold.", "highlight": ["fold-salary"] }
+                ],
+                "steve": {
+                  "start": "Now the columns. Tap a header to fold it away. Keep only name and salary.",
+                  "hint": "Tap the id header, then the dept_id header.",
+                  "success": "That's projection: pi in algebra, the SELECT list in SQL. Same rows, fewer columns."
+                }
+              },
+              {
+                "id": "filter-4",
+                "arc": "twist",
+                "goal": "Fold salary too. Does the 50,000 filter still hold?",
+                "success": { "all": [{ "path": "folded", "op": "includes", "value": "salary" }, { "path": "keptCount", "op": "eq", "value": 3 }] },
+                "highlight": ["fold-salary"],
+                "demo": { "tap": "fold-salary" },
+                "concept_reveal": "WHERE can use hidden columns",
+                "predict": {
+                  "prompt": "If salary disappears from the result, what happens to the salary over 50,000 filter?",
+                  "chips": [
+                    { "id": "breaks", "label": "It stops working" },
+                    { "id": "holds", "label": "Still 3 rows" }
+                  ],
+                  "answer": "holds"
+                },
+                "wrong": [
+                  { "when": { "all": [{ "path": "folded", "op": "includes", "value": "salary" }, { "path": "keptCount", "op": "neq", "value": 3 }] }, "line": "Put the bar back on 50,000 for this one, then look at the rows.", "highlight": ["tick-50000"] }
+                ],
+                "steve": {
+                  "start": "Fold away the salary column.",
+                  "hint": "Tap the salary header to fold it.",
+                  "success": "Still 3 rows! WHERE can test a column even when the SELECT list doesn't show it."
+                }
+              },
+              {
+                "id": "filter-5",
+                "arc": "predict",
+                "goal": "Raise the bar to 60,000.",
+                "success": { "all": [{ "path": "threshold", "op": "gte", "value": 60000 }, { "path": "keptCount", "op": "eq", "value": 2 }] },
+                "highlight": ["tick-60000"],
+                "demo": { "drag": ["filter-thumb", "tick-60000"] },
+                "predict": {
+                  "prompt": "At salary over 60,000, how many names will be left?",
+                  "chips": [
+                    { "id": "n1", "label": "1" },
+                    { "id": "n2", "label": "2" },
+                    { "id": "n3", "label": "3" }
+                  ],
+                  "answer": "n2"
+                },
+                "wrong": [
+                  { "when": { "path": "keptCount", "op": "lt", "value": 2 }, "line": "Too far: Meena at 62,000 is gone. Bring it back to 60,000.", "highlight": ["tick-60000"] }
+                ],
+                "steve": {
+                  "start": "Drag the bar up to 60,000.",
+                  "hint": "Slide the handle to the 60k mark.",
+                  "success": "Two names: Meena and Karan. You just ran pi name of sigma salary over 60,000 of employees."
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-join",
+            "title": "Joins",
+            "scene": { "kind": "sql_join" },
+            "missions": [
+              {
+                "id": "join-1",
+                "arc": "discover",
+                "goal": "Drag Asha onto the department whose id matches her dept_id.",
+                "success": { "path": "placed.1", "op": "eq", "value": 10 },
+                "highlight": ["emp-1"],
+                "demo": { "drag": ["emp-1", "dept-10"] },
+                "concept_reveal": "JOIN pairs rows on matching keys",
+                "steve": {
+                  "start": "Asha's dept_id is 10. Drag her card onto the department with id 10.",
+                  "hint": "Each department shows its id in amber. Asha's dept_id is 10.",
+                  "success": "The keys match, so they pair up. A join glues rows together where e.dept_id equals d.id."
+                }
+              },
+              {
+                "id": "join-2",
+                "arc": "apply",
+                "goal": "Match every employee to their department.",
+                "success": { "path": "placedCount", "op": "eq", "value": 6 },
+                "highlight": ["emp-pool"],
+                "demo": { "drag": ["emp-3", "dept-20"] },
+                "concept_reveal": "ON e.dept_id = d.id",
+                "steve": {
+                  "start": "Now the rest. Drag each employee to the department that matches their dept_id.",
+                  "hint": "Read the dept_id on a card, then find the department with the same id.",
+                  "success": "Six pairs, six rows. That's the whole join on e.dept_id equals d.id."
+                }
+              },
+              {
+                "id": "join-3",
+                "arc": "twist",
+                "goal": "Dev just joined. Try to place him in a department.",
+                "on_start": { "type": "addTwist" },
+                "success": { "path": "devTried", "op": "truthy" },
+                "highlight": ["emp-7"],
+                "demo": { "drag": ["emp-7", "dept-40"] },
+                "concept_reveal": "NULL matches nothing",
+                "steve": {
+                  "start": "Twist! Dev joined with no department yet, and Marketing has nobody. Try dragging Dev onto any department.",
+                  "hint": "Drag Dev's card onto any department, even Marketing.",
+                  "success": "Nowhere fits, and that's the lesson: NULL never equals anything, so Dev has no partner."
+                }
+              },
+              {
+                "id": "join-4",
+                "arc": "predict",
+                "goal": "Run the INNER JOIN.",
+                "success": { "all": [{ "path": "ran", "op": "truthy" }, { "path": "mode", "op": "eq", "value": "inner" }] },
+                "highlight": ["run-inner"],
+                "demo": { "tap": "run-inner" },
+                "concept_reveal": "INNER JOIN drops unmatched rows",
+                "predict": {
+                  "prompt": "Will Dev or Marketing show up in an INNER JOIN?",
+                  "chips": [
+                    { "id": "both", "label": "Both will" },
+                    { "id": "dev", "label": "Only Dev" },
+                    { "id": "neither", "label": "Neither" }
+                  ],
+                  "answer": "neither"
+                },
+                "steve": {
+                  "start": "Press Run INNER JOIN.",
+                  "hint": "The Run INNER JOIN button is under the departments.",
+                  "success": "INNER JOIN keeps only matched pairs, so Dev and Marketing both drop out."
+                }
+              },
+              {
+                "id": "join-5",
+                "arc": "predict",
+                "goal": "Switch to LEFT JOIN and run it.",
+                "success": { "all": [{ "path": "ran", "op": "truthy" }, { "path": "mode", "op": "eq", "value": "left" }] },
+                "highlight": ["run-left"],
+                "demo": { "tap": "run-left" },
+                "concept_reveal": "LEFT JOIN keeps every left row",
+                "predict": {
+                  "prompt": "How many rows will the LEFT JOIN return?",
+                  "chips": [
+                    { "id": "r6", "label": "6" },
+                    { "id": "r7", "label": "7" },
+                    { "id": "r8", "label": "8" }
+                  ],
+                  "answer": "r7"
+                },
+                "steve": {
+                  "start": "Now press Run LEFT JOIN.",
+                  "hint": "Run LEFT JOIN sits next to Run INNER JOIN.",
+                  "success": "Every row from the left table survives, with NULL filling the gaps. Marketing is on the right, so it still isn't there."
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-sets",
+            "title": "Set operations",
+            "scene": { "kind": "sql_sets" },
+            "missions": [
+              {
+                "id": "sets-1",
+                "arc": "discover",
+                "goal": "Press UNION to combine both sets.",
+                "success": { "path": "op", "op": "eq", "value": "union" },
+                "highlight": ["op-union"],
+                "demo": { "tap": "op-union" },
+                "concept_reveal": "∪ UNION: in either set",
+                "steve": {
+                  "start": "Set A is the high earners, set B is everyone in Research. Press UNION to combine them.",
+                  "hint": "The UNION button has the cup symbol.",
+                  "success": "UNION keeps everyone from either side, and removes duplicates."
+                }
+              },
+              {
+                "id": "sets-2",
+                "arc": "apply",
+                "goal": "Show only the people who are in both sets.",
+                "success": { "path": "op", "op": "eq", "value": "intersect" },
+                "hint_target": "venn-both",
+                "demo": { "tap": "op-intersect" },
+                "concept_reveal": "∩ INTERSECT: in both sets",
+                "wrong": [
+                  { "when": { "path": "op", "op": "eq", "value": "except" }, "line": "That's EXCEPT, it takes people away. You want just the overlap in the middle.", "highlight": ["op-intersect"] }
+                ],
+                "steve": {
+                  "start": "Which button shows only the overlap, the people in both sets?",
+                  "hint": "Look at the middle of the two circles. Which operation keeps only that part?",
+                  "success": "Just Karan: he earns over 50,000 and works in Research. That's INTERSECT."
+                }
+              },
+              {
+                "id": "sets-3",
+                "arc": "twist",
+                "goal": "Show high earners who are not in Research.",
+                "success": { "all": [{ "path": "op", "op": "eq", "value": "except" }, { "path": "flipped", "op": "falsy" }] },
+                "hint_target": "op-except",
+                "demo": { "tap": "op-except" },
+                "concept_reveal": "− EXCEPT: in A, not in B",
+                "wrong": [
+                  { "when": { "all": [{ "path": "op", "op": "eq", "value": "except" }, { "path": "flipped", "op": "truthy" }] }, "line": "That's B minus A. Swap the sides back so A comes first.", "highlight": ["flip-btn"] }
+                ],
+                "steve": {
+                  "start": "Twist: who earns over 50,000 but is NOT in Research?",
+                  "hint": "You want A, take away anyone who's also in B.",
+                  "success": "Meena and John. EXCEPT keeps what's in A and not in B."
+                }
+              },
+              {
+                "id": "sets-4",
+                "arc": "predict",
+                "goal": "Swap the sides to get B EXCEPT A.",
+                "success": { "all": [{ "path": "op", "op": "eq", "value": "except" }, { "path": "flipped", "op": "truthy" }] },
+                "highlight": ["flip-btn"],
+                "demo": { "tap": "flip-btn" },
+                "concept_reveal": "EXCEPT isn't symmetric",
+                "predict": {
+                  "prompt": "Will B EXCEPT A give the same names as A EXCEPT B?",
+                  "chips": [
+                    { "id": "yes", "label": "Yes, same names" },
+                    { "id": "no", "label": "No, different" }
+                  ],
+                  "answer": "no"
+                },
+                "steve": {
+                  "start": "Press Swap sides, with EXCEPT still on.",
+                  "hint": "Swap sides is next to the three operation buttons.",
+                  "success": "Only Priya now. EXCEPT isn't symmetric: A minus B and B minus A are different sets."
+                }
+              },
+              {
+                "id": "sets-5",
+                "arc": "predict",
+                "goal": "Try a UNION of names with the departments table.",
+                "success": { "path": "compatTried", "op": "truthy" },
+                "highlight": ["compat-btn"],
+                "demo": { "tap": "compat-btn" },
+                "concept_reveal": "Union-compatible: same columns",
+                "predict": {
+                  "prompt": "names has 1 column, departments has 2. Will SQL allow the UNION?",
+                  "chips": [
+                    { "id": "yes", "label": "Yes" },
+                    { "id": "no", "label": "No" }
+                  ],
+                  "answer": "no"
+                },
+                "steve": {
+                  "start": "Press UNION with departments and see what SQL says.",
+                  "hint": "It's the amber button at the end of the row.",
+                  "success": "Both sides of a set operation need the same number of columns, with compatible types. That's union-compatibility."
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-agg",
+            "title": "Aggregation",
+            "scene": { "kind": "sql_aggregate" },
+            "missions": [
+              {
+                "id": "agg-1",
+                "arc": "discover",
+                "goal": "Press GROUP BY dept and watch the rows sort into bins.",
+                "success": { "path": "grouped", "op": "truthy" },
+                "highlight": ["group-btn"],
+                "demo": { "tap": "group-btn" },
+                "concept_reveal": "GROUP BY: one group per value",
+                "steve": {
+                  "start": "Six loose rows. Press GROUP BY dept and watch where they go.",
+                  "hint": "The GROUP BY dept button is right above the rows.",
+                  "success": "Each bin becomes a single row of the result."
+                }
+              },
+              {
+                "id": "agg-2",
+                "arc": "apply",
+                "goal": "Turn on AVG(salary) to get one number per bin.",
+                "success": { "all": [{ "path": "grouped", "op": "truthy" }, { "path": "agg", "op": "eq", "value": "avg" }] },
+                "highlight": ["agg-avg"],
+                "demo": { "tap": "agg-avg" },
+                "concept_reveal": "Aggregate: one value per group",
+                "predict": {
+                  "prompt": "Which department has the highest average salary?",
+                  "chips": [
+                    { "id": "sales", "label": "Sales" },
+                    { "id": "engineering", "label": "Engineering" },
+                    { "id": "research", "label": "Research" }
+                  ],
+                  "answer": "research"
+                },
+                "wrong": [
+                  { "when": { "all": [{ "path": "agg", "op": "eq", "value": "avg" }, { "path": "grouped", "op": "falsy" }] }, "line": "That's one average for everyone. Turn GROUP BY back on to get one per department.", "highlight": ["group-btn"] }
+                ],
+                "steve": {
+                  "start": "Press AVG(salary).",
+                  "hint": "AVG(salary) is next to GROUP BY.",
+                  "success": "An aggregate squashes each group down to one value."
+                }
+              },
+              {
+                "id": "agg-3",
+                "arc": "twist",
+                "goal": "Drag the HAVING bar to 50,000.",
+                "success": { "path": "keptCount", "op": "eq", "value": 2 },
+                "highlight": ["having-thumb"],
+                "demo": { "drag": ["having-thumb", "htick-50000"] },
+                "concept_reveal": "HAVING filters groups",
+                "wrong": [
+                  { "when": { "path": "keptCount", "op": "eq", "value": 1 }, "line": "Too far: Engineering's 56,500 dropped out too. Bring the bar back down a bit.", "highlight": ["htick-50000"] },
+                  { "when": { "all": [{ "path": "keptCount", "op": "eq", "value": 0 }, { "path": "having", "op": "truthy" }] }, "line": "Everyone's gone! Slide the bar back down to 50,000.", "highlight": ["htick-50000"] }
+                ],
+                "steve": {
+                  "start": "Now filter whole groups. Drag the HAVING bar to 50,000.",
+                  "hint": "Slide the HAVING handle right until it passes Sales' average.",
+                  "success": "That's HAVING: it filters whole groups, after GROUP BY has built them."
+                }
+              },
+              {
+                "id": "agg-4",
+                "arc": "twist",
+                "goal": "Try putting the AVG filter in WHERE instead.",
+                "success": { "path": "whereAvgTried", "op": "truthy" },
+                "highlight": ["where-avg-btn"],
+                "demo": { "tap": "where-avg-btn" },
+                "concept_reveal": "WHERE = rows, HAVING = groups",
+                "predict": {
+                  "prompt": "Will WHERE AVG(e.salary) > 50000 run?",
+                  "chips": [
+                    { "id": "yes", "label": "Yes" },
+                    { "id": "no", "label": "No" }
+                  ],
+                  "answer": "no"
+                },
+                "steve": {
+                  "start": "Press Put AVG in WHERE.",
+                  "hint": "It's the amber button next to AVG(salary).",
+                  "success": "Group filters always go in HAVING. WHERE only ever sees one row at a time."
+                }
+              },
+              {
+                "id": "agg-5",
+                "arc": "predict",
+                "goal": "Set HAVING so only one department survives.",
+                "success": { "path": "keptCount", "op": "eq", "value": 1 },
+                "highlight": ["having-thumb"],
+                "demo": { "drag": ["having-thumb", "htick-60000"] },
+                "predict": {
+                  "prompt": "Which department will be the last one standing?",
+                  "chips": [
+                    { "id": "sales", "label": "Sales" },
+                    { "id": "engineering", "label": "Engineering" },
+                    { "id": "research", "label": "Research" }
+                  ],
+                  "answer": "research"
+                },
+                "wrong": [
+                  { "when": { "all": [{ "path": "keptCount", "op": "eq", "value": 0 }, { "path": "having", "op": "truthy" }] }, "line": "Too high: even Research's 59,500 is under the bar. Come down a little.", "highlight": ["having-thumb"] }
+                ],
+                "steve": {
+                  "start": "Raise the HAVING bar until only one department is left.",
+                  "hint": "Somewhere between Engineering's and Research's averages.",
+                  "success": "Only Research, at 59,500. The bar sits between 56,500 and 59,500."
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-order",
+            "title": "Logical order & ORDER BY",
+            "scene": { "kind": "sql_order" },
+            "missions": [
+              {
+                "id": "order-1",
+                "arc": "discover",
+                "goal": "Press play and watch the clauses run.",
+                "success": { "path": "played", "op": "truthy" },
+                "highlight": ["play-btn"],
+                "demo": { "tap": "play-btn" },
+                "concept_reveal": "SQL runs FROM first",
+                "steve": {
+                  "start": "This query is written SELECT first. Press play and watch the order it really runs in.",
+                  "hint": "The Play button is under the clause blocks.",
+                  "success": "Written order isn't run order."
+                }
+              },
+              {
+                "id": "order-2",
+                "arc": "apply",
+                "goal": "Tap the clauses in the order the database runs them.",
+                "success": { "path": "tapsDone", "op": "truthy" },
+                "hint_target": "clause-FROM",
+                "demo": { "tap": "clause-FROM" },
+                "concept_reveal": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY",
+                "steve": {
+                  "start": "Your turn. Tap the six blocks in the order they run, first to last.",
+                  "hint": "Start where the rows come from.",
+                  "success": "That's the logical order of every SELECT query."
+                }
+              },
+              {
+                "id": "order-3",
+                "arc": "twist",
+                "goal": "Sort the result by average salary, highest first.",
+                "success": { "path": "sortDir", "op": "eq", "value": "desc" },
+                "hint_target": "sort-desc",
+                "demo": { "tap": "sort-desc" },
+                "concept_reveal": "ORDER BY runs last",
+                "wrong": [
+                  { "when": { "path": "sortDir", "op": "eq", "value": "asc" }, "line": "ASC puts the lowest first. You want the highest first.", "highlight": ["sort-desc"] }
+                ],
+                "steve": {
+                  "start": "Twist: the result has no guaranteed order yet. Sort it, highest average first.",
+                  "hint": "Highest first is descending.",
+                  "success": "Sorting only makes sense once the final rows exist."
+                }
+              },
+              {
+                "id": "order-4",
+                "arc": "predict",
+                "goal": "Use the alias avg_salary in ORDER BY.",
+                "success": { "path": "aliasOrder", "op": "truthy" },
+                "highlight": ["alias-order"],
+                "demo": { "tap": "alias-order" },
+                "concept_reveal": "ORDER BY can use SELECT aliases",
+                "predict": {
+                  "prompt": "SELECT names the average avg_salary. Can ORDER BY use that name?",
+                  "chips": [
+                    { "id": "yes", "label": "Yes" },
+                    { "id": "no", "label": "No" }
+                  ],
+                  "answer": "yes"
+                },
+                "steve": {
+                  "start": "Press Use avg_salary in ORDER BY.",
+                  "hint": "It's under the sort buttons.",
+                  "success": "SELECT runs fifth and ORDER BY sixth, so the name is ready in time."
+                }
+              },
+              {
+                "id": "order-5",
+                "arc": "predict",
+                "goal": "Now try the alias avg_salary in WHERE.",
+                "success": { "path": "aliasWhere", "op": "truthy" },
+                "highlight": ["alias-where"],
+                "demo": { "tap": "alias-where" },
+                "concept_reveal": "WHERE can't see SELECT aliases",
+                "predict": {
+                  "prompt": "Can WHERE use avg_salary?",
+                  "chips": [
+                    { "id": "yes", "label": "Yes" },
+                    { "id": "no", "label": "No" }
+                  ],
+                  "answer": "no"
+                },
+                "steve": {
+                  "start": "Press Use avg_salary in WHERE.",
+                  "hint": "It's the amber button next to the ORDER BY one.",
+                  "success": "WHERE runs second and SELECT fifth, so the alias doesn't exist yet. Run order explains the rule."
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "questions": [
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap every row this query returns. SELECT * FROM employees WHERE dept_id = 30 OR salary < 45000",
+          "options": [
+            { "key": "E1", "text": "Asha" },
+            { "key": "E2", "text": "Ravi" },
+            { "key": "E3", "text": "Meena" },
+            { "key": "E4", "text": "John" },
+            { "key": "E5", "text": "Priya" },
+            { "key": "E6", "text": "Karan" }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "sql": "SELECT *\nFROM employees\nWHERE dept_id = 30 OR salary < 45000;",
+            "tap_table": "employees",
+            "tables": [
+              {
+                "name": "employees",
+                "columns": ["id", "name", "dept_id", "salary"],
+                "rows": [
+                  { "key": "E1", "cells": [1, "Asha", 10, 42000] },
+                  { "key": "E2", "cells": [2, "Ravi", 10, 46000] },
+                  { "key": "E3", "cells": [3, "Meena", 20, 62000] },
+                  { "key": "E4", "cells": [4, "John", 20, 51000] },
+                  { "key": "E5", "cells": [5, "Priya", 30, 47000] },
+                  { "key": "E6", "cells": [6, "Karan", 30, 72000] }
+                ]
+              }
+            ]
+          },
+          "correct": ["E1", "E5", "E6"],
+          "explanation": "OR keeps a row if either test passes: Priya and Karan are in dept 30, and Asha earns under 45,000."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap the employees whose rows an INNER JOIN keeps. SELECT e.name, d.dept_name FROM employees e INNER JOIN departments d ON e.dept_id = d.id",
+          "options": [
+            { "key": "J1", "text": "Asha" },
+            { "key": "J2", "text": "Meena" },
+            { "key": "J3", "text": "Dev" },
+            { "key": "J4", "text": "Karan" },
+            { "key": "J5", "text": "Lina" }
+          ],
+          "presentation": {
+            "kind": "join_pick",
+            "sql": "SELECT e.name, d.dept_name\nFROM employees e\nINNER JOIN departments d ON e.dept_id = d.id;",
+            "tap_table": "employees",
+            "tables": [
+              {
+                "name": "employees",
+                "columns": ["id", "name", "dept_id"],
+                "rows": [
+                  { "key": "J1", "cells": [1, "Asha", 10] },
+                  { "key": "J2", "cells": [3, "Meena", 20] },
+                  { "key": "J3", "cells": [7, "Dev", null] },
+                  { "key": "J4", "cells": [6, "Karan", 30] },
+                  { "key": "J5", "cells": [8, "Lina", 40] }
+                ]
+              },
+              {
+                "name": "departments",
+                "columns": ["id", "dept_name"],
+                "rows": [
+                  { "cells": [10, "Sales"] },
+                  { "cells": [20, "Engineering"] },
+                  { "cells": [40, "Marketing"] }
+                ]
+              }
+            ]
+          },
+          "correct": ["J1", "J2", "J5"],
+          "explanation": "An inner join keeps only rows whose dept_id matches a departments id: 10, 20 and 40. Dev's NULL matches nothing and there is no department 30."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "mcq",
+          "prompt": "Visual: click the Venn region this query returns. (salary > 50000) EXCEPT (dept_id = 30)",
+          "options": [
+            { "key": "A_ONLY", "text": "Only in A" },
+            { "key": "BOTH", "text": "In both A and B" },
+            { "key": "B_ONLY", "text": "Only in B" },
+            { "key": "NEITHER", "text": "In neither" }
+          ],
+          "presentation": {
+            "kind": "venn_region",
+            "sql": "SELECT name FROM employees WHERE salary > 50000   -- A\nEXCEPT\nSELECT name FROM employees WHERE dept_id = 30;    -- B",
+            "sets": {
+              "a": { "label": "salary > 50,000", "members": ["Meena", "John", "Karan"] },
+              "b": { "label": "Research (dept 30)", "members": ["Priya", "Karan"] },
+              "outside": ["Asha", "Ravi"]
+            }
+          },
+          "correct": "A_ONLY",
+          "explanation": "A EXCEPT B keeps names in A that are not in B: the part of circle A outside B (Meena and John)."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "numeric",
+          "prompt": "Visual: set the HAVING value so that exactly 2 departments remain.",
+          "presentation": {
+            "kind": "having_slider",
+            "sql": "SELECT d.dept_name, AVG(e.salary)\nFROM employees e JOIN departments d ON e.dept_id = d.id\nGROUP BY d.dept_name\nHAVING AVG(e.salary) > ?;",
+            "slider": { "min": 40000, "max": 65000, "step": 500, "label": "HAVING AVG(salary) >", "ticks": [40000, 45000, 50000, 55000, 60000, 65000] },
+            "groups": [
+              { "label": "Sales", "values": [42000, 46000] },
+              { "label": "Engineering", "values": [62000, 51000] },
+              { "label": "Research", "values": [47000, 72000] }
+            ]
+          },
+          "correct": { "value": 50000, "tolerance": 6000 },
+          "explanation": "The averages are Sales 44,000, Engineering 56,500 and Research 59,500. Any value from 44,000 up to just under 56,500 drops only Sales."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "ordering",
+          "prompt": "Visual: drag the clauses into the order the database runs them, first at the top.",
+          "options": [
+            { "key": "A", "text": "SELECT d.dept_name, AVG(e.salary)" },
+            { "key": "B", "text": "FROM employees e JOIN departments d" },
+            { "key": "C", "text": "WHERE e.salary > 45000" },
+            { "key": "D", "text": "GROUP BY d.dept_name" },
+            { "key": "E", "text": "HAVING AVG(e.salary) > 50000" },
+            { "key": "F", "text": "ORDER BY 2 DESC" }
+          ],
+          "presentation": {
+            "kind": "clause_order",
+            "sql": "SELECT d.dept_name, AVG(e.salary)\nFROM employees e JOIN departments d ON e.dept_id = d.id\nWHERE e.salary > 45000\nGROUP BY d.dept_name\nHAVING AVG(e.salary) > 50000\nORDER BY 2 DESC;"
+          },
+          "correct": ["B", "C", "D", "E", "A", "F"],
+          "explanation": "Logical order: FROM (with the join), WHERE, GROUP BY, HAVING, SELECT, ORDER BY."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "numeric",
+          "prompt": "Visual: how many rows does this grouped query return? Enter the count.",
+          "presentation": {
+            "kind": "count_entry",
+            "sql": "SELECT d.dept_name, COUNT(*)\nFROM employees e JOIN departments d ON e.dept_id = d.id\nWHERE e.salary > 45000\nGROUP BY d.dept_name;",
+            "tables": [
+              {
+                "name": "employees",
+                "columns": ["id", "name", "dept_id", "salary"],
+                "rows": [
+                  { "cells": [1, "Asha", 10, 42000] },
+                  { "cells": [2, "Ravi", 10, 46000] },
+                  { "cells": [3, "Meena", 20, 62000] },
+                  { "cells": [4, "John", 20, 51000] },
+                  { "cells": [5, "Priya", 30, 47000] },
+                  { "cells": [6, "Karan", 30, 72000] }
+                ]
+              },
+              {
+                "name": "departments",
+                "columns": ["id", "dept_name"],
+                "rows": [
+                  { "cells": [10, "Sales"] },
+                  { "cells": [20, "Engineering"] },
+                  { "cells": [30, "Research"] }
+                ]
+              }
+            ]
+          },
+          "correct": { "value": 3, "tolerance": 0 },
+          "explanation": "WHERE removes only Asha. Ravi keeps Sales alive, so all three departments still have rows: one output row each."
+        }
+      ]
+    }
+  ]
+}

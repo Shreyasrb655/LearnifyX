@@ -8,6 +8,8 @@ import { useSteve, useSteveTopic } from '../../components/steve/steveContext';
 import LessonWidget from '../../components/lessonWidgets/LessonWidget';
 import { MasteryBadge } from '../../components/assessment/MasteryBadge';
 import LessonFlow from '../../components/lessonFlow/LessonFlow';
+import SceneLesson from '../../components/scene/SceneLesson';
+import { usableChapters } from '../../components/scene/engine/usableChapters';
 import TopicDetailPage from './TopicDetailPage';
 
 const fmtScore = (n) => (n == null ? '-' : `${Math.round(Number(n) * 10) / 10}%`);
@@ -16,6 +18,8 @@ const fmtScore = (n) => (n == null ? '-' : `${Math.round(Number(n) * 10) / 10}%`
  * /topics/:topicId - the AI-led learning page: the published lesson, Steve chat grounded in it,
  * the learner's mastery badge, and the way into the topic test.
  * Topics without a published lesson fall back to the legacy resources/quizzes page.
+ * Which lesson view opens: the scene lesson (lesson.scene) by default, else the step-by-step cards
+ * (lesson.steps), else the classic page. ?view=steps forces the cards, ?view=classic the classic page.
  */
 export default function TopicLearnPage() {
   const { topicId } = useParams();
@@ -48,8 +52,10 @@ export default function TopicLearnPage() {
   const openLesson = useSteve()?.openLesson;
   const openTopicId = openTopic?.id;
   const openTopicName = openTopic?.name;
-  // The step-by-step flow has Steve speak per step instead, so the opener only seeds the chat there.
-  const flowOpens = status === 'ready' && data.lesson?.steps?.length > 0 && searchParams.get('view') !== 'classic';
+  const viewParam = searchParams.get('view');
+  const sceneOpens = status === 'ready' && usableChapters(data.lesson?.scene).length > 0 && viewParam !== 'steps' && viewParam !== 'classic';
+  // The scene lesson and the step flow have Steve speak per mission/step, so the opener only seeds the chat there.
+  const flowOpens = sceneOpens || (status === 'ready' && data.lesson?.steps?.length > 0 && viewParam !== 'classic');
   useEffect(() => {
     if (openTopicId) openLesson?.({ id: openTopicId, name: openTopicName, bubble: !flowOpens });
   }, [openLesson, openTopicId, openTopicName, flowOpens]);
@@ -83,8 +89,12 @@ export default function TopicLearnPage() {
   const { topic, lesson, mastery, test } = data;
   const isDraft = lesson.source === 'ai_generated';
 
+  if (sceneOpens) {
+    return <SceneLesson key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />;
+  }
+
   // Lessons with flow steps open step by step; ?view=classic (and lessons without steps) keep the full page.
-  if (lesson.steps?.length > 0 && searchParams.get('view') !== 'classic') {
+  if (lesson.steps?.length > 0 && viewParam !== 'classic') {
     return <LessonFlow key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />;
   }
 

@@ -97,16 +97,24 @@ function selectQuestions(topics, questionsByTopic, { perTopic, max, seed }) {
 
 // ---------- question loading / serving ----------
 
+export const TEST_POOLS = Object.freeze(['standard', 'visual']);
+// Most visual items a visual test serves (they're authored one per chapter, so this is all of them).
+const VISUAL_TEST_MAX = 10;
+
 // isEvaluation picks the pool: the evaluation and topic tests never share questions.
-async function loadActiveQuestions(conn, topicIds, isEvaluation) {
+// testPool splits topic tests further: 'standard' = text questions (presentation IS NULL),
+// 'visual' = scene questions (presentation set). The evaluation only ever uses standard questions.
+async function loadActiveQuestions(conn, topicIds, isEvaluation, testPool = 'standard') {
   if (!topicIds.length) return [];
+  const visual = !isEvaluation && testPool === 'visual';
   const [rows] = await conn.query(
-    `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.correct, q.explanation,
+    `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.presentation, q.correct, q.explanation,
             t.name AS topic_name, t.order_index, s.id AS subject_id, s.name AS subject_name
      FROM assessment_questions q
      JOIN topics t ON t.id = q.topic_id
      JOIN subjects s ON s.id = t.subject_id
      WHERE q.is_active = 1 AND q.is_evaluation = ? AND q.topic_id IN (?)
+       AND q.presentation IS ${visual ? 'NOT NULL' : 'NULL'}
      ORDER BY q.id`,
     [isEvaluation ? 1 : 0, topicIds]
   );
@@ -115,9 +123,11 @@ async function loadActiveQuestions(conn, topicIds, isEvaluation) {
 
 /**
  * Question as sent to the learner: no correct / explanation. Ordering options are shuffled
- * (seeded by attempt) because their stored order is usually the answer.
+ * (seeded by attempt) because their stored order is usually the answer. A visual question also
+ * carries its presentation (the scene spec; the loader rejects one that holds an answer).
  */
 function toPublicQuestion(q, attemptId, position) {
+  const presentation = parseJson(q.presentation ?? null);
   let options = parseJson(q.options);
   if (q.qtype === 'ordering' && options) {
     const rand = seededRandom(attemptId * 1000 + q.id);
@@ -134,6 +144,7 @@ function toPublicQuestion(q, attemptId, position) {
     qtype: q.qtype,
     prompt: q.prompt,
     options,
+    ...(presentation ? { presentation } : {}),
   };
 }
 
@@ -141,7 +152,7 @@ async function servedQuestions(conn, attempt) {
   const ids = parseJson(attempt.served_question_ids) ?? [];
   if (!ids.length) return [];
   const [rows] = await conn.query(
-    `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.correct, q.explanation,
+    `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.presentation, q.correct, q.explanation,
             t.name AS topic_name, s.id AS subject_id, s.name AS subject_name
      FROM assessment_questions q
      JOIN topics t ON t.id = q.topic_id
@@ -157,6 +168,7 @@ function attemptPayload(attempt, questions, resumed) {
   return {
     attempt_id: attempt.id,
     kind: attempt.kind,
+    test_pool: attempt.test_pool ?? 'standard',
     topic_id: attempt.topic_id,
     status: attempt.status,
     resumed,
@@ -205,9 +217,13 @@ export async function buildEvaluationBlueprint(userId, seed = userId, conn = poo
   return selectQuestions(topics, byTopic, { perTopic: EVAL_PER_TOPIC, max: EVAL_MAX_QUESTIONS, seed });
 }
 
-export async function buildTopicTestBlueprint(topicId, seed, conn = pool) {
-  const questions = await loadActiveQuestions(conn, [topicId], false);
-  if (!questions.length) throw ApiError.notFound('This topic has no test questions yet');
+export async function buildTopicTestBlueprint(topicId, seed, conn = pool, testPool = 'standard') {
+  const questions = await loadActiveQuestions(conn, [topicId], false, testPool);
+  if (!questions.length) {
+    throw ApiError.notFound(testPool === 'visual' ? 'This topic has no visual test yet' : 'This topic has no test questions yet');
+  }
+  // The visual test walks the chapters in the order they were authored (one item per chapter).
+  if (testPool === 'visual') return questions.slice(0, VISUAL_TEST_MAX);
   return selectQuestions([{ id: topicId }], new Map([[topicId, questions]]), {
     perTopic: TOPIC_TEST_QUESTIONS, max: TOPIC_TEST_QUESTIONS, seed,
   });
@@ -217,15 +233,17 @@ export async function buildTopicTestBlueprint(topicId, seed, conn = pool) {
  * Start (or resume) an attempt. An in-progress attempt of the same kind/topic is returned as-is,
  * so a refresh doesn't reshuffle. New attempts are inserted first so the attempt id seeds selection.
  */
-async function startAttempt(userId, kind, topicId = null) {
+async function startAttempt(userId, kind, topicId = null, testPool = 'standard') {
+  // Only topic tests have pools; the evaluation is always 'standard'.
+  const poolName = kind === 'topic' && TEST_POOLS.includes(testPool) ? testPool : 'standard';
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
     const [[existing]] = await conn.execute(
       `SELECT * FROM assessment_attempts
-       WHERE user_id = ? AND kind = ? AND status = 'in_progress' AND topic_id <=> ?
+       WHERE user_id = ? AND kind = ? AND status = 'in_progress' AND topic_id <=> ? AND test_pool = ?
        ORDER BY id DESC LIMIT 1 FOR UPDATE`,
-      [userId, kind, topicId]
+      [userId, kind, topicId, poolName]
     );
     if (existing) {
       const questions = await servedQuestions(conn, existing);
@@ -241,13 +259,13 @@ async function startAttempt(userId, kind, topicId = null) {
     }
 
     const [ins] = await conn.execute(
-      `INSERT INTO assessment_attempts (user_id, kind, topic_id, status) VALUES (?, ?, ?, 'in_progress')`,
-      [userId, kind, topicId]
+      `INSERT INTO assessment_attempts (user_id, kind, test_pool, topic_id, status) VALUES (?, ?, ?, ?, 'in_progress')`,
+      [userId, kind, poolName, topicId]
     );
     const attemptId = ins.insertId;
     const questions = kind === 'evaluation'
       ? await buildEvaluationBlueprint(userId, attemptId, conn)
-      : await buildTopicTestBlueprint(topicId, attemptId, conn);
+      : await buildTopicTestBlueprint(topicId, attemptId, conn, poolName);
     await conn.execute(
       'UPDATE assessment_attempts SET total_questions = ?, served_question_ids = ? WHERE id = ?',
       [questions.length, JSON.stringify(questions.map((q) => q.id)), attemptId]
@@ -264,7 +282,7 @@ async function startAttempt(userId, kind, topicId = null) {
 }
 
 export const startEvaluation = (userId) => startAttempt(userId, 'evaluation');
-export const startTopicTest = (userId, topicId) => startAttempt(userId, 'topic', topicId);
+export const startTopicTest = (userId, topicId, testPool = 'standard') => startAttempt(userId, 'topic', topicId, testPool);
 
 // ---------- 3. mastery (KT drop-in seam) ----------
 
