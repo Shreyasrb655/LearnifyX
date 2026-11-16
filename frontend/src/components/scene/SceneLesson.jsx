@@ -232,8 +232,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   }, [markActivity, say]);
 
   // ---------- mission complete ----------
-  // narration: what just happened in the scene (said first, so the student hears the effect of the move).
-  const completeMission = useCallback(async (narration = null) => {
+  // Only the success line is spoken: the move's own narration would restate the same fact right before it.
+  const completeMission = useCallback(async () => {
     const { view: v, chapter: ch, mission: m, predict: pr } = live.current;
     const token = ++runToken.current;
     setView((x) => ({ ...x, phase: 'celebrate' }));
@@ -256,7 +256,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       const got = m.predict.chips.find((c) => c.id === pr.guess)?.label;
       pre = pr.guess === m.predict.answer ? `You called it: ${ans}! ` : `You guessed ${got}, but it's ${ans}. That's the surprise here. `;
     }
-    await say(`${narration ? `${narration} ` : ''}${pre}${m.steve.success}`, { pose: 'happy', mood: 'celebrate' });
+    await say(`${pre}${m.steve.success}`, { pose: 'happy', mood: 'celebrate' });
     if (token !== runToken.current) return;
     await sleep(reduceMotion ? 50 : 450);
     if (token !== runToken.current) return;
@@ -305,8 +305,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     const N = full(nextRaw);
     // Success first: a move can be "wrong" and still complete the mission (trying to place Dev is the point).
     if (evaluate(m.success, N)) {
-      const said = reject?.line ?? (settingsRef.current.talk === 'more' ? m.narrate?.[action.type] ?? mod.narrate(action, P, N) : null);
-      completeMission(said);
+      completeMission();
       return;
     }
     if (reject) {
@@ -428,7 +427,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       if (yn) return choosePrediction(yn.id);
     }
     switch (intent) {
-      case 'again': return say(voice.lastLine.current ?? m.steve.start, { pose: 'talk' });
+      case 'again': return say(voice.lastLine.current ?? m.steve.start, { pose: 'talk', repeat: true });
       case 'hint': return giveHint();
       case 'yes':
       case 'next':
