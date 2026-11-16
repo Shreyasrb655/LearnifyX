@@ -1,0 +1,766 @@
+{
+ "branch": "ISE",
+ "semester": 4,
+ "subject": "Database Management Systems",
+ "topics": [
+  {
+   "name": "Introduction to DBMS and Data Models",
+   "order": 1,
+   "difficulty": "BEGINNER",
+   "scene": {
+    "version": 1,
+    "chapters": [
+     {
+      "id": "ch-files",
+      "title": "Why not just files?",
+      "scene": {
+       "kind": "db_files"
+      },
+      "missions": [
+       {
+        "id": "files-1",
+        "arc": "discover",
+        "goal": "Tap Riya's phone number in every row that stores it.",
+        "success": {
+         "path": "dupCount",
+         "op": "gte",
+         "value": 3
+        },
+        "steve": {
+         "start": "This file keeps one row per order, with the student's details glued on. Riya's phone is in here more than once: tap every copy.",
+         "success": "Three copies of one fact. That's redundancy, and it's wasted space waiting to go wrong.",
+         "hint": "Scan the phone column for Riya's rows: O1, O2 and O3 all carry it."
+        },
+        "highlight": [
+         "cell-phone-O1"
+        ],
+        "demo": {
+         "tap": "cell-phone-O1"
+        },
+        "concept_reveal": "Redundancy"
+       },
+       {
+        "id": "files-2",
+        "arc": "apply",
+        "goal": "Riya's number changed: update it in just one of her rows.",
+        "success": {
+         "path": "inconsistent",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Riya got a new SIM. Do what a careless program would: tap the pencil on ONE of her rows only.",
+         "success": "Now the file holds two different numbers for the same person, and nothing says which is right. That's an inconsistency.",
+         "hint": "Tap the pencil icon on any one of Riya's three rows."
+        },
+        "hint_target": "edit-O2",
+        "demo": {
+         "tap": "edit-O2"
+        },
+        "concept_reveal": "Update anomaly"
+       },
+       {
+        "id": "files-3",
+        "arc": "twist",
+        "goal": "Delete Diya's only order row.",
+        "success": {
+         "path": "lostStudent",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Twist: Diya cancels her one order. Tap the bin on her row and watch what else disappears.",
+         "success": "Her order is gone, and so is her phone number: the file never stored her anywhere else. Deleting one fact destroyed another.",
+         "hint": "Diya's row is the last one, O5. Tap its bin icon."
+        },
+        "hint_target": "delete-O5",
+        "demo": {
+         "tap": "delete-O5"
+        },
+        "concept_reveal": "Deletion anomaly"
+       },
+       {
+        "id": "files-4",
+        "arc": "predict",
+        "goal": "Update Riya's phone once, in the students table.",
+        "success": {
+         "path": "dbFixed",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Here's the same data as a database: students once, orders pointing at them. Update Riya's number here.",
+         "success": "One update, every order correct. A DBMS keeps each fact in one place, and the anomalies never start.",
+         "hint": "Tap the pencil next to Riya in the students table."
+        },
+        "hint_target": "db-edit-riya",
+        "demo": {
+         "tap": "db-edit-riya"
+        },
+        "predict": {
+         "prompt": "In the database version, how many places store Riya's phone?",
+         "chips": [
+          {
+           "id": "one",
+           "label": "One"
+          },
+          {
+           "id": "three",
+           "label": "Three"
+          }
+         ],
+         "answer": "one"
+        },
+        "concept_reveal": "One fact, one place",
+        "on_start": {
+         "type": "switchView",
+         "view": "db"
+        }
+       }
+      ]
+     },
+     {
+      "id": "ch-levels",
+      "title": "The three schema levels",
+      "scene": {
+       "kind": "db_levels"
+      },
+      "missions": [
+       {
+        "id": "levels-1",
+        "arc": "discover",
+        "goal": "Place the toppers view card on its level.",
+        "success": {
+         "path": "placed.card-view",
+         "op": "eq",
+         "value": "external"
+        },
+        "steve": {
+         "start": "A database is described at three levels. Tap the toppers view card, then tap the level where views live.",
+         "success": "External level: each user group gets its own window onto the data, showing only what they need.",
+         "hint": "A view is what one kind of user SEES. That's the top level."
+        },
+        "highlight": [
+         "card-view"
+        ],
+        "demo": {
+         "drag": [
+          "card-view",
+          "level-external"
+         ]
+        },
+        "concept_reveal": "External = views"
+       },
+       {
+        "id": "levels-2",
+        "arc": "apply",
+        "goal": "Place the two remaining cards.",
+        "success": {
+         "path": "allPlaced",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Two cards left: the full Student design, and a B+ tree index. Put each where it belongs.",
+         "success": "The whole logical design sits in the middle, and storage details sink to the internal level. That's the three-schema architecture.",
+         "hint": "The Student(...) design is the logical whole. The B+ tree is pure storage."
+        },
+        "demo": {
+         "drag": [
+          "card-schema",
+          "level-conceptual"
+         ]
+        },
+        "concept_reveal": "Three-schema architecture"
+       },
+       {
+        "id": "levels-3",
+        "arc": "twist",
+        "goal": "An index was added below. Tap the only level that changed.",
+        "success": {
+         "path": "checkedInternalOnly",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Twist: the DBA just added a hash index. Tap every level that changed because of it.",
+         "success": "Only the internal level moved. Users and the logical design never noticed: that's physical data independence.",
+         "hint": "An index reorganises storage. Did the logical design change? Did any view?"
+        },
+        "hint_target": "level-internal",
+        "demo": {
+         "tap": "level-internal"
+        },
+        "concept_reveal": "Physical data independence",
+        "on_start": {
+         "type": "addIndex"
+        }
+       },
+       {
+        "id": "levels-4",
+        "arc": "predict",
+        "goal": "Add the email attribute, then run the toppers view.",
+        "success": {
+         "path": "viewKept",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Now a bigger change: Student grows an email attribute at the conceptual level. Add it, then run the old toppers view.",
+         "success": "The view still runs: it never asked for email, so it never noticed. Changes below a level don't break the levels above.",
+         "hint": "Tap \"Add email\", then \"Run the toppers view\"."
+        },
+        "hint_target": "add-attr",
+        "demo": {
+         "tap": "run-view"
+        },
+        "predict": {
+         "prompt": "A new email attribute joins the conceptual schema. Does the old toppers view break?",
+         "chips": [
+          {
+           "id": "no",
+           "label": "No, it still runs"
+          },
+          {
+           "id": "yes",
+           "label": "Yes, it breaks"
+          }
+         ],
+         "answer": "no"
+        },
+        "concept_reveal": "Logical data independence"
+       }
+      ]
+     },
+     {
+      "id": "ch-models",
+      "title": "Data models",
+      "scene": {
+       "kind": "db_models"
+      },
+      "missions": [
+       {
+        "id": "models-1",
+        "arc": "discover",
+        "goal": "Tap both copies of the DBMS course in the tree.",
+        "success": {
+         "path": "dupCount",
+         "op": "gte",
+         "value": 2
+        },
+        "steve": {
+         "start": "Before tables, data lived in trees: every record under one parent. DBMS is in this tree twice. Tap both copies.",
+         "success": "Riya and Arjun each own a copy of DBMS, because a tree node can't be shared. The duplication is built in.",
+         "hint": "Look under each student. Which course name appears under two of them?"
+        },
+        "highlight": [
+         "tree-Riya-DBMS"
+        ],
+        "demo": {
+         "tap": "tree-Riya-DBMS"
+        },
+        "concept_reveal": "Trees copy shared facts"
+       },
+       {
+        "id": "models-2",
+        "arc": "apply",
+        "goal": "Switch to tables and tap the one that links students to courses.",
+        "success": {
+         "all": [
+          {
+           "path": "onTables",
+           "op": "truthy"
+          },
+          {
+           "path": "foundEnrols",
+           "op": "truthy"
+          }
+         ]
+        },
+        "steve": {
+         "start": "Now view the same data the relational way. Three tables: which one holds who-takes-what?",
+         "success": "enrols is nothing but pairs of keys. The relationship itself became data: rows you can query like anything else.",
+         "hint": "students describes students, courses describes courses. The links are the third table."
+        },
+        "hint_target": "table-enrols",
+        "demo": {
+         "tap": "table-enrols"
+        },
+        "concept_reveal": "Relationships are rows"
+       },
+       {
+        "id": "models-3",
+        "arc": "twist",
+        "goal": "Back in the tree, try giving DBMS a second parent.",
+        "success": {
+         "path": "mnTried",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Twist: in the tree, try to let Riya and Arjun SHARE one DBMS node. Tap the warning button and see.",
+         "success": "The model itself says no: one parent per record. Many-to-many simply doesn't fit a hierarchy without copies.",
+         "hint": "Switch to the tree view first, then tap \"Give DBMS a second parent\"."
+        },
+        "hint_target": "try-mn",
+        "demo": {
+         "tap": "try-mn"
+        },
+        "concept_reveal": "Hierarchies can't do M:N"
+       },
+       {
+        "id": "models-4",
+        "arc": "predict",
+        "goal": "Tap the two enrols pairs that mention DBMS.",
+        "success": {
+         "path": "dbmsPairs",
+         "op": "gte",
+         "value": 2
+        },
+        "steve": {
+         "start": "DBMS is course C1. In the tables view, tap every enrols row that mentions it.",
+         "success": "Two pairs, one DBMS: the relational model stores the course once and the relationship as plain rows. That's why it won.",
+         "hint": "Switch to the tables view, then tap the enrols rows whose course_id is C1."
+        },
+        "hint_target": "enrol-N1",
+        "demo": {
+         "tap": "enrol-N1"
+        },
+        "predict": {
+         "prompt": "Which model shows who-takes-what without copying any course?",
+         "chips": [
+          {
+           "id": "tree",
+           "label": "The tree"
+          },
+          {
+           "id": "tables",
+           "label": "The tables"
+          }
+         ],
+         "answer": "tables"
+        },
+        "concept_reveal": "M:N = a table of pairs"
+       }
+      ]
+     }
+    ]
+   },
+   "questions": [
+    {
+     "difficulty": "medium",
+     "qtype": "multi",
+     "prompt": "Visual: this flat file stores each order with the student's details glued on. Tap every row that stores Riya's phone number.",
+     "options": [
+      {
+       "key": "O1",
+       "text": "O1 — Riya · DBMS"
+      },
+      {
+       "key": "O2",
+       "text": "O2 — Riya · AI"
+      },
+      {
+       "key": "O3",
+       "text": "O3 — Riya · Networks"
+      },
+      {
+       "key": "O4",
+       "text": "O4 — Arjun · DBMS"
+      },
+      {
+       "key": "O5",
+       "text": "O5 — Diya · OS"
+      }
+     ],
+     "presentation": {
+      "kind": "tap_rows",
+      "tap_table": "orders_file",
+      "tables": [
+       {
+        "name": "orders_file",
+        "columns": [
+         "order_id",
+         "student",
+         "phone",
+         "course"
+        ],
+        "rows": [
+         {
+          "key": "O1",
+          "cells": [
+           "O1",
+           "Riya",
+           "98401 22110",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O2",
+          "cells": [
+           "O2",
+           "Riya",
+           "98401 22110",
+           "AI"
+          ]
+         },
+         {
+          "key": "O3",
+          "cells": [
+           "O3",
+           "Riya",
+           "98401 22110",
+           "Networks"
+          ]
+         },
+         {
+          "key": "O4",
+          "cells": [
+           "O4",
+           "Arjun",
+           "77215 90331",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O5",
+          "cells": [
+           "O5",
+           "Diya",
+           "90112 48760",
+           "OS"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": [
+      "O1",
+      "O2",
+      "O3"
+     ],
+     "explanation": "The file repeats Riya's phone in all three of her order rows — redundancy. A database would store it once, in a students table."
+    },
+    {
+     "difficulty": "medium",
+     "qtype": "multi",
+     "prompt": "Visual: Riya's phone was updated in row O2 only. Tap every row now holding her STALE old number.",
+     "options": [
+      {
+       "key": "O1",
+       "text": "O1 — Riya · DBMS"
+      },
+      {
+       "key": "O2",
+       "text": "O2 — Riya · AI (updated)"
+      },
+      {
+       "key": "O3",
+       "text": "O3 — Riya · Networks"
+      },
+      {
+       "key": "O4",
+       "text": "O4 — Arjun · DBMS"
+      },
+      {
+       "key": "O5",
+       "text": "O5 — Diya · OS"
+      }
+     ],
+     "presentation": {
+      "kind": "tap_rows",
+      "tap_table": "orders_file",
+      "tables": [
+       {
+        "name": "orders_file",
+        "columns": [
+         "order_id",
+         "student",
+         "phone",
+         "course"
+        ],
+        "rows": [
+         {
+          "key": "O1",
+          "cells": [
+           "O1",
+           "Riya",
+           "98401 22110",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O2",
+          "cells": [
+           "O2",
+           "Riya",
+           "98555 77001",
+           "AI"
+          ]
+         },
+         {
+          "key": "O3",
+          "cells": [
+           "O3",
+           "Riya",
+           "98401 22110",
+           "Networks"
+          ]
+         },
+         {
+          "key": "O4",
+          "cells": [
+           "O4",
+           "Arjun",
+           "77215 90331",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O5",
+          "cells": [
+           "O5",
+           "Diya",
+           "90112 48760",
+           "OS"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": [
+      "O1",
+      "O3"
+     ],
+     "explanation": "Updating one copy left the other two stale: an update anomaly. Rows O1 and O3 still carry the old number."
+    },
+    {
+     "difficulty": "easy",
+     "qtype": "ordering",
+     "prompt": "Visual: drag the three schema levels into order, the level closest to the user at the top.",
+     "options": [
+      {
+       "key": "A",
+       "text": "External schema — what each user or app sees"
+      },
+      {
+       "key": "B",
+       "text": "Conceptual schema — the whole database, logically"
+      },
+      {
+       "key": "C",
+       "text": "Internal schema — files, records and indexes"
+      }
+     ],
+     "presentation": {
+      "kind": "clause_order",
+      "top_label": "Closest to the user at the top"
+     },
+     "correct": [
+      "A",
+      "B",
+      "C"
+     ],
+     "explanation": "ANSI-SPARC: external views on top, the conceptual schema in the middle, the internal (physical) schema at the bottom."
+    },
+    {
+     "difficulty": "easy",
+     "qtype": "numeric",
+     "prompt": "Visual: the database version keeps a students table with each student exactly once. Count from the file: how many rows will students have?",
+     "presentation": {
+      "kind": "count_entry",
+      "sql": "SELECT COUNT(DISTINCT student)\nFROM orders_file;",
+      "tables": [
+       {
+        "name": "orders_file",
+        "columns": [
+         "order_id",
+         "student",
+         "phone",
+         "course"
+        ],
+        "rows": [
+         {
+          "key": "O1",
+          "cells": [
+           "O1",
+           "Riya",
+           "98401 22110",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O2",
+          "cells": [
+           "O2",
+           "Riya",
+           "98401 22110",
+           "AI"
+          ]
+         },
+         {
+          "key": "O3",
+          "cells": [
+           "O3",
+           "Riya",
+           "98401 22110",
+           "Networks"
+          ]
+         },
+         {
+          "key": "O4",
+          "cells": [
+           "O4",
+           "Arjun",
+           "77215 90331",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O5",
+          "cells": [
+           "O5",
+           "Diya",
+           "90112 48760",
+           "OS"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": {
+      "value": 3,
+      "tolerance": 0
+     },
+     "explanation": "Riya, Arjun and Diya: three distinct students, so the students table holds 3 rows however many orders they place."
+    },
+    {
+     "difficulty": "medium",
+     "qtype": "mcq",
+     "prompt": "Visual: the DBA replaces a B+ tree index with a hash index. Click the region where this change lives.",
+     "options": [
+      {
+       "key": "A_ONLY",
+       "text": "Only an internal-schema change"
+      },
+      {
+       "key": "BOTH",
+       "text": "Changes both schemas"
+      },
+      {
+       "key": "B_ONLY",
+       "text": "Only a conceptual-schema change"
+      },
+      {
+       "key": "NEITHER",
+       "text": "Changes neither schema"
+      }
+     ],
+     "presentation": {
+      "kind": "venn_region",
+      "sets": {
+       "a": {
+        "label": "Internal schema changes"
+       },
+       "b": {
+        "label": "Conceptual schema changes"
+       }
+      }
+     },
+     "correct": "A_ONLY",
+     "explanation": "Swapping index structures is storage only: an internal-schema change. Physical data independence keeps the conceptual schema and views untouched."
+    },
+    {
+     "difficulty": "hard",
+     "qtype": "multi",
+     "prompt": "Visual: tap every row whose deletion would erase a student's phone number from the file completely.",
+     "options": [
+      {
+       "key": "O1",
+       "text": "O1 — Riya · DBMS"
+      },
+      {
+       "key": "O2",
+       "text": "O2 — Riya · AI"
+      },
+      {
+       "key": "O3",
+       "text": "O3 — Riya · Networks"
+      },
+      {
+       "key": "O4",
+       "text": "O4 — Arjun · DBMS"
+      },
+      {
+       "key": "O5",
+       "text": "O5 — Diya · OS"
+      }
+     ],
+     "presentation": {
+      "kind": "tap_rows",
+      "tap_table": "orders_file",
+      "tables": [
+       {
+        "name": "orders_file",
+        "columns": [
+         "order_id",
+         "student",
+         "phone",
+         "course"
+        ],
+        "rows": [
+         {
+          "key": "O1",
+          "cells": [
+           "O1",
+           "Riya",
+           "98401 22110",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O2",
+          "cells": [
+           "O2",
+           "Riya",
+           "98401 22110",
+           "AI"
+          ]
+         },
+         {
+          "key": "O3",
+          "cells": [
+           "O3",
+           "Riya",
+           "98401 22110",
+           "Networks"
+          ]
+         },
+         {
+          "key": "O4",
+          "cells": [
+           "O4",
+           "Arjun",
+           "77215 90331",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "O5",
+          "cells": [
+           "O5",
+           "Diya",
+           "90112 48760",
+           "OS"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": [
+      "O4",
+      "O5"
+     ],
+     "explanation": "O4 and O5 are Arjun's and Diya's ONLY rows: delete one and that student's phone leaves the file with it — a deletion anomaly. Riya survives any single deletion."
+    }
+   ]
+  }
+ ]
+}

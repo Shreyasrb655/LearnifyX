@@ -1,0 +1,650 @@
+{
+ "branch": "ISE",
+ "semester": 4,
+ "subject": "Database Management Systems",
+ "topics": [
+  {
+   "name": "Normalization",
+   "order": 4,
+   "difficulty": "INTERMEDIATE",
+   "scene": {
+    "version": 1,
+    "chapters": [
+     {
+      "id": "ch-1nf",
+      "title": "First normal form",
+      "scene": {
+       "kind": "nf_atomic"
+      },
+      "missions": [
+       {
+        "id": "1nf-1",
+        "arc": "discover",
+        "goal": "Tap every cell that holds more than one value.",
+        "success": {
+         "path": "flaggedCount",
+         "op": "gte",
+         "value": 2
+        },
+        "steve": {
+         "start": "Look at the phones column: some cells are hiding LISTS. Tap every cell that holds more than one value.",
+         "success": "Two cells, two lists. SQL can't ask WHERE phone = ? against a list: a cell must hold ONE value. That's the 1NF rule.",
+         "hint": "Count the commas. Riya and Diya each squeezed two numbers into one cell."
+        },
+        "highlight": [
+         "cell-phones-A1"
+        ],
+        "demo": {
+         "tap": "cell-phones-A1"
+        },
+        "concept_reveal": "Atomic values"
+       },
+       {
+        "id": "1nf-2",
+        "arc": "apply",
+        "goal": "Split the lists into rows.",
+        "success": {
+         "path": "split",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Fix it the 1NF way: every value gets its own row. Press the split button.",
+         "success": "Five rows now, one phone each, no information lost. A table of atomic cells is in first normal form.",
+         "hint": "Tap \"Split lists into rows\"."
+        },
+        "hint_target": "split-btn",
+        "demo": {
+         "tap": "split-btn"
+        },
+        "concept_reveal": "1NF"
+       },
+       {
+        "id": "1nf-3",
+        "arc": "twist",
+        "goal": "order_id repeats now: build the key that still works.",
+        "success": {
+         "path": "keyOk",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Twist: A1 appears twice after the split, so order_id alone stopped being a key. Toggle key columns until the table accepts.",
+         "success": "order_id plus phone: together they're unique on every row. Splitting to 1NF often leaves you a COMPOSITE key.",
+         "hint": "order_id tells you the order, but which of its rows? Add the column that differs between them."
+        },
+        "hint_target": "nf-key-phone",
+        "demo": {
+         "tap": "nf-key-order_id"
+        },
+        "concept_reveal": "Composite key"
+       },
+       {
+        "id": "1nf-4",
+        "arc": "predict",
+        "goal": "Add the phone and check.",
+        "success": {
+         "path": "phoneAdded",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Riya buys a THIRD phone. Predict, then press the button and watch the table.",
+         "success": "One new row, no wider cells, no schema change. Atomic tables grow downward, never sideways.",
+         "hint": "Tap \"Riya adds a third phone\"."
+        },
+        "hint_target": "add-phone",
+        "demo": {
+         "tap": "add-phone"
+        },
+        "predict": {
+         "prompt": "Riya adds a third phone. How many NEW rows appear?",
+         "chips": [
+          {
+           "id": "1",
+           "label": "One"
+          },
+          {
+           "id": "2",
+           "label": "Two"
+          },
+          {
+           "id": "3",
+           "label": "Three"
+          }
+         ],
+         "answer": "1"
+        },
+        "concept_reveal": "Rows grow, cells don't"
+       }
+      ]
+     },
+     {
+      "id": "ch-2nf",
+      "title": "Second normal form",
+      "scene": {
+       "kind": "nf_partial"
+      },
+      "missions": [
+       {
+        "id": "2nf-1",
+        "arc": "discover",
+        "goal": "Tap the two columns that together name one enrolment.",
+        "success": {
+         "path": "keyDone",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "This enrol table's key is COMPOSITE. Tap the two columns that together name exactly one enrolment.",
+         "success": "usn plus course_id: one student in one course. Every other column is a fact about... something. Let's find out what.",
+         "hint": "Which two columns would you need to look up ONE mark?"
+        },
+        "demo": {
+         "tap": "enrol-head-usn"
+        },
+        "concept_reveal": "Composite key, again"
+       },
+       {
+        "id": "2nf-2",
+        "arc": "apply",
+        "goal": "Point each non-key column at what it really depends on.",
+        "success": {
+         "path": "depsDone",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Now the arrows. For each of the three columns below, tap the part of the key that actually determines it.",
+         "success": "name follows usn alone, fee follows course_id alone: PARTIAL dependencies. Only marks needs the whole key. 2NF forbids the partial ones.",
+         "hint": "Does Riya's name change when her course does? Does the DBMS fee care who enrols?"
+        },
+        "hint_target": "dep-board",
+        "demo": {
+         "tap": "dep-student_name-usn"
+        },
+        "concept_reveal": "Partial dependency"
+       },
+       {
+        "id": "2nf-3",
+        "arc": "twist",
+        "goal": "Tap every row that repeats the DBMS fee.",
+        "success": {
+         "path": "feeDupCount",
+         "op": "gte",
+         "value": 2
+        },
+        "steve": {
+         "start": "Twist: see what those partial arrows cost. The DBMS fee is 4,500. Tap every row that stores it.",
+         "success": "Twice, once per enrolled student. A hundred students would store it a hundred times, and an update could miss one.",
+         "hint": "DBMS is course C1. Tap the fee in each C1 row."
+        },
+        "demo": {
+         "tap": "fee-E1"
+        },
+        "concept_reveal": "Partial deps = repetition"
+       },
+       {
+        "id": "2nf-4",
+        "arc": "predict",
+        "goal": "Split by the arrows.",
+        "success": {
+         "path": "split",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Predict how many tables the split produces, then press the button.",
+         "success": "Three: students for the usn facts, courses for the course_id facts, enrol keeps marks with the full key. Every fact now lives once.",
+         "hint": "One table per arrow target: usn facts, course_id facts, whole-key facts."
+        },
+        "hint_target": "split-2nf",
+        "demo": {
+         "tap": "split-2nf"
+        },
+        "predict": {
+         "prompt": "How many tables will the 2NF split produce?",
+         "chips": [
+          {
+           "id": "two",
+           "label": "Two"
+          },
+          {
+           "id": "three",
+           "label": "Three"
+          },
+          {
+           "id": "four",
+           "label": "Four"
+          }
+         ],
+         "answer": "three"
+        },
+        "concept_reveal": "2NF"
+       }
+      ]
+     },
+     {
+      "id": "ch-3nf",
+      "title": "Third normal form",
+      "scene": {
+       "kind": "nf_transitive"
+      },
+      "missions": [
+       {
+        "id": "3nf-1",
+        "arc": "discover",
+        "goal": "Tap the rows that repeat the ISE department's facts.",
+        "success": {
+         "path": "dupCount",
+         "op": "gte",
+         "value": 2
+        },
+        "steve": {
+         "start": "This table is in 2NF: usn is the whole key. And yet something repeats. Tap the rows carrying the same department facts.",
+         "success": "ISE and Dr. Rao ride along with every ISE student. The facts aren't about students at all: they're about the department.",
+         "hint": "Compare dept_name and hod across the rows. Which two match completely?"
+        },
+        "highlight": [
+         "nf3-row-T1"
+        ],
+        "demo": {
+         "tap": "nf3-row-T1"
+        },
+        "concept_reveal": "Ride-along facts"
+       },
+       {
+        "id": "3nf-2",
+        "arc": "apply",
+        "goal": "Tap the two true arrows of the dependency chain.",
+        "success": {
+         "path": "chainDone",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Why does it repeat? Build the chain: tap the two arrows that are actually true in this table.",
+         "success": "usn fixes dept_id, and dept_id fixes the department's facts. Key to non-key to non-key: a TRANSITIVE dependency.",
+         "hint": "Follow the data: what does usn determine directly? And what does THAT determine?"
+        },
+        "demo": {
+         "tap": "arrow-usn-dept"
+        },
+        "concept_reveal": "Transitive dependency"
+       },
+       {
+        "id": "3nf-3",
+        "arc": "twist",
+        "goal": "Give ISE a new HOD and watch the rows.",
+        "success": {
+         "path": "hodUpdated",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Twist: ISE appoints Dr. Menon. Press the button and count the rewrites.",
+         "success": "Two rows changed for one real-world fact. Miss one row and the table contradicts itself: the update anomaly, back again.",
+         "hint": "Tap \"ISE gets a new HOD\"."
+        },
+        "hint_target": "update-hod",
+        "demo": {
+         "tap": "update-hod"
+        },
+        "concept_reveal": "Update anomaly returns"
+       },
+       {
+        "id": "3nf-4",
+        "arc": "predict",
+        "goal": "Split at dept_id.",
+        "success": {
+         "path": "split",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Cut the chain where it bends. Predict, then split.",
+         "success": "students keeps dept_id as a foreign key; depts stores each department's facts once. That's 3NF: no transitive dependencies left.",
+         "hint": "Tap \"Split at dept_id\"."
+        },
+        "hint_target": "split-3nf",
+        "demo": {
+         "tap": "split-3nf"
+        },
+        "predict": {
+         "prompt": "After the 3NF split, how many rows will store ISE's HOD?",
+         "chips": [
+          {
+           "id": "one",
+           "label": "One"
+          },
+          {
+           "id": "two",
+           "label": "Two"
+          }
+         ],
+         "answer": "one"
+        },
+        "concept_reveal": "3NF"
+       }
+      ]
+     }
+    ]
+   },
+   "questions": [
+    {
+     "difficulty": "easy",
+     "qtype": "multi",
+     "prompt": "Visual: tap every row that violates first normal form.",
+     "options": [
+      {
+       "key": "A1",
+       "text": "A1 — Riya · DBMS"
+      },
+      {
+       "key": "A2",
+       "text": "A2 — Arjun · DBMS"
+      },
+      {
+       "key": "A3",
+       "text": "A3 — Diya · OS"
+      }
+     ],
+     "presentation": {
+      "kind": "tap_rows",
+      "tap_table": "orders",
+      "tables": [
+       {
+        "name": "orders",
+        "columns": [
+         "order_id",
+         "student",
+         "phones",
+         "course"
+        ],
+        "rows": [
+         {
+          "key": "A1",
+          "cells": [
+           "A1",
+           "Riya",
+           "98401 22110, 99022 51000",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "A2",
+          "cells": [
+           "A2",
+           "Arjun",
+           "77215 90331",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "A3",
+          "cells": [
+           "A3",
+           "Diya",
+           "90112 48760, 80990 11235",
+           "OS"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": [
+      "A1",
+      "A3"
+     ],
+     "explanation": "Rows A1 and A3 pack two phone numbers into one cell. 1NF demands atomic values: one value per cell."
+    },
+    {
+     "difficulty": "easy",
+     "qtype": "numeric",
+     "prompt": "Visual: the lists are split so every phone gets its own row. How many rows does the 1NF table have?",
+     "presentation": {
+      "kind": "count_entry",
+      "sql": "SELECT COUNT(*)\nFROM orders_1nf;",
+      "tables": [
+       {
+        "name": "orders",
+        "columns": [
+         "order_id",
+         "student",
+         "phones",
+         "course"
+        ],
+        "rows": [
+         {
+          "key": "A1",
+          "cells": [
+           "A1",
+           "Riya",
+           "98401 22110, 99022 51000",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "A2",
+          "cells": [
+           "A2",
+           "Arjun",
+           "77215 90331",
+           "DBMS"
+          ]
+         },
+         {
+          "key": "A3",
+          "cells": [
+           "A3",
+           "Diya",
+           "90112 48760, 80990 11235",
+           "OS"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": {
+      "value": 5,
+      "tolerance": 0
+     },
+     "explanation": "Riya's two phones make two rows, Arjun keeps one, Diya's two make two: 2 + 1 + 2 = 5 atomic rows."
+    },
+    {
+     "difficulty": "easy",
+     "qtype": "ordering",
+     "prompt": "Visual: drag the normal forms into order, weakest at the top, strictest at the bottom.",
+     "options": [
+      {
+       "key": "A",
+       "text": "1NF — atomic values only"
+      },
+      {
+       "key": "B",
+       "text": "2NF — no partial dependency on part of the key"
+      },
+      {
+       "key": "C",
+       "text": "3NF — no transitive dependency"
+      },
+      {
+       "key": "D",
+       "text": "BCNF — every determinant is a candidate key"
+      }
+     ],
+     "presentation": {
+      "kind": "clause_order",
+      "top_label": "Weakest form at the top"
+     },
+     "correct": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ],
+     "explanation": "Each form includes the previous one and adds a rule: 1NF, then 2NF, then 3NF, then BCNF."
+    },
+    {
+     "difficulty": "medium",
+     "qtype": "multi",
+     "prompt": "Visual: the DBMS (C1) course fee changes to 4,800. Tap every row that must be updated in this unnormalized table.",
+     "options": [
+      {
+       "key": "E1",
+       "text": "S1 · C1 — Riya"
+      },
+      {
+       "key": "E2",
+       "text": "S1 · C2 — Riya"
+      },
+      {
+       "key": "E3",
+       "text": "S2 · C1 — Arjun"
+      }
+     ],
+     "presentation": {
+      "kind": "tap_rows",
+      "tap_table": "enrol",
+      "tables": [
+       {
+        "name": "enrol",
+        "columns": [
+         "usn",
+         "course_id",
+         "student_name",
+         "fee",
+         "marks"
+        ],
+        "rows": [
+         {
+          "key": "E1",
+          "cells": [
+           "S1",
+           "C1",
+           "Riya",
+           4500,
+           88
+          ]
+         },
+         {
+          "key": "E2",
+          "cells": [
+           "S1",
+           "C2",
+           "Riya",
+           5000,
+           74
+          ]
+         },
+         {
+          "key": "E3",
+          "cells": [
+           "S2",
+           "C1",
+           "Arjun",
+           4500,
+           91
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": [
+      "E1",
+      "E3"
+     ],
+     "explanation": "fee depends only on course_id — a partial dependency — so DBMS's fee is stored once per enrolment. Both C1 rows must change together, or the table disagrees with itself."
+    },
+    {
+     "difficulty": "medium",
+     "qtype": "mcq",
+     "prompt": "Visual: in students, dept_name depends on dept_id, and dept_id depends on usn. Click the region this dependency belongs to.",
+     "options": [
+      {
+       "key": "A_ONLY",
+       "text": "Removed by 2NF"
+      },
+      {
+       "key": "BOTH",
+       "text": "Removed by both"
+      },
+      {
+       "key": "B_ONLY",
+       "text": "Removed by 3NF"
+      },
+      {
+       "key": "NEITHER",
+       "text": "Allowed in 3NF"
+      }
+     ],
+     "presentation": {
+      "kind": "venn_region",
+      "sets": {
+       "a": {
+        "label": "Partial dependencies (2NF removes)"
+       },
+       "b": {
+        "label": "Transitive dependencies (3NF removes)"
+       }
+      }
+     },
+     "correct": "B_ONLY",
+     "explanation": "usn → dept_id → dept_name is key → non-key → non-key: transitive. 2NF is about parts of a composite key; this chain is 3NF's job."
+    },
+    {
+     "difficulty": "hard",
+     "qtype": "numeric",
+     "prompt": "Visual: students is split to 3NF, moving department facts into a depts table. How many rows of depts mention ISE?",
+     "presentation": {
+      "kind": "count_entry",
+      "sql": "SELECT COUNT(*)\nFROM depts\nWHERE dept_name = 'ISE';",
+      "tables": [
+       {
+        "name": "students",
+        "columns": [
+         "usn",
+         "name",
+         "dept_id",
+         "dept_name",
+         "hod"
+        ],
+        "rows": [
+         {
+          "key": "T1",
+          "cells": [
+           "S1",
+           "Riya",
+           "D1",
+           "ISE",
+           "Dr. Rao"
+          ]
+         },
+         {
+          "key": "T2",
+          "cells": [
+           "S2",
+           "Arjun",
+           "D1",
+           "ISE",
+           "Dr. Rao"
+          ]
+         },
+         {
+          "key": "T3",
+          "cells": [
+           "S3",
+           "Diya",
+           "D2",
+           "CSE",
+           "Dr. Iyer"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": {
+      "value": 1,
+      "tolerance": 0
+     },
+     "explanation": "After the split, depts holds one row per department — ISE appears exactly once, however many ISE students exist. That is the point of 3NF."
+    }
+   ]
+  }
+ ]
+}

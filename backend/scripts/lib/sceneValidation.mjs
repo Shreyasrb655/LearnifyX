@@ -20,7 +20,13 @@
 //   count_entry -> numeric, venn_region -> mcq.
 //   The presentation is sent to the browser, so it must never contain an answer.
 
-export const SCENE_KINDS = ['sql_tables', 'sql_filter', 'sql_join', 'sql_sets', 'sql_aggregate', 'sql_order'];
+export const SCENE_KINDS = [
+  'sql_tables', 'sql_filter', 'sql_join', 'sql_sets', 'sql_aggregate', 'sql_order',
+  'db_files', 'db_levels', 'db_models',
+  'er_keys', 'er_build', 'er_map',
+  'nf_atomic', 'nf_partial', 'nf_transitive',
+  'txn_atomic', 'txn_interleave', 'txn_locks',
+];
 export const MISSION_ARCS = ['discover', 'apply', 'twist', 'predict'];
 export const CONDITION_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'includes', 'set_eq', 'len_eq', 'len_gte', 'truthy', 'falsy'];
 const NO_VALUE_OPS = ['truthy', 'falsy'];

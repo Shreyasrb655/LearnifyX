@@ -1,6 +1,7 @@
 // Run with: node --test src/components/scene/scene.test.mjs
-// Plays every mission of the SQL scene lesson against the scene logic (no browser): each mission must
-// start unsolved and be solved by its intended moves, and the wrong moves must be caught.
+// Plays every mission of every scene lesson against the scene logic (no browser): each mission must
+// start unsolved and be solved by its intended moves (with selections cleared between missions, as
+// the engine does), and the wrong moves must be caught.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,10 +12,28 @@ import * as sqlJoin from './scenes/SqlJoinScene.logic.js';
 import * as sqlSets from './scenes/SqlSetsScene.logic.js';
 import * as sqlAggregate from './scenes/SqlAggregateScene.logic.js';
 import * as sqlOrder from './scenes/SqlOrderScene.logic.js';
+import * as dbFiles from './scenes/DbFilesScene.logic.js';
+import * as dbLevels from './scenes/DbLevelsScene.logic.js';
+import * as dbModels from './scenes/DbModelsScene.logic.js';
+import * as erKeys from './scenes/ErKeysScene.logic.js';
+import * as erBuild from './scenes/ErBuildScene.logic.js';
+import * as erMap from './scenes/ErMapScene.logic.js';
+import * as nfAtomic from './scenes/NfAtomicScene.logic.js';
+import * as nfPartial from './scenes/NfPartialScene.logic.js';
+import * as nfTransitive from './scenes/NfTransitiveScene.logic.js';
+import * as txnAtomic from './scenes/TxnAtomicScene.logic.js';
+import * as txnInterleave from './scenes/TxnInterleaveScene.logic.js';
+import * as txnLocks from './scenes/TxnLocksScene.logic.js';
 
-const SCENES = { sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder };
-const content = JSON.parse(readFileSync(new URL('../../../../backend/scripts/content/ise4_dbms_sql_scene.json', import.meta.url), 'utf8'));
-const scene = content.topics[0].scene;
+const SCENES = {
+  sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
+  db_files: dbFiles, db_levels: dbLevels, db_models: dbModels,
+  er_keys: erKeys, er_build: erBuild, er_map: erMap,
+  nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
+  txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
+};
+const sceneOf = (file) => JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0].scene;
+const scene = sceneOf('ise4_dbms_sql_scene.json');
 
 // The moves a student makes to solve each mission, in order.
 const SOLUTIONS = {
@@ -47,32 +66,99 @@ const SOLUTIONS = {
   'order-3': [{ type: 'setSort', dir: 'desc' }],
   'order-4': [{ type: 'tryAlias', where: 'order' }],
   'order-5': [{ type: 'tryAlias', where: 'where' }],
+  // --- Intro to DBMS ---
+  'files-1': ['O1', 'O2', 'O3'].map((row) => ({ type: 'tapPhone', row })),
+  'files-2': [{ type: 'editPhone', row: 'O2' }],
+  'files-3': [{ type: 'deleteRow', row: 'O5' }],
+  'files-4': [{ type: 'editPhone', row: 'S1' }],
+  'levels-1': [{ type: 'place', card: 'card-view', level: 'external' }],
+  'levels-2': [{ type: 'place', card: 'card-schema', level: 'conceptual' }, { type: 'place', card: 'card-index', level: 'internal' }],
+  'levels-3': [{ type: 'tapLevel', level: 'internal' }],
+  'levels-4': [{ type: 'addAttr' }, { type: 'keepView' }],
+  'models-1': [{ type: 'tapNode', node: 'tree-Riya-DBMS' }, { type: 'tapNode', node: 'tree-Arjun-DBMS' }],
+  'models-2': [{ type: 'setModel', model: 'tables' }, { type: 'tapTable', name: 'enrols' }],
+  'models-3': [{ type: 'setModel', model: 'tree' }, { type: 'tryMN' }],
+  'models-4': [{ type: 'setModel', model: 'tables' }, { type: 'tapPair', id: 'N1' }, { type: 'tapPair', id: 'N3' }],
+  // --- Relational model & ER ---
+  'keys-1': [{ type: 'toggleCol', col: 'usn' }],
+  'keys-2': [{ type: 'toggleCol', col: 'usn' }, { type: 'toggleCol', col: 'name' }],
+  'keys-3': [{ type: 'toggleCol', col: 'name' }],
+  'keys-4': [{ type: 'toggleCol', col: 'email' }],
+  'er-1': [{ type: 'tapShape', shape: 'shape-enrols' }],
+  'er-2': [{ type: 'setCard', side: 'left', value: 'M' }, { type: 'setCard', side: 'right', value: 'N' }],
+  'er-3': [{ type: 'markWeak', shape: 'shape-installment' }],
+  'er-4': [{ type: 'addLikes' }],
+  'map-1': ['Dept', 'Student', 'Course'].map((entity) => ({ type: 'makeTable', entity })),
+  'map-2': [{ type: 'placeFk', table: 'Student' }],
+  'map-3': [{ type: 'makeJunction' }],
+  'map-4': [{ type: 'countTables' }],
+  // --- Normalization ---
+  '1nf-1': [{ type: 'flagCell', row: 'A1' }, { type: 'flagCell', row: 'A3' }],
+  '1nf-2': [{ type: 'split' }],
+  '1nf-3': [{ type: 'toggleKeyCol', col: 'order_id' }, { type: 'toggleKeyCol', col: 'phone' }],
+  '1nf-4': [{ type: 'addPhone' }],
+  '2nf-1': [{ type: 'tapKeyCol', col: 'usn' }, { type: 'tapKeyCol', col: 'course_id' }],
+  '2nf-2': [{ type: 'assignDep', attr: 'student_name', target: 'usn' }, { type: 'assignDep', attr: 'fee', target: 'course_id' }, { type: 'assignDep', attr: 'marks', target: 'both' }],
+  '2nf-3': [{ type: 'tapFeeRow', row: 'E1' }, { type: 'tapFeeRow', row: 'E3' }],
+  '2nf-4': [{ type: 'split' }],
+  '3nf-1': [{ type: 'tapDupRow', row: 'T1' }, { type: 'tapDupRow', row: 'T2' }],
+  '3nf-2': [{ type: 'drawArrow', arrow: 'arrow-usn-dept' }, { type: 'drawArrow', arrow: 'arrow-dept-name' }],
+  '3nf-3': [{ type: 'updateHod' }],
+  '3nf-4': [{ type: 'split' }],
+  // --- Transactions ---
+  'acid-1': [{ type: 'runStep' }, { type: 'runStep' }, { type: 'commit' }],
+  'acid-2': [{ type: 'runStep' }, { type: 'crash' }],
+  'acid-3': [{ type: 'rollback' }],
+  'acid-4': [{ type: 'runStep' }, { type: 'runStep' }, { type: 'commit' }, { type: 'crash' }],
+  'inter-1': ['R1', 'W1', 'R2', 'W2'].map((op) => ({ type: 'runOp', op })),
+  'inter-2': ['R1', 'R2', 'W1', 'W2'].map((op) => ({ type: 'runOp', op })),
+  'inter-3': [...['R1', 'W1', 'R2'].map((op) => ({ type: 'runOp', op })), { type: 'abortT1' }],
+  'inter-4': ['R1', 'W1', 'R2', 'W2'].map((op) => ({ type: 'runOp', op })),
+  'locks-1': [{ type: 'lock', txn: 'T1', res: 'x' }, { type: 'work', txn: 'T1' }, { type: 'unlock', txn: 'T1', res: 'x' }],
+  'locks-2': [{ type: 'lock', txn: 'T1', res: 'x' }, { type: 'lock', txn: 'T2', res: 'x' }],
+  'locks-3': [{ type: 'lock', txn: 'T1', res: 'x' }, { type: 'lock', txn: 'T2', res: 'y' }, { type: 'lock', txn: 'T1', res: 'y' }, { type: 'lock', txn: 'T2', res: 'x' }],
+  'locks-4': [{ type: 'lock', txn: 'T1', res: 'x' }, { type: 'unlock', txn: 'T1', res: 'x' }, { type: 'lock', txn: 'T1', res: 'y' }],
 };
+
+const CONTENT_FILES = [
+  'ise4_dbms_sql_scene.json',
+  'ise4_dbms_intro_scene.json',
+  'ise4_dbms_er_scene.json',
+  'ise4_dbms_normalization_scene.json',
+  'ise4_dbms_transactions_scene.json',
+];
 
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
 
-test('every mission has a scripted solution', () => {
-  const ids = scene.chapters.flatMap((c) => c.missions.map((m) => m.id));
-  assert.deepEqual(ids.filter((id) => !SOLUTIONS[id]), []);
-});
+for (const file of CONTENT_FILES) {
+  const sc = sceneOf(file);
 
-for (const ch of scene.chapters) {
-  test(`${ch.id}: each mission starts unsolved and its moves solve it`, () => {
-    const mod = SCENES[ch.scene.kind];
-    let s = mod.init(ch.scene.config ?? {});
-    for (const m of ch.missions) {
-      if (m.on_start) s = mod.reduce(s, m.on_start).state;
-      assert.equal(evaluate(m.success, full(mod, s)), false, `${m.id} is already solved when it opens`);
-      for (const a of SOLUTIONS[m.id]) s = mod.reduce(s, a).state;
-      assert.equal(evaluate(m.success, full(mod, s)), true, `${m.id} isn't solved by its moves`);
-      // Every path the content mentions exists in the scene's state or derived values.
-      const paths = JSON.stringify([m.success, ...(m.wrong ?? []).map((w) => w.when)]).match(/"path":"[^"]+"/g) ?? [];
-      for (const p of paths) {
-        const path = p.slice(8, -1);
-        assert.notEqual(getPath(full(mod, s), path.split('.')[0]), undefined, `${m.id}: unknown path ${path}`);
-      }
-    }
+  test(`${file}: every mission has a scripted solution and a drawable scene kind`, () => {
+    const ids = sc.chapters.flatMap((c) => c.missions.map((m) => m.id));
+    assert.deepEqual(ids.filter((id) => !SOLUTIONS[id]), []);
+    assert.deepEqual(sc.chapters.filter((c) => !SCENES[c.scene.kind]).map((c) => c.id), []);
   });
+
+  for (const ch of sc.chapters) {
+    test(`${file} ${ch.id}: each mission starts unsolved and its moves solve it`, () => {
+      const mod = SCENES[ch.scene.kind];
+      let s = mod.init(ch.scene.config ?? {});
+      ch.missions.forEach((m, i) => {
+        // The engine clears the previous mission's selections when a new mission opens.
+        if (i > 0 && mod.clearSelection) s = mod.clearSelection(s);
+        if (m.on_start) s = mod.reduce(s, m.on_start).state;
+        assert.equal(evaluate(m.success, full(mod, s)), false, `${m.id} is already solved when it opens`);
+        for (const a of SOLUTIONS[m.id]) s = mod.reduce(s, a).state;
+        assert.equal(evaluate(m.success, full(mod, s)), true, `${m.id} isn't solved by its moves`);
+        // Every path the content mentions exists in the scene's state or derived values.
+        const paths = JSON.stringify([m.success, ...(m.wrong ?? []).map((w) => w.when)]).match(/"path":"[^"]+"/g) ?? [];
+        for (const p of paths) {
+          const path = p.slice(8, -1);
+          assert.notEqual(getPath(full(mod, s), path.split('.')[0]), undefined, `${m.id}: unknown path ${path}`);
+        }
+      });
+    });
+  }
 }
 
 test('filter narration names the vanished department', () => {

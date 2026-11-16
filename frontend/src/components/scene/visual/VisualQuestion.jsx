@@ -110,7 +110,7 @@ function ClauseOrder({ question, value, onChange }) {
   return (
     <div className="space-y-3">
       <SqlBox sql={question.presentation.sql} />
-      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">First to run at the top</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{question.presentation.top_label ?? 'First to run at the top'}</p>
       <ol ref={list} className="space-y-2" onPointerMove={onPointerMove} onPointerUp={end} onPointerCancel={end}>
         {order.map((key, i) => (
           <motion.li key={key} layout data-order-key={key} onPointerDown={(e) => onPointerDown(e, key)}

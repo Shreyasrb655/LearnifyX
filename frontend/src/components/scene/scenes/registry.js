@@ -14,6 +14,30 @@ import * as sqlAggregate from './SqlAggregateScene.logic';
 import SqlAggregateScene from './SqlAggregateScene';
 import * as sqlOrder from './SqlOrderScene.logic';
 import SqlOrderScene from './SqlOrderScene';
+import * as dbFiles from './DbFilesScene.logic';
+import DbFilesScene from './DbFilesScene';
+import * as dbLevels from './DbLevelsScene.logic';
+import DbLevelsScene from './DbLevelsScene';
+import * as dbModels from './DbModelsScene.logic';
+import DbModelsScene from './DbModelsScene';
+import * as erKeys from './ErKeysScene.logic';
+import ErKeysScene from './ErKeysScene';
+import * as erBuild from './ErBuildScene.logic';
+import ErBuildScene from './ErBuildScene';
+import * as erMap from './ErMapScene.logic';
+import ErMapScene from './ErMapScene';
+import * as nfAtomic from './NfAtomicScene.logic';
+import NfAtomicScene from './NfAtomicScene';
+import * as nfPartial from './NfPartialScene.logic';
+import NfPartialScene from './NfPartialScene';
+import * as nfTransitive from './NfTransitiveScene.logic';
+import NfTransitiveScene from './NfTransitiveScene';
+import * as txnAtomic from './TxnAtomicScene.logic';
+import TxnAtomicScene from './TxnAtomicScene';
+import * as txnInterleave from './TxnInterleaveScene.logic';
+import TxnInterleaveScene from './TxnInterleaveScene';
+import * as txnLocks from './TxnLocksScene.logic';
+import TxnLocksScene from './TxnLocksScene';
 
 export const SCENES = {
   sql_tables: { ...sqlTables, Component: SqlTablesScene },
@@ -22,4 +46,16 @@ export const SCENES = {
   sql_sets: { ...sqlSets, Component: SqlSetsScene },
   sql_aggregate: { ...sqlAggregate, Component: SqlAggregateScene },
   sql_order: { ...sqlOrder, Component: SqlOrderScene },
+  db_files: { ...dbFiles, Component: DbFilesScene },
+  db_levels: { ...dbLevels, Component: DbLevelsScene },
+  db_models: { ...dbModels, Component: DbModelsScene },
+  er_keys: { ...erKeys, Component: ErKeysScene },
+  er_build: { ...erBuild, Component: ErBuildScene },
+  er_map: { ...erMap, Component: ErMapScene },
+  nf_atomic: { ...nfAtomic, Component: NfAtomicScene },
+  nf_partial: { ...nfPartial, Component: NfPartialScene },
+  nf_transitive: { ...nfTransitive, Component: NfTransitiveScene },
+  txn_atomic: { ...txnAtomic, Component: TxnAtomicScene },
+  txn_interleave: { ...txnInterleave, Component: TxnInterleaveScene },
+  txn_locks: { ...txnLocks, Component: TxnLocksScene },
 };

@@ -1,0 +1,706 @@
+{
+ "branch": "ISE",
+ "semester": 4,
+ "subject": "Database Management Systems",
+ "topics": [
+  {
+   "name": "Transactions and Concurrency Control",
+   "order": 5,
+   "difficulty": "ADVANCED",
+   "scene": {
+    "version": 1,
+    "chapters": [
+     {
+      "id": "ch-acid",
+      "title": "Atomicity and durability",
+      "scene": {
+       "kind": "txn_atomic"
+      },
+      "missions": [
+       {
+        "id": "acid-1",
+        "arc": "discover",
+        "goal": "Run both steps, then commit the transfer.",
+        "success": {
+         "path": "committed",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "A transfer is two UPDATEs that must act as ONE. Run step 1, step 2, then COMMIT. Watch the total the whole way.",
+         "success": "Between the steps the total was short by 1,500: only the transaction's edges are safe places. COMMIT makes the whole unit permanent.",
+         "hint": "Tap \"Run next step\" twice, then COMMIT."
+        },
+        "hint_target": "btn-step",
+        "demo": {
+         "tap": "btn-step"
+        },
+        "concept_reveal": "Transaction = one unit"
+       },
+       {
+        "id": "acid-2",
+        "arc": "apply",
+        "goal": "Run step 1 only, then crash.",
+        "success": {
+         "all": [
+          {
+           "path": "crashed",
+           "op": "truthy"
+          },
+          {
+           "path": "step",
+           "op": "eq",
+           "value": 1
+          }
+         ]
+        },
+        "steve": {
+         "start": "Fresh transfer. This time be cruel: run ONE step, then hit Crash.",
+         "success": "A was debited, B never paid: 1,500 is simply gone. A half-done transaction leaves the database lying about money.",
+         "hint": "One tap on \"Run next step\", then \"Crash!\"."
+        },
+        "hint_target": "btn-crash",
+        "demo": {
+         "tap": "btn-crash"
+        },
+        "concept_reveal": "Half-done = inconsistent",
+        "wrong": [
+         {
+          "when": {
+           "all": [
+            {
+             "path": "crashed",
+             "op": "truthy"
+            },
+            {
+             "path": "step",
+             "op": "eq",
+             "value": 2
+            }
+           ]
+          },
+          "line": "Both steps ran before the crash, so the money adds up. Roll back and crash earlier: after step 1.",
+          "highlight": [
+           "btn-rollback"
+          ]
+         }
+        ],
+        "on_start": {
+         "type": "newTransfer"
+        }
+       },
+       {
+        "id": "acid-3",
+        "arc": "twist",
+        "goal": "Undo the broken transfer.",
+        "success": {
+         "path": "rolledBack",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "The crash left the books wrong. One button makes it as if the transfer never began. Press it.",
+         "success": "ROLLBACK: every step undone, total whole again. Atomicity means all of it or none of it, and recovery chooses none.",
+         "hint": "Tap ROLLBACK."
+        },
+        "hint_target": "btn-rollback",
+        "demo": {
+         "tap": "btn-rollback"
+        },
+        "concept_reveal": "Atomicity"
+       },
+       {
+        "id": "acid-4",
+        "arc": "predict",
+        "goal": "Run both steps, commit, then crash.",
+        "success": {
+         "all": [
+          {
+           "path": "committed",
+           "op": "truthy"
+          },
+          {
+           "path": "crashAfterCommit",
+           "op": "truthy"
+          }
+         ]
+        },
+        "steve": {
+         "start": "Last run: finish the transfer properly, COMMIT, and THEN crash. Predict what survives.",
+         "success": "The balances held. Once COMMIT returns, the change is on disk and survives any crash: durability, the D in ACID.",
+         "hint": "Step, step, COMMIT, Crash — in that order."
+        },
+        "hint_target": "btn-commit",
+        "demo": {
+         "tap": "btn-crash"
+        },
+        "predict": {
+         "prompt": "A crash hits AFTER the commit. Is the transferred money safe?",
+         "chips": [
+          {
+           "id": "yes",
+           "label": "Yes, committed = safe"
+          },
+          {
+           "id": "no",
+           "label": "No, it rolls back"
+          }
+         ],
+         "answer": "yes"
+        },
+        "concept_reveal": "Durability",
+        "on_start": {
+         "type": "newTransfer"
+        }
+       }
+      ]
+     },
+     {
+      "id": "ch-interleave",
+      "title": "Interleaving gone wrong",
+      "scene": {
+       "kind": "txn_interleave"
+      },
+      "missions": [
+       {
+        "id": "inter-1",
+        "arc": "discover",
+        "goal": "Run T1 completely, then T2.",
+        "success": {
+         "path": "serialDone",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "T1 and T2 each add 500 to x. Run them SERIALLY: all of T1, then all of T2. Watch x.",
+         "success": "1,000 to 1,500 to 2,000: both updates counted. A serial schedule is always correct: that's the gold standard.",
+         "hint": "R1, W1, then R2, W2."
+        },
+        "hint_target": "op-R1",
+        "demo": {
+         "tap": "op-R1"
+        },
+        "concept_reveal": "Serial is safe"
+       },
+       {
+        "id": "inter-2",
+        "arc": "apply",
+        "goal": "Interleave: make both transactions read before either writes.",
+        "success": {
+         "path": "lostUpdate",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Reset done. Now interleave them: let BOTH read x before either writes. Then finish.",
+         "success": "Both read 1,000, so the second write overwrote the first: 1,500, not 2,000. T1's update is LOST without any error message.",
+         "hint": "Try R1, R2, W1, W2."
+        },
+        "hint_target": "op-R2",
+        "demo": {
+         "tap": "op-R1"
+        },
+        "concept_reveal": "Lost update",
+        "on_start": {
+         "type": "reset"
+        }
+       },
+       {
+        "id": "inter-3",
+        "arc": "twist",
+        "goal": "Let T2 read T1's value, then abort T1.",
+        "success": {
+         "path": "dirtyRead",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Twist: run R1 and W1, let T2 read the new value, then ABORT T1.",
+         "success": "T2 is holding 1,500 — a value that officially never existed. Reading uncommitted data is a DIRTY read, and aborts make it poison.",
+         "hint": "R1, W1, R2, then \"Abort T1\"."
+        },
+        "hint_target": "abort-t1",
+        "demo": {
+         "tap": "abort-t1"
+        },
+        "concept_reveal": "Dirty read",
+        "on_start": {
+         "type": "reset"
+        }
+       },
+       {
+        "id": "inter-4",
+        "arc": "predict",
+        "goal": "Build a schedule that ends at 2,000.",
+        "success": {
+         "path": "bothSafe",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Final round. Predict the serializable outcome, then build any schedule that reaches it.",
+         "success": "2,000: the same result as SOME serial order. That's serializability — the correctness bar every scheduler aims for.",
+         "hint": "Each transaction must see the other's finished write: run one fully before the other reads."
+        },
+        "hint_target": "op-R1",
+        "demo": {
+         "tap": "op-R1"
+        },
+        "predict": {
+         "prompt": "Both add 500 to 1,000. Which final x proves the schedule was serializable?",
+         "chips": [
+          {
+           "id": "1500",
+           "label": "1,500"
+          },
+          {
+           "id": "2000",
+           "label": "2,000"
+          }
+         ],
+         "answer": "2000"
+        },
+        "concept_reveal": "Serializability",
+        "on_start": {
+         "type": "reset"
+        }
+       }
+      ]
+     },
+     {
+      "id": "ch-locks",
+      "title": "Locks and 2PL",
+      "scene": {
+       "kind": "txn_locks"
+      },
+      "missions": [
+       {
+        "id": "locks-1",
+        "arc": "discover",
+        "goal": "Lock x for T1, update, then unlock.",
+        "success": {
+         "path": "t1Done",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Locks are how the DBMS prevents last chapter's chaos. Walk T1 through it: lock x, update, unlock.",
+         "success": "While T1 held the lock, x was untouchable by anyone else. Lock, work, release: concurrency with order.",
+         "hint": "The three buttons on T1's card, left to right."
+        },
+        "hint_target": "lock-T1-x",
+        "demo": {
+         "tap": "lock-T1-x"
+        },
+        "concept_reveal": "Locks serialize access"
+       },
+       {
+        "id": "locks-2",
+        "arc": "apply",
+        "goal": "T1 locks x; now let T2 ask for x.",
+        "success": {
+         "path": "t2Blocked",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Locks cleared. Lock x for T1 again, then tap T2's Lock x and see what happens to T2.",
+         "success": "T2 WAITS. No error, no dirty read: it simply queues until x frees. Blocking is the price of safety.",
+         "hint": "Lock x on T1's card first, then tap Lock x on T2's card."
+        },
+        "hint_target": "lock-T2-x",
+        "demo": {
+         "tap": "lock-T2-x"
+        },
+        "concept_reveal": "A held lock blocks",
+        "on_start": {
+         "type": "reset"
+        }
+       },
+       {
+        "id": "locks-3",
+        "arc": "twist",
+        "goal": "T1 takes x, T2 takes y; each asks for the other.",
+        "success": {
+         "path": "deadlock",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Twist: give T1 x and T2 y. Then make each one reach for the OTHER record.",
+         "success": "T1 waits for T2, T2 waits for T1: a cycle nobody can leave. DEADLOCK. The DBMS must kill one and roll it back.",
+         "hint": "Lock T1-x, lock T2-y, then lock T1-y and lock T2-x."
+        },
+        "hint_target": "lock-T1-y",
+        "demo": {
+         "tap": "lock-T1-x"
+        },
+        "concept_reveal": "Deadlock",
+        "on_start": {
+         "type": "reset"
+        }
+       },
+       {
+        "id": "locks-4",
+        "arc": "predict",
+        "goal": "Try it: lock x, unlock x, then lock y.",
+        "success": {
+         "path": "violation",
+         "op": "truthy"
+        },
+        "steve": {
+         "start": "Two-phase locking: first a growing phase, then a shrinking one. Predict, then make T1 break the rule.",
+         "success": "Blocked: once a transaction releases ANY lock, it may acquire no more. Grow, then only shrink — that discipline is what guarantees serializability.",
+         "hint": "On T1: Lock x, Unlock x, then try Lock y."
+        },
+        "hint_target": "lock-T1-y",
+        "demo": {
+         "tap": "lock-T1-y"
+        },
+        "predict": {
+         "prompt": "T1 has already released x. Under 2PL, may it take a NEW lock on y?",
+         "chips": [
+          {
+           "id": "no",
+           "label": "No, shrinking is final"
+          },
+          {
+           "id": "yes",
+           "label": "Yes, locks are free"
+          }
+         ],
+         "answer": "no"
+        },
+        "concept_reveal": "Two-phase locking",
+        "on_start": {
+         "type": "reset"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "questions": [
+    {
+     "difficulty": "medium",
+     "qtype": "ordering",
+     "prompt": "Visual: drag the five operations into the order of one SERIAL run: all of T1, then all of T2.",
+     "options": [
+      {
+       "key": "A",
+       "text": "T1: read x"
+      },
+      {
+       "key": "B",
+       "text": "T1: write x + 500"
+      },
+      {
+       "key": "C",
+       "text": "T1: COMMIT"
+      },
+      {
+       "key": "D",
+       "text": "T2: read x"
+      },
+      {
+       "key": "E",
+       "text": "T2: write x + 500"
+      }
+     ],
+     "presentation": {
+      "kind": "clause_order",
+      "top_label": "First operation at the top"
+     },
+     "correct": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+     ],
+     "explanation": "Serial means no interleaving: T1 reads, writes and commits before T2 touches x. T2 then reads the committed 1,500 and writes 2,000."
+    },
+    {
+     "difficulty": "medium",
+     "qtype": "multi",
+     "prompt": "Visual: T1 later ABORTS. Tap the step where T2 reads a value that is about to be rolled back (the dirty read).",
+     "options": [
+      {
+       "key": "K1",
+       "text": "T1 writes x = 1,500"
+      },
+      {
+       "key": "K2",
+       "text": "T2 reads x"
+      },
+      {
+       "key": "K3",
+       "text": "T1 ABORTS"
+      },
+      {
+       "key": "K4",
+       "text": "T2 writes y"
+      }
+     ],
+     "presentation": {
+      "kind": "tap_rows",
+      "tap_table": "schedule",
+      "tables": [
+       {
+        "name": "schedule",
+        "columns": [
+         "step",
+         "txn",
+         "operation",
+         "x"
+        ],
+        "rows": [
+         {
+          "key": "K1",
+          "cells": [
+           1,
+           "T1",
+           "write x = 1500 (uncommitted)",
+           1500
+          ]
+         },
+         {
+          "key": "K2",
+          "cells": [
+           2,
+           "T2",
+           "read x",
+           1500
+          ]
+         },
+         {
+          "key": "K3",
+          "cells": [
+           3,
+           "T1",
+           "ABORT — x restored to 1000",
+           1000
+          ]
+         },
+         {
+          "key": "K4",
+          "cells": [
+           4,
+           "T2",
+           "write y = x + 100",
+           null
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": [
+      "K2"
+     ],
+     "explanation": "At step 2, T2 reads 1,500 — a value T1 had not committed and then took back. Everything T2 computes from it is built on data that never existed."
+    },
+    {
+     "difficulty": "medium",
+     "qtype": "numeric",
+     "prompt": "Visual: T1 and T2 each add 500 to x in the interleaved schedule R1, R2, W1, W2. Enter the final value of x.",
+     "presentation": {
+      "kind": "count_entry",
+      "sql": "-- x starts at 1000\n-- T1: read x; write x + 500\n-- T2: read x; write x + 500\n-- schedule: R1, R2, W1, W2",
+      "tables": [
+       {
+        "name": "data",
+        "columns": [
+         "item",
+         "value"
+        ],
+        "rows": [
+         {
+          "key": "X",
+          "cells": [
+           "x",
+           1000
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": {
+      "value": 1500,
+      "tolerance": 0
+     },
+     "explanation": "Both transactions read 1,000 before either wrote. W1 makes x 1,500, then W2 — computed from the same stale 1,000 — writes 1,500 again. One update is lost."
+    },
+    {
+     "difficulty": "medium",
+     "qtype": "mcq",
+     "prompt": "Visual: a schedule interleaves T1 and T2, but its final state equals running T1 then T2. Click its region.",
+     "options": [
+      {
+       "key": "A_ONLY",
+       "text": "Serializable, but not serial"
+      },
+      {
+       "key": "BOTH",
+       "text": "Serializable and serial"
+      },
+      {
+       "key": "B_ONLY",
+       "text": "Serial only"
+      },
+      {
+       "key": "NEITHER",
+       "text": "Neither"
+      }
+     ],
+     "presentation": {
+      "kind": "venn_region",
+      "sets": {
+       "a": {
+        "label": "Serializable schedules"
+       },
+       "b": {
+        "label": "Serial schedules"
+       }
+      }
+     },
+     "correct": "A_ONLY",
+     "explanation": "It interleaves, so it is not serial — but its result matches a serial order, which is exactly what serializable means. Every serial schedule is serializable; not the reverse."
+    },
+    {
+     "difficulty": "hard",
+     "qtype": "multi",
+     "prompt": "Visual: tap the step where this transaction breaks two-phase locking.",
+     "options": [
+      {
+       "key": "L1",
+       "text": "1 · Lock(x)"
+      },
+      {
+       "key": "L2",
+       "text": "2 · Write(x)"
+      },
+      {
+       "key": "L3",
+       "text": "3 · Unlock(x)"
+      },
+      {
+       "key": "L4",
+       "text": "4 · Lock(y)"
+      },
+      {
+       "key": "L5",
+       "text": "5 · Write(y)"
+      },
+      {
+       "key": "L6",
+       "text": "6 · Unlock(y)"
+      }
+     ],
+     "presentation": {
+      "kind": "tap_rows",
+      "tap_table": "schedule",
+      "tables": [
+       {
+        "name": "schedule",
+        "columns": [
+         "step",
+         "txn",
+         "operation"
+        ],
+        "rows": [
+         {
+          "key": "L1",
+          "cells": [
+           1,
+           "T1",
+           "Lock(x)"
+          ]
+         },
+         {
+          "key": "L2",
+          "cells": [
+           2,
+           "T1",
+           "Write(x)"
+          ]
+         },
+         {
+          "key": "L3",
+          "cells": [
+           3,
+           "T1",
+           "Unlock(x)"
+          ]
+         },
+         {
+          "key": "L4",
+          "cells": [
+           4,
+           "T1",
+           "Lock(y)"
+          ]
+         },
+         {
+          "key": "L5",
+          "cells": [
+           5,
+           "T1",
+           "Write(y)"
+          ]
+         },
+         {
+          "key": "L6",
+          "cells": [
+           6,
+           "T1",
+           "Unlock(y)"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": [
+      "L4"
+     ],
+     "explanation": "Step 3 began the shrinking phase, so the Lock(y) at step 4 grows AFTER shrinking — exactly what 2PL forbids. Locking y before unlocking x would have been legal."
+    },
+    {
+     "difficulty": "hard",
+     "qtype": "numeric",
+     "prompt": "Visual: T1 holds x and waits for y; T2 holds y and waits for x. Without the DBMS intervening, how many of them can finish? Enter the count.",
+     "presentation": {
+      "kind": "count_entry",
+      "sql": "-- T1: holds Lock(x), waiting for Lock(y)\n-- T2: holds Lock(y), waiting for Lock(x)",
+      "tables": [
+       {
+        "name": "locks",
+        "columns": [
+         "record",
+         "held_by",
+         "wanted_by"
+        ],
+        "rows": [
+         {
+          "key": "X",
+          "cells": [
+           "x",
+           "T1",
+           "T2"
+          ]
+         },
+         {
+          "key": "Y",
+          "cells": [
+           "y",
+           "T2",
+           "T1"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "correct": {
+      "value": 0,
+      "tolerance": 0
+     },
+     "explanation": "Each waits for a lock the other will never release: a deadlock cycle. Neither finishes until the DBMS picks a victim and rolls it back."
+    }
+   ]
+  }
+ ]
+}
