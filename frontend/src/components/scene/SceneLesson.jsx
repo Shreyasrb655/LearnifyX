@@ -36,6 +36,8 @@ const words = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/
 /** First two sentences of a chat reply, for speaking aloud (the full text stays in the chat). */
 /** Where Steve points for a mission: its hint target, else its first highlight, else its demo. */
 const targetOf = (m) => m.hint_target ?? m.highlight?.[0] ?? (m.demo ? m.demo.tap ?? m.demo.drag?.[0] : null);
+/** A scene's state with the previous mission's selections cleared (scenes opt in via clearSelection). */
+const clearedFor = (mod, s) => (mod.clearSelection ? mod.clearSelection(s) : s);
 const speakable = (text) => String(text).replace(/[*_`#>]/g, '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ').slice(0, 260);
 
 function SteveDrawer({ topic, onClose }) {
@@ -133,7 +135,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     if (!ch || v.phase === 'topic_end') return;
     const done = v.phase === 'chapter_end' || (v.phase === 'celebrate' && v.mission + 1 >= ch.missions.length);
     const mission = v.phase === 'celebrate' ? v.mission + 1 : v.mission;
-    chapterSnaps.current[v.chapter] = { state: sceneRef.current, mission: Math.min(mission, ch.missions.length - 1), done };
+    const state = v.phase === 'celebrate' && !done ? clearedFor(live.current.module, sceneRef.current) : sceneRef.current;
+    chapterSnaps.current[v.chapter] = { state, mission: Math.min(mission, ch.missions.length - 1), done };
   }, []);
 
   // fresh: start the chapter over (Replay on the recap). Otherwise resume its snapshot if there is one.
@@ -259,6 +262,16 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     if (token !== runToken.current) return;
 
     if (v.mission + 1 < ch.missions.length) {
+      // New mission: drop the last one's highlights and scene selections; concept labels stay.
+      clearTimeout(liveTimer.current);
+      liveBase.current = null;
+      const cleared = clearedFor(live.current.module, sceneRef.current);
+      if (cleared !== sceneRef.current) {
+        sceneRef.current = cleared;
+        setSceneState(cleared);
+      }
+      setHighlight([]);
+      setDemo(null);
       setView({ chapter: v.chapter, mission: v.mission + 1, phase: 'mission' });
       return;
     }

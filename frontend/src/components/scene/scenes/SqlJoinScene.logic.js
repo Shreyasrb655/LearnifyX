@@ -70,4 +70,7 @@ function narrate(action, prev, next) {
   return null;
 }
 
-export { init, reduce, derive, narrate, employeesOf, departmentsOf, resultRows };
+// Placed pairs are the join being built; only the stale Dev rejection is a selection.
+const clearSelection = (s) => (s.devTried ? { ...s, devTried: false } : s);
+
+export { init, clearSelection, reduce, derive, narrate, employeesOf, departmentsOf, resultRows };

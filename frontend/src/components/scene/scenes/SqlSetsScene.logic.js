@@ -56,4 +56,7 @@ const NAME_POS = {
   Meena: { x: 120, y: 95 }, John: { x: 125, y: 150 }, Karan: { x: 230, y: 122 }, Priya: { x: 335, y: 122 },
 };
 
-export { init, reduce, derive, narrate, OPS, NAME_POS };
+// The chosen operation carries over (the swap mission flips EXCEPT); only the error demo clears.
+const clearSelection = (s) => (s.compatTried ? { ...s, compatTried: false } : s);
+
+export { init, clearSelection, reduce, derive, narrate, OPS, NAME_POS };

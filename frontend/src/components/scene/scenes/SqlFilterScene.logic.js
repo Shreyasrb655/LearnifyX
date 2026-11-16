@@ -58,4 +58,7 @@ function narrate(action, prev, next) {
   return null;
 }
 
-export { init, reduce, derive, narrate, MIN, MAX, STEP };
+// The bar and the folded columns are the query being built, not a selection: nothing to clear.
+const clearSelection = (s) => s;
+
+export { init, clearSelection, reduce, derive, narrate, MIN, MAX, STEP };

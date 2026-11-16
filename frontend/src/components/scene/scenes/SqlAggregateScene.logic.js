@@ -67,4 +67,7 @@ function narrate(action, prev, next) {
   return null;
 }
 
-export { init, reduce, derive, narrate, H_MIN, H_MAX, H_STEP };
+// Groups, AVG and the HAVING bar are the query being built; the WHERE-AVG error demo clears.
+const clearSelection = (s) => (s.whereAvgTried ? { ...s, whereAvgTried: false } : s);
+
+export { init, clearSelection, reduce, derive, narrate, H_MIN, H_MAX, H_STEP };

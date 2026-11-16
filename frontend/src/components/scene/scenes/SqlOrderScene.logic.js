@@ -94,4 +94,7 @@ function narrate(action, prev, next) {
   }
 }
 
-export { init, reduce, derive, narrate, CLAUSES, RUN_ORDER, STAGE_MS, stageRows };
+// The tapped run order and the alias demos are per-mission; the played run and sort stay.
+const clearSelection = (s) => ({ ...s, taps: [], aliasOrder: false, aliasWhere: false });
+
+export { init, clearSelection, reduce, derive, narrate, CLAUSES, RUN_ORDER, STAGE_MS, stageRows };

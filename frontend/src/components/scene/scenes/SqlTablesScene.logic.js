@@ -42,4 +42,7 @@ function narrate(action) {
   }
 }
 
-export { init, reduce, derive, narrate };
+// On a new mission: drop the lit row/column, the key mark and the followed link (tap counts stay).
+const clearSelection = (s) => ({ ...s, row: null, col: null, key: null, followed: null });
+
+export { init, clearSelection, reduce, derive, narrate };
