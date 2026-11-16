@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ChevronDown, ChevronLeft, LayoutList, ListChecks, PartyPopper, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, LayoutList, ListChecks, Lock, PartyPopper, Sparkles, Star } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSteve, chatKey } from '../steve/steveContext';
 import SteveChatPanel from '../steve/SteveChatPanel';
@@ -86,7 +86,11 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   const [burst, setBurst] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [chapterMenu, setChapterMenu] = useState(false);
+  const chapterMenuRef = useRef(null);
   const rootRef = useRef(null);
+  // Where each visited chapter was left this session (scene state + mission), so hopping chapters
+  // from the menu never throws away mission progress.
+  const chapterSnaps = useRef({});
 
   // Latest values for async handlers and timers.
   const live = useRef({ view, chapter, mission, module, predict, speaking: false });
@@ -119,25 +123,73 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   const full = useCallback((s) => ({ ...s, ...live.current.module.derive(s) }), []);
 
   // ---------- chapter / mission changes ----------
-  const enterChapter = useCallback((i) => {
+  const liveTimer = useRef(null);
+  const liveBase = useRef(null);
+  const introduced = useRef(null);
+
+  /** Remember where the current chapter is, so coming back to it resumes there. */
+  const snapshotChapter = useCallback(() => {
+    const { view: v, chapter: ch } = live.current;
+    if (!ch || v.phase === 'topic_end') return;
+    const done = v.phase === 'chapter_end' || (v.phase === 'celebrate' && v.mission + 1 >= ch.missions.length);
+    const mission = v.phase === 'celebrate' ? v.mission + 1 : v.mission;
+    chapterSnaps.current[v.chapter] = { state: sceneRef.current, mission: Math.min(mission, ch.missions.length - 1), done };
+  }, []);
+
+  // fresh: start the chapter over (Replay on the recap). Otherwise resume its snapshot if there is one.
+  const enterChapter = useCallback((i, { fresh = false } = {}) => {
     runToken.current += 1;
     cancelSpeech();
+    clearTimeout(liveTimer.current);
+    liveBase.current = null;
+    snapshotChapter();
     const ch = chapters[i];
-    const s = SCENES[ch.scene.kind].init(ch.scene.config ?? {});
+    const snap = fresh ? null : chapterSnaps.current[i];
+    const s = snap ? snap.state : SCENES[ch.scene.kind].init(ch.scene.config ?? {});
     sceneRef.current = s;
     setSceneState(s);
     setPredict({ pending: false, guess: null });
     setHighlight([]);
     setDemo(null);
-    setView({ chapter: i, mission: 0, phase: 'mission' });
-    setProgress((p) => ({ ...p, chapter: i, maxChapter: Math.max(p.maxChapter ?? 0, i) }));
+    introduced.current = null;
+    const last = i + 1 >= chapters.length;
+    setView(snap?.done
+      ? { chapter: i, mission: ch.missions.length - 1, phase: last ? 'topic_end' : 'chapter_end' }
+      : { chapter: i, mission: snap?.mission ?? 0, phase: 'mission' });
+    // Never lowers how far the student got: the saved resume point only moves forward.
+    setProgress((p) => ({ ...p, chapter: Math.max(p.chapter ?? 0, i), maxChapter: Math.max(p.maxChapter ?? 0, i) }));
     setChapterMenu(false);
     markActivity();
-  }, [chapters, markActivity]);
+  }, [chapters, markActivity, snapshotChapter]);
+
+  /** Chapter menu pick: locked chapters and the current one do nothing. */
+  const pickChapter = useCallback((i) => {
+    const open = i <= (progress.maxChapter ?? 0) || progress.finished;
+    if (!open) return;
+    setChapterMenu(false);
+    if (i === live.current.view.chapter && live.current.view.phase !== 'topic_end') return;
+    enterChapter(i);
+  }, [progress.maxChapter, progress.finished, enterChapter]);
+
+  // Escape or a click outside closes the chapter menu.
+  useEffect(() => {
+    if (!chapterMenu) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setChapterMenu(false);
+    };
+    const onDown = (e) => { if (!chapterMenuRef.current?.contains(e.target)) setChapterMenu(false); };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [chapterMenu]);
 
   // Each mission opens with Steve: the prediction question first if it has one, else the intro line,
   // leaning toward where to start. Once per mission (the ref survives StrictMode's double effects).
-  const introduced = useRef(null);
   const introKey = `${chapter.id}:${mission.id}:${view.phase}`;
   useEffect(() => {
     if (view.phase !== 'mission' || introduced.current === introKey) return undefined;
@@ -257,8 +309,6 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     if (line) say(line, { minor: true, pose: 'talk' });
   }, [full, wrongMove, completeMission, say]);
 
-  const liveBase = useRef(null);
-  const liveTimer = useRef(null);
   const liveReject = useRef(null);
   const lastLockNudge = useRef(0);
   useEffect(() => () => clearTimeout(liveTimer.current), []);
@@ -474,19 +524,24 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <h1 className="font-bold text-text-main truncate max-w-[16rem]">{topic.name}</h1>
-          <div className="relative">
-            <button type="button" onClick={() => setChapterMenu((o) => !o)} data-testid="chapter-menu" aria-expanded={chapterMenu}
+          <div className="relative" ref={chapterMenuRef}>
+            <button type="button" onClick={() => setChapterMenu((o) => !o)} data-testid="chapter-menu" aria-expanded={chapterMenu} aria-haspopup="menu"
               className="inline-flex items-center gap-1 rounded-full bg-app-bg px-3 py-1 text-sm text-text-main hover:bg-card-border/50">
               <span className="text-text-muted">Ch {view.chapter + 1}/{chapters.length}</span> {chapter.title} <ChevronDown className="h-4 w-4 text-text-muted" />
             </button>
             {chapterMenu && (
-              <div className="absolute z-50 mt-1 w-72 rounded-xl border border-card-border bg-card-bg shadow-xl p-1">
+              <div role="menu" data-testid="chapter-menu-list" className="absolute z-50 mt-1 w-72 rounded-xl border border-card-border bg-card-bg shadow-xl p-1">
                 {chapters.map((c, i) => {
                   const open = i <= (progress.maxChapter ?? 0) || progress.finished;
+                  const current = i === view.chapter && phase !== 'topic_end';
                   return (
-                    <button key={c.id} type="button" disabled={!open} onClick={() => enterChapter(i)}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-sm ${i === view.chapter ? 'bg-sage-accent/15 text-text-main' : 'text-text-main hover:bg-app-bg'} disabled:opacity-40`}>
-                      <span className="text-text-muted mr-1">{i + 1}.</span> {c.title}
+                    <button key={c.id} type="button" role="menuitem" disabled={!open} aria-disabled={!open} aria-current={current ? 'true' : undefined}
+                      data-testid={`chapter-item-${i}`} data-state={!open ? 'locked' : current ? 'current' : 'open'}
+                      onClick={open ? () => pickChapter(i) : undefined}
+                      className={`w-full flex items-center gap-1 text-left px-3 py-2 rounded-lg text-sm ${current ? 'bg-sage-accent/15 text-text-main cursor-default' : open ? 'text-text-main hover:bg-app-bg' : 'text-text-main opacity-40 cursor-not-allowed'}`}>
+                      <span className="text-text-muted mr-1">{i + 1}.</span> <span className="flex-1">{c.title}</span>
+                      {!open && <Lock className="h-3.5 w-3.5 text-text-muted" aria-label="Locked" />}
+                      {current && <span className="text-[10px] font-semibold uppercase text-accent-ink">Here</span>}
                     </button>
                   );
                 })}
@@ -534,7 +589,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
           )}
 
           {phase === 'topic_end' ? (
-            <TopicRecap topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={enterChapter} />
+            <TopicRecap topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={(i) => enterChapter(i, { fresh: true })} />
           ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={chapter.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}>
