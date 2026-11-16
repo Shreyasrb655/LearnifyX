@@ -11,6 +11,7 @@ import { usableChapters } from './engine/usableChapters';
 import { evaluate } from './engine/conditions';
 import { loadSceneProgress, saveSceneProgress } from './engine/sceneProgress';
 import { useSteveVoice } from './engine/useSteveVoice';
+import { useMediaQuery } from './engine/useMediaQuery';
 import SceneOverlay from './engine/SceneOverlay';
 import SteveStage from './engine/SteveStage';
 import { useVoiceSettings } from './voice/voiceSettings';
@@ -90,6 +91,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   const [chapterMenu, setChapterMenu] = useState(false);
   const chapterMenuRef = useRef(null);
   const rootRef = useRef(null);
+  // Docked Steve strip on narrow screens (< 1024px, Tailwind's lg).
+  const wide = useMediaQuery('(min-width: 1024px)');
   // Where each visited chapter was left this session (scene state + mission), so hopping chapters
   // from the menu never throws away mission progress.
   const chapterSnaps = useRef({});
@@ -528,7 +531,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       : null;
 
   return (
-    <div className="max-w-[1240px] mx-auto pb-10" data-testid="scene-lesson" data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
+    <div className={`max-w-[1240px] mx-auto ${wide ? 'pb-10' : 'pb-48'}`} data-testid="scene-lesson" data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
       {/* Slim top bar */}
       <header className="rounded-2xl border border-card-border bg-card-bg px-3 sm:px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -588,6 +591,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       </header>
 
       <div ref={rootRef} className="relative mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        {/* Narrow screens: Steve docks at the bottom as a compact strip, never over the scene. */}
         <section className="relative rounded-3xl border border-card-border bg-app-bg/40 p-3 sm:p-5 min-h-[62vh]" data-testid="scene-area">
           {chapterConcepts.length > 0 && phase === 'mission' && (
             <div className="mb-3 flex flex-wrap gap-1.5" data-testid="concept-tray">
@@ -642,7 +646,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
           )}
         </section>
 
-        <SteveStage pose={pose} poseKey={poseKey} towards={stevePoint} mood={mood} caption={voice.caption} speaking={voice.speaking}
+        <SteveStage layout={wide ? 'side' : 'dock'} pose={pose} poseKey={poseKey} towards={stevePoint} mood={mood} caption={voice.caption} speaking={voice.speaking}
           settings={settings} onSettings={(patch) => { updateSettings(patch); if (patch.muted) cancelSpeech(); }}
           mic={mic} chips={predictChips} chipsLabel={phase === 'chapter_end' ? 'Keep going' : 'Your prediction'}
           quickChips={QUICK} onQuick={handleIntent} onAsk={() => setDrawerOpen(true)} />

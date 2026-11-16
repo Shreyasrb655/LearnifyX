@@ -7,7 +7,7 @@ import StevePose from '../../steve/StevePose';
 // the spoken words lighting up, prediction chips, the push-to-talk mic (or tap chips where the
 // browser can't listen), and the voice settings.
 
-function Caption({ caption, speaking }) {
+function Caption({ caption, speaking, compact = false }) {
   if (!caption) return null;
   const { text, word } = caption;
   // Split on spaces, keeping each word's start offset so boundary events can light words up.
@@ -19,7 +19,9 @@ function Caption({ caption, speaking }) {
   return (
     <motion.div key={caption.id} data-testid="steve-caption" initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0 }} transition={{ duration: 0.18 }} aria-live="polite"
-      className="relative rounded-2xl rounded-br-md border border-sage-accent/40 bg-card-bg px-4 py-3 text-[15px] leading-relaxed shadow-lg">
+      className={compact
+        ? 'relative text-sm leading-snug'
+        : 'relative rounded-2xl rounded-br-md border border-sage-accent/40 bg-card-bg px-4 py-3 text-[15px] leading-relaxed shadow-lg'}>
       <p>
         {parts.map((p, i) => (
           <span key={i} className={`transition-colors duration-150 ${word < 0 ? 'text-text-main' : lit(p) ? 'text-text-main' : 'text-text-muted/70'}`}>{p.w} </span>
@@ -31,13 +33,87 @@ function Caption({ caption, speaking }) {
 
 const MOOD_FOR = { happy: 'celebrate', encourage: 'encourage', think: 'think', point: 'idle', talk: 'idle', idle: 'idle' };
 
+/** Narrow screens: Steve as a compact strip docked at the bottom (avatar + caption + chips). */
+function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk }) {
+  return (
+    <aside data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-card-border bg-card-bg/95 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="max-w-[1240px] mx-auto flex items-start gap-3">
+        <div data-scene-id="steve-stage-avatar" className="relative shrink-0 self-end">
+          <StevePose pose={pose} poseKey={poseKey} towards={towards}>
+            <SteveCharacter mood={moodName} size={56} />
+          </StevePose>
+          {speaking && !settings.muted && (
+            <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-sage-accent text-btn-primary-text shadow" title="Steve is speaking">
+              <Volume2 className="h-2.5 w-2.5" />
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 max-h-32 overflow-y-auto">
+          <AnimatePresence mode="wait">
+            <Caption key={caption?.id ?? 'none'} caption={caption} speaking={speaking} compact />
+          </AnimatePresence>
+          {chips?.length > 0 && (
+            <div data-scene-id="predict-chips" data-testid="predict-chips" className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-300">{chipsLabel ?? 'Your prediction'}</span>
+              {chips.map((c) => (
+                <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
+                  className="px-3 py-1 rounded-full border-2 border-amber-300/60 text-xs font-semibold text-text-main hover:bg-amber-300/15">
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!mic.supported && quickChips?.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="quick-chips">
+              {quickChips.map((q) => (
+                <button key={q} type="button" onClick={() => onQuick(q)}
+                  className="px-2.5 py-0.5 rounded-full border border-card-border text-[11px] font-semibold text-text-main capitalize hover:border-sage-accent/60">{q}</button>
+              ))}
+            </div>
+          )}
+          {mic.listening && <p className="text-[11px] text-red-400 mt-1">Listening… let go when you're done.</p>}
+        </div>
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
+          {mic.supported && (
+            <button type="button" data-testid="steve-mic" data-scene-id="steve-mic"
+              onPointerDown={(e) => { e.preventDefault(); mic.start(); }} onPointerUp={() => mic.stop()} onPointerLeave={() => mic.listening && mic.stop()}
+              onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
+              onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
+              aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
+              className={`h-9 w-9 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-red-500 border-red-400 text-white animate-pulse' : 'border-sage-accent/50 text-accent-ink hover:bg-sage-accent/10'}`}>
+              <Mic className="h-4 w-4" />
+            </button>
+          )}
+          <button type="button" onClick={onAsk} data-testid="ask-steve" aria-label="Ask Steve"
+            className="h-9 w-9 grid place-items-center rounded-full border border-sage-accent/40 text-accent-ink hover:bg-sage-accent/10">
+            <MessageCircle className="h-4 w-4" />
+          </button>
+          <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
+            aria-pressed={settings.muted} title={settings.muted ? 'Unmute Steve' : 'Mute Steve'}
+            className="h-9 w-9 grid place-items-center rounded-full text-text-muted hover:text-text-main hover:bg-card-border/40">
+            {settings.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
 export default function SteveStage({
   pose, poseKey, towards, mood, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, layout = 'side',
 }) {
   const moodName = mood ?? MOOD_FOR[pose] ?? 'idle';
+  if (layout === 'dock') {
+    return (
+      <DockStrip pose={pose} poseKey={poseKey} towards={towards} moodName={moodName} caption={caption} speaking={speaking}
+        settings={settings} onSettings={onSettings} mic={mic} chips={chips} chipsLabel={chipsLabel}
+        quickChips={quickChips} onQuick={onQuick} onAsk={onAsk} />
+    );
+  }
   return (
-    <aside data-testid="steve-stage" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
-      className={layout === 'side' ? 'flex flex-col gap-3 lg:sticky lg:top-2 self-start' : 'flex flex-col gap-3'}>
+    <aside data-testid="steve-stage" data-steve-layout="side" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
+      className="flex flex-col gap-3 lg:sticky lg:top-2 self-start">
       <div className="min-h-[7.5rem] flex flex-col justify-end">
         <AnimatePresence mode="wait">
           <Caption key={caption?.id ?? 'none'} caption={caption} speaking={speaking} />
