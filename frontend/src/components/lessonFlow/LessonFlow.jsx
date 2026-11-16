@@ -77,7 +77,7 @@ function EndScreen({ topic, lesson, test, steps, review, onJump }) {
       )}
 
       <div className="flex flex-col sm:flex-row gap-3">
-        {test.question_count > 0 && (
+        {test.question_count + (test.visual_question_count ?? 0) > 0 && (
           <Link to={`/assessments/topic/${topic.id}`} data-testid="flow-take-test"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-sage-accent text-btn-primary-text font-semibold hover:bg-sage-accent/90">
             <ListChecks className="h-5 w-5" /> Take the topic test <ArrowRight className="h-4 w-4" />

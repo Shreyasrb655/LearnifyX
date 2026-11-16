@@ -15,6 +15,11 @@ export const startTopicTest = catchAsync(async (req, res) => {
   send(res, data, data.resumed ? 'Topic test resumed' : 'Topic test started');
 });
 
+export const getTopicTestPools = catchAsync(async (req, res) => {
+  const data = await assessmentService.getTopicTestPools(req.params.topicId);
+  ApiResponse.success(res, data, 'Topic test pools fetched successfully');
+});
+
 export const submitAttempt = catchAsync(async (req, res) => {
   const data = await assessmentService.submitAttempt(req.user.id, req.params.attemptId, req.body.answers);
   ApiResponse.success(res, data, 'Attempt graded');

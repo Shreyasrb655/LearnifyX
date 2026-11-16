@@ -284,6 +284,19 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
 export const startEvaluation = (userId) => startAttempt(userId, 'evaluation');
 export const startTopicTest = (userId, topicId, testPool = 'standard') => startAttempt(userId, 'topic', topicId, testPool);
 
+/**
+ * How many active questions each topic-test pool holds, so the test page can open the visual test by
+ * default when a topic has one ({ standard, visual }). Read-only: no attempt is created.
+ */
+export async function getTopicTestPools(topicId) {
+  const [[row]] = await pool.execute(
+    `SELECT COALESCE(SUM(presentation IS NULL), 0) AS standard, COALESCE(SUM(presentation IS NOT NULL), 0) AS visual
+     FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0`,
+    [topicId]
+  );
+  return { standard: Number(row.standard), visual: Number(row.visual) };
+}
+
 // ---------- 3. mastery (KT drop-in seam) ----------
 
 const band = (score) => (score >= STRONG_FROM ? 'strong' : score >= WEAK_BELOW ? 'developing' : 'weak');
@@ -620,6 +633,7 @@ export const assessmentService = {
   buildEvaluationBlueprint,
   startEvaluation,
   startTopicTest,
+  getTopicTestPools,
   gradeAttempt,
   submitAttempt,
   getAttemptResult,

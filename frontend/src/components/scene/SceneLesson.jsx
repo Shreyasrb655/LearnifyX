@@ -674,7 +674,7 @@ function TopicRecap({ topic, chapters, concepts, xp, visualCount, test, onReplay
           </Link>
         )}
         {test.question_count > 0 && (
-          <Link to={`/assessments/topic/${topic.id}`}
+          <Link to={`/assessments/topic/${topic.id}?pool=standard`} data-testid="take-standard-test"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-card-border text-text-main font-medium hover:bg-app-bg">
             Standard topic test
           </Link>

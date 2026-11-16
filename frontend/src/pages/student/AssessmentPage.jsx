@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { AlertCircle, ClipboardCheck, Loader2, RotateCw, Sparkles } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
@@ -20,7 +20,7 @@ const COPY = {
   },
   visual: {
     title: 'Visual test',
-    blurb: 'Six hands-on questions, one per chapter: tap rows, order clauses, drag a bar, pick a region. It is graded like any topic test, so your score updates your mastery and earns XP. Steve can give you a hint, never the answer.',
+    blurb: "Hands-on questions drawn like the lesson's scenes: tap, drag, order and pick right on the picture. It is graded like any topic test, so your score updates your mastery and earns XP. Steve can give you a hint, never the answer.",
   },
 };
 
@@ -31,8 +31,21 @@ const COPY = {
 export default function AssessmentPage({ kind }) {
   const { topicId } = useParams();
   const [searchParams] = useSearchParams();
-  // /assessments/topic/:id?pool=visual runs the topic's visual test (its own question pool, same grader).
-  const visual = kind === 'topic' && searchParams.get('pool') === 'visual';
+  // A topic with a visual pool opens its visual test by default (same grader, its own question pool);
+  // ?pool=standard keeps the text test and ?pool=visual forces the visual one.
+  const asked = searchParams.get('pool');
+  const [hasVisual, setHasVisual] = useState(null);
+  useEffect(() => {
+    if (kind !== 'topic' || asked === 'standard' || asked === 'visual') return undefined;
+    let alive = true;
+    setHasVisual(null);
+    assessmentService.getTopicTestPools(topicId)
+      .then((res) => { if (alive) setHasVisual(res.data.visual > 0); })
+      .catch(() => { if (alive) setHasVisual(false); });
+    return () => { alive = false; };
+  }, [kind, topicId, asked]);
+  const visual = kind === 'topic' && (asked === 'visual' || (asked !== 'standard' && hasVisual === true));
+  const poolPending = kind === 'topic' && !asked && hasVisual === null;
   const [phase, setPhase] = useState('intro');
   const [attempt, setAttempt] = useState(null);
   const [result, setResult] = useState(null);
@@ -98,13 +111,18 @@ export default function AssessmentPage({ kind }) {
       {(phase === 'intro' || phase === 'starting') && (
         <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8">
           <p className="text-text-muted leading-relaxed">{copy.blurb}</p>
+          {visual && (
+            <p className="text-sm text-text-muted mt-3">
+              Prefer plain questions? <Link to="?pool=standard" data-testid="standard-test-link" className="text-accent-ink hover:underline">Take the standard topic test</Link> instead.
+            </p>
+          )}
           <p className="flex items-center gap-2 text-sm text-text-muted mt-4">
             <Sparkles className="h-4 w-4 text-accent-ink" /> If you left a test unfinished, you'll pick up where you stopped.
           </p>
           {error && (
             <p className="flex items-center gap-2 text-sm text-red-400 mt-4" role="alert"><AlertCircle className="h-4 w-4" /> {error}</p>
           )}
-          <button type="button" onClick={start} disabled={phase === 'starting'}
+          <button type="button" onClick={start} disabled={phase === 'starting' || poolPending} data-testid="start-test" data-pool={visual ? 'visual' : 'standard'}
             className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
             {phase === 'starting' && <Loader2 className="h-4 w-4 animate-spin" />}
             {phase === 'starting' ? 'Starting…' : 'Start test'}
