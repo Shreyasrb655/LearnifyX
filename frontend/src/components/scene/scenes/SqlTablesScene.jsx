@@ -29,7 +29,7 @@ function SqlTablesScene({ state, dispatch }) {
 
   return (
     <div className="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
-      <section data-scene-id="table-employees" className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+      <section data-scene-id="table-employees" className="scene-card overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line flex items-center justify-between">
           <span className="font-mono font-semibold text-scene-ink">employees</span>
           <span className="text-xs text-scene-ink-soft">{EMPLOYEES.length} rows</span>
@@ -69,7 +69,7 @@ function SqlTablesScene({ state, dispatch }) {
         </div>
       </section>
 
-      <section data-scene-id="table-departments" className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+      <section data-scene-id="table-departments" className="scene-card overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line flex items-center justify-between">
           <span className="font-mono font-semibold text-scene-ink">departments</span>
           <span className="text-xs text-scene-ink-soft">{DEPARTMENTS.length} rows</span>

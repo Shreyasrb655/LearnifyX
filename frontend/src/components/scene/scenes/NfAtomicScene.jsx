@@ -13,7 +13,7 @@ function NfAtomicScene({ state, derived, dispatch }) {
   const keyOn = (c) => state.keySet.includes(c);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="split-btn" active={state.split} onClick={() => dispatch({ type: 'split' })}>
           <Scissors className="h-4 w-4" /> Split lists into rows
         </ToolButton>
@@ -39,7 +39,7 @@ function NfAtomicScene({ state, derived, dispatch }) {
         </p>
       )}
 
-      <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+      <section className="scene-card overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
           <span className="font-mono font-semibold text-scene-ink">orders</span>
           <span className="text-xs text-scene-ink-soft ml-auto">{state.split ? `1NF · ${derived.rowCount} rows, every cell atomic` : 'NOT 1NF: some cells hold lists'}</span>

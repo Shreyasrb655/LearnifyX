@@ -8,7 +8,7 @@ import { COURSES, ENROLS, TREE } from './DbModelsScene.logic';
 
 function Tree({ state, dispatch }) {
   return (
-    <div className="rounded-2xl border border-scene-line bg-scene-panel p-4">
+    <div className="scene-card p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-3">Hierarchical: every record hangs under one parent</p>
       <div className="flex flex-wrap gap-6 justify-center">
         {TREE.map((s) => (
@@ -86,7 +86,7 @@ function Tables({ state, dispatch }) {
 function DbModelsScene({ state, dispatch }) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="model-tree" active={state.model === 'tree'} onClick={() => dispatch({ type: 'setModel', model: 'tree' })}>
           <GitFork className="h-4 w-4" /> Hierarchical tree
         </ToolButton>

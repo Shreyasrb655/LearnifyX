@@ -10,7 +10,7 @@ import { sc } from './sceneColors';
 function TxnInterleaveScene({ state, derived, dispatch }) {
   const fmt = (n) => n.toLocaleString('en-US');
   const txnBox = (txn, color) => (
-    <div className={`rounded-2xl border border-scene-line bg-scene-panel p-3 ${state.aborted && txn === 'T1' ? 'opacity-50' : ''}`}>
+    <div className={`scene-card p-3 ${state.aborted && txn === 'T1' ? 'opacity-50' : ''}`}>
       <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color }}>{txn}: x = x + {ADD}</p>
       <div className="flex flex-wrap gap-2">
         {Object.entries(OPS).filter(([, o]) => o.txn === txn).map(([op, o]) => (
@@ -34,16 +34,16 @@ function TxnInterleaveScene({ state, derived, dispatch }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4">
-        <div data-scene-id="x-box" className="rounded-2xl border-2 border-scene-line bg-scene-panel px-6 py-3 text-center">
+        <div data-scene-id="x-box" className="scene-card edge-result px-6 py-3 text-center">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">x</p>
-          <motion.p key={state.x} initial={{ scale: 1.2 }} animate={{ scale: 1 }} className="text-3xl font-black text-scene-ink">{fmt(state.x)}</motion.p>
+          <motion.p key={state.x} initial={{ scale: 1.2 }} animate={{ scale: 1 }} className="topic-num">{fmt(state.x)}</motion.p>
         </div>
         <div className="flex-1">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-1.5">The schedule so far</p>
           <div className="flex flex-wrap items-center gap-1.5 min-h-9" data-scene-id="schedule-strip">
             {state.schedule.map((op, i) => (
               <motion.span key={`${op}-${i}`} initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }}
-                className={`px-2.5 py-1 rounded-lg font-mono text-sm font-bold ${OPS[op].txn === 'T1' ? 'bg-scene-active-fill text-scene-active-ink' : 'bg-scene-special-fill text-scene-special-ink'}`}>
+                className={`px-2.5 py-1 rounded-lg font-mono text-sm font-bold ${OPS[op].txn === 'T1' ? 'bg-scene-active text-scene-ink' : 'bg-scene-special text-white'}`}>
                 {op}
               </motion.span>
             ))}

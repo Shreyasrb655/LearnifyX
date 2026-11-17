@@ -33,7 +33,7 @@ function NfPartialScene({ state, derived, dispatch }) {
   return (
     <div className="space-y-4">
       {!state.split ? (
-        <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+        <section className="scene-card overflow-hidden">
           <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
             <span className="font-mono font-semibold text-scene-ink">enrol</span>
             <span className="text-xs text-scene-ink-soft ml-auto">key = {'{usn, course_id}'} — tap the key columns</span>
@@ -77,7 +77,7 @@ function NfPartialScene({ state, derived, dispatch }) {
             { name: 'enrol', cols: 'usn, course_id, marks', rows: ['S1 C1 · 88', 'S1 C2 · 74', 'S2 C1 · 91'] },
           ].map((t) => (
             <motion.section key={t.name} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              className="rounded-2xl border border-scene-accent/40 bg-scene-panel overflow-hidden">
+              className="scene-card edge-result overflow-hidden">
               <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">{t.name}({t.cols})</header>
               <ul className="px-4 py-2 font-mono text-sm text-scene-ink space-y-1">
                 {t.rows.map((r) => <li key={r}>{r}</li>)}
@@ -88,7 +88,7 @@ function NfPartialScene({ state, derived, dispatch }) {
         </div>
       )}
 
-      <section className="rounded-2xl border border-scene-line bg-scene-panel p-4 space-y-2" data-scene-id="dep-board">
+      <section className="scene-card edge-formula p-4 space-y-2" data-scene-id="dep-board">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">What does each column depend on?</p>
         {Object.keys(DEP_TARGETS).map((attr) => <DepRow key={attr} attr={attr} state={state} dispatch={dispatch} />)}
         <div className="pt-1">

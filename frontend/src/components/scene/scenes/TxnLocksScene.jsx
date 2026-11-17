@@ -30,7 +30,7 @@ function TxnLocksScene({ state, derived, dispatch }) {
         {TXNS.map((t) => {
           const waitingOn = state.waiting[t];
           return (
-            <div key={t} className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id={`txn-${t}`}>
+            <div key={t} className="scene-card p-3" data-scene-id={`txn-${t}`}>
               <p className="text-xs font-semibold uppercase tracking-wide mb-2 flex items-center gap-2" style={{ color: TXN_COLOR[t] }}>
                 {t}
                 {state.released[t] && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-scene-line/60 text-scene-ink-soft normal-case">shrinking phase</span>}
@@ -51,7 +51,7 @@ function TxnLocksScene({ state, derived, dispatch }) {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="locks-reset" onClick={() => dispatch({ type: 'reset' })}><RotateCcw className="h-4 w-4" /> Reset locks</ToolButton>
         {derived.t1Done && <span className="text-sm font-semibold text-scene-accent-ink" data-scene-id="t1-done-note">T1 locked, worked, released: a clean two-phase run.</span>}
       </div>

@@ -10,9 +10,9 @@ const fmt = (n) => n.toLocaleString('en-US');
 
 function Account({ name, value, moved }) {
   return (
-    <div data-scene-id={`acct-${name}`} className="rounded-2xl border border-scene-line bg-scene-panel px-5 py-4 text-center">
+    <div data-scene-id={`acct-${name}`} className="scene-card px-5 py-4 text-center">
       <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">Account {name}</p>
-      <motion.p key={value} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className={`mt-1 text-2xl font-black ${moved ? 'text-scene-accent-ink' : 'text-scene-ink'}`}>
+      <motion.p key={value} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className={`mt-1 text-3xl font-black ${moved ? 'text-scene-accent-ink' : 'text-scene-ink'}`}>
         ₹{fmt(value)}
       </motion.p>
     </div>
@@ -29,14 +29,14 @@ function TxnAtomicScene({ state, derived, dispatch }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch">
         <Account name="A" value={derived.a} moved={state.step >= 1} />
         <Account name="B" value={derived.b} moved={state.step >= 2} />
-        <div data-scene-id="total-box" className={`rounded-2xl border-2 px-5 py-4 text-center col-span-2 sm:col-span-1 ${derived.consistent ? 'border-scene-accent/50 bg-scene-accent/5' : 'border-scene-wrong/60 bg-scene-wrong/10'}`}>
+        <div data-scene-id="total-box" className={`px-5 py-4 text-center col-span-2 sm:col-span-1 ${derived.consistent ? 'scene-card edge-result' : 'rounded-[20px] border-2 border-scene-wrong bg-scene-wrong-fill'}`}>
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">A + B</p>
-          <p className={`mt-1 text-2xl font-black ${derived.consistent ? 'text-scene-accent-ink' : 'text-scene-wrong-ink'}`}>₹{fmt(derived.total)}</p>
+          <p className={`mt-1 ${derived.consistent ? 'topic-num' : 'text-4xl font-black text-scene-wrong-ink'}`} data-testid="txn-total">₹{fmt(derived.total)}</p>
           <p className="text-[11px] text-scene-ink-soft">{derived.consistent ? `consistent (₹${fmt(TOTAL)})` : `₹${fmt(TOTAL - derived.total)} missing!`}</p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-4">
+      <div className="scene-card p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Transfer ₹{fmt(AMOUNT)} from A to B — one transaction, two steps</p>
         <div className="space-y-1.5 font-mono text-[13px] sm:text-sm">
           {steps.map((s) => (
@@ -50,7 +50,7 @@ function TxnAtomicScene({ state, derived, dispatch }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="btn-step" onClick={() => dispatch({ type: 'runStep' })} disabled={state.crashed || state.committed || state.step >= 2}>
           <Play className="h-4 w-4" /> Run next step
         </ToolButton>

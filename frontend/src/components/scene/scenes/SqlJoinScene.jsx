@@ -81,7 +81,7 @@ function SqlJoinScene({ state, dispatch, derived }) {
       ]} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <section data-scene-id="emp-pool" className="rounded-2xl border border-scene-line bg-scene-panel p-3">
+        <section data-scene-id="emp-pool" className="scene-card p-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">employees waiting to be matched</p>
           <div className="flex flex-wrap gap-2 min-h-[3.5rem]">
             {unplaced.map((e) => (
@@ -113,7 +113,7 @@ function SqlJoinScene({ state, dispatch, derived }) {
         </section>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="run-inner" active={state.ran && state.mode === 'inner'} onClick={() => dispatch({ type: 'run', mode: 'inner' })}>
           <Play className="h-4 w-4" /> Run INNER JOIN
         </ToolButton>
@@ -126,10 +126,10 @@ function SqlJoinScene({ state, dispatch, derived }) {
       <AnimatePresence>
         {state.ran && (
           <motion.section key={`${state.mode}-${state.twist}`} data-scene-id="join-result" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
-            <header className="px-4 py-2 border-b border-scene-line flex justify-between">
+            className="scene-card edge-result overflow-hidden">
+            <header className="px-4 py-2 border-b border-scene-line flex items-center justify-between">
               <span className="font-mono font-semibold text-scene-ink">{state.mode === 'left' ? 'LEFT JOIN' : 'INNER JOIN'} result</span>
-              <span className="text-xs font-semibold text-scene-ink-soft">{rows.length} rows</span>
+              <span className="flex items-end gap-2"><b className="topic-num" data-testid="rows-returned">{rows.length}</b><span className="pb-1 text-xs font-semibold text-scene-ink-soft">rows</span></span>
             </header>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-scene-line/50">
               {rows.map((r) => (

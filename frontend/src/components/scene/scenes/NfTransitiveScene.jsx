@@ -13,7 +13,7 @@ function NfTransitiveScene({ state, derived, dispatch }) {
   return (
     <div className="space-y-4">
       {!state.split ? (
-        <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+        <section className="scene-card overflow-hidden">
           <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
             <span className="font-mono font-semibold text-scene-ink">students</span>
             <span className="text-xs text-scene-ink-soft ml-auto">dept_name and hod tag along with every student</span>
@@ -50,13 +50,13 @@ function NfTransitiveScene({ state, derived, dispatch }) {
         </section>
       ) : (
         <div className="grid gap-3 md:grid-cols-2" data-scene-id="split-3nf-result">
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl border border-scene-accent/40 bg-scene-panel overflow-hidden">
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="scene-card edge-result overflow-hidden">
             <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">students(usn, name, dept_id)</header>
             <ul className="px-4 py-2 font-mono text-sm text-scene-ink space-y-1">
               <li>S1 · Riya · D1</li><li>S2 · Arjun · D1</li><li>S3 · Diya · D2</li>
             </ul>
           </motion.section>
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="rounded-2xl border border-scene-accent/40 bg-scene-panel overflow-hidden">
+          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="scene-card edge-result overflow-hidden">
             <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">depts(dept_id, dept_name, hod)</header>
             <ul className="px-4 py-2 font-mono text-sm text-scene-ink space-y-1">
               <li>D1 · ISE · {state.hodUpdated ? NEW_HOD : 'Dr. Rao'}</li><li>D2 · CSE · Dr. Iyer</li>
@@ -66,7 +66,7 @@ function NfTransitiveScene({ state, derived, dispatch }) {
         </div>
       )}
 
-      <section className="rounded-2xl border border-scene-line bg-scene-panel p-4 space-y-3">
+      <section className="scene-card edge-formula p-4 space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">The dependency chain — tap the true arrows</p>
         <div className="flex flex-wrap gap-2">
           {CHAIN.map((a) => (

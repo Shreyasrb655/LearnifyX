@@ -55,7 +55,7 @@ function LogicWorldScene({ state, derived, dispatch, config }) {
   const tools = config.tools ?? ['color', 'shape', 'size'];
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mr-1">Tap an object to change its</span>
         {tools.map((t) => {
           const [label, Icon] = TOOLS[t];
@@ -63,7 +63,7 @@ function LogicWorldScene({ state, derived, dispatch, config }) {
         })}
       </div>
 
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id="world">
+      <div className="scene-card p-3" data-scene-id="world">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">The world</p>
         <div className="flex flex-wrap gap-2 justify-center">
           {state.objects.map((o) => <Obj key={o.id} o={o} picked={state.picked === o.id} onTap={() => dispatch({ type: 'tapObject', id: o.id })} />)}
@@ -73,7 +73,7 @@ function LogicWorldScene({ state, derived, dispatch, config }) {
       {state.statements.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2" data-scene-id="statements">
           {state.statements.map(({ id, src }) => (
-            <div key={id} data-scene-id={`stmt-${id}`} className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-3">
+            <div key={id} data-scene-id={`stmt-${id}`} className="scene-card px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="font-mono text-base sm:text-lg text-scene-ink"><span className="text-scene-ink-soft text-xs mr-1.5">{id}</span>{show(parse(src))}</span>
                 <Light value={derived.truth[id]} id={`light-${id}`} />
@@ -85,7 +85,7 @@ function LogicWorldScene({ state, derived, dispatch, config }) {
       )}
 
       {state.builder && derived.built && (
-        <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 px-4 py-3" data-scene-id="builder">
+        <div className="scene-card edge-formula px-4 py-3" data-scene-id="builder">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-frontier-ink mb-2">Build the statement</p>
           <div className="flex flex-wrap items-center gap-2 font-mono text-lg text-scene-ink">
             <ToolButton id="quant-forall" active={state.quant === 'forall'} onClick={() => dispatch({ type: 'setQuant', quant: 'forall' })} className="!px-3 !py-1 font-mono">∀x</ToolButton>

@@ -27,7 +27,7 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
   const reflexy = state.agent !== 'model';
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         {agents.map((a) => {
           const Icon = AGENT[a].icon;
           return <ToolButton key={a} id={`agent-${a}`} active={state.agent === a} onClick={() => dispatch({ type: 'setAgent', agent: a })}><Icon className="h-4 w-4" /> {AGENT[a].label}</ToolButton>;
@@ -41,7 +41,7 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id="room">
+        <div className="scene-card p-3" data-scene-id="room">
           <div className="grid gap-1 mx-auto max-w-[460px]" style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }}>
             {Array.from({ length: H }, (_, y) => Array.from({ length: W }, (__, x) => {
               const c = `${x},${y}`;
@@ -51,12 +51,12 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
               const dirt = state.dirt.includes(c);
               const robot = state.robot.x === x && state.robot.y === y;
               const cls = wall ? (knownWall && !reflexy ? 'bg-scene-neutral-deep border-scene-frontier' : 'bg-scene-neutral-deep/80 border-scene-neutral-deep')
-                : dirt ? 'bg-scene-sand border-scene-sand-line' : 'bg-scene-canvas border-scene-line';
+                : dirt ? 'bg-scene-sand border-scene-sand-line' : 'bg-scene-panel border-scene-line';
               return (
                 <div key={c} data-scene-id={`cell-${x}-${y}`} className={`relative aspect-square rounded-md border ${cls}`}>
                   {dirt && <span className="absolute inset-0 grid place-items-center text-[10px] text-scene-ink">dirt</span>}
                   {!seen && !wall && !robot && <span className="absolute inset-0 rounded-md bg-scene-neutral/55" title="never perceived" />}
-                  {state.trail.includes(c) && !robot && !dirt && <span className="absolute inset-[38%] rounded-full bg-scene-active-fill" />}
+                  {state.trail.includes(c) && !robot && !dirt && <span className="absolute inset-[36%] rounded-full bg-scene-active" />}
                   {robot && (
                     <span className="absolute inset-0 grid place-items-center" data-scene-id="robot">
                       <Bot className="h-7 w-7 text-scene-active-ink drop-shadow transition-transform" style={{ transform: reflexy ? `rotate(${ROT[state.robot.dir]}deg)` : undefined }} />
@@ -70,31 +70,32 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
         </div>
 
         <div className="space-y-3">
-          <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 px-4 py-3 font-mono text-sm text-scene-ink" data-scene-id="percept">
+          <div className="scene-card edge-formula px-4 py-3 font-mono text-sm text-scene-ink" data-scene-id="percept">
             <p className="text-xs font-sans font-semibold uppercase tracking-wide text-scene-frontier-ink">Last percept → action</p>
             {state.lastPercept
               ? <p className="mt-1">[{state.lastPercept.dirty ? 'dirty' : 'clean'}, {state.lastPercept.bump ? 'bump' : 'no bump'}] → <b>{state.lastAction}</b></p>
               : <p className="mt-1 text-scene-ink-soft">Press Step.</p>}
-            <p className="mt-2 text-scene-ink-soft">steps {state.steps} · cleaned <b className="text-scene-ink">{derived.cleanedCount}/{state.dirtStart.length}</b> · seen {derived.visitedCount}/{derived.freeCount}</p>
+            <p className="mt-2 flex items-end gap-2 font-sans"><b className="topic-num" data-testid="cleaned">{derived.cleanedCount}/{state.dirtStart.length}</b><span className="pb-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">dirt cleaned</span></p>
+            <p className="mt-1 text-scene-ink-soft">steps {state.steps} · seen {derived.visitedCount}/{derived.freeCount}</p>
             {state.stopped && <p className="mt-1 text-scene-done-ink font-sans font-semibold" data-scene-id="stopped-note">Stopped: its map has no unseen square left. It knows it's done.</p>}
           </div>
           {reflexy ? (
-            <div className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-3 text-sm" data-scene-id="rules">
+            <div className="scene-card px-4 py-3 text-sm" data-scene-id="rules">
               <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-1">Condition → action rules</p>
               {[['suck', 'if dirty', 'Suck'], ['bump', 'else if bumped', state.agent === 'random' ? 'Turn a random way' : 'Turn right'], ['forward', 'else', state.agent === 'random' ? 'Forward (sometimes turn)' : 'Forward']].map(([id, cond, act]) => (
-                <p key={id} className={`font-mono rounded px-1.5 py-0.5 ${rule === id ? 'bg-scene-accent/25 text-scene-ink' : 'text-scene-ink-soft'}`}>{cond} → {act}</p>
+                <p key={id} className={`font-mono rounded px-1.5 py-0.5 ${rule === id ? 'bg-scene-frontier text-scene-ink font-bold' : 'text-scene-ink-soft'}`}>{cond} → {act}</p>
               ))}
               <p className="mt-1 text-xs text-scene-ink-soft">No memory: the same percept always gives the same move.</p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-3 text-sm text-scene-ink" data-scene-id="model">
+            <div className="scene-card px-4 py-3 text-sm text-scene-ink" data-scene-id="model">
               <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-1">Internal model</p>
               <p>Remembers {derived.visitedCount} seen squares and {state.knownWalls.length} wall{state.knownWalls.length === 1 ? '' : 's'} learned by bumping.</p>
               <p className="text-scene-ink-soft text-xs mt-1">Goal: visit every square it hasn't seen yet, nearest first.</p>
             </div>
           )}
           {(derived.reflexCleaned != null || derived.modelCleaned != null || derived.randomCleaned != null) && (
-            <div className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-2 text-xs text-scene-ink-soft" data-scene-id="scoreboard">
+            <div className="scene-card px-4 py-2 text-xs text-scene-ink-soft" data-scene-id="scoreboard">
               Last runs · {['reflex', 'random', 'model'].filter((a) => state.runs[a]).map((a) => `${AGENT[a].label}: ${state.runs[a].cleaned}/${state.dirtStart.length} in ${state.runs[a].steps} steps`).join(' · ')}
             </div>
           )}

@@ -21,7 +21,7 @@ function SqlAggregateScene({ state, dispatch, derived }) {
         { id: 'sql-having', text: having != null ? `HAVING AVG(e.salary) > ${having}` : 'HAVING  (off)', active: having != null, dim: having == null },
       ]} />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="group-btn" active={grouped} onClick={() => dispatch({ type: 'group' })}><Boxes className="h-4 w-4" /> GROUP BY dept</ToolButton>
         <ToolButton id="agg-avg" active={agg === 'avg'} onClick={() => dispatch({ type: 'setAgg', agg: 'avg' })}><Sigma className="h-4 w-4" /> AVG(salary)</ToolButton>
         <ToolButton id="where-avg-btn" tone="warn" onClick={() => dispatch({ type: 'tryWhereAvg' })}><TriangleAlert className="h-4 w-4" /> Put AVG in WHERE</ToolButton>
@@ -30,7 +30,7 @@ function SqlAggregateScene({ state, dispatch, derived }) {
 
       <LayoutGroup>
         {!grouped ? (
-          <div data-scene-id="row-pool" className="rounded-2xl border border-scene-line bg-scene-panel p-3 flex flex-wrap gap-2">
+          <div data-scene-id="row-pool" className="scene-card p-3 flex flex-wrap gap-2">
             {EMPLOYEES.map((e) => (
               <motion.div key={e.id} layoutId={`agg-emp-${e.id}`} data-scene-id={`emp-${e.id}`} transition={{ type: 'spring', stiffness: 260, damping: 26 }}
                 className="rounded-xl border border-scene-line bg-scene-canvas px-3 py-1.5">
@@ -61,7 +61,7 @@ function SqlAggregateScene({ state, dispatch, derived }) {
                       <div className="h-2 rounded-full bg-scene-line overflow-hidden">
                         <motion.div className="h-full bg-scene-active" initial={{ width: 0 }} animate={{ width: `${((g.avg - H_MIN) / (maxAvg - H_MIN)) * 100}%` }} />
                       </div>
-                      <p data-scene-id={`avg-${g.id}`} className="mt-1 font-mono text-sm text-scene-ink">AVG = {fmt(g.avg)}</p>
+                      <p data-scene-id={`avg-${g.id}`} className="mt-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">AVG <b className="topic-num block normal-case">{fmt(g.avg)}</b></p>
                     </div>
                   )}
                   {!g.passes && <span className="absolute top-2 right-2 text-[10px] font-bold uppercase text-scene-wrong-ink">dropped by HAVING</span>}
@@ -72,7 +72,7 @@ function SqlAggregateScene({ state, dispatch, derived }) {
         )}
       </LayoutGroup>
 
-      <div data-scene-id="having-bar" className={`rounded-2xl border border-scene-line bg-scene-panel px-4 pt-3 pb-2 ${grouped && agg === 'avg' ? '' : 'opacity-60'}`}>
+      <div data-scene-id="having-bar" className={`scene-card edge-controls px-4 pt-3 pb-2 ${grouped && agg === 'avg' ? '' : 'opacity-60'}`}>
         <ValueSlider min={H_MIN} max={H_MAX} step={H_STEP} value={having} thumbId="having-thumb" tickPrefix="htick-" offLabel="off"
           ticks={[40000, 45000, 50000, 55000, 60000, 65000]} format={(v) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k`}
           label="HAVING AVG(salary) >" onChange={(v) => dispatch({ type: 'setHaving', value: v, live: true })} />

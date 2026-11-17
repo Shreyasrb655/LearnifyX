@@ -21,7 +21,7 @@ function DbLevelsScene({ state, dispatch }) {
   return (
     <div className="space-y-4">
       {unplaced.length > 0 && (
-        <section className="rounded-2xl border border-scene-line bg-scene-panel p-3">
+        <section className="scene-card p-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Cards to place — tap a card, then tap its level</p>
           <div className="flex flex-wrap gap-2">
             {unplaced.map((c) => (
@@ -69,7 +69,7 @@ function DbLevelsScene({ state, dispatch }) {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="add-attr" onClick={() => dispatch({ type: 'addAttr' })} active={state.attrAdded}>
           <Plus className="h-4 w-4" /> Add email to the conceptual schema
         </ToolButton>

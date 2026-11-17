@@ -16,7 +16,7 @@ function ErKeysScene({ state, derived, dispatch }) {
         : { text: `{${state.keySet.join(', ')}} is a superkey: unique, but not minimal.`, cls: 'text-scene-frontier-ink' };
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-3">
+      <div className="scene-card p-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Proposed key set</p>
         <div className="flex flex-wrap items-center gap-2">
           {KEY_COLUMNS.map((c) => (
@@ -31,7 +31,7 @@ function ErKeysScene({ state, derived, dispatch }) {
         <p className={`mt-2 text-sm font-semibold ${verdict.cls}`} data-scene-id="key-verdict" data-testid="key-verdict">{verdict.text}</p>
       </div>
 
-      <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+      <section className="scene-card overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">students</header>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

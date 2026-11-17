@@ -17,8 +17,8 @@ export const TOPIC_THEMES = {
   50: { name: 'ML', a: '#22C55E', b: '#14B8A6', da: '#15803D', db: '#0F766E' },
 };
 
-// Topics already on the vibrant theme. Bayes first (checkpoint); the rest roll out after approval.
-export const VIBRANT_TOPICS = new Set([49]);
+// Topics on the vibrant theme: all 11 (Bayes was the checkpoint, approved 2026-11-17).
+export const VIBRANT_TOPICS = new Set(Object.keys(TOPIC_THEMES).map(Number));
 
 export const isVibrant = (topicId) => VIBRANT_TOPICS.has(Number(topicId));
 

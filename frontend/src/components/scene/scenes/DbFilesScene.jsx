@@ -11,7 +11,7 @@ const cellCls = 'px-3 py-2 font-mono text-sm';
 
 function FileTable({ state, derived, dispatch }) {
   return (
-    <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+    <section className="scene-card overflow-hidden">
       <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
         <FileSpreadsheet className="h-4 w-4 text-scene-ink-soft" />
         <span className="font-mono font-semibold text-scene-ink">orders_file</span>
@@ -89,7 +89,7 @@ function DbView({ state, dispatch }) {
   const orders = FILE_ROWS.map((r) => ({ id: r.id, usn: r.student === 'Riya' ? 'S1' : r.student === 'Arjun' ? 'S2' : 'S3', course: r.course, fee: r.fee }));
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <section className="rounded-2xl border border-scene-accent/40 bg-scene-panel overflow-hidden">
+      <section className="scene-card edge-result overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
           <Database className="h-4 w-4 text-scene-accent-ink" /><span className="font-mono font-semibold text-scene-ink">students</span>
           <span className="text-xs text-scene-ink-soft ml-auto">each fact once</span>
@@ -121,7 +121,7 @@ function DbView({ state, dispatch }) {
           </motion.p>
         )}
       </section>
-      <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+      <section className="scene-card overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line"><span className="font-mono font-semibold text-scene-ink">orders</span></header>
         <table className="w-full text-sm">
           <thead><tr className="border-b border-scene-line">{['order_id', 'usn', 'course', 'fee'].map((c) => <th key={c} className="px-3 py-1.5 text-left font-mono text-xs text-scene-ink-soft">{c}</th>)}</tr></thead>
@@ -144,7 +144,7 @@ function DbView({ state, dispatch }) {
 function DbFilesScene({ state, derived, dispatch }) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="view-file" active={state.view === 'file'} onClick={() => dispatch({ type: 'switchView', view: 'file' })}>
           <FileSpreadsheet className="h-4 w-4" /> The flat file
         </ToolButton>

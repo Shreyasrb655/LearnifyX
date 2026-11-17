@@ -59,7 +59,7 @@ function SqlOrderScene({ state, dispatch }) {
         {state.aliasWhere && <SceneError id="alias-error">ERROR: Unknown column &apos;avg_salary&apos; in &apos;where clause&apos;</SceneError>}
       </section>
 
-      <section data-scene-id="stage-panel" className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+      <section data-scene-id="stage-panel" className="scene-card edge-result overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">
             {panel ? `After ${RUN_ORDER[playing ? stage : 5]}` : 'Rows at each stage'}

@@ -60,7 +60,7 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
   return (
     <div className="space-y-3">
       {config.allowModel && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
           <ToolButton id="model-line" active={!memo} onClick={() => dispatch({ type: 'setModel', model: 'line' })}><Minus className="h-4 w-4 -rotate-45" /> Simple line</ToolButton>
           <ToolButton id="model-memorize" active={memo} onClick={() => dispatch({ type: 'setModel', model: 'memorize' })}><Brain className="h-4 w-4" /> Memorize every point</ToolButton>
           <ToolButton id="btn-test" active={state.showTest} onClick={() => dispatch({ type: 'showTest' })}><Eye className="h-4 w-4" /> {state.showTest ? 'Hide new emails' : 'Show new emails'}</ToolButton>
@@ -68,7 +68,7 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
       )}
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-scene-line bg-scene-panel p-2 text-scene-ink" data-scene-id="plot">
+        <div className="scene-card p-2 text-scene-ink" data-scene-id="plot">
           <svg ref={svg} viewBox="0 0 660 360" className="w-full select-none touch-none" role="img" aria-label="Emails plotted by suspicious words and links">
             <defs><clipPath id="mlPlot"><rect x={X0} y={Y1} width={X1 - X0} height={Y0 - Y1} /></clipPath></defs>
             <rect x={X0} y={Y1} width={X1 - X0} height={Y0 - Y1} fill="none" stroke="currentColor" strokeOpacity="0.2" />
@@ -114,22 +114,22 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
         </div>
 
         <div className="space-y-3">
-          <div className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id="confusion">
+          <div className="scene-card edge-result p-3" data-scene-id="confusion">
             <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Confusion matrix{config.allowModel ? ' (training)' : ''}</p>
             <div className="grid grid-cols-[auto_1fr_1fr] gap-1 text-center text-sm">
               <span />
               <span className="text-[11px] text-scene-ink-soft">called spam</span>
               <span className="text-[11px] text-scene-ink-soft">called normal</span>
               <span className="text-[11px] text-scene-ink-soft text-right pr-1 self-center">spam</span>
-              <span data-scene-id="cm-tp" className="rounded-lg bg-scene-done-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tp}</b><br /><span className="text-[10px] text-scene-ink-soft">TP</span></span>
-              <span data-scene-id="cm-fn" className="rounded-lg bg-scene-wrong-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fn}</b><br /><span className="text-[10px] text-scene-ink-soft">FN</span></span>
+              <span data-scene-id="cm-tp" className="rounded-lg bg-[var(--scene-deep-mint)] py-2 font-mono text-white"><b className="text-lg">{derived.tp}</b><br /><span className="text-[11px] font-bold text-white">TP</span></span>
+              <span data-scene-id="cm-fn" className="rounded-lg bg-[var(--scene-deep-coral)] py-2 font-mono text-white"><b className="text-lg">{derived.fn}</b><br /><span className="text-[11px] font-bold text-white">FN</span></span>
               <span className="text-[11px] text-scene-ink-soft text-right pr-1 self-center">normal</span>
-              <span data-scene-id="cm-fp" className="rounded-lg bg-scene-wrong-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fp}</b><br /><span className="text-[10px] text-scene-ink-soft">FP</span></span>
-              <span data-scene-id="cm-tn" className="rounded-lg bg-scene-done-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tn}</b><br /><span className="text-[10px] text-scene-ink-soft">TN</span></span>
+              <span data-scene-id="cm-fp" className="rounded-lg bg-[var(--scene-deep-coral)] py-2 font-mono text-white"><b className="text-lg">{derived.fp}</b><br /><span className="text-[11px] font-bold text-white">FP</span></span>
+              <span data-scene-id="cm-tn" className="rounded-lg bg-[var(--scene-deep-mint)] py-2 font-mono text-white"><b className="text-lg">{derived.tn}</b><br /><span className="text-[11px] font-bold text-white">TN</span></span>
             </div>
           </div>
-          <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 p-3 font-mono text-sm text-scene-ink space-y-1" data-scene-id="metrics">
-            <p>accuracy  = <b data-testid="accuracy">{pct(derived.accuracy)}</b> <span className="text-scene-ink-soft text-xs">(TP+TN)/all</span></p>
+          <div className="scene-card edge-formula p-3 font-mono text-sm text-scene-ink space-y-1" data-scene-id="metrics">
+            <p className="flex items-end gap-2 font-sans"><b className="topic-num" data-testid="accuracy">{pct(derived.accuracy)}</b><span className="pb-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">accuracy · (TP+TN)/all</span></p>
             <p>precision = <b>{pct(derived.precision)}</b> <span className="text-scene-ink-soft text-xs">TP/(TP+FP)</span></p>
             <p>recall    = <b>{pct(derived.recall)}</b> <span className="text-scene-ink-soft text-xs">TP/(TP+FN)</span></p>
             {state.showTest && <p className="pt-1 border-t border-scene-line" data-scene-id="test-accuracy">new emails = <b className="text-lg">{pct(derived.testAccuracy)}</b></p>}
@@ -138,7 +138,7 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
       </div>
 
       {config.allowTilt && (
-        <div className="rounded-2xl border border-scene-line bg-scene-panel px-6 pt-3 pb-1 max-w-md">
+        <div className="scene-card edge-controls px-6 pt-3 pb-1 max-w-md">
           <ValueSlider min={-45} max={45} step={5} value={state.tilt} thumbId="tilt-thumb" tickPrefix="tilt-tick-" ticks={[-45, -30, -15, 0, 15, 30, 45]}
             format={(v) => `${v}°`} label="Tilt the boundary (uses links too)" onChange={(v) => dispatch({ type: 'setTilt', value: v, live: true })} />
         </div>

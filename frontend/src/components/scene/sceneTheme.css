@@ -239,6 +239,7 @@
 .edge-formula { --edge: var(--color-scene-frontier); }
 .edge-result { --edge: var(--topic-a); }
 .edge-controls { --edge: var(--color-scene-active); }
+.edge-done { --edge: var(--color-scene-done); }
 .topic-progress { background-image: var(--topic-grad); }
 
 /* A4 chunky buttons. A tone sets --btn-fill (solid), --btn-on (text on the fill), --btn-ink (text when

@@ -1,18 +1,18 @@
 import { motion } from 'framer-motion';
 import { EDGES, GOAL, NODES, START, edgeKey } from './searchGraph';
-import { sc, tint } from './sceneColors';
+import { sc } from './sceneColors';
 
 // The shared map drawing for the Search scenes. Every node is tappable and carries data-scene-id
 // node-<id>; tones: idle, frontier (amber), explored (green), current (sky), tapped (violet).
 // pathEdges: a Set of edgeKey(a, b) drawn bold; tags: { [node]: small label under the node }.
 
 const TONE = {
-  idle: { fill: tint('neutral', 10), stroke: tint('neutral', 70) },
-  frontier: { fill: sc('frontier-fill'), stroke: sc('frontier') },
-  explored: { fill: sc('done-fill'), stroke: sc('done') },
-  current: { fill: sc('active-fill'), stroke: sc('active') },
-  tapped: { fill: sc('special-fill'), stroke: sc('special') },
-  path: { fill: tint('done', 40), stroke: sc('done') },
+  idle: { fill: sc('panel'), stroke: sc('neutral'), text: sc('ink') },
+  frontier: { fill: sc('frontier'), stroke: sc('frontier-ink'), text: sc('ink') },
+  explored: { fill: sc('done'), stroke: sc('done-ink'), text: sc('ink') },
+  current: { fill: sc('active'), stroke: sc('active-ink'), text: sc('ink') },
+  tapped: { fill: sc('special'), stroke: sc('special-ink'), text: '#ffffff' },
+  path: { fill: sc('done-ink'), stroke: sc('done-ink'), text: '#ffffff' },
 };
 
 export default function SearchMapSvg({ toneOf, onTap, showWeights = true, pathEdges, tags = {}, label = 'Map of states and roads' }) {
@@ -45,7 +45,7 @@ export default function SearchMapSvg({ toneOf, onTap, showWeights = true, pathEd
             {id === GOAL && <circle cx={x} cy={y} r="31" fill="none" stroke={sc('special')} strokeWidth="2" strokeDasharray="4 3" />}
             <motion.circle cx={x} cy={y} r="24" fill={tone.fill} stroke={tone.stroke} strokeWidth="3"
               animate={{ scale: toneOf(id) === 'current' ? [1, 1.12, 1] : 1 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} style={{ transformOrigin: `${x}px ${y}px` }} />
-            <text x={x} y={y + 6} textAnchor="middle" fontSize="18" fontWeight="800" className="fill-current pointer-events-none">{id}</text>
+            <text x={x} y={y + 6} textAnchor="middle" fontSize="18" fontWeight="800" fill={tone.text} className="pointer-events-none">{id}</text>
             {id === START && <text x={x} y={y - 32} textAnchor="middle" fontSize="11" fontWeight="700" className="fill-current pointer-events-none" opacity="0.7">start</text>}
             {id === GOAL && <text x={x} y={y - 37} textAnchor="middle" fontSize="11" fontWeight="700" fill={sc('special-ink')} className="pointer-events-none">goal</text>}
             {tags[id] != null && (
@@ -59,11 +59,11 @@ export default function SearchMapSvg({ toneOf, onTap, showWeights = true, pathEd
 }
 
 export function Legend({ items }) {
-  const dot = { frontier: 'bg-scene-frontier', explored: 'bg-scene-done', current: 'bg-scene-active', tapped: 'bg-scene-special', idle: 'bg-scene-neutral/50' };
+  const dot = { frontier: 'bg-scene-frontier', explored: 'bg-scene-done', current: 'bg-scene-active', tapped: 'bg-scene-special', idle: 'bg-scene-panel border-2 border-scene-neutral', path: 'bg-scene-done-ink' };
   return (
-    <div className="flex flex-wrap gap-3 text-xs text-scene-ink-soft">
+    <div className="flex flex-wrap gap-3 text-sm font-semibold text-scene-ink">
       {items.map(([k, label]) => (
-        <span key={k} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${dot[k]}`} /> {label}</span>
+        <span key={k} className="inline-flex items-center gap-1.5"><span className={`h-3.5 w-3.5 rounded-full ${dot[k]}`} /> {label}</span>
       ))}
     </div>
   );

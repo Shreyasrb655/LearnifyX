@@ -11,7 +11,7 @@ function AgentPeasScene({ state, derived, dispatch }) {
   const free = CARDS.filter((c) => !state.placed[c.id]);
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id="cards">
+      <div className="scene-card p-3" data-scene-id="cards">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Cards · tap one, then tap its slot</p>
         <div className="flex flex-wrap gap-2 min-h-[2.75rem]">
           {free.map((c) => (
@@ -45,7 +45,7 @@ function AgentPeasScene({ state, derived, dispatch }) {
       </div>
 
       {state.on && (
-        <div className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id="room-view">
+        <div className="scene-card p-3" data-scene-id="room-view">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">What the robot perceives right now</p>
           <div className="grid grid-cols-6 gap-1 max-w-sm">
             {Array.from({ length: 24 }, (_, i) => {

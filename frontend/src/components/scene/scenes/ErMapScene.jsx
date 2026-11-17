@@ -16,7 +16,7 @@ function ErMapScene({ state, derived, dispatch }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2 items-start">
       {/* the ER side */}
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-4 space-y-3">
+      <div className="scene-card edge-controls p-4 space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">The ER diagram</p>
         <div className="font-mono text-sm text-scene-ink leading-7">
           <p>Dept <span className="text-scene-ink-soft">—1 ─── has ─── N—</span> Student</p>
@@ -62,7 +62,7 @@ function ErMapScene({ state, derived, dispatch }) {
       </div>
 
       {/* the schema side */}
-      <div className="rounded-2xl border border-scene-line bg-scene-canvas/50 p-4">
+      <div className="scene-card p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-3">The relational schema ({derived.tableCount} table{derived.tableCount === 1 ? '' : 's'})</p>
         <div className="space-y-2 min-h-40">
           {state.tables.map((e) => (

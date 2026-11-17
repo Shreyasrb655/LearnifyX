@@ -25,7 +25,7 @@ function SearchRunScene({ state, derived, dispatch, config }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         {MODES.filter((m) => weights || m !== 'ucs').map((m) => (
           <ToolButton key={m} id={`mode-${m}`} active={state.mode === m} onClick={() => dispatch({ type: 'setMode', mode: m })}>{MODE_NAME[m]}</ToolButton>
         ))}
@@ -41,13 +41,13 @@ function SearchRunScene({ state, derived, dispatch, config }) {
         </span>
       </div>
 
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-2 sm:p-4 text-scene-ink" data-scene-id="map">
+      <div className="scene-card p-2 sm:p-4 text-scene-ink" data-scene-id="map">
         <SearchMapSvg toneOf={toneOf} onTap={(node) => dispatch({ type: 'expand', node })} showWeights={weights} pathEdges={pathEdges} tags={tags} />
         <Legend items={[['frontier', 'frontier'], ['explored', 'explored'], ['current', 'just expanded']]} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 px-4 py-3" data-scene-id="frontier-panel">
+        <div className="scene-card edge-formula px-4 py-3" data-scene-id="frontier-panel">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-frontier-ink">Frontier · {FRONTIER_NAME[state.mode]}</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5 min-h-[2rem]">
             {shown.map((f) => (
@@ -59,15 +59,15 @@ function SearchRunScene({ state, derived, dispatch, config }) {
             {!shown.length && <span className="text-sm text-scene-ink-soft">empty</span>}
           </div>
         </div>
-        <div className="rounded-2xl border border-scene-done/30 bg-scene-done/5 px-4 py-3" data-scene-id="explored-panel">
+        <div className="scene-card edge-done px-4 py-3" data-scene-id="explored-panel">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-done-ink">Expanded, in order · {derived.expandedCount}</p>
           <p className="mt-1.5 font-mono text-sm text-scene-ink break-words">{state.order.join(' → ') || 'nothing yet'}</p>
         </div>
       </div>
 
       {state.found && (
-        <div className="rounded-2xl border border-scene-done/50 bg-scene-done/10 px-4 py-3 text-sm text-scene-ink" data-scene-id="result">
-          <b>{MODE_NAME[state.mode]} reached G.</b> Path <span className="font-mono">{derived.path.join(' → ')}</span>: {derived.pathRoads} roads{weights ? <>, cost <b className="font-mono">{derived.pathCost}</b></> : null}. {derived.expandedCount} expansions.
+        <div className="scene-card edge-done px-4 py-3 text-sm text-scene-ink" data-scene-id="result">
+          <span className="flex items-end gap-2 mb-1"><b className="topic-num" data-testid="search-result">{weights ? derived.pathCost : derived.pathRoads}</b><span className="pb-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">{weights ? 'path cost' : 'roads to G'}</span></span><b>{MODE_NAME[state.mode]} reached G.</b> Path <span className="font-mono">{derived.path.join(' → ')}</span>: {derived.pathRoads} roads{weights ? <>, cost <b className="font-mono">{derived.pathCost}</b></> : null}. {derived.expandedCount} expansions.
         </div>
       )}
       {state.loop && (

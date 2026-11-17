@@ -5,8 +5,8 @@ import { useCallback, useRef } from 'react';
 /** A query shown as code, one clause per line; each line can carry its own scene id and state. */
 export function QueryCard({ lines, title = 'SQL', className = '' }) {
   return (
-    <div className={`rounded-xl border border-scene-line bg-scene-canvas/70 px-4 py-3 font-mono text-[13px] sm:text-sm leading-6 ${className}`}>
-      <p className="text-[10px] font-sans font-semibold uppercase tracking-wider text-scene-ink-soft mb-1">{title}</p>
+    <div className={`scene-card edge-formula px-4 py-3 font-mono text-[13px] sm:text-sm leading-6 ${className}`}>
+      <p className="text-[11px] font-sans font-bold uppercase tracking-wider text-scene-frontier-ink mb-1">{title}</p>
       {lines.map((l) => (
         <div key={l.id ?? l.text} data-scene-id={l.id}
           className={`rounded px-1 -mx-1 transition-colors ${l.active ? 'bg-scene-accent/20 text-scene-ink' : l.dim ? 'text-scene-ink-soft' : 'text-scene-ink'} ${l.error ? 'bg-scene-wrong-fill text-scene-wrong-ink' : ''}`}>

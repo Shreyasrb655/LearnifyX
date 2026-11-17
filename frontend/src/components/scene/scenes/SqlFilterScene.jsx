@@ -24,18 +24,19 @@ function SqlFilterScene({ state, dispatch, derived }) {
         <QueryCard title="Relational algebra" lines={[{ id: 'sql-ra', text: ra }]} />
       </div>
 
-      <div data-scene-id="filter-bar" className="rounded-2xl border border-scene-line bg-scene-panel px-4 pt-3 pb-2">
+      <div data-scene-id="filter-bar" className="scene-card edge-controls px-4 pt-3 pb-2">
         <ValueSlider min={MIN} max={MAX} step={STEP} value={threshold} thumbId="filter-thumb" tickPrefix="tick-"
           ticks={[40000, 45000, 50000, 55000, 60000, 65000, 70000, 75000]} format={(v) => `${v / 1000}k`}
           label="WHERE salary >" onChange={(v) => dispatch({ type: 'setThreshold', value: v, live: true })} />
       </div>
 
-      <section data-scene-id="table-employees" className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
-        <header className="px-4 py-2 border-b border-scene-line flex items-center justify-between">
+      <section data-scene-id="table-employees" className="scene-card edge-result overflow-hidden">
+        <header className="px-4 py-2 border-b border-scene-line flex items-center justify-between gap-3">
           <span className="font-mono font-semibold text-scene-ink">result</span>
-          <motion.span key={keptCount} initial={{ scale: 1.3 }} animate={{ scale: 1 }} className="text-xs font-semibold text-scene-ink-soft">
-            {keptCount} of {EMPLOYEES.length} rows · {visibleCols.length} of {EMP_COLUMNS.length} columns
-          </motion.span>
+          <span className="flex items-end gap-2">
+            <motion.b key={keptCount} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className="topic-num" data-testid="rows-returned">{keptCount}</motion.b>
+            <span className="pb-1 text-xs font-semibold text-scene-ink-soft">of {EMPLOYEES.length} rows · {visibleCols.length} of {EMP_COLUMNS.length} columns</span>
+          </span>
         </header>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

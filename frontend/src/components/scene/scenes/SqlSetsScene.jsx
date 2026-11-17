@@ -12,8 +12,8 @@ import { sc, tint } from './sceneColors';
 
 function Venn({ lit, op }) {
   const fillA = tint('series-1', 30);
-  const fillB = tint('series-2', 30);
-  const on = tint('done', 42);
+  const fillB = tint('series-2', 28);
+  const on = sc('done');
   return (
     <svg viewBox="0 0 460 250" className="w-full max-w-xl mx-auto" role="img" aria-label="Venn diagram of set A and set B">
       <defs>
@@ -28,8 +28,8 @@ function Venn({ lit, op }) {
       <g data-scene-id="venn-b-only"><circle cx="290" cy="125" r="105" fill={lit.bOnly ? on : fillB} mask="url(#maskNotA)" style={{ transition: 'fill .35s' }} /></g>
       {/* both */}
       <g data-scene-id="venn-both"><circle cx="290" cy="125" r="105" clipPath="url(#clipA)" fill={lit.both ? on : sc('series-mix')} style={{ transition: 'fill .35s' }} /></g>
-      <circle cx="170" cy="125" r="105" fill="none" stroke={sc('series-1')} strokeWidth="2" />
-      <circle cx="290" cy="125" r="105" fill="none" stroke={sc('series-2')} strokeWidth="2" />
+      <circle cx="170" cy="125" r="105" fill="none" stroke={sc('series-1')} strokeWidth="3" />
+      <circle cx="290" cy="125" r="105" fill="none" stroke={sc('series-2')} strokeWidth="3" />
       <text x="70" y="30" className="fill-current text-scene-ink" fontSize="14" fontWeight="700">A: salary &gt; 50,000</text>
       <text x="300" y="30" className="fill-current text-scene-ink" fontSize="14" fontWeight="700">B: Research</text>
       {Object.entries(NAME_POS).map(([n, p]) => (
@@ -52,11 +52,11 @@ function SqlSetsScene({ state, dispatch, derived }) {
         { id: 'sql-right', text: state.compatTried ? 'SELECT id, dept_name FROM departments' : `${q(right)}   -- ${right}`, error: state.compatTried },
       ]} />
 
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-3">
+      <div className="scene-card p-3">
         <Venn lit={derived.lit} op={state.op} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         {Object.entries(OPS).map(([key, o]) => (
           <ToolButton key={key} id={`op-${key}`} active={state.op === key} onClick={() => dispatch({ type: 'setOp', op: key })}>
             <span className="text-lg leading-none">{o.sym}</span> {o.label}
@@ -73,9 +73,10 @@ function SqlSetsScene({ state, dispatch, derived }) {
       {state.compatTried ? (
         <SceneError id="compat-error">ERROR: each UNION query must have the same number of columns (1 vs 2), with compatible types.</SceneError>
       ) : (
-        <div data-scene-id="set-result" className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">
-            Result {opInfo ? `(${left} ${opInfo.sym} ${right})` : ''}: {state.op ? plural(derived.resultCount, 'row') : 'pick an operation'}
+        <div data-scene-id="set-result" className="scene-card edge-result px-4 py-3">
+          <p className="flex items-end gap-2 text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">
+            {state.op && <b className="topic-num normal-case" data-testid="rows-returned">{derived.resultCount}</b>}
+            <span className="pb-1">Result {opInfo ? `(${left} ${opInfo.sym} ${right})` : ''}: {state.op ? plural(derived.resultCount, 'row') : 'pick an operation'}</span>
           </p>
           <div className="flex flex-wrap gap-2 min-h-8">
             {derived.result.map((n) => (
