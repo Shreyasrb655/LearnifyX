@@ -69,7 +69,7 @@ function GhostHand({ rootRef, originId, demo, onDone }) {
       animate={pts} transition={{ duration: reduce ? 0.01 : to ? 2.6 : 1.8, times, ease: 'easeInOut' }} onAnimationComplete={onDone}>
       <div className="relative">
         <Hand className="h-9 w-9 text-scene-frontier-ink" style={{ filter: `drop-shadow(0 2px 6px ${tint('scrim', 50)})` }} fill={tint('frontier', 35)} strokeWidth={1.8} />
-        {to && <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-scene-accent/80 animate-ping" />}
+        {to && <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-scene-accent/60 scene-pulse-dot" />}
       </div>
     </motion.div>
   );
@@ -78,12 +78,12 @@ function GhostHand({ rootRef, originId, demo, onDone }) {
 function Burst({ burst }) {
   return (
     <div className="absolute z-[46] pointer-events-none left-[38%] top-[90px]" data-testid="mission-burst">
-      {Array.from({ length: 14 }, (_, i) => {
-        const a = (i / 14) * Math.PI * 2;
+      {Array.from({ length: 10 }, (_, i) => {
+        const a = (i / 10) * Math.PI * 2;
         return (
-          <motion.span key={i} className="absolute h-2 w-2 rounded-sm" style={{ background: CONFETTI[i % CONFETTI.length] }}
-            initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }} animate={{ x: Math.cos(a) * 90, y: Math.sin(a) * 60 + 30, opacity: 0, rotate: 200 }}
-            transition={{ duration: 1.1, ease: 'easeOut' }} />
+          <motion.span key={i} className="absolute h-1.5 w-1.5 rounded-full" style={{ background: CONFETTI[i % CONFETTI.length] }}
+            initial={{ x: 0, y: 0, opacity: 0.9, scale: 0.6 }} animate={{ x: Math.cos(a) * 56, y: Math.sin(a) * 38 + 18, opacity: 0, scale: 1 }}
+            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
         );
       })}
       <motion.div initial={{ y: 0, opacity: 0, scale: 0.6 }} animate={{ y: -46, opacity: [0, 1, 1, 0], scale: 1 }} transition={{ duration: 1.6, times: [0, 0.15, 0.75, 1] }}
@@ -110,10 +110,10 @@ export default function SceneOverlay({ rootRef, highlight, demo, onDemoDone, bur
         const r = rects[id];
         if (!r) return null;
         return (
-          <motion.div key={id} data-testid="scene-highlight" data-for={id} className="absolute rounded-xl border-[3px] border-scene-frontier"
-            initial={{ opacity: 0, scale: 1.15 }} animate={{ opacity: [0.95, 0.45, 0.95], scale: 1 }}
-            transition={{ opacity: { duration: 1.3, repeat: Infinity }, scale: { duration: 0.25 } }}
-            style={{ left: r.x - 6, top: r.y - 6, width: r.w + 12, height: r.h + 12, boxShadow: `0 0 0 4px ${tint('frontier', 18)}, 0 0 24px ${tint('frontier', 35)}` }} />
+          <motion.div key={id} data-testid="scene-highlight" data-for={id} className="absolute rounded-xl border-2 border-scene-frontier scene-pulse"
+            initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+            style={{ left: r.x - 6, top: r.y - 6, width: r.w + 12, height: r.h + 12 }} />
         );
       })}
       <AnimatePresence>

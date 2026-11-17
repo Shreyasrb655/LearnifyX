@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronLeft, LayoutList, ListChecks, Lock, PartyPopper, Sparkles, Star } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSteve, chatKey } from '../steve/steveContext';
@@ -91,6 +91,15 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   const [chapterMenu, setChapterMenu] = useState(false);
   const chapterMenuRef = useRef(null);
   const rootRef = useRef(null);
+  // Soft feedback on the scene panel: mint glow when a mission lands, a small coral shake on a wrong move.
+  const sceneAreaRef = useRef(null);
+  const cue = useCallback((cls) => {
+    const el = sceneAreaRef.current;
+    if (!el) return;
+    el.classList.remove('scene-yay', 'scene-oops');
+    void el.offsetWidth; // restart the animation
+    el.classList.add(cls);
+  }, []);
   // Docked Steve strip on narrow screens (< 1024px, Tailwind's lg).
   const wide = useMediaQuery('(min-width: 1024px)');
   // Where each visited chapter was left this session (scene state + mission), so hopping chapters
@@ -243,6 +252,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     setHighlight([]);
     setDemo(null);
     setBurst({ n: Date.now(), xp: XP_PER_MISSION, label: m.concept_reveal ?? null });
+    cue('scene-yay');
     setProgress((p) => {
       const fresh = !p.done.includes(m.id);
       const hasConcept = m.concept_reveal && p.concepts.some((c) => c.chapter === ch.id && c.label === m.concept_reveal);
@@ -288,7 +298,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     setView({ chapter: v.chapter, mission: v.mission, phase: 'topic_end' });
     setProgress((p) => ({ ...p, finished: true }));
     say(`That's all of ${topic.name}! Here's everything you discovered. When you're ready, the visual test checks it for real and updates your mastery.`, { pose: 'happy', mood: 'celebrate' });
-  }, [chapters, say, topic.name, reduceMotion]);
+  }, [chapters, say, topic.name, reduceMotion, cue]);
 
   // ---------- wrong move ----------
   const lastWrong = useRef(0);
@@ -297,8 +307,9 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     lastWrong.current = Date.now();
     const target = hl?.length ? hl : [targetOf(m)].filter(Boolean);
     setHighlight(target);
+    cue('scene-oops');
     say(line ?? m.steve.wrong ?? `Not quite. ${m.goal}`, { pose: 'encourage' });
-  }, [say]);
+  }, [say, cue]);
 
   // ---------- what happens after the scene changed ----------
   const settle = useCallback((action, prevRaw, nextRaw, reject) => {
@@ -531,6 +542,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       : null;
 
   return (
+    <MotionConfig reducedMotion="user" transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
     <div className={`scene-surface max-w-[1240px] mx-auto rounded-[28px] bg-scene-canvas p-3 sm:p-5 ${wide ? 'pb-10' : 'pb-48'}`} data-testid="scene-lesson" data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
       {/* Slim top bar */}
       <header className="rounded-scene bg-scene-panel shadow-scene px-3 sm:px-5 py-3">
@@ -592,7 +604,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
 
       <div ref={rootRef} className="relative mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         {/* Narrow screens: Steve docks at the bottom as a compact strip, never over the scene. */}
-        <section className="relative rounded-scene bg-scene-panel shadow-scene p-4 sm:p-6 min-h-[62vh]" data-testid="scene-area">
+        <section ref={sceneAreaRef} onAnimationEnd={(e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('scene-yay', 'scene-oops'); }}
+          className="relative rounded-scene bg-scene-panel shadow-scene p-4 sm:p-6 min-h-[62vh]" data-testid="scene-area">
           {chapterConcepts.length > 0 && phase === 'mission' && (
             <div className="mb-3 flex flex-wrap gap-1.5" data-testid="concept-tray">
               {chapterConcepts.map((c) => (
@@ -657,6 +670,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       {chat?.thinking && <p className="mt-2 text-xs text-scene-ink-soft" data-testid="ask-note">Steve is thinking about your question…</p>}
       {drawerOpen && <SteveDrawer topic={topic} onClose={() => setDrawerOpen(false)} />}
     </div>
+    </MotionConfig>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, CheckSquare, GripVertical, Minus, Plus, Square } from 'lucide-react';
 import { ValueSlider } from '../scenes/sceneUi';
 import { sc, tint } from '../scenes/sceneColors';
@@ -249,5 +249,5 @@ const KINDS = {
 export default function VisualQuestion({ question, value, onChange }) {
   const Kind = KINDS[question.presentation?.kind];
   if (!Kind) return null;
-  return <Kind question={question} value={value} onChange={onChange} />;
+  return <MotionConfig reducedMotion="user" transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}><Kind question={question} value={value} onChange={onChange} /></MotionConfig>;
 }

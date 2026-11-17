@@ -73,7 +73,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
               <circle key={i} data-scene-id={`dot-${i}`} cx={p.x} cy={p.y} r={r} fill={fill}
                 stroke={positive ? sc('frontier') : 'none'} strokeWidth={positive ? (state.pop > 100 ? 2 : 3.5) : 0}
                 onClick={clickable ? () => dispatch({ type: 'tapDot', i }) : undefined}
-                style={{ transition: 'cx 0.6s ease, cy 0.6s ease, fill 0.3s' }} className={clickable ? 'cursor-pointer' : ''} />
+                style={{ transition: 'cx 0.35s cubic-bezier(0.22, 1, 0.36, 1), cy 0.35s cubic-bezier(0.22, 1, 0.36, 1), fill 0.3s ease-out' }} className={clickable ? 'cursor-pointer' : ''} />
             );
           })}
         </svg>
@@ -98,7 +98,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
                 {derived.tp} / ({derived.tp} + {derived.fp}) ≈ <b className="text-2xl" data-testid="posterior">{derived.posteriorPct}%</b>
               </p>
               <div className="mt-2 h-3 rounded-full bg-scene-line overflow-hidden flex">
-                <div className="bg-scene-data-pos transition-all duration-500" style={{ width: `${derived.posteriorPct}%` }} />
+                <div className="bg-scene-data-pos transition-all duration-300 ease-out" style={{ width: `${derived.posteriorPct}%` }} />
               </div>
               {state.retested && <p className="mt-2 font-mono text-sm text-scene-ink" data-scene-id="retest-result">After a 2nd positive: <b className="text-lg">{derived.posterior2Pct}%</b></p>}
             </>

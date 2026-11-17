@@ -44,7 +44,7 @@ export default function SearchMapSvg({ toneOf, onTap, showWeights = true, pathEd
             onKeyDown={onTap ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(id); } } : undefined}>
             {id === GOAL && <circle cx={x} cy={y} r="31" fill="none" stroke={sc('special')} strokeWidth="2" strokeDasharray="4 3" />}
             <motion.circle cx={x} cy={y} r="24" fill={tone.fill} stroke={tone.stroke} strokeWidth="3"
-              animate={{ scale: toneOf(id) === 'current' ? [1, 1.12, 1] : 1 }} transition={{ duration: 0.5 }} style={{ transformOrigin: `${x}px ${y}px` }} />
+              animate={{ scale: toneOf(id) === 'current' ? [1, 1.12, 1] : 1 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} style={{ transformOrigin: `${x}px ${y}px` }} />
             <text x={x} y={y + 6} textAnchor="middle" fontSize="18" fontWeight="800" className="fill-current pointer-events-none">{id}</text>
             {id === START && <text x={x} y={y - 32} textAnchor="middle" fontSize="11" fontWeight="700" className="fill-current pointer-events-none" opacity="0.7">start</text>}
             {id === GOAL && <text x={x} y={y - 37} textAnchor="middle" fontSize="11" fontWeight="700" fill={sc('special-ink')} className="pointer-events-none">goal</text>}
