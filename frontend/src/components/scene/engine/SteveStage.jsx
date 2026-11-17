@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Mic, MicOff, MessageCircle, Volume2, VolumeX } from 'lucide-react';
 import SteveCharacter from '../../steve/SteveCharacter';
@@ -34,9 +35,20 @@ function Caption({ caption, speaking, compact = false }) {
 const MOOD_FOR = { happy: 'celebrate', encourage: 'encourage', think: 'think', point: 'idle', talk: 'idle', idle: 'idle' };
 
 /** Narrow screens: Steve as a compact strip docked at the bottom (avatar + caption + chips). */
-function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk }) {
+function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, onDockHeight }) {
+  // Report the strip's live height (it grows with chips / long captions) so the page pads by that much.
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !onDockHeight) return undefined;
+    const report = () => onDockHeight(Math.ceil(el.getBoundingClientRect().height));
+    report();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report);
+    ro?.observe(el);
+    return () => { ro?.disconnect(); onDockHeight(0); };
+  }, [onDockHeight]);
   return (
-    <aside data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
+    <aside ref={ref} data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
       className="scene-surface fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur shadow-scene-lift px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="max-w-[1240px] mx-auto flex items-start gap-3">
         <div data-scene-id="steve-stage-avatar" className="relative shrink-0 self-end">
@@ -101,14 +113,14 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
 }
 
 export default function SteveStage({
-  pose, poseKey, towards, mood, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, layout = 'side',
+  pose, poseKey, towards, mood, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, onDockHeight, layout = 'side',
 }) {
   const moodName = mood ?? MOOD_FOR[pose] ?? 'idle';
   if (layout === 'dock') {
     return (
       <DockStrip pose={pose} poseKey={poseKey} towards={towards} moodName={moodName} caption={caption} speaking={speaking}
         settings={settings} onSettings={onSettings} mic={mic} chips={chips} chipsLabel={chipsLabel}
-        quickChips={quickChips} onQuick={onQuick} onAsk={onAsk} />
+        quickChips={quickChips} onQuick={onQuick} onAsk={onAsk} onDockHeight={onDockHeight} />
     );
   }
   return (

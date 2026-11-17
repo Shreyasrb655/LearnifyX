@@ -7,7 +7,7 @@ import AssessmentResults from '../../components/assessment/AssessmentResults';
 import { useToast } from '../../components/ui/Toast';
 import { steveEvents } from '../../components/steve/steveBus';
 import { revealsFromResult } from '../../components/steve/steveReveals';
-import { useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
+import { useSteve, useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
 import { isVibrant, topicVars } from '../../components/scene/topicTheme';
 
 const COPY = {
@@ -100,6 +100,15 @@ export default function AssessmentPage({ kind }) {
   const copy = COPY[visual ? 'visual' : kind];
   // Phase 8: a vibrant topic's visual test sits wholly on the scene canvas (header, progress, question, nav).
   const vibrant = visual && isVibrant(topicId);
+  // B2: on a vibrant visual test the wandering Steve stays off the page until results (his hints live
+  // in the question card), so he can never sit on the title band or the questions at any width.
+  const setEmbedded = useSteve()?.setEmbedded;
+  const hideSteve = vibrant && phase !== 'results';
+  useEffect(() => {
+    if (!hideSteve) return undefined;
+    setEmbedded?.(true);
+    return () => setEmbedded?.(false);
+  }, [hideSteve, setEmbedded]);
 
   return (
     <div className={`${visual ? 'max-w-5xl' : 'max-w-3xl'} mx-auto space-y-6 ${vibrant ? 'scene-surface scene-vibrant topic-wash rounded-[28px] p-3 sm:p-6' : ''}`}
