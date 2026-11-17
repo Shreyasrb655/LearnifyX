@@ -26,7 +26,7 @@ export const SCENE_KINDS = [
   'er_keys', 'er_build', 'er_map',
   'nf_atomic', 'nf_partial', 'nf_transitive',
   'txn_atomic', 'txn_interleave', 'txn_locks',
-  'search_map', 'search_run', 'informed_grid', 'bayes_dots',
+  'search_map', 'search_run', 'informed_grid', 'bayes_dots', 'ml_boundary',
 ];
 export const MISSION_ARCS = ['discover', 'apply', 'twist', 'predict'];
 export const CONDITION_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'includes', 'set_eq', 'len_eq', 'len_gte', 'truthy', 'falsy'];

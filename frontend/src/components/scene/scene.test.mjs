@@ -28,6 +28,7 @@ import * as searchMap from './scenes/SearchMapScene.logic.js';
 import * as searchRun from './scenes/SearchRunScene.logic.js';
 import * as informedGrid from './scenes/InformedGridScene.logic.js';
 import * as bayesDots from './scenes/BayesDotsScene.logic.js';
+import * as mlBoundary from './scenes/MlBoundaryScene.logic.js';
 
 const SCENES = {
   sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
@@ -35,7 +36,7 @@ const SCENES = {
   er_keys: erKeys, er_build: erBuild, er_map: erMap,
   nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
-  search_map: searchMap, search_run: searchRun, informed_grid: informedGrid, bayes_dots: bayesDots,
+  search_map: searchMap, search_run: searchRun, informed_grid: informedGrid, bayes_dots: bayesDots, ml_boundary: mlBoundary,
 };
 const sceneOf = (file) => JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0].scene;
 const scene = sceneOf('ise4_dbms_sql_scene.json');
@@ -162,6 +163,19 @@ const SOLUTIONS = {
   'bayes-10': [{ type: 'tapDot', i: 65 }],
   'bayes-11': [{ type: 'setPop', pop: 1000, prev: 0.1 }],
   'bayes-12': [{ type: 'retest' }],
+  // --- AI: Machine Learning ---
+  'ml-1': [{ type: 'setT', value: 3, live: true }, { type: 'setT', value: 4, live: true }],
+  'ml-2': [11, 12, 14].map((i) => ({ type: 'tapPoint', i })),
+  'ml-3': [{ type: 'setTilt', value: -30, live: true }, { type: 'setT', value: 6, live: true }],
+  'ml-4': [{ type: 'setT', value: 10, live: true }],
+  'ml-5': [{ type: 'setT', value: 10, live: true }],
+  'ml-6': [{ type: 'setT', value: 7, live: true }],
+  'ml-7': [{ type: 'setT', value: 3.5, live: true }],
+  'ml-8': [{ type: 'setT', value: 8, live: true }],
+  'ml-9': [{ type: 'setModel', model: 'memorize' }],
+  'ml-10': [{ type: 'showTest' }],
+  'ml-11': [{ type: 'setModel', model: 'line' }],
+  'ml-12': [{ type: 'setT', value: 5, live: true }],
 };
 
 const CONTENT_FILES = [
@@ -173,6 +187,7 @@ const CONTENT_FILES = [
   'ise4_ai_search_scene.json',
   'ise4_ai_informed_scene.json',
   'ise4_ai_bayes_scene.json',
+  'ise4_ai_ml_scene.json',
 ];
 
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
@@ -313,6 +328,23 @@ test('bayes: tapping a true positive is rejected', () => {
   const r = bayesDots.reduce(s, { type: 'tapDot', i: 4 });
   assert.ok(r.reject);
   assert.match(r.reject.line, /TRUE positive/);
+});
+
+test('ml: the documented metrics hold', () => {
+  const at = (cfg, patch = {}) => full(mlBoundary, { ...mlBoundary.init(cfg), ...patch });
+  assert.equal(at({ data: 'tilted', t: 5 }).accuracy, 0.85);
+  assert.equal(at({ data: 'tilted', t: 6, tilt: -30, allowTilt: true }).accuracy, 1);
+  const rare = at({ data: 'rare', t: 10 });
+  assert.deepEqual([rare.accuracy, rare.recall, rare.flagged], [0.8, 0, 0]);
+  const memo = at({ data: 'noisy', t: 3 }, { model: 'memorize', showTest: true });
+  assert.deepEqual([memo.accuracy, memo.testAccuracy], [1, 0.4]);
+  assert.equal(at({ data: 'noisy', t: 3 }, { showTest: true }).testAccuracy, 0.8);
+});
+
+test('ml: tapping a correctly classified email is rejected', () => {
+  const r = mlBoundary.reduce({ ...mlBoundary.init({ data: 'tilted', t: 5 }) }, { type: 'tapPoint', i: 0 });
+  assert.ok(r.reject);
+  assert.deepEqual(r.state.tapped, []);
 });
 
 test('conditions grammar', () => {

@@ -1,0 +1,733 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "topics": [
+    {
+      "name": "Introduction to Machine Learning",
+      "order": 6,
+      "difficulty": "INTERMEDIATE",
+      "scene": {
+        "version": 1,
+        "chapters": [
+          {
+            "id": "ch-ml-boundary",
+            "title": "A boundary is a classifier",
+            "scene": {
+              "kind": "ml_boundary",
+              "config": {
+                "data": "tilted",
+                "t": 2,
+                "allowTilt": true
+              }
+            },
+            "missions": [
+              {
+                "id": "ml-1",
+                "arc": "discover",
+                "goal": "Drag the boundary until accuracy reaches 85%.",
+                "success": {
+                  "path": "accuracy",
+                  "op": "gte",
+                  "value": 0.85
+                },
+                "steve": {
+                  "start": "Each dot is an email: red is spam, blue is normal. Everything right of the gold line gets called spam. Drag the handle until accuracy hits 85%.",
+                  "success": "85%: the line is a classifier. One rule, words above some amount means spam, and the confusion matrix counts every hit and miss.",
+                  "hint": "Drag the gold handle to the right, toward the middle."
+                },
+                "hint_target": "boundary-handle",
+                "demo": {
+                  "drag": [
+                    "boundary-handle",
+                    "t-mark-5"
+                  ]
+                },
+                "concept_reveal": "A classifier is a boundary"
+              },
+              {
+                "id": "ml-2",
+                "arc": "apply",
+                "goal": "Tap every email the boundary gets wrong.",
+                "success": {
+                  "path": "allErrorsTapped",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Straight up-and-down again. Find every email on the wrong side: red dots called normal, blue dots called spam. Tap them.",
+                  "success": "Those are the off-diagonal cells of the matrix: blue on the spam side are false positives, red on the normal side are false negatives.",
+                  "hint": "Look for a blue dot right of the line."
+                },
+                "hint_target": "pt-12",
+                "demo": {
+                  "tap": "pt-12"
+                },
+                "concept_reveal": "Errors: false positives and negatives",
+                "on_start": {
+                  "type": "setTilt",
+                  "value": 0
+                }
+              },
+              {
+                "id": "ml-3",
+                "arc": "twist",
+                "goal": "Tilt the boundary until accuracy is 100%.",
+                "success": {
+                  "path": "accuracy",
+                  "op": "eq",
+                  "value": 1
+                },
+                "steve": {
+                  "start": "Twist: a straight up-and-down line tops out at 85%. Use the tilt slider so the line uses links too, then nudge it until every email is right.",
+                  "success": "100%! Tilting means the rule uses BOTH features. A model with the right features can separate what one feature can't.",
+                  "hint": "Tilt to about -30°, then move the handle right a little."
+                },
+                "hint_target": "tilt-thumb",
+                "demo": {
+                  "drag": [
+                    "tilt-thumb",
+                    "tilt-tick--30"
+                  ]
+                },
+                "concept_reveal": "More features, better boundary"
+              },
+              {
+                "id": "ml-4",
+                "arc": "predict",
+                "goal": "Drag the boundary all the way to the right edge.",
+                "success": {
+                  "path": "t",
+                  "op": "gte",
+                  "value": 10
+                },
+                "steve": {
+                  "start": "Straight again. Now drag the boundary off the right edge, so nothing at all is called spam.",
+                  "success": "50%, not 0: calling everything normal still gets every normal email right. Always guessing one class is the baseline to beat.",
+                  "hint": "Drag the handle as far right as it goes."
+                },
+                "hint_target": "boundary-handle",
+                "demo": {
+                  "drag": [
+                    "boundary-handle",
+                    "t-mark-10"
+                  ]
+                },
+                "predict": {
+                  "prompt": "If the filter calls NOTHING spam, what will accuracy be?",
+                  "chips": [
+                    {
+                      "id": "0",
+                      "label": "0%"
+                    },
+                    {
+                      "id": "50",
+                      "label": "50%"
+                    },
+                    {
+                      "id": "100",
+                      "label": "100%"
+                    }
+                  ],
+                  "answer": "50"
+                },
+                "concept_reveal": "Baseline: always guess one class",
+                "on_start": {
+                  "type": "setTilt",
+                  "value": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-ml-metrics",
+            "title": "When accuracy lies",
+            "scene": {
+              "kind": "ml_boundary",
+              "config": {
+                "data": "rare",
+                "t": 5
+              }
+            },
+            "missions": [
+              {
+                "id": "ml-5",
+                "arc": "discover",
+                "goal": "Drag the boundary off the right edge again.",
+                "success": {
+                  "path": "flagged",
+                  "op": "eq",
+                  "value": 0
+                },
+                "steve": {
+                  "start": "New inbox: only 4 of these 20 emails are spam. Drag the boundary off the right edge so nothing is flagged.",
+                  "success": "80% accuracy while catching ZERO spam. When one class is rare, accuracy flatters a useless filter. Recall shows the truth: 0%.",
+                  "hint": "Drag the handle all the way right."
+                },
+                "hint_target": "boundary-handle",
+                "demo": {
+                  "drag": [
+                    "boundary-handle",
+                    "t-mark-10"
+                  ]
+                },
+                "concept_reveal": "Accuracy lies on rare classes"
+              },
+              {
+                "id": "ml-6",
+                "arc": "apply",
+                "goal": "Get precision and recall both to 75% or more.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "precision",
+                      "op": "gte",
+                      "value": 0.75
+                    },
+                    {
+                      "path": "recall",
+                      "op": "gte",
+                      "value": 0.75
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Precision: of the emails you flag, how many are spam? Recall: of all spam, how much you catch. Get both to 75%.",
+                  "success": "Both at least 75%: three of the four spam caught, and almost nothing innocent flagged. That's a filter worth using.",
+                  "hint": "Drag the handle back left, to about two-thirds of the way across."
+                },
+                "hint_target": "boundary-handle",
+                "demo": {
+                  "drag": [
+                    "boundary-handle",
+                    "t-mark-5"
+                  ]
+                },
+                "concept_reveal": "Precision and recall"
+              },
+              {
+                "id": "ml-7",
+                "arc": "twist",
+                "goal": "Catch every spam: push recall to 100%.",
+                "success": {
+                  "path": "recall",
+                  "op": "eq",
+                  "value": 1
+                },
+                "steve": {
+                  "start": "Twist: one spam hides among normal emails. Catch it too: drag until recall is 100%.",
+                  "success": "Recall 100%, but precision fell to about a third: to grab that last spam you flagged a pile of real emails. Recall up, precision down.",
+                  "hint": "Keep dragging left until the lonely red dot is on the spam side."
+                },
+                "hint_target": "pt-3",
+                "demo": {
+                  "drag": [
+                    "boundary-handle",
+                    "pt-3"
+                  ]
+                },
+                "concept_reveal": "The precision–recall trade-off"
+              },
+              {
+                "id": "ml-8",
+                "arc": "predict",
+                "goal": "Set the boundary so precision is 100%.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "precision",
+                      "op": "eq",
+                      "value": 1
+                    },
+                    {
+                      "path": "tp",
+                      "op": "gt",
+                      "value": 0
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Make the filter so careful that everything it flags really is spam: precision 100%.",
+                  "success": "Precision 100%: no real email binned, at the price of letting some spam through. Pick the metric whose mistakes cost more.",
+                  "hint": "Drag right until no blue dot is on the spam side."
+                },
+                "hint_target": "boundary-handle",
+                "demo": {
+                  "drag": [
+                    "boundary-handle",
+                    "t-mark-10"
+                  ]
+                },
+                "predict": {
+                  "prompt": "A filter must NEVER bin an important real email. Which metric do you push up?",
+                  "chips": [
+                    {
+                      "id": "precision",
+                      "label": "Precision"
+                    },
+                    {
+                      "id": "recall",
+                      "label": "Recall"
+                    }
+                  ],
+                  "answer": "precision"
+                },
+                "concept_reveal": "Choose the metric by its cost"
+              }
+            ]
+          },
+          {
+            "id": "ch-ml-overfit",
+            "title": "Overfitting",
+            "scene": {
+              "kind": "ml_boundary",
+              "config": {
+                "data": "noisy",
+                "t": 3,
+                "allowModel": true
+              }
+            },
+            "missions": [
+              {
+                "id": "ml-9",
+                "arc": "discover",
+                "goal": "Switch to the model that memorizes every point.",
+                "success": {
+                  "path": "model",
+                  "op": "eq",
+                  "value": "memorize"
+                },
+                "steve": {
+                  "start": "Two odd emails sit on the wrong side of the crowd. A straight line can't fit them. Try the model that memorizes every training point.",
+                  "success": "100% on training! It drew a little island around each odd email. Training accuracy can't get any better than that.",
+                  "hint": "Tap Memorize every point."
+                },
+                "hint_target": "model-memorize",
+                "demo": {
+                  "tap": "model-memorize"
+                },
+                "concept_reveal": "Memorizing fits training perfectly"
+              },
+              {
+                "id": "ml-10",
+                "arc": "apply",
+                "goal": "Show the new emails and read the score.",
+                "success": {
+                  "path": "showTest",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Real life sends NEW emails the model never saw. Show them and read how many it gets right.",
+                  "success": "Just 40% of the new emails right! The islands it built around those two odd points swallow the new emails nearby. That's overfitting.",
+                  "hint": "Tap Show new emails."
+                },
+                "hint_target": "btn-test",
+                "demo": {
+                  "tap": "btn-test"
+                },
+                "concept_reveal": "Overfitting fails on new data"
+              },
+              {
+                "id": "ml-11",
+                "arc": "twist",
+                "goal": "Switch back to the simple line and compare.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "model",
+                      "op": "eq",
+                      "value": "line"
+                    },
+                    {
+                      "path": "showTest",
+                      "op": "truthy"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Twist: the boring straight line got only 69% on training. Switch back to it and look at the new emails.",
+                  "success": "80% on new emails, double the memorizer, while losing on training. Simpler models generalize: they learn the pattern, not the noise.",
+                  "hint": "Tap Simple line."
+                },
+                "hint_target": "model-line",
+                "demo": {
+                  "tap": "model-line"
+                },
+                "concept_reveal": "Simpler generalizes better"
+              },
+              {
+                "id": "ml-12",
+                "arc": "predict",
+                "goal": "Tune the line until the new emails score 100%.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "model",
+                      "op": "eq",
+                      "value": "line"
+                    },
+                    {
+                      "path": "testAccuracy",
+                      "op": "eq",
+                      "value": 1
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Now tune the simple line by watching the NEW emails, not the training ones.",
+                  "success": "100% on new emails with a line that scores 88% on training. Judge a model on data it has never seen, which is why we keep a test set.",
+                  "hint": "Drag the handle right, toward the middle."
+                },
+                "hint_target": "boundary-handle",
+                "demo": {
+                  "drag": [
+                    "boundary-handle",
+                    "t-mark-5"
+                  ]
+                },
+                "predict": {
+                  "prompt": "Which model should go live: 100% on training, or better on new emails?",
+                  "chips": [
+                    {
+                      "id": "train",
+                      "label": "100% on training"
+                    },
+                    {
+                      "id": "new",
+                      "label": "Better on new emails"
+                    }
+                  ],
+                  "answer": "new"
+                },
+                "concept_reveal": "Judge models on unseen data"
+              }
+            ]
+          }
+        ]
+      },
+      "questions": [
+        {
+          "difficulty": "medium",
+          "qtype": "numeric",
+          "prompt": "Visual: a spam filter's confusion matrix on 200 emails. Enter its accuracy in percent.",
+          "presentation": {
+            "kind": "count_entry",
+            "sql": "accuracy = (TP + TN) / all",
+            "count_label": "Accuracy in %:",
+            "tables": [
+              {
+                "name": "confusion",
+                "columns": [
+                  "actual",
+                  "called spam",
+                  "called normal"
+                ],
+                "rows": [
+                  {
+                    "key": "S",
+                    "cells": [
+                      "actually spam",
+                      30,
+                      10
+                    ]
+                  },
+                  {
+                    "key": "N",
+                    "cells": [
+                      "actually normal",
+                      20,
+                      140
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": {
+            "value": 85,
+            "tolerance": 0
+          },
+          "explanation": "(30 + 140) / 200 = 170 / 200 = 85%."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "numeric",
+          "prompt": "Visual: same confusion matrix. Drag the bar to the filter's precision.",
+          "presentation": {
+            "kind": "having_slider",
+            "sql": "                 called spam   called normal\nactually spam         30             10\nactually normal       20            140\n\nprecision = TP / (TP + FP)",
+            "dots_note": "The dots mark the filter's accuracy (85%) and recall (75%) for reference.",
+            "slider": {
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "format": "percent",
+              "label": "precision",
+              "ticks": [
+                0,
+                20,
+                40,
+                60,
+                80,
+                100
+              ]
+            },
+            "groups": [
+              {
+                "label": "accuracy",
+                "values": [
+                  85
+                ]
+              },
+              {
+                "label": "recall",
+                "values": [
+                  75
+                ]
+              }
+            ]
+          },
+          "correct": {
+            "value": 60,
+            "tolerance": 1
+          },
+          "explanation": "Of the 50 emails it called spam, 30 were spam: 30 / (30 + 20) = 60%."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap the cells of the confusion matrix that count the filter's MISTAKES.",
+          "options": [
+            {
+              "key": "TP",
+              "text": "spam called spam"
+            },
+            {
+              "key": "FN",
+              "text": "spam called normal"
+            },
+            {
+              "key": "FP",
+              "text": "normal called spam"
+            },
+            {
+              "key": "TN",
+              "text": "normal called normal"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "tap_table": "cells",
+            "tables": [
+              {
+                "name": "cells",
+                "columns": [
+                  "actual",
+                  "predicted",
+                  "count"
+                ],
+                "rows": [
+                  {
+                    "key": "TP",
+                    "cells": [
+                      "spam",
+                      "spam",
+                      30
+                    ]
+                  },
+                  {
+                    "key": "FN",
+                    "cells": [
+                      "spam",
+                      "normal",
+                      10
+                    ]
+                  },
+                  {
+                    "key": "FP",
+                    "cells": [
+                      "normal",
+                      "spam",
+                      20
+                    ]
+                  },
+                  {
+                    "key": "TN",
+                    "cells": [
+                      "normal",
+                      "normal",
+                      140
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "FN",
+            "FP"
+          ],
+          "explanation": "Mistakes are where actual and predicted disagree: false negatives (spam let through) and false positives (real email flagged)."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "mcq",
+          "prompt": "Visual: a model scores 100% on its training data but 40% on new data. Click its region.",
+          "options": [
+            {
+              "key": "A_ONLY",
+              "text": "Fits training well, generalizes badly"
+            },
+            {
+              "key": "BOTH",
+              "text": "Fits training and generalizes"
+            },
+            {
+              "key": "B_ONLY",
+              "text": "Generalizes, fits training badly"
+            },
+            {
+              "key": "NEITHER",
+              "text": "Neither"
+            }
+          ],
+          "presentation": {
+            "kind": "venn_region",
+            "sets": {
+              "a": {
+                "label": "Fits the training data"
+              },
+              "b": {
+                "label": "Generalizes to new data"
+              }
+            }
+          },
+          "correct": "A_ONLY",
+          "explanation": "That is overfitting: the model memorized the training set, noise included, and fails on data it never saw."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "ordering",
+          "prompt": "Visual: order the steps of building and judging a classifier.",
+          "options": [
+            {
+              "key": "A",
+              "text": "Measure accuracy on the test set"
+            },
+            {
+              "key": "B",
+              "text": "Split the data into training and test sets"
+            },
+            {
+              "key": "C",
+              "text": "Fit the boundary on the training set"
+            },
+            {
+              "key": "D",
+              "text": "Collect labelled examples"
+            }
+          ],
+          "presentation": {
+            "kind": "clause_order",
+            "top_label": "First step at the top"
+          },
+          "correct": [
+            "D",
+            "B",
+            "C",
+            "A"
+          ],
+          "explanation": "Collect labelled data, hold some back as a test set, fit on the rest, and only then measure on the held-back data."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "multi",
+          "prompt": "Visual: the boundary calls x > 5 spam. Tap every email it gets wrong.",
+          "options": [
+            {
+              "key": "E1",
+              "text": "x = 7, spam"
+            },
+            {
+              "key": "E2",
+              "text": "x = 6, normal"
+            },
+            {
+              "key": "E3",
+              "text": "x = 2, normal"
+            },
+            {
+              "key": "E4",
+              "text": "x = 4, spam"
+            },
+            {
+              "key": "E5",
+              "text": "x = 9, spam"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "sql": "rule: suspicious words x > 5  →  spam",
+            "tap_table": "emails",
+            "tables": [
+              {
+                "name": "emails",
+                "columns": [
+                  "email",
+                  "suspicious words x",
+                  "actually"
+                ],
+                "rows": [
+                  {
+                    "key": "E1",
+                    "cells": [
+                      "e1",
+                      7,
+                      "spam"
+                    ]
+                  },
+                  {
+                    "key": "E2",
+                    "cells": [
+                      "e2",
+                      6,
+                      "normal"
+                    ]
+                  },
+                  {
+                    "key": "E3",
+                    "cells": [
+                      "e3",
+                      2,
+                      "normal"
+                    ]
+                  },
+                  {
+                    "key": "E4",
+                    "cells": [
+                      "e4",
+                      4,
+                      "spam"
+                    ]
+                  },
+                  {
+                    "key": "E5",
+                    "cells": [
+                      "e5",
+                      9,
+                      "spam"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "E2",
+            "E4"
+          ],
+          "explanation": "e2 (x = 6) is called spam but is normal: a false positive. e4 (x = 4) is called normal but is spam: a false negative."
+        }
+      ]
+    }
+  ]
+}

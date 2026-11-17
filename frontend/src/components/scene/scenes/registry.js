@@ -46,6 +46,8 @@ import * as informedGrid from './InformedGridScene.logic';
 import InformedGridScene from './InformedGridScene';
 import * as bayesDots from './BayesDotsScene.logic';
 import BayesDotsScene from './BayesDotsScene';
+import * as mlBoundary from './MlBoundaryScene.logic';
+import MlBoundaryScene from './MlBoundaryScene';
 
 export const SCENES = {
   sql_tables: { ...sqlTables, Component: SqlTablesScene },
@@ -70,4 +72,5 @@ export const SCENES = {
   search_run: { ...searchRun, Component: SearchRunScene },
   informed_grid: { ...informedGrid, Component: InformedGridScene },
   bayes_dots: { ...bayesDots, Component: BayesDotsScene },
+  ml_boundary: { ...mlBoundary, Component: MlBoundaryScene },
 };
