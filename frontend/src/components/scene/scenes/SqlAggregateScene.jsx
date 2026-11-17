@@ -72,7 +72,8 @@ function SqlAggregateScene({ state, dispatch, derived }) {
         )}
       </LayoutGroup>
 
-      <div data-scene-id="having-bar" className={`scene-card edge-controls px-4 pt-3 pb-2 ${grouped && agg === 'avg' ? '' : 'opacity-60'}`}>
+      <div data-scene-id="having-bar" className={`scene-card edge-controls px-4 pt-3 pb-2 ${grouped && agg === 'avg' ? '' : 'bg-scene-canvas'}`}>
+        {!(grouped && agg === 'avg') && <p className="text-xs font-semibold text-scene-ink-soft">HAVING filters groups: it works once rows are grouped and averaged.</p>}
         <ValueSlider min={H_MIN} max={H_MAX} step={H_STEP} value={having} thumbId="having-thumb" tickPrefix="htick-" offLabel="off"
           ticks={[40000, 45000, 50000, 55000, 60000, 65000]} format={(v) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k`}
           label="HAVING AVG(salary) >" onChange={(v) => dispatch({ type: 'setHaving', value: v, live: true })} />

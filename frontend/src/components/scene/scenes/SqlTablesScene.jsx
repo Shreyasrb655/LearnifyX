@@ -81,7 +81,7 @@ function SqlTablesScene({ state, dispatch }) {
               <motion.tr key={d.id} data-scene-id={`dept-row-${d.id}`}
                 style={{ backgroundColor: followedDept === d.id ? tint('special', 22) : 'transparent', transition: 'background-color .3s ease-out' }}
                 className="border-b border-scene-line/60 last:border-0">
-                <td className="px-4 py-2 font-mono text-scene-frontier-ink font-semibold">{d.id}</td>
+                <td className={`px-4 py-2 font-mono font-semibold ${followedDept === d.id ? 'text-scene-ink' : 'text-scene-frontier-ink'}`}>{d.id}</td>
                 <td className="px-4 py-2 text-scene-ink">{d.name}</td>
               </motion.tr>
             ))}
