@@ -139,7 +139,7 @@ function narrate(action, prev, next) {
     case 'setTilt':
       return `Accuracy ${pct(next.accuracy)}, precision ${pct(next.precision)}, recall ${pct(next.recall)}.`;
     case 'tapPoint':
-      return next.tapped.length > prev.tapped.length ? `Wrong side: ${next.tapped.length} of ${next.errorCount} errors found.` : null;
+      return next.tapped.length > prev.tapped.length ? `Found one! That email sits on the wrong side. ${next.tapped.length} of ${next.errorCount} errors found.` : null;
     case 'setModel':
       return next.model === 'memorize' ? `The memorizing model: ${pct(next.accuracy)} on training.` : `Back to a straight line: ${pct(next.accuracy)} on training.`;
     case 'showTest':
