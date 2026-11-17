@@ -31,7 +31,7 @@ function NfTransitiveScene({ state, derived, dispatch }) {
                   <tr key={r.id} data-scene-id={`nf3-row-${r.id}`} role="button" tabIndex={0}
                     onClick={() => dispatch({ type: 'tapDupRow', row: r.id })}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dispatch({ type: 'tapDupRow', row: r.id }); } }}
-                    className={`border-b border-scene-line/60 last:border-0 cursor-pointer transition-colors ${on ? 'bg-scene-frontier/15' : 'hover:bg-scene-canvas/60'}`}>
+                    className={`border-b border-scene-line/60 last:border-0 cursor-pointer transition-colors ${on ? 'bg-scene-frontier-fill' : 'hover:bg-scene-canvas/60'}`}>
                     <td className={td}>{r.usn}</td>
                     <td className={td}>{r.name}</td>
                     <td className={td}>{r.dept_id}</td>

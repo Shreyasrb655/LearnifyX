@@ -50,7 +50,7 @@ function ErKeysScene({ state, derived, dispatch }) {
                 const clash = derived.clashes.includes(r.id);
                 return (
                   <tr key={r.id} data-scene-id={`key-row-${r.id}`}
-                    className={`border-b border-scene-line/60 last:border-0 transition-colors ${clash ? 'bg-scene-wrong-strong/15' : ''}`}>
+                    className={`border-b border-scene-line/60 last:border-0 transition-colors ${clash ? 'bg-scene-wrong-fill' : ''}`}>
                     {KEY_COLUMNS.map((c) => (
                       <td key={c} className={`px-3 py-2 font-mono ${state.keySet.includes(c) ? (clash ? 'text-scene-wrong-ink font-bold' : 'text-scene-ink font-semibold') : 'text-scene-ink'}`}>
                         {r[c]}

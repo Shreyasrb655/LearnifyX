@@ -45,7 +45,7 @@ function SqlAggregateScene({ state, dispatch, derived }) {
               {derived.groups.map((g) => (
                 <motion.div key={g.id} data-scene-id={`bin-${g.id}`} layout
                   animate={{ opacity: g.passes ? 1 : 0.35, scale: g.passes ? 1 : 0.97 }}
-                  className={`relative rounded-2xl border-2 p-3 min-h-[11rem] flex flex-col ${g.passes ? 'border-scene-accent/50 bg-scene-panel' : 'border-dashed border-scene-wrong/50 bg-scene-wrong-strong/5'}`}>
+                  className={`relative rounded-2xl border-2 p-3 min-h-[11rem] flex flex-col ${g.passes ? 'border-scene-accent/50 bg-scene-panel' : 'border-dashed border-scene-wrong/50 bg-scene-wrong/5'}`}>
                   <p className="font-semibold text-scene-ink">{g.name}</p>
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {g.members.map((e) => (

@@ -30,37 +30,42 @@
   --font-scene: "Nunito", "Inter", system-ui, sans-serif;
 
   /* meaning colours */
+  /* base = border / stroke / mark, -fill = pastel background, -ink = text (a deeper shade of the same hue,
+     so small text passes WCAG AA on white and on its own fill) */
   --color-scene-active: #38bdf8;
-  --color-scene-active-ink: #7dd3fc;
-  --color-scene-active-fill: rgb(56 189 248 / 0.15);
-  --color-scene-frontier: #fbbf24;
-  --color-scene-frontier-ink: #fcd34d;
-  --color-scene-frontier-fill: rgb(251 191 36 / 0.12);
-  --color-scene-done: #4ade80;
-  --color-scene-done-ink: #4ade80;
-  --color-scene-done-fill: rgb(74 222 128 / 0.15);
-  --color-scene-wrong: #f87171;
-  --color-scene-wrong-strong: #ef4444;
-  --color-scene-wrong-ink: #f87171;
-  --color-scene-wrong-fill: rgb(248 113 113 / 0.15);
-  --color-scene-special: #a78bfa;
-  --color-scene-special-ink: #c4b5fd;
-  --color-scene-special-fill: rgb(167 139 250 / 0.2);
-  --color-scene-sand: #92400e;
-  --color-scene-sand-line: #b45309;
-  --color-scene-twist: #f472b6;
+  --color-scene-active-fill: #e0f2fe;
+  --color-scene-active-ink: #0369a1;
+  --color-scene-frontier: #f59e0b;
+  --color-scene-frontier-fill: #fef3c7;
+  --color-scene-frontier-ink: #b45309;
+  --color-scene-done: #10b981;
+  --color-scene-done-fill: #d1fae5;
+  --color-scene-done-ink: #047857;
+  --color-scene-wrong: #f43f5e;
+  --color-scene-wrong-fill: #ffe4e6;
+  --color-scene-wrong-ink: #be123c;
+  --color-scene-special: #8b5cf6;
+  --color-scene-special-fill: #ede9fe;
+  --color-scene-special-ink: #6d28d9;
+  --color-scene-sand: #e7d3b0;
+  --color-scene-sand-line: #d4bc92;
 
-  /* data colours: the two classes of a dataset (spam vs normal, sick vs healthy), and T1/T2, set A/B */
-  --color-scene-data-pos: #fb7185;
+  /* data colours: the two classes of a dataset (spam vs normal, sick vs healthy) are coral vs sky;
+     series 1/2 are two actors or sets (T1 / T2, set A / set B) */
+  --color-scene-data-pos: #f43f5e;
+  --color-scene-data-pos-ink: #be123c;
   --color-scene-data-neg: #38bdf8;
+  --color-scene-data-neg-ink: #0369a1;
   --color-scene-series-1: #38bdf8;
-  --color-scene-series-2: #a78bfa;
-  --color-scene-series-mix: rgb(125 140 220 / 0.38);
+  --color-scene-series-1-ink: #0369a1;
+  --color-scene-series-2: #8b5cf6;
+  --color-scene-series-2-ink: #6d28d9;
+  --color-scene-series-mix: color-mix(in srgb, #38bdf8 30%, #8b5cf6 30%);
 
   /* literal object colours named in the Logic world content (red / blue / green blocks) */
-  --color-scene-obj-red: #f87171;
+  --color-scene-obj-red: #f43f5e;
   --color-scene-obj-blue: #38bdf8;
-  --color-scene-obj-green: #4ade80;
+  --color-scene-obj-green: #10b981;
 }
 
 /*

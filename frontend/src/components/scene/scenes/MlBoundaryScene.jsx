@@ -78,7 +78,7 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
                 : <polygon points={spamSide} fill={tint('data-pos', 12)} />}
               {!memo && <line x1={sx(xAt(-1))} y1={sy(-1)} x2={sx(xAt(11))} y2={sy(11)} stroke={sc('frontier')} strokeWidth="3" />}
             </g>
-            <text x={X1 - 4} y={Y1 + 16} textAnchor="end" fontSize="12" fontWeight="700" fill={sc('data-pos')}>called spam</text>
+            <text x={X1 - 4} y={Y1 + 16} textAnchor="end" fontSize="12" fontWeight="700" fill={sc('data-pos-ink')}>called spam</text>
             <text x={X0 + 6} y={Y1 + 16} fontSize="12" fontWeight="700" className="fill-current" opacity="0.6">called normal</text>
             <text x={(X0 + X1) / 2} y="352" textAnchor="middle" fontSize="12" className="fill-current" opacity="0.7">suspicious words →</text>
             <text x="16" y={(Y0 + Y1) / 2} textAnchor="middle" fontSize="12" className="fill-current" opacity="0.7" transform={`rotate(-90 16 ${(Y0 + Y1) / 2})`}>links →</text>
@@ -106,8 +106,8 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
             {[0, 5, 10].map((v) => <g key={v} data-scene-id={`t-mark-${v}`}><line x1={sx(v)} y1={Y0} x2={sx(v)} y2={Y0 + 5} stroke="currentColor" strokeOpacity="0.4" /></g>)}
           </svg>
           <div className="flex flex-wrap gap-3 px-2 pb-1 text-xs text-scene-ink-soft">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-wrong" /> spam</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-active" /> normal email</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-data-pos" /> spam</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-data-neg" /> normal email</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full border-2 border-scene-special" /> tapped as an error</span>
             {state.showTest && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rotate-45 border-2 border-scene-ink-soft" /> new email (never trained on)</span>}
           </div>
@@ -121,11 +121,11 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
               <span className="text-[11px] text-scene-ink-soft">called spam</span>
               <span className="text-[11px] text-scene-ink-soft">called normal</span>
               <span className="text-[11px] text-scene-ink-soft text-right pr-1 self-center">spam</span>
-              <span data-scene-id="cm-tp" className="rounded-lg bg-scene-done/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tp}</b><br /><span className="text-[10px] text-scene-ink-soft">TP</span></span>
-              <span data-scene-id="cm-fn" className="rounded-lg bg-scene-wrong/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fn}</b><br /><span className="text-[10px] text-scene-ink-soft">FN</span></span>
+              <span data-scene-id="cm-tp" className="rounded-lg bg-scene-done-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tp}</b><br /><span className="text-[10px] text-scene-ink-soft">TP</span></span>
+              <span data-scene-id="cm-fn" className="rounded-lg bg-scene-wrong-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fn}</b><br /><span className="text-[10px] text-scene-ink-soft">FN</span></span>
               <span className="text-[11px] text-scene-ink-soft text-right pr-1 self-center">normal</span>
-              <span data-scene-id="cm-fp" className="rounded-lg bg-scene-wrong/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fp}</b><br /><span className="text-[10px] text-scene-ink-soft">FP</span></span>
-              <span data-scene-id="cm-tn" className="rounded-lg bg-scene-done/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tn}</b><br /><span className="text-[10px] text-scene-ink-soft">TN</span></span>
+              <span data-scene-id="cm-fp" className="rounded-lg bg-scene-wrong-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fp}</b><br /><span className="text-[10px] text-scene-ink-soft">FP</span></span>
+              <span data-scene-id="cm-tn" className="rounded-lg bg-scene-done-fill py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tn}</b><br /><span className="text-[10px] text-scene-ink-soft">TN</span></span>
             </div>
           </div>
           <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 p-3 font-mono text-sm text-scene-ink space-y-1" data-scene-id="metrics">

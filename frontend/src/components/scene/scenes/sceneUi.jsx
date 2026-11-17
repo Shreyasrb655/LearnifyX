@@ -9,7 +9,7 @@ export function QueryCard({ lines, title = 'SQL', className = '' }) {
       <p className="text-[10px] font-sans font-semibold uppercase tracking-wider text-scene-ink-soft mb-1">{title}</p>
       {lines.map((l) => (
         <div key={l.id ?? l.text} data-scene-id={l.id}
-          className={`rounded px-1 -mx-1 transition-colors ${l.active ? 'bg-scene-accent/20 text-scene-ink' : l.dim ? 'text-scene-ink-soft/60' : 'text-scene-ink'} ${l.error ? 'bg-scene-wrong-strong/15 text-scene-wrong-ink' : ''}`}>
+          className={`rounded px-1 -mx-1 transition-colors ${l.active ? 'bg-scene-accent/20 text-scene-ink' : l.dim ? 'text-scene-ink-soft/60' : 'text-scene-ink'} ${l.error ? 'bg-scene-wrong-fill text-scene-wrong-ink' : ''}`}>
           {l.text}
         </div>
       ))}
@@ -97,7 +97,7 @@ export function ValueSlider({ min, max, step, value, onChange, thumbId, tickPref
 /** Message shown inside a scene for an error the student triggered on purpose (twists). */
 export function SceneError({ id, children }) {
   return (
-    <div data-scene-id={id} role="status" className="rounded-xl border border-scene-wrong/40 bg-scene-wrong-strong/10 px-4 py-2.5 text-sm text-scene-wrong-ink font-mono">
+    <div data-scene-id={id} role="status" className="rounded-xl border border-scene-wrong/40 bg-scene-wrong/10 px-4 py-2.5 text-sm text-scene-wrong-ink font-mono">
       {children}
     </div>
   );

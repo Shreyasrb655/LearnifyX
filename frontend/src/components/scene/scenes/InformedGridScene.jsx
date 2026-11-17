@@ -86,15 +86,15 @@ function InformedGridScene({ state, derived, dispatch, config }) {
             const onPath = path.has(c);
             const cls = wall ? 'bg-scene-neutral-deep/80 border-scene-neutral'
               : onPath ? 'bg-scene-done/45 border-scene-done'
-                : mud ? 'bg-scene-sand/50 border-scene-sand-line/70'
-                  : explored.has(c) ? 'bg-scene-active/15 border-scene-active/30'
+                : mud ? 'bg-scene-sand border-scene-sand-line/70'
+                  : explored.has(c) ? 'bg-scene-active-fill border-scene-active/30'
                     : 'bg-scene-canvas border-scene-line';
             return (
               <div key={c} data-cell={c} data-scene-id={isGoal ? 'cell-goal' : isFlag ? 'cell-flag' : `cell-${x}-${y}`}
                 onPointerDown={(e) => onDown(e, c)} onPointerEnter={() => onEnter(c)}
                 className={`relative aspect-square rounded-md border text-[10px] sm:text-xs font-bold grid place-items-center ${cls} ${isGoal ? 'cursor-grab' : state.tool === 'wall' ? 'cursor-crosshair' : 'cursor-pointer'} ${shown === c ? 'ring-2 ring-scene-frontier' : ''}`}>
                 {isStart && <span className="text-scene-active-ink text-sm sm:text-base">S</span>}
-                {isGoal && <span className="absolute inset-0.5 rounded bg-scene-wrong/80 grid place-items-center text-sm sm:text-base text-scene-on-accent shadow">G</span>}
+                {isGoal && <span className="absolute inset-0.5 rounded border-2 border-scene-special bg-scene-special-fill grid place-items-center text-sm sm:text-base text-scene-special-ink">G</span>}
                 {isFlag && <Flag className="h-4 w-4 text-scene-wrong-ink" />}
                 {mud && !isGoal && !onPath && <span className="text-[9px] text-scene-frontier-ink/70">{MUD_COST}</span>}
                 {mud && onPath && !isGoal && <span className="text-[9px] text-scene-frontier-ink">{MUD_COST}</span>}
@@ -118,7 +118,7 @@ function InformedGridScene({ state, derived, dispatch, config }) {
           {shown && g === undefined && !state.walls.includes(shown) && <p className="text-xs text-scene-ink-soft">Never reached by this search, so it has no g yet.</p>}
         </div>
         <div className="rounded-2xl border border-scene-done/30 bg-scene-done/5 px-4 py-3 text-sm text-scene-ink" data-scene-id="stats">
-          <p className="text-xs font-semibold uppercase tracking-wide text-scene-done">{state.algo === 'greedy' ? 'Greedy best-first' : `A* · ${H_LABEL[state.h]}`}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-done-ink">{state.algo === 'greedy' ? 'Greedy best-first' : `A* · ${H_LABEL[state.h]}`}</p>
           {derived.pathFound
             ? <p className="mt-1">Path cost <b className="font-mono text-lg" data-testid="path-cost">{derived.pathCost}</b> · explored <b className="font-mono text-lg">{derived.exploredCount}</b> cells</p>
             : <p className="mt-1 text-scene-wrong-ink">No path: the goal is walled off.</p>}

@@ -8,10 +8,10 @@ import { sc, tint } from './sceneColors';
 
 const TONE = {
   idle: { fill: tint('neutral', 10), stroke: tint('neutral', 70) },
-  frontier: { fill: tint('frontier', 22), stroke: sc('frontier') },
-  explored: { fill: tint('done', 22), stroke: sc('done') },
-  current: { fill: tint('active', 30), stroke: sc('active') },
-  tapped: { fill: tint('special', 30), stroke: sc('special') },
+  frontier: { fill: sc('frontier-fill'), stroke: sc('frontier') },
+  explored: { fill: sc('done-fill'), stroke: sc('done') },
+  current: { fill: sc('active-fill'), stroke: sc('active') },
+  tapped: { fill: sc('special-fill'), stroke: sc('special') },
   path: { fill: tint('done', 40), stroke: sc('done') },
 };
 
@@ -42,14 +42,14 @@ export default function SearchMapSvg({ toneOf, onTap, showWeights = true, pathEd
           <g key={id} data-scene-id={`node-${id}`} onClick={() => onTap?.(id)} className={onTap ? 'cursor-pointer' : ''} role={onTap ? 'button' : undefined}
             aria-label={`State ${id}`} tabIndex={onTap ? 0 : undefined}
             onKeyDown={onTap ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(id); } } : undefined}>
-            {id === GOAL && <circle cx={x} cy={y} r="31" fill="none" stroke={sc('wrong')} strokeWidth="2" strokeDasharray="4 3" />}
+            {id === GOAL && <circle cx={x} cy={y} r="31" fill="none" stroke={sc('special')} strokeWidth="2" strokeDasharray="4 3" />}
             <motion.circle cx={x} cy={y} r="24" fill={tone.fill} stroke={tone.stroke} strokeWidth="3"
               animate={{ scale: toneOf(id) === 'current' ? [1, 1.12, 1] : 1 }} transition={{ duration: 0.5 }} style={{ transformOrigin: `${x}px ${y}px` }} />
             <text x={x} y={y + 6} textAnchor="middle" fontSize="18" fontWeight="800" className="fill-current pointer-events-none">{id}</text>
             {id === START && <text x={x} y={y - 32} textAnchor="middle" fontSize="11" fontWeight="700" className="fill-current pointer-events-none" opacity="0.7">start</text>}
-            {id === GOAL && <text x={x} y={y - 37} textAnchor="middle" fontSize="11" fontWeight="700" fill={sc('wrong')} className="pointer-events-none">goal</text>}
+            {id === GOAL && <text x={x} y={y - 37} textAnchor="middle" fontSize="11" fontWeight="700" fill={sc('special-ink')} className="pointer-events-none">goal</text>}
             {tags[id] != null && (
-              <text x={x} y={y + 42} textAnchor="middle" fontSize="12" fontWeight="700" fill={sc('frontier')} className="pointer-events-none">{tags[id]}</text>
+              <text x={x} y={y + 42} textAnchor="middle" fontSize="12" fontWeight="700" fill={sc('frontier-ink')} className="pointer-events-none">{tags[id]}</text>
             )}
           </g>
         );

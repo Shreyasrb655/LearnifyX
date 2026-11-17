@@ -7,7 +7,7 @@ import { sc } from './sceneColors';
 // Transactions ch3 "Locks and 2PL": records x and y with exclusive locks. A held lock blocks the
 // other transaction, opposite grabs deadlock, and growing after shrinking breaks 2PL.
 
-const TXN_COLOR = { T1: sc('series-1'), T2: sc('series-2') };
+const TXN_COLOR = { T1: sc('series-1-ink'), T2: sc('series-2-ink') };
 
 function TxnLocksScene({ state, derived, dispatch }) {
   return (
@@ -34,7 +34,7 @@ function TxnLocksScene({ state, derived, dispatch }) {
               <p className="text-xs font-semibold uppercase tracking-wide mb-2 flex items-center gap-2" style={{ color: TXN_COLOR[t] }}>
                 {t}
                 {state.released[t] && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-scene-line/60 text-scene-ink-soft normal-case">shrinking phase</span>}
-                {waitingOn && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] px-1.5 py-0.5 rounded-full bg-scene-wrong-strong/20 text-scene-wrong-ink normal-case">waiting for {waitingOn}</motion.span>}
+                {waitingOn && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] px-1.5 py-0.5 rounded-full bg-scene-wrong-fill text-scene-wrong-ink normal-case">waiting for {waitingOn}</motion.span>}
               </p>
               <div className="flex flex-wrap gap-2">
                 {RESOURCES.map((r) => (

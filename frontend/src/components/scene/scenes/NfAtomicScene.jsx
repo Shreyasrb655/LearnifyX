@@ -57,7 +57,7 @@ function NfAtomicScene({ state, derived, dispatch }) {
                 <td className={td}>{r.student}</td>
                 <td className="px-1 py-1">
                   <button type="button" data-scene-id={`cell-phones-${r.id}`} onClick={() => dispatch({ type: 'flagCell', row: r.id })}
-                    className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.flagged.includes(r.id) ? 'bg-scene-wrong-strong/20 text-scene-wrong-ink ring-2 ring-scene-wrong/50' : 'text-scene-ink hover:bg-scene-line/50'}`}>
+                    className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.flagged.includes(r.id) ? 'bg-scene-wrong-fill text-scene-wrong-ink ring-2 ring-scene-wrong/50' : 'text-scene-ink hover:bg-scene-line/50'}`}>
                     {r.phones.join(', ')}{state.flagged.includes(r.id) && ' — a list!'}
                   </button>
                 </td>

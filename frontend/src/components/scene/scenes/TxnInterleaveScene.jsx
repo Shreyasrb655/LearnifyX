@@ -43,11 +43,11 @@ function TxnInterleaveScene({ state, derived, dispatch }) {
           <div className="flex flex-wrap items-center gap-1.5 min-h-9" data-scene-id="schedule-strip">
             {state.schedule.map((op, i) => (
               <motion.span key={`${op}-${i}`} initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }}
-                className={`px-2.5 py-1 rounded-lg font-mono text-sm font-bold ${OPS[op].txn === 'T1' ? 'bg-scene-active/20 text-scene-active-ink' : 'bg-scene-special/20 text-scene-special-ink'}`}>
+                className={`px-2.5 py-1 rounded-lg font-mono text-sm font-bold ${OPS[op].txn === 'T1' ? 'bg-scene-active-fill text-scene-active-ink' : 'bg-scene-special-fill text-scene-special-ink'}`}>
                 {op}
               </motion.span>
             ))}
-            {state.aborted && <span className="px-2.5 py-1 rounded-lg font-mono text-sm font-bold bg-scene-wrong-strong/20 text-scene-wrong-ink">ABORT T1</span>}
+            {state.aborted && <span className="px-2.5 py-1 rounded-lg font-mono text-sm font-bold bg-scene-wrong-fill text-scene-wrong-ink">ABORT T1</span>}
             {state.schedule.length === 0 && <span className="text-sm text-scene-ink-soft/70">tap operations below</span>}
           </div>
         </div>
@@ -55,12 +55,12 @@ function TxnInterleaveScene({ state, derived, dispatch }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        {txnBox('T1', sc('series-1'))}
-        {txnBox('T2', sc('series-2'))}
+        {txnBox('T1', sc('series-1-ink'))}
+        {txnBox('T2', sc('series-2-ink'))}
       </div>
 
       {derived.complete && (
-        <div data-scene-id="final-note" className={`rounded-2xl border-2 px-4 py-3 text-sm font-semibold ${derived.bothSafe ? 'border-scene-accent/50 bg-scene-accent/10 text-scene-accent-ink' : 'border-scene-wrong/60 bg-scene-wrong-strong/10 text-scene-wrong-ink'}`}>
+        <div data-scene-id="final-note" className={`rounded-2xl border-2 px-4 py-3 text-sm font-semibold ${derived.bothSafe ? 'border-scene-accent/50 bg-scene-accent/10 text-scene-accent-ink' : 'border-scene-wrong/60 bg-scene-wrong/10 text-scene-wrong-ink'}`}>
           {derived.bothSafe
             ? `Final x = ${fmt(derived.finalX)}: both updates counted. This schedule is equivalent to a serial run.`
             : `Final x = ${fmt(derived.finalX)}: two transactions added ${fmt(ADD)} each to ${fmt(X0)}, but one update is GONE. T2 overwrote T1's work.`}

@@ -59,7 +59,7 @@ function NfPartialScene({ state, derived, dispatch }) {
                   <td className={td}>{r.student_name}</td>
                   <td className="px-1 py-1">
                     <button type="button" data-scene-id={`fee-${r.id}`} onClick={() => dispatch({ type: 'tapFeeRow', row: r.id })}
-                      className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.feeRows.includes(r.id) ? 'bg-scene-frontier/25 text-scene-ink ring-2 ring-scene-frontier/60' : 'text-scene-ink hover:bg-scene-line/50'}`}>
+                      className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.feeRows.includes(r.id) ? 'bg-scene-frontier-fill text-scene-ink ring-2 ring-scene-frontier/60' : 'text-scene-ink hover:bg-scene-line/50'}`}>
                       {r.fee.toLocaleString('en-US')}
                     </button>
                   </td>

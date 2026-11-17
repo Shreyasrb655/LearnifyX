@@ -13,7 +13,7 @@ function Tree({ state, dispatch }) {
       <div className="flex flex-wrap gap-6 justify-center">
         {TREE.map((s) => (
           <div key={s.student} className="flex flex-col items-center">
-            <span className="px-3.5 py-1.5 rounded-xl bg-scene-active/15 border border-scene-active/40 text-sm font-bold text-scene-ink">{s.student}</span>
+            <span className="px-3.5 py-1.5 rounded-xl bg-scene-active-fill border border-scene-active/40 text-sm font-bold text-scene-ink">{s.student}</span>
             <span className="w-px h-4 bg-scene-line" />
             <div className="flex gap-2">
               {s.courses.map((c) => {
@@ -21,7 +21,7 @@ function Tree({ state, dispatch }) {
                 const on = state.dupTapped.includes(nodeId);
                 return (
                   <button key={c} type="button" data-scene-id={nodeId} onClick={() => dispatch({ type: 'tapNode', node: nodeId })}
-                    className={`px-3 py-1.5 rounded-xl border-2 text-sm font-semibold transition-colors ${on ? 'border-scene-frontier bg-scene-frontier/15 text-scene-ink' : 'border-scene-line text-scene-ink hover:border-scene-accent/60'}`}>
+                    className={`px-3 py-1.5 rounded-xl border-2 text-sm font-semibold transition-colors ${on ? 'border-scene-frontier bg-scene-frontier-fill text-scene-ink' : 'border-scene-line text-scene-ink hover:border-scene-accent/60'}`}>
                     {c}{c === 'DBMS' && on && <span className="ml-1 text-scene-frontier-ink">copy!</span>}
                   </button>
                 );
@@ -60,7 +60,7 @@ function Tables({ state, dispatch }) {
                   <span role="button" tabIndex={0} data-scene-id={`enrol-${r[0]}`}
                     onClick={(e) => { e.stopPropagation(); dispatch({ type: 'tapPair', id: r[0] }); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'tapPair', id: r[0] }); } }}
-                    className={`grid grid-cols-2 px-3 py-1.5 font-mono cursor-pointer transition-colors ${state.pairsTapped.includes(r[0]) ? 'bg-scene-frontier/20 text-scene-ink' : 'text-scene-ink hover:bg-scene-canvas/60'}`}>
+                    className={`grid grid-cols-2 px-3 py-1.5 font-mono cursor-pointer transition-colors ${state.pairsTapped.includes(r[0]) ? 'bg-scene-frontier-fill text-scene-ink' : 'text-scene-ink hover:bg-scene-canvas/60'}`}>
                     <span>{r[1]}</span><span>{r[2]}</span>
                   </span>
                 </td>

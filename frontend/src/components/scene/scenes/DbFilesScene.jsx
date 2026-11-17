@@ -46,8 +46,8 @@ function FileTable({ state, derived, dispatch }) {
                   <td className="px-1 py-1">
                     <button type="button" data-scene-id={`cell-phone-${r.id}`} onClick={() => dispatch({ type: 'tapPhone', row: r.id })}
                       className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.dupTapped.includes(r.id)
-                        ? 'bg-scene-frontier/25 text-scene-ink ring-2 ring-scene-frontier/60'
-                        : stale ? 'bg-scene-wrong-strong/15 text-scene-wrong-ink' : edited ? 'bg-scene-accent/20 text-scene-ink' : 'text-scene-ink hover:bg-scene-line/50'}`}>
+                        ? 'bg-scene-frontier-fill text-scene-ink ring-2 ring-scene-frontier/60'
+                        : stale ? 'bg-scene-wrong-fill text-scene-wrong-ink' : edited ? 'bg-scene-accent/20 text-scene-ink' : 'text-scene-ink hover:bg-scene-line/50'}`}>
                       {phone}{stale && <TriangleAlert className="inline h-3.5 w-3.5 ml-1.5 -mt-0.5" />}
                     </button>
                   </td>

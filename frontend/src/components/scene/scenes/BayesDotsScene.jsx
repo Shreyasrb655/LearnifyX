@@ -58,7 +58,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
           {state.grouped && (
             <g className="pointer-events-none">
               <rect x="12" y="8" width="230" height={h - 12} rx="12" fill={tint('frontier', 6)} stroke={tint('frontier', 50)} />
-              <text x="22" y="28" fontSize="13" fontWeight="700" fill={sc('frontier')}>Tested positive · {derived.positives}</text>
+              <text x="22" y="28" fontSize="13" fontWeight="700" fill={sc('frontier-ink')}>Tested positive · {derived.positives}</text>
               <rect x="252" y="8" width="380" height={h - 12} rx="12" fill="none" stroke={tint('neutral', 35)} />
               <text x="262" y="28" fontSize="13" fontWeight="700" className="fill-current" opacity="0.7">Tested negative · {state.pop - derived.positives}</text>
             </g>
@@ -68,7 +68,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
             const sick = k === 'tp' || k === 'fn';
             const positive = state.tested && (k === 'tp' || k === 'fp');
             const tapped = state.tapped.includes(i);
-            const fill = tapped ? sc('special') : state.revealSick && sick ? sc('data-pos') : tint('neutral', 55);
+            const fill = tapped ? sc('special') : state.revealSick ? (sick ? sc('data-pos') : tint('data-neg', 55)) : tint('neutral', 55);
             return (
               <circle key={i} data-scene-id={`dot-${i}`} cx={p.x} cy={p.y} r={r} fill={fill}
                 stroke={positive ? sc('frontier') : 'none'} strokeWidth={positive ? (state.pop > 100 ? 2 : 3.5) : 0}
@@ -78,8 +78,8 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
           })}
         </svg>
         <div className="flex flex-wrap gap-3 px-2 text-xs text-scene-ink-soft">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-wrong" /> sick{state.revealSick ? '' : ' (hidden)'}</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-neutral/60" /> healthy</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-data-pos" /> sick{state.revealSick ? '' : ' (hidden)'}</span>
+          <span className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${state.revealSick ? 'bg-scene-data-neg/60' : 'bg-scene-neutral/60'}`} /> healthy</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-scene-frontier" /> tested positive</span>
         </div>
       </div>
@@ -98,7 +98,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
                 {derived.tp} / ({derived.tp} + {derived.fp}) ≈ <b className="text-2xl" data-testid="posterior">{derived.posteriorPct}%</b>
               </p>
               <div className="mt-2 h-3 rounded-full bg-scene-line overflow-hidden flex">
-                <div className="bg-scene-wrong transition-all duration-500" style={{ width: `${derived.posteriorPct}%` }} />
+                <div className="bg-scene-data-pos transition-all duration-500" style={{ width: `${derived.posteriorPct}%` }} />
               </div>
               {state.retested && <p className="mt-2 font-mono text-sm text-scene-ink" data-scene-id="retest-result">After a 2nd positive: <b className="text-lg">{derived.posterior2Pct}%</b></p>}
             </>

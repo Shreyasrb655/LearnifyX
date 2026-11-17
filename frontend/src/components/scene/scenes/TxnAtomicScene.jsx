@@ -29,7 +29,7 @@ function TxnAtomicScene({ state, derived, dispatch }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch">
         <Account name="A" value={derived.a} moved={state.step >= 1} />
         <Account name="B" value={derived.b} moved={state.step >= 2} />
-        <div data-scene-id="total-box" className={`rounded-2xl border-2 px-5 py-4 text-center col-span-2 sm:col-span-1 ${derived.consistent ? 'border-scene-accent/50 bg-scene-accent/5' : 'border-scene-wrong/60 bg-scene-wrong-strong/10'}`}>
+        <div data-scene-id="total-box" className={`rounded-2xl border-2 px-5 py-4 text-center col-span-2 sm:col-span-1 ${derived.consistent ? 'border-scene-accent/50 bg-scene-accent/5' : 'border-scene-wrong/60 bg-scene-wrong/10'}`}>
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">A + B</p>
           <p className={`mt-1 text-2xl font-black ${derived.consistent ? 'text-scene-accent-ink' : 'text-scene-wrong-ink'}`}>₹{fmt(derived.total)}</p>
           <p className="text-[11px] text-scene-ink-soft">{derived.consistent ? `consistent (₹${fmt(TOTAL)})` : `₹${fmt(TOTAL - derived.total)} missing!`}</p>

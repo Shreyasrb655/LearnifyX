@@ -618,7 +618,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
           {phase === 'mission' && predict.pending && (
             <button type="button" data-testid="predict-veil" aria-label="Make a prediction first" onClick={() => dispatch({ type: 'locked' })}
               className="absolute inset-0 z-10 rounded-scene bg-scene-canvas/45 backdrop-blur-[1px] cursor-help flex items-start justify-center pt-6">
-              <span className="rounded-full bg-scene-frontier/90 px-4 py-1.5 text-sm font-bold text-scene-on-bright shadow">Predict first: pick a chip next to Steve</span>
+              <span className="rounded-full border border-scene-frontier bg-scene-frontier-fill px-4 py-1.5 text-sm font-bold text-scene-frontier-ink shadow-scene">Predict first: pick a chip next to Steve</span>
             </button>
           )}
 

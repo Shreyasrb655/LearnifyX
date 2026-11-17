@@ -60,7 +60,7 @@ function SearchRunScene({ state, derived, dispatch, config }) {
           </div>
         </div>
         <div className="rounded-2xl border border-scene-done/30 bg-scene-done/5 px-4 py-3" data-scene-id="explored-panel">
-          <p className="text-xs font-semibold uppercase tracking-wide text-scene-done">Expanded, in order · {derived.expandedCount}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-done-ink">Expanded, in order · {derived.expandedCount}</p>
           <p className="mt-1.5 font-mono text-sm text-scene-ink break-words">{state.order.join(' → ') || 'nothing yet'}</p>
         </div>
       </div>

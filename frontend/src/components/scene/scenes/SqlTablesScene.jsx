@@ -14,12 +14,12 @@ function SqlTablesScene({ state, dispatch }) {
       <th key={col} className="px-2 py-1.5 text-left">
         <div className="flex items-center gap-1">
           <button type="button" data-scene-id={`emp-col-${col}`} onClick={() => dispatch({ type: 'tapCol', col })}
-            className={`px-2 py-1 rounded-md font-mono text-xs sm:text-sm font-semibold transition-colors ${state.col === col ? 'bg-scene-active/25 text-scene-ink ring-2 ring-scene-active/60' : 'text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/50'}`}>
+            className={`px-2 py-1 rounded-md font-mono text-xs sm:text-sm font-semibold transition-colors ${state.col === col ? 'bg-scene-active-fill text-scene-ink ring-2 ring-scene-active/60' : 'text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/50'}`}>
             {col}
           </button>
           <button type="button" data-scene-id={`emp-key-${col}`} aria-label={`Make ${col} the primary key`} title={`Make ${col} the primary key`}
             onClick={() => dispatch({ type: 'pickKey', col })}
-            className={`p-1 rounded-md transition-colors ${isKey ? 'text-scene-frontier-ink bg-scene-frontier/15' : 'text-scene-ink-soft/60 hover:text-scene-frontier-ink'}`}>
+            className={`p-1 rounded-md transition-colors ${isKey ? 'text-scene-frontier-ink bg-scene-frontier-fill' : 'text-scene-ink-soft/60 hover:text-scene-frontier-ink'}`}>
             <KeyRound className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -48,17 +48,17 @@ function SqlTablesScene({ state, dispatch }) {
                       const val = c === 'salary' ? fmt(e[c]) : e[c];
                       if (c === 'dept_id') {
                         return (
-                          <td key={c} className={`px-4 py-2 font-mono ${colOn ? 'bg-scene-active/15' : ''}`}>
+                          <td key={c} className={`px-4 py-2 font-mono ${colOn ? 'bg-scene-active-fill' : ''}`}>
                             <button type="button" data-scene-id={`emp-fk-${e.id}`} aria-label={`Follow ${e.name}'s dept_id ${e.dept_id} to departments`}
                               onClick={(ev) => { ev.stopPropagation(); dispatch({ type: 'follow', id: e.id }); }}
-                              className={`inline-flex items-center gap-1 px-1.5 rounded-md underline decoration-dotted underline-offset-4 ${state.followed === e.id ? 'bg-scene-special/25 text-scene-ink' : 'text-scene-ink hover:bg-scene-special/10'}`}>
+                              className={`inline-flex items-center gap-1 px-1.5 rounded-md underline decoration-dotted underline-offset-4 ${state.followed === e.id ? 'bg-scene-special-fill text-scene-ink' : 'text-scene-ink hover:bg-scene-special/10'}`}>
                               {val} <Link2 className="h-3 w-3 opacity-60" />
                             </button>
                           </td>
                         );
                       }
                       return (
-                        <td key={c} className={`px-4 py-2 font-mono ${colOn ? 'bg-scene-active/15' : ''} ${state.key === c ? 'font-bold text-scene-frontier-ink' : 'text-scene-ink'}`}>{val}</td>
+                        <td key={c} className={`px-4 py-2 font-mono ${colOn ? 'bg-scene-active-fill' : ''} ${state.key === c ? 'font-bold text-scene-frontier-ink' : 'text-scene-ink'}`}>{val}</td>
                       );
                     })}
                   </tr>

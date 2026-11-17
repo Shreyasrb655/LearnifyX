@@ -51,12 +51,12 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
               const dirt = state.dirt.includes(c);
               const robot = state.robot.x === x && state.robot.y === y;
               const cls = wall ? (knownWall && !reflexy ? 'bg-scene-neutral-deep border-scene-frontier' : 'bg-scene-neutral-deep/80 border-scene-neutral-deep')
-                : dirt ? 'bg-scene-sand/60 border-scene-sand-line' : 'bg-scene-canvas border-scene-line';
+                : dirt ? 'bg-scene-sand border-scene-sand-line' : 'bg-scene-canvas border-scene-line';
               return (
                 <div key={c} data-scene-id={`cell-${x}-${y}`} className={`relative aspect-square rounded-md border ${cls}`}>
                   {dirt && <span className="absolute inset-0 grid place-items-center text-[10px] text-scene-frontier-ink/80">dirt</span>}
-                  {!seen && !wall && !robot && <span className="absolute inset-0 rounded-md bg-scene-scrim/55" title="never perceived" />}
-                  {state.trail.includes(c) && !robot && !dirt && <span className="absolute inset-[38%] rounded-full bg-scene-active/30" />}
+                  {!seen && !wall && !robot && <span className="absolute inset-0 rounded-md bg-scene-neutral/55" title="never perceived" />}
+                  {state.trail.includes(c) && !robot && !dirt && <span className="absolute inset-[38%] rounded-full bg-scene-active-fill" />}
                   {robot && (
                     <span className="absolute inset-0 grid place-items-center" data-scene-id="robot">
                       <Bot className="h-7 w-7 text-scene-active-ink drop-shadow transition-transform" style={{ transform: reflexy ? `rotate(${ROT[state.robot.dir]}deg)` : undefined }} />
@@ -76,7 +76,7 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
               ? <p className="mt-1">[{state.lastPercept.dirty ? 'dirty' : 'clean'}, {state.lastPercept.bump ? 'bump' : 'no bump'}] → <b>{state.lastAction}</b></p>
               : <p className="mt-1 text-scene-ink-soft">Press Step.</p>}
             <p className="mt-2 text-scene-ink-soft">steps {state.steps} · cleaned <b className="text-scene-ink">{derived.cleanedCount}/{state.dirtStart.length}</b> · seen {derived.visitedCount}/{derived.freeCount}</p>
-            {state.stopped && <p className="mt-1 text-scene-done font-sans font-semibold" data-scene-id="stopped-note">Stopped: its map has no unseen square left. It knows it's done.</p>}
+            {state.stopped && <p className="mt-1 text-scene-done-ink font-sans font-semibold" data-scene-id="stopped-note">Stopped: its map has no unseen square left. It knows it's done.</p>}
           </div>
           {reflexy ? (
             <div className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-3 text-sm" data-scene-id="rules">

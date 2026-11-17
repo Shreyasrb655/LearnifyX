@@ -51,7 +51,7 @@ function AgentPeasScene({ state, derived, dispatch }) {
             {Array.from({ length: 24 }, (_, i) => {
               const here = i === 8;
               return (
-                <div key={i} className={`aspect-square rounded-md grid place-items-center ${here ? 'bg-scene-sand/50 border-2 border-scene-frontier' : 'bg-scene-scrim/60 border border-scene-line'}`}>
+                <div key={i} className={`aspect-square rounded-md grid place-items-center ${here ? 'bg-scene-sand border-2 border-scene-frontier' : 'bg-scene-neutral/45 border border-scene-line'}`}>
                   {here && <Bot className="h-5 w-5 text-scene-active-ink" />}
                 </div>
               );

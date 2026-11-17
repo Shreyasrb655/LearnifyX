@@ -49,7 +49,7 @@ function DbLevelsScene({ state, dispatch }) {
                 <Icon className="h-4 w-4 text-scene-accent-ink" />
                 <span className="font-bold text-scene-ink">{l.name} level</span>
                 <span className="text-xs text-scene-ink-soft">· {l.sub}</span>
-                {changed && <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="ml-auto text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-scene-special/20 text-scene-special-ink">changed</motion.span>}
+                {changed && <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="ml-auto text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-scene-special-fill text-scene-special-ink">changed</motion.span>}
               </div>
               <div className="mt-2 flex flex-wrap gap-2 min-h-7">
                 {cards.map((c) => (
@@ -57,10 +57,10 @@ function DbLevelsScene({ state, dispatch }) {
                     className="px-3 py-1 rounded-full bg-scene-accent/15 border border-scene-accent/40 text-sm font-semibold text-scene-ink">{c.label}</motion.span>
                 ))}
                 {l.id === 'internal' && state.indexAdded && (
-                  <span className="px-3 py-1 rounded-full bg-scene-special/15 border border-scene-special/40 text-sm font-semibold text-scene-ink">NEW: hash index on dept</span>
+                  <span className="px-3 py-1 rounded-full bg-scene-special-fill border border-scene-special/40 text-sm font-semibold text-scene-ink">NEW: hash index on dept</span>
                 )}
                 {l.id === 'conceptual' && state.attrAdded && (
-                  <span className="px-3 py-1 rounded-full bg-scene-special/15 border border-scene-special/40 text-sm font-semibold text-scene-ink">NEW: email attribute</span>
+                  <span className="px-3 py-1 rounded-full bg-scene-special-fill border border-scene-special/40 text-sm font-semibold text-scene-ink">NEW: email attribute</span>
                 )}
                 {cards.length === 0 && <span className="text-xs text-scene-ink-soft/70 self-center">drop zone</span>}
               </div>

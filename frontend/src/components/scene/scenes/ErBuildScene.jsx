@@ -22,7 +22,7 @@ function ErBuildScene({ state, derived, dispatch }) {
           <line x1="355" y1="110" x2="500" y2="110" stroke="currentColor" strokeOpacity="0.45" />
           <line x1="95" y1="85" x2="70" y2="52" stroke="currentColor" strokeOpacity="0.45" />
           <line x1="548" y1="85" x2="572" y2="52" stroke="currentColor" strokeOpacity="0.45" />
-          {state.likesAdded && <path d="M 110 135 C 200 215 440 215 530 135" fill="none" stroke={sc('twist')} strokeOpacity="0.7" strokeDasharray="5 4" />}
+          {state.likesAdded && <path d="M 110 135 C 200 215 440 215 530 135" fill="none" stroke={sc('special')} strokeOpacity="0.7" strokeDasharray="5 4" />}
 
           {/* Student */}
           <g data-scene-id="shape-student" onClick={() => tap('shape-student')} className="cursor-pointer">
@@ -51,7 +51,7 @@ function ErBuildScene({ state, derived, dispatch }) {
           {/* cardinality letters */}
           <text x="200" y="100" textAnchor="middle" fontSize="18" fontWeight="800" className="fill-current" data-scene-id="card-left-letter">{state.cardLeft ?? '?'}</text>
           <text x="440" y="100" textAnchor="middle" fontSize="18" fontWeight="800" className="fill-current" data-scene-id="card-right-letter">{state.cardRight ?? '?'}</text>
-          {state.likesAdded && <text x="320" y="225" textAnchor="middle" fontSize="13" fontWeight="700" fill={sc('twist')}>Likes</text>}
+          {state.likesAdded && <text x="320" y="225" textAnchor="middle" fontSize="13" fontWeight="700" fill={sc('special-ink')}>Likes</text>}
 
           {/* weak entity twist */}
           {state.weakShown && (

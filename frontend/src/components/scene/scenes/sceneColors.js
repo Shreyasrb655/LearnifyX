@@ -5,4 +5,4 @@ export const sc = (name) => `var(--color-scene-${name})`;
 
 export const tint = (name, pct) => `color-mix(in srgb, var(--color-scene-${name}) ${pct}%, transparent)`;
 
-export const CONFETTI = ['done', 'active', 'frontier', 'twist', 'special'].map(sc);
+export const CONFETTI = ['done', 'active', 'frontier', 'special'].map(sc);

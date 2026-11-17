@@ -32,7 +32,7 @@ function Obj({ o, picked, onTap }) {
 
 function Light({ value, id }) {
   return (
-    <span data-scene-id={id} className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black tracking-wide ${value ? 'bg-scene-done/20 text-scene-done ring-1 ring-scene-done/60' : 'bg-scene-wrong/15 text-scene-wrong-ink ring-1 ring-scene-wrong/40'}`}>
+    <span data-scene-id={id} className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black tracking-wide ${value ? 'bg-scene-done-fill text-scene-done-ink ring-1 ring-scene-done/60' : 'bg-scene-wrong-fill text-scene-wrong-ink ring-1 ring-scene-wrong/40'}`}>
       {value ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />} {value ? 'TRUE' : 'FALSE'}
     </span>
   );
@@ -43,7 +43,7 @@ function PerObject({ per, objects }) {
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
       {objects.map((o) => (
-        <span key={o.id} className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${per[o.id] ? 'bg-scene-done/10 text-scene-done' : 'bg-scene-wrong/10 text-scene-wrong-ink'}`}>
+        <span key={o.id} className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] ${per[o.id] ? 'bg-scene-done/10 text-scene-done-ink' : 'bg-scene-wrong/10 text-scene-wrong-ink'}`}>
           {o.id}{per[o.id] ? '✓' : '✗'}
         </span>
       ))}

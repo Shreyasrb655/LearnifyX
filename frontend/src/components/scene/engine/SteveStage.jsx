@@ -58,7 +58,7 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
               <span className="text-[10px] font-semibold uppercase tracking-wide text-scene-frontier-ink">{chipsLabel ?? 'Your prediction'}</span>
               {chips.map((c) => (
                 <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
-                  className="px-3 py-1 rounded-full border-2 border-scene-frontier/60 text-xs font-semibold text-scene-ink hover:bg-scene-frontier/15">
+                  className="px-3 py-1 rounded-full border-2 border-scene-frontier/60 text-xs font-semibold text-scene-ink hover:bg-scene-frontier-fill">
                   {c.label}
                 </button>
               ))}
@@ -81,7 +81,7 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-9 w-9 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong-strong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
+              className={`h-9 w-9 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
               <Mic className="h-4 w-4" />
             </button>
           )}
@@ -138,7 +138,7 @@ export default function SteveStage({
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong-strong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
+              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
               {mic.listening ? <Mic className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
             </button>
           ) : (
@@ -157,7 +157,7 @@ export default function SteveStage({
           <div className="flex flex-wrap gap-2">
             {chips.map((c) => (
               <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
-                className="px-3.5 py-1.5 rounded-full border-2 border-scene-frontier/60 text-sm font-semibold text-scene-ink hover:bg-scene-frontier/15">
+                className="px-3.5 py-1.5 rounded-full border-2 border-scene-frontier/60 text-sm font-semibold text-scene-ink hover:bg-scene-frontier-fill">
                 {c.label}
               </button>
             ))}
