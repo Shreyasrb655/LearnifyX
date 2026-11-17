@@ -130,3 +130,25 @@
   100% { transform: translateX(0); box-shadow: var(--shadow-scene); }
 }
 .scene-oops { animation: scene-oops 0.34s var(--scene-ease); }
+
+/* ---- Steve's speech bubble: pastel violet with a soft tail pointing at Steve ---- */
+.steve-bubble::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: var(--color-scene-special-fill);
+  border: 1px solid color-mix(in srgb, var(--color-scene-special) 35%, transparent);
+  border-radius: 0 0 5px 0;
+}
+/* side layout: Steve stands below-left of the bubble */
+.steve-bubble-down::after { left: 44px; bottom: -8.5px; border-top: 0; border-left: 0; transform: rotate(45deg); }
+/* docked strip: Steve sits to the left */
+.steve-bubble-left::after { left: -8.5px; bottom: 14px; border-top: 0; border-left: 0; transform: rotate(135deg); }
+
+/* mic while listening: a slow coral halo instead of a blinking fill */
+@keyframes scene-listening {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-scene-wrong) 35%, transparent); }
+  50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-scene-wrong) 0%, transparent); }
+}
+.scene-listening { animation: scene-listening 1.6s ease-in-out infinite; }

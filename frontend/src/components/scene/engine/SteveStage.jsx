@@ -19,12 +19,12 @@ function Caption({ caption, speaking, compact = false }) {
   return (
     <motion.div key={caption.id} data-testid="steve-caption" initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0 }} transition={{ duration: 0.18 }} aria-live="polite"
-      className={compact
-        ? 'relative text-sm leading-snug'
-        : 'relative rounded-2xl rounded-br-md border border-scene-accent/40 bg-scene-panel px-4 py-3 text-[15px] leading-relaxed shadow-lg'}>
-      <p>
+      className={`steve-bubble relative rounded-[20px] border border-scene-special/35 bg-scene-special-fill text-lg shadow-scene ${compact
+        ? 'steve-bubble-left ml-2 px-3.5 py-2 leading-snug'
+        : 'steve-bubble-down px-4 py-3 leading-relaxed'}`}>
+      <p className="relative">
         {parts.map((p, i) => (
-          <span key={i} className={`transition-colors duration-150 ${word < 0 ? 'text-scene-ink' : lit(p) ? 'text-scene-ink' : 'text-scene-ink-soft/70'}`}>{p.w} </span>
+          <span key={i} className={`transition-colors duration-200 ${word < 0 ? 'text-scene-ink' : lit(p) ? 'text-scene-ink' : 'text-scene-ink-soft'}`}>{p.w} </span>
         ))}
       </p>
     </motion.div>
@@ -37,19 +37,19 @@ const MOOD_FOR = { happy: 'celebrate', encourage: 'encourage', think: 'think', p
 function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk }) {
   return (
     <aside data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      className="scene-surface fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur shadow-scene-lift px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="max-w-[1240px] mx-auto flex items-start gap-3">
         <div data-scene-id="steve-stage-avatar" className="relative shrink-0 self-end">
           <StevePose pose={pose} poseKey={poseKey} towards={towards}>
             <SteveCharacter mood={moodName} size={56} />
           </StevePose>
           {speaking && !settings.muted && (
-            <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-scene-accent text-scene-on-accent shadow" title="Steve is speaking">
+            <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-scene-special text-scene-on-accent shadow" title="Steve is speaking">
               <Volume2 className="h-2.5 w-2.5" />
             </span>
           )}
         </div>
-        <div className="min-w-0 flex-1 max-h-32 overflow-y-auto">
+        <div className="min-w-0 flex-1 max-h-40 overflow-y-auto pb-1">
           <AnimatePresence mode="wait">
             <Caption key={caption?.id ?? 'none'} caption={caption} speaking={speaking} compact />
           </AnimatePresence>
@@ -81,12 +81,12 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-9 w-9 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
+              className={`h-10 w-10 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
               <Mic className="h-4 w-4" />
             </button>
           )}
           <button type="button" onClick={onAsk} data-testid="ask-steve" aria-label="Ask Steve"
-            className="h-9 w-9 grid place-items-center rounded-full border border-scene-accent/40 text-scene-accent-ink hover:bg-scene-accent/10">
+            className="h-10 w-10 grid place-items-center rounded-full border border-scene-special/40 bg-scene-special-fill text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
             <MessageCircle className="h-4 w-4" />
           </button>
           <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
@@ -126,7 +126,7 @@ export default function SteveStage({
             <SteveCharacter mood={moodName} size={104} />
           </StevePose>
           {speaking && !settings.muted && (
-            <span className="absolute -top-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-scene-accent text-scene-on-accent shadow" title="Steve is speaking">
+            <span className="absolute -top-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-scene-special text-scene-on-accent shadow" title="Steve is speaking">
               <Volume2 className="h-3.5 w-3.5" />
             </span>
           )}
@@ -138,15 +138,15 @@ export default function SteveStage({
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
+              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
               {mic.listening ? <Mic className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
             </button>
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] text-scene-ink-soft" title="This browser can't listen, so use the chips"><MicOff className="h-3.5 w-3.5" /> tap to reply</span>
           )}
           <button type="button" onClick={onAsk} data-testid="ask-steve"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-scene-accent/40 text-xs font-semibold text-scene-accent-ink hover:bg-scene-accent/10">
-            <MessageCircle className="h-3.5 w-3.5" /> Ask Steve
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-scene-special/40 bg-scene-special-fill text-sm font-bold text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
+            <MessageCircle className="h-4 w-4" /> Ask Steve
           </button>
         </div>
       </div>
@@ -184,7 +184,7 @@ export default function SteveStage({
         <div role="group" aria-label="How much Steve talks" className="inline-flex rounded-full border border-scene-line p-0.5 text-xs font-semibold">
           {['less', 'more'].map((t) => (
             <button key={t} type="button" data-testid={`talk-${t}`} onClick={() => onSettings({ talk: t })} aria-pressed={settings.talk === t}
-              className={`px-2.5 py-0.5 rounded-full ${settings.talk === t ? 'bg-scene-accent text-scene-on-accent' : 'text-scene-ink-soft hover:text-scene-ink'}`}>
+              className={`px-2.5 py-0.5 rounded-full ${settings.talk === t ? 'bg-scene-special-fill text-scene-special-ink' : 'text-scene-ink-soft hover:text-scene-ink'}`}>
               Talk {t}
             </button>
           ))}
