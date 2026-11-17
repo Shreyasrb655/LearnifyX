@@ -17,14 +17,16 @@ export function QueryCard({ lines, title = 'SQL', className = '' }) {
   );
 }
 
-export function ToolButton({ id, active, onClick, children, disabled, tone = 'default', className = '' }) {
+// scene-tool + tone-<colour>: in a .scene-vibrant lesson this becomes a chunky toggle (sceneTheme.css):
+// white with a coloured border when off, a solid fill when aria-pressed. color picks the hue.
+export function ToolButton({ id, active, onClick, children, disabled, tone = 'default', color, className = '' }) {
   const tones = {
     default: active ? 'border-scene-accent bg-scene-accent/15 text-scene-ink' : 'border-scene-line text-scene-ink hover:border-scene-accent/60',
     warn: 'border-scene-frontier/50 text-scene-ink hover:bg-scene-frontier/10',
   };
   return (
     <button type="button" data-scene-id={id} onClick={onClick} disabled={disabled} aria-pressed={active}
-      className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full border-2 text-sm font-semibold transition-colors disabled:opacity-40 ${tones[tone]} ${className}`}>
+      className={`scene-tool tone-${color ?? (tone === 'warn' ? 'amber' : 'sky')} inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full border-2 text-sm font-semibold transition-colors disabled:opacity-40 ${tones[tone]} ${className}`}>
       {children}
     </button>
   );
@@ -72,7 +74,7 @@ export function ValueSlider({ min, max, step, value, onChange, thumbId, tickPref
       <div ref={track} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         className="relative h-10 cursor-pointer touch-none">
         <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-2 rounded-full bg-scene-line" />
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-2 rounded-full bg-scene-accent/60" style={{ width: `${value == null ? 0 : pct}%` }} />
+        <div className="slider-fill absolute left-0 top-1/2 -translate-y-1/2 h-2 rounded-full bg-scene-accent/60" style={{ width: `${value == null ? 0 : pct}%` }} />
         {ticks.map((t) => (
           <div key={t} data-scene-id={tickPrefix ? `${tickPrefix}${t}` : undefined}
             className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-4 w-px bg-scene-ink-soft/50"
@@ -80,7 +82,7 @@ export function ValueSlider({ min, max, step, value, onChange, thumbId, tickPref
         ))}
         <div data-scene-id={thumbId} role="slider" tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuemin={min} aria-valuemax={max}
           aria-valuenow={shown} aria-valuetext={value == null ? offLabel : format(shown)} onKeyDown={key}
-          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-7 w-7 rounded-full border-4 shadow-md transition-[left] duration-75 ${value == null ? 'border-scene-line bg-scene-canvas' : 'border-scene-accent bg-scene-panel'} focus:outline-none focus-visible:ring-2 focus-visible:ring-scene-accent`}
+          className={`slider-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-7 w-7 rounded-full border-4 shadow-md transition-[left] duration-75 ${value == null ? 'border-scene-line bg-scene-canvas' : 'border-scene-accent bg-scene-panel'} focus:outline-none focus-visible:ring-2 focus-visible:ring-scene-accent`}
           style={{ left: `${pct}%` }} />
       </div>
       {ticks.length > 0 && (

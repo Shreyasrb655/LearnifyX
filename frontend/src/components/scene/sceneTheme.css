@@ -152,3 +152,189 @@
   50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-scene-wrong) 0%, transparent); }
 }
 .scene-listening { animation: scene-listening 1.6s ease-in-out infinite; }
+
+/* =====================================================================================================
+ * Phase 8 VIBRANT theme. Opt-in per topic: the lesson root / visual test wrapper carries .scene-vibrant
+ * plus the topic colours --topic-a/-b (bright) and --topic-da/-db (deep: white text passes AA) from
+ * topicTheme.js. These rules are unlayered, so they win over Tailwind utilities on the same elements.
+ * ===================================================================================================== */
+.scene-vibrant {
+  /* A1 saturated palette: bold objects, pastels only for large panel backgrounds */
+  --color-scene-active: #1cb0f6;
+  --color-scene-active-fill: #e0f4fe;
+  --color-scene-active-ink: #0369a1;
+  --color-scene-frontier: #ffb020;
+  --color-scene-frontier-fill: #fff4d6;
+  --color-scene-frontier-ink: #b45309;
+  --color-scene-done: #22c55e;
+  --color-scene-done-fill: #dcfce7;
+  --color-scene-done-ink: #15803d;
+  --color-scene-wrong: #ff4d6d;
+  --color-scene-wrong-fill: #ffe4ea;
+  --color-scene-wrong-ink: #be123c;
+  --color-scene-special: #7c3aed;
+  --color-scene-special-fill: #ede9fe;
+  --color-scene-special-ink: #6d28d9;
+  --color-scene-data-pos: #ff4d6d;
+  --color-scene-data-pos-ink: #be123c;
+  --color-scene-data-neg: #1cb0f6;
+  --color-scene-data-neg-ink: #0369a1;
+  --color-scene-series-1: #1cb0f6;
+  --color-scene-series-1-ink: #0369a1;
+  --color-scene-series-2: #7c3aed;
+  --color-scene-series-2-ink: #6d28d9;
+  --color-scene-obj-red: #ff4d6d;
+  --color-scene-obj-blue: #1cb0f6;
+  --color-scene-obj-green: #22c55e;
+  --color-scene-neutral: #94a3b8;
+  --color-scene-sand: #e9c98f;
+  --color-scene-sand-line: #c9a35f;
+  /* deep shades for white text on a solid fill (all at least 4.5:1 with white) */
+  --scene-deep-sky: #0277b6;
+  --scene-deep-mint: #15803d;
+  --scene-deep-coral: #e11d48;
+  --scene-deep-violet: #7c3aed;
+  --scene-deep-pink: #db2777;
+  --scene-deep-amber: #b45309;
+
+  /* the topic colours drive accents */
+  --topic-ink: color-mix(in srgb, var(--topic-da) 80%, #000);
+  --color-scene-accent: var(--topic-da);
+  --color-scene-accent-ink: var(--topic-ink);
+  --color-scene-canvas: color-mix(in srgb, var(--topic-a) 6%, #ffffff);
+  --topic-grad: linear-gradient(90deg, var(--topic-a), var(--topic-b));
+  --topic-grad-deep: linear-gradient(90deg, var(--topic-da), var(--topic-db));
+  --shadow-scene: 0 6px 20px color-mix(in srgb, var(--topic-da) 12%, transparent), 0 1px 3px rgb(30 40 80 / 0.06);
+}
+
+/* A3 canvas: a soft wash of the topic gradient, never flat white */
+.topic-wash {
+  background:
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--topic-a) 11%, transparent), transparent 70%),
+    radial-gradient(120% 80% at 100% 100%, color-mix(in srgb, var(--topic-b) 11%, transparent), transparent 70%),
+    color-mix(in srgb, var(--topic-a) 4%, #ffffff);
+}
+/* A2 header band */
+.topic-band { background-image: var(--topic-grad-deep); color: #ffffff; }
+/* A5 headline result number (colour fallback = deep stop, so contrast tools read a real colour) */
+.topic-num {
+  color: var(--topic-da);
+  background-image: var(--topic-grad-deep);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: clamp(2.25rem, 4vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+/* A3 panels: white, soft shadow, a 4px coloured top edge by role */
+.scene-card {
+  background: var(--color-scene-panel);
+  border-radius: 20px;
+  box-shadow: var(--shadow-scene);
+  border-top: 4px solid var(--edge, transparent);
+}
+.edge-formula { --edge: var(--color-scene-frontier); }
+.edge-result { --edge: var(--topic-a); }
+.edge-controls { --edge: var(--color-scene-active); }
+.topic-progress { background-image: var(--topic-grad); }
+
+/* A4 chunky buttons. A tone sets --btn-fill (solid), --btn-on (text on the fill), --btn-ink (text when
+   unselected) and --btn-line (unselected border). */
+.scene-vibrant .tone-sky { --btn-fill: var(--scene-deep-sky); --btn-on: #fff; --btn-ink: var(--scene-deep-sky); --btn-line: #1cb0f6; }
+.scene-vibrant .tone-mint { --btn-fill: var(--scene-deep-mint); --btn-on: #fff; --btn-ink: var(--scene-deep-mint); --btn-line: #22c55e; }
+.scene-vibrant .tone-coral { --btn-fill: var(--scene-deep-coral); --btn-on: #fff; --btn-ink: #be123c; --btn-line: #ff4d6d; }
+.scene-vibrant .tone-amber { --btn-fill: #ffb020; --btn-on: #1f2a44; --btn-ink: var(--scene-deep-amber); --btn-line: #ffb020; }
+.scene-vibrant .tone-violet { --btn-fill: var(--scene-deep-violet); --btn-on: #fff; --btn-ink: #6d28d9; --btn-line: #7c3aed; }
+.scene-vibrant .tone-pink { --btn-fill: var(--scene-deep-pink); --btn-on: #fff; --btn-ink: #be185d; --btn-line: #ec4899; }
+.scene-vibrant .tone-topic { --btn-fill: var(--topic-da); --btn-on: #fff; --btn-ink: var(--topic-ink); --btn-line: var(--topic-a); }
+
+.scene-vibrant :is(.btn-chunky, .scene-tool, .scene-primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 14px;
+  font-weight: 800;
+  border-style: solid;
+  border-width: 2px 2px 4px;
+  transition: transform 80ms var(--scene-ease), border-bottom-width 80ms var(--scene-ease), margin 80ms var(--scene-ease), filter 150ms ease-out, background-color 150ms ease-out;
+}
+/* solid: primary, or a selected toggle */
+.scene-vibrant :is(.btn-chunky, .scene-primary, .scene-tool[aria-pressed='true']) {
+  background-color: var(--btn-fill, var(--topic-da));
+  color: var(--btn-on, #fff);
+  border-color: var(--btn-fill, var(--topic-da));
+  border-bottom-color: color-mix(in srgb, var(--btn-fill, var(--topic-da)) 68%, #000);
+}
+.scene-vibrant .scene-primary {
+  background-image: var(--topic-grad-deep);
+  border-color: transparent;
+  border-bottom-color: color-mix(in srgb, var(--topic-db) 62%, #000);
+  color: #fff;
+  padding: 0.7rem 1.4rem;
+  font-size: 1rem;
+}
+/* unselected toggle: white, 2px coloured border, coloured text */
+.scene-vibrant .scene-tool:not([aria-pressed='true']) {
+  background-color: #ffffff;
+  color: var(--btn-ink, var(--topic-da));
+  border-color: var(--btn-line, var(--topic-a));
+  border-bottom-color: color-mix(in srgb, var(--btn-line, var(--topic-a)) 75%, #000);
+}
+.scene-vibrant :is(.btn-chunky, .scene-tool, .scene-primary):hover:not(:disabled) { filter: brightness(1.06) saturate(1.05); }
+.scene-vibrant .scene-tool:not([aria-pressed='true']):hover:not(:disabled) { background-color: color-mix(in srgb, var(--btn-line, var(--topic-a)) 8%, #fff); filter: none; }
+/* press-down: sink 2px while the bottom edge shrinks, so the footprint stays put */
+.scene-vibrant :is(.btn-chunky, .scene-tool, .scene-primary):active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+  margin-bottom: 2px;
+}
+.scene-vibrant :is(.btn-chunky, .scene-tool, .scene-primary):disabled { opacity: 0.45; cursor: not-allowed; }
+.scene-vibrant :is(.btn-chunky, .scene-tool, .scene-primary):focus-visible { outline: 3px solid color-mix(in srgb, var(--topic-a) 60%, transparent); outline-offset: 2px; }
+
+/* filled question-number chips that are not answered yet: a tint of the topic */
+.scene-vibrant .scene-tool.chip-todo:not([aria-pressed='true']) { background-color: color-mix(in srgb, var(--topic-a) 22%, #fff); }
+/* Steve's hint button on a vibrant visual test */
+.scene-vibrant .steve-hint-btn {
+  border-radius: 14px;
+  border: 2px solid #7c3aed;
+  border-bottom-width: 4px;
+  border-bottom-color: #5b21b6;
+  background: #fff;
+  color: #6d28d9;
+  font-weight: 800;
+}
+.scene-vibrant .steve-hint-btn:hover:not(:disabled) { background: #f5f3ff; }
+.scene-vibrant .steve-hint-btn:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
+
+/* slider: gradient fill, white thumb with a topic ring */
+.scene-vibrant .slider-fill { background-image: var(--topic-grad); opacity: 1; }
+
+/* A8 Steve: a solid violet -> pink bubble with white 18px text (deep stops keep unlit words at AA) */
+.scene-vibrant .steve-bubble {
+  background: linear-gradient(135deg, #6d28d9 0%, #be185d 100%);
+  border-color: transparent;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgb(124 58 237 / 0.25);
+}
+.scene-vibrant .steve-bubble::after { background: #95209b; border: 0; }
+.scene-vibrant .steve-bubble .cap-word { color: #ffffff; }
+.scene-vibrant .steve-bubble .cap-word.cap-dim { color: rgb(255 255 255 / 0.88); }
+.scene-vibrant .steve-btn {
+  background-color: var(--scene-deep-violet);
+  color: #fff;
+  border: 0;
+  border-bottom: 4px solid #5b21b6;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgb(124 58 237 / 0.25);
+  transition: transform 80ms var(--scene-ease), border-bottom-width 80ms var(--scene-ease), margin 80ms var(--scene-ease), filter 150ms ease-out;
+}
+.scene-vibrant .steve-btn.chunky-r { border-radius: 14px; padding-inline: 1rem; }
+.scene-vibrant .steve-btn:hover { filter: brightness(1.08); background-color: var(--scene-deep-violet); }
+.scene-vibrant .steve-btn:active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
+.scene-vibrant .steve-btn.scene-listening { background-color: var(--scene-deep-coral); border-bottom-color: #9f1239; }
