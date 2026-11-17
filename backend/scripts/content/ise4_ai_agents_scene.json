@@ -1,0 +1,794 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "topics": [
+    {
+      "name": "Intelligent Agents",
+      "order": 1,
+      "difficulty": "BEGINNER",
+      "scene": {
+        "version": 1,
+        "chapters": [
+          {
+            "id": "ch-agent-peas",
+            "title": "Build the robot: PEAS",
+            "scene": {
+              "kind": "agent_peas"
+            },
+            "missions": [
+              {
+                "id": "agent-1",
+                "arc": "discover",
+                "goal": "Give the robot its two sensors.",
+                "success": {
+                  "path": "sensorsOk",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Let's build a cleaning robot. First, how will it know anything? Tap a card, then tap the slot it belongs in. Start with its sensors.",
+                  "success": "Dirt sensor and bump sensor: everything the robot will ever know about the world comes through these. Its percepts.",
+                  "hint": "Tap Dirt sensor, then the S slot."
+                },
+                "hint_target": "card-dirt-sensor",
+                "demo": {
+                  "tap": "card-dirt-sensor"
+                },
+                "concept_reveal": "Sensors: what it perceives"
+              },
+              {
+                "id": "agent-2",
+                "arc": "apply",
+                "goal": "Give the robot its two actuators.",
+                "success": {
+                  "path": "actuatorsOk",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Now, how does it change the world? Place its actuators.",
+                  "success": "Wheels and a suction brush: the only ways this agent can act. An agent maps percepts to actions through these.",
+                  "hint": "Wheels go in A. So does the brush."
+                },
+                "hint_target": "card-wheels",
+                "demo": {
+                  "tap": "card-wheels"
+                },
+                "concept_reveal": "Actuators: how it acts"
+              },
+              {
+                "id": "agent-3",
+                "arc": "twist",
+                "goal": "Place the last four cards: performance and environment.",
+                "success": {
+                  "path": "allPlaced",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Four cards left. Careful: one of them sounds like a sensor but isn't.",
+                  "success": "The robot never senses its own score. We judge it from outside with a performance measure. The environment is everything it acts in.",
+                  "hint": "Ask yourself: does the robot read it, use it, live in it, or get graded by it?"
+                },
+                "hint_target": "card-clean-pct",
+                "demo": {
+                  "tap": "card-clean-pct"
+                },
+                "concept_reveal": "PEAS: P, E, A, S"
+              },
+              {
+                "id": "agent-4",
+                "arc": "predict",
+                "goal": "Switch the robot on.",
+                "success": {
+                  "path": "on",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "The robot is fully described. Switch it on and see the world the way it does.",
+                  "success": "One lit square, the rest dark. Its sensors only cover where it stands, so the room is PARTIALLY observable. It must act on very little.",
+                  "hint": "Tap Switch the robot on."
+                },
+                "hint_target": "btn-on",
+                "demo": {
+                  "tap": "btn-on"
+                },
+                "predict": {
+                  "prompt": "Its dirt sensor reads only the square it's on. How much of the room does it perceive at once?",
+                  "chips": [
+                    {
+                      "id": "one",
+                      "label": "One square"
+                    },
+                    {
+                      "id": "all",
+                      "label": "The whole room"
+                    }
+                  ],
+                  "answer": "one"
+                },
+                "concept_reveal": "Partially observable"
+              }
+            ]
+          },
+          {
+            "id": "ch-agent-reflex",
+            "title": "The simple reflex robot",
+            "scene": {
+              "kind": "agent_world",
+              "config": {
+                "agent": "reflex",
+                "agents": [
+                  "reflex",
+                  "random"
+                ],
+                "dirt": [
+                  "3,0",
+                  "5,2",
+                  "2,2",
+                  "1,1"
+                ]
+              }
+            },
+            "missions": [
+              {
+                "id": "agent-5",
+                "arc": "discover",
+                "goal": "Step the reflex robot until it cleans its first dirt.",
+                "success": {
+                  "path": "cleanedCount",
+                  "op": "gte",
+                  "value": 1
+                },
+                "steve": {
+                  "start": "A simple reflex robot: three rules, no memory. Step it and watch which rule fires each time.",
+                  "success": "Percept dirty, rule 'if dirty then Suck'. A simple reflex agent maps the CURRENT percept straight to an action.",
+                  "hint": "Press Step a few times."
+                },
+                "hint_target": "btn-step",
+                "demo": {
+                  "tap": "btn-step"
+                },
+                "concept_reveal": "Simple reflex: percept → action"
+              },
+              {
+                "id": "agent-6",
+                "arc": "apply",
+                "goal": "Run the robot to 40 steps and count what it cleaned.",
+                "success": {
+                  "path": "steps",
+                  "op": "gte",
+                  "value": 40
+                },
+                "steve": {
+                  "start": "Let it run. Get it to 40 steps and watch where it goes.",
+                  "success": "Only 2 of 4. It hugs the walls in the same loop forever: same percept, same action, every single time.",
+                  "hint": "Press Run 20 twice."
+                },
+                "hint_target": "btn-run20",
+                "demo": {
+                  "tap": "btn-run20"
+                },
+                "concept_reveal": "No memory: stuck in loops"
+              },
+              {
+                "id": "agent-7",
+                "arc": "twist",
+                "goal": "Switch to random turns and run 120 steps.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "agent",
+                      "op": "eq",
+                      "value": "random"
+                    },
+                    {
+                      "path": "steps",
+                      "op": "gte",
+                      "value": 120
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Twist: let the robot turn at random now and then. Switch it and run 120 steps.",
+                  "success": "3 of 4: random turns pulled it off the walls into the middle. Better, but it's blind luck, not understanding.",
+                  "hint": "Tap Reflex + random turns, then Run 100 and Run 20."
+                },
+                "hint_target": "agent-random",
+                "demo": {
+                  "tap": "agent-random"
+                },
+                "concept_reveal": "Randomness breaks loops"
+              },
+              {
+                "id": "agent-8",
+                "arc": "predict",
+                "goal": "Run 100 more steps. Does it ever stop?",
+                "success": {
+                  "all": [
+                    {
+                      "path": "agent",
+                      "op": "eq",
+                      "value": "random"
+                    },
+                    {
+                      "path": "steps",
+                      "op": "gte",
+                      "value": 200
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Run it 100 more steps and watch whether it ever stops by itself.",
+                  "success": "Still moving at 200 steps. With no memory it can't tell a clean room from an unexplored one, so it never knows it's done.",
+                  "hint": "Press Run 100."
+                },
+                "hint_target": "btn-run100",
+                "demo": {
+                  "tap": "btn-run100"
+                },
+                "predict": {
+                  "prompt": "When the room is finally clean, will the random robot know to stop?",
+                  "chips": [
+                    {
+                      "id": "yes",
+                      "label": "Yes"
+                    },
+                    {
+                      "id": "no",
+                      "label": "No"
+                    }
+                  ],
+                  "answer": "no"
+                },
+                "concept_reveal": "No memory, no 'done'"
+              }
+            ]
+          },
+          {
+            "id": "ch-agent-model",
+            "title": "A model in the dark",
+            "scene": {
+              "kind": "agent_world",
+              "config": {
+                "agent": "model",
+                "agents": [
+                  "reflex",
+                  "model"
+                ],
+                "walls": [
+                  "2,1",
+                  "3,1",
+                  "2,2"
+                ],
+                "dirt": [
+                  "4,0",
+                  "1,2",
+                  "3,2",
+                  "4,3",
+                  "0,3"
+                ]
+              }
+            },
+            "missions": [
+              {
+                "id": "agent-9",
+                "arc": "discover",
+                "goal": "Run the model-based robot 20 steps and watch its map.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "agent",
+                      "op": "eq",
+                      "value": "model"
+                    },
+                    {
+                      "path": "visitedCount",
+                      "op": "gte",
+                      "value": 15
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "A model-based robot remembers what it has seen and the walls it has bumped. Run it 20 steps and watch the dark squares light up.",
+                  "success": "The fog is lifting square by square. It keeps an internal model of the room, built only from its own percepts.",
+                  "hint": "Press Run 20."
+                },
+                "hint_target": "btn-run20",
+                "demo": {
+                  "tap": "btn-run20"
+                },
+                "concept_reveal": "Model-based: an internal map"
+              },
+              {
+                "id": "agent-10",
+                "arc": "apply",
+                "goal": "Run it until it stops by itself.",
+                "success": {
+                  "path": "stopped",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Keep going until the robot decides on its own that it's finished.",
+                  "success": "All dirt gone, and it STOPPED: its map has no unseen square left. Memory plus a goal let it know when the job is done.",
+                  "hint": "Press Run 20 again."
+                },
+                "hint_target": "btn-run20",
+                "demo": {
+                  "tap": "btn-run20"
+                },
+                "concept_reveal": "Knows when it's done"
+              },
+              {
+                "id": "agent-11",
+                "arc": "twist",
+                "goal": "Race: run the simple reflex robot 40 steps here.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "agent",
+                      "op": "eq",
+                      "value": "reflex"
+                    },
+                    {
+                      "path": "steps",
+                      "op": "gte",
+                      "value": 40
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Same dark room, other robot. Switch to the simple reflex robot and run 40 steps.",
+                  "success": "Reflex: 3 of 5 after 40 steps, and it will never find the rest. Model-based: all 5 in 30 steps, then stopped. Memory wins when you can't see.",
+                  "hint": "Tap Simple reflex, then Run 20 twice."
+                },
+                "hint_target": "agent-reflex",
+                "demo": {
+                  "tap": "agent-reflex"
+                },
+                "concept_reveal": "Memory beats reflex in the dark"
+              },
+              {
+                "id": "agent-12",
+                "arc": "predict",
+                "goal": "Run the model-based robot in the new room until it stops.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "agent",
+                      "op": "eq",
+                      "value": "model"
+                    },
+                    {
+                      "path": "stopped",
+                      "op": "truthy"
+                    },
+                    {
+                      "path": "allClean",
+                      "op": "truthy"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "A brand-new room with different furniture. Run the model-based robot until it stops.",
+                  "success": "Clean and stopped again, in a room it had never seen. Its model isn't pre-loaded: it's built from percepts, so it works anywhere.",
+                  "hint": "Press Run 20 until it stops."
+                },
+                "hint_target": "btn-run20",
+                "demo": {
+                  "tap": "btn-run20"
+                },
+                "predict": {
+                  "prompt": "A room the robot has never seen. Will the model-based robot still clean it all and stop?",
+                  "chips": [
+                    {
+                      "id": "yes",
+                      "label": "Yes"
+                    },
+                    {
+                      "id": "no",
+                      "label": "No"
+                    }
+                  ],
+                  "answer": "yes"
+                },
+                "concept_reveal": "Models are learned from percepts",
+                "on_start": {
+                  "type": "setup",
+                  "walls": [
+                    "1,1",
+                    "1,2",
+                    "4,1",
+                    "4,2"
+                  ],
+                  "dirt": [
+                    "0,3",
+                    "2,1",
+                    "5,0",
+                    "3,3",
+                    "5,3"
+                  ],
+                  "agent": "model"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "questions": [
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: a self-driving taxi. Tap every item that is one of its SENSORS.",
+          "options": [
+            {
+              "key": "K1",
+              "text": "Cameras"
+            },
+            {
+              "key": "K2",
+              "text": "GPS"
+            },
+            {
+              "key": "K3",
+              "text": "Steering"
+            },
+            {
+              "key": "K4",
+              "text": "Brakes"
+            },
+            {
+              "key": "K5",
+              "text": "Speedometer"
+            },
+            {
+              "key": "K6",
+              "text": "Passenger safety"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "tap_table": "taxi",
+            "tables": [
+              {
+                "name": "taxi",
+                "columns": [
+                  "item"
+                ],
+                "rows": [
+                  {
+                    "key": "K1",
+                    "cells": [
+                      "Cameras"
+                    ]
+                  },
+                  {
+                    "key": "K2",
+                    "cells": [
+                      "GPS"
+                    ]
+                  },
+                  {
+                    "key": "K3",
+                    "cells": [
+                      "Steering"
+                    ]
+                  },
+                  {
+                    "key": "K4",
+                    "cells": [
+                      "Brakes"
+                    ]
+                  },
+                  {
+                    "key": "K5",
+                    "cells": [
+                      "Speedometer"
+                    ]
+                  },
+                  {
+                    "key": "K6",
+                    "cells": [
+                      "Passenger safety"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "K1",
+            "K2",
+            "K5"
+          ],
+          "explanation": "Cameras, GPS and the speedometer give the taxi percepts. Steering and brakes are actuators; passenger safety is part of the performance measure."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "ordering",
+          "prompt": "Visual: drag one turn of the agent loop into order.",
+          "options": [
+            {
+              "key": "A",
+              "text": "Actuators carry out the action"
+            },
+            {
+              "key": "B",
+              "text": "Sensors deliver a percept"
+            },
+            {
+              "key": "C",
+              "text": "The environment changes"
+            },
+            {
+              "key": "D",
+              "text": "The agent program chooses an action"
+            }
+          ],
+          "presentation": {
+            "kind": "clause_order",
+            "top_label": "First at the top"
+          },
+          "correct": [
+            "B",
+            "D",
+            "A",
+            "C"
+          ],
+          "explanation": "Percept in, the agent function picks an action, the actuators perform it, and the world changes, which produces the next percept."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "mcq",
+          "prompt": "Visual: a robot vacuum that senses only its own square, in a room where dirt can appear at any moment. Click its region.",
+          "options": [
+            {
+              "key": "A_ONLY",
+              "text": "Fully observable only"
+            },
+            {
+              "key": "BOTH",
+              "text": "Fully observable and deterministic"
+            },
+            {
+              "key": "B_ONLY",
+              "text": "Deterministic only"
+            },
+            {
+              "key": "NEITHER",
+              "text": "Neither"
+            }
+          ],
+          "presentation": {
+            "kind": "venn_region",
+            "sets": {
+              "a": {
+                "label": "Fully observable"
+              },
+              "b": {
+                "label": "Deterministic"
+              }
+            }
+          },
+          "correct": "NEITHER",
+          "explanation": "It can't see the rest of the room (partially observable), and dirt appearing at random makes the outcome of its actions uncertain (stochastic)."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap every environment that is PARTIALLY observable for the agent.",
+          "options": [
+            {
+              "key": "E1",
+              "text": "Chess"
+            },
+            {
+              "key": "E2",
+              "text": "Poker"
+            },
+            {
+              "key": "E3",
+              "text": "Taxi driving"
+            },
+            {
+              "key": "E4",
+              "text": "Crossword puzzle"
+            },
+            {
+              "key": "E5",
+              "text": "Vacuum sensing one square"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "tap_table": "environments",
+            "tables": [
+              {
+                "name": "environments",
+                "columns": [
+                  "environment",
+                  "agent"
+                ],
+                "rows": [
+                  {
+                    "key": "E1",
+                    "cells": [
+                      "Chess",
+                      "player"
+                    ]
+                  },
+                  {
+                    "key": "E2",
+                    "cells": [
+                      "Poker",
+                      "player"
+                    ]
+                  },
+                  {
+                    "key": "E3",
+                    "cells": [
+                      "Taxi driving",
+                      "self-driving car"
+                    ]
+                  },
+                  {
+                    "key": "E4",
+                    "cells": [
+                      "Crossword puzzle",
+                      "solver"
+                    ]
+                  },
+                  {
+                    "key": "E5",
+                    "cells": [
+                      "Vacuum sensing one square",
+                      "robot"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "E2",
+            "E3",
+            "E5"
+          ],
+          "explanation": "Poker hides the other hands, a taxi can't see round corners or into other drivers' minds, and the vacuum sees one square. Chess and crosswords show everything."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "numeric",
+          "prompt": "Visual: a simple reflex robot starts on A facing east. B and C are dirty. How many steps until both are clean?",
+          "presentation": {
+            "kind": "count_entry",
+            "sql": "rules (one action per step):\n  if dirty  -> Suck\n  else if bumped -> Turn\n  else -> Forward\ncorridor: A  B  C   (start on A, facing east)",
+            "count_label": "Steps:",
+            "tables": [
+              {
+                "name": "corridor",
+                "columns": [
+                  "square",
+                  "state"
+                ],
+                "rows": [
+                  {
+                    "key": "A",
+                    "cells": [
+                      "A",
+                      "clean"
+                    ]
+                  },
+                  {
+                    "key": "B",
+                    "cells": [
+                      "B",
+                      "dirty"
+                    ]
+                  },
+                  {
+                    "key": "C",
+                    "cells": [
+                      "C",
+                      "dirty"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": {
+            "value": 4,
+            "tolerance": 0
+          },
+          "explanation": "Forward to B (1), Suck (2), Forward to C (3), Suck (4)."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap every item that belongs in a self-driving taxi's PERFORMANCE measure.",
+          "options": [
+            {
+              "key": "P1",
+              "text": "Safe arrival"
+            },
+            {
+              "key": "P2",
+              "text": "Short trip time"
+            },
+            {
+              "key": "P3",
+              "text": "Fares earned"
+            },
+            {
+              "key": "P4",
+              "text": "Steering wheel"
+            },
+            {
+              "key": "P5",
+              "text": "Roads and traffic"
+            },
+            {
+              "key": "P6",
+              "text": "Cameras"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "tap_table": "items",
+            "tables": [
+              {
+                "name": "items",
+                "columns": [
+                  "item"
+                ],
+                "rows": [
+                  {
+                    "key": "P1",
+                    "cells": [
+                      "Safe arrival"
+                    ]
+                  },
+                  {
+                    "key": "P2",
+                    "cells": [
+                      "Short trip time"
+                    ]
+                  },
+                  {
+                    "key": "P3",
+                    "cells": [
+                      "Fares earned"
+                    ]
+                  },
+                  {
+                    "key": "P4",
+                    "cells": [
+                      "Steering wheel"
+                    ]
+                  },
+                  {
+                    "key": "P5",
+                    "cells": [
+                      "Roads and traffic"
+                    ]
+                  },
+                  {
+                    "key": "P6",
+                    "cells": [
+                      "Cameras"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "P1",
+            "P2",
+            "P3"
+          ],
+          "explanation": "Performance is how we judge the taxi: safety, speed and profit. The steering wheel is an actuator, roads are the environment, cameras are sensors."
+        }
+      ]
+    }
+  ]
+}

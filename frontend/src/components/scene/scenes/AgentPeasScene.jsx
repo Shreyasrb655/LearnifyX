@@ -1,0 +1,67 @@
+import { Bot, Power } from 'lucide-react';
+import { ToolButton } from './sceneUi';
+import { CARDS, SLOTS, SLOT_NAME } from './AgentPeasScene.logic';
+
+// Intelligent Agents ch1 "PEAS": tap a card, then the slot it belongs in. Once all eight are placed,
+// switch the robot on: the room goes dark except the one square its dirt sensor can read.
+
+const SLOT_TONE = { P: 'border-amber-300/60', E: 'border-green-400/50', A: 'border-sky-400/60', S: 'border-violet-400/60' };
+
+function AgentPeasScene({ state, derived, dispatch }) {
+  const free = CARDS.filter((c) => !state.placed[c.id]);
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-card-border bg-card-bg p-3" data-scene-id="cards">
+        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Cards · tap one, then tap its slot</p>
+        <div className="flex flex-wrap gap-2 min-h-[2.75rem]">
+          {free.map((c) => (
+            <button key={c.id} type="button" data-scene-id={`card-${c.id}`} onClick={() => dispatch({ type: 'select', card: c.id })}
+              className={`rounded-xl border-2 px-3 py-2 text-sm font-semibold transition-colors ${state.selected === c.id ? 'border-sage-accent bg-sage-accent/20 text-text-main' : 'border-card-border bg-app-bg text-text-main hover:border-sage-accent/60'}`}>
+              {c.label}
+            </button>
+          ))}
+          {free.length === 0 && <p className="text-sm text-text-muted self-center">Every card is placed.</p>}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {SLOTS.map((slot) => (
+          <button key={slot} type="button" data-scene-id={`slot-${slot}`} onClick={() => dispatch({ type: 'place', slot })}
+            className={`text-left rounded-2xl border-2 border-dashed ${SLOT_TONE[slot]} bg-card-bg p-3 min-h-[7.5rem] hover:bg-app-bg/60 transition-colors`}>
+            <p className="font-mono text-2xl font-black text-text-main">{slot}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{SLOT_NAME[slot]}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {CARDS.filter((c) => state.placed[c.id] === slot).map((c) => (
+                <span key={c.id} className="rounded-lg bg-app-bg px-2 py-1 text-xs font-semibold text-text-main">{c.label}</span>
+              ))}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-start gap-4">
+        <ToolButton id="btn-on" active={state.on} onClick={() => dispatch({ type: 'switchOn' })}><Power className="h-4 w-4" /> Switch the robot on</ToolButton>
+        <span className="text-sm text-text-muted self-center">{derived.placedCount} of {CARDS.length} cards placed</span>
+      </div>
+
+      {state.on && (
+        <div className="rounded-2xl border border-card-border bg-card-bg p-3" data-scene-id="room-view">
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">What the robot perceives right now</p>
+          <div className="grid grid-cols-6 gap-1 max-w-sm">
+            {Array.from({ length: 24 }, (_, i) => {
+              const here = i === 8;
+              return (
+                <div key={i} className={`aspect-square rounded-md grid place-items-center ${here ? 'bg-amber-800/50 border-2 border-amber-300' : 'bg-black/60 border border-card-border'}`}>
+                  {here && <Bot className="h-5 w-5 text-sky-300" />}
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 font-mono text-sm text-text-main">percept = [dirty, no bump] · everything else is dark</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default AgentPeasScene;

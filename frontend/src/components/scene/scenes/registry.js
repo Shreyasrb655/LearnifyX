@@ -48,6 +48,10 @@ import * as bayesDots from './BayesDotsScene.logic';
 import BayesDotsScene from './BayesDotsScene';
 import * as mlBoundary from './MlBoundaryScene.logic';
 import MlBoundaryScene from './MlBoundaryScene';
+import * as agentPeas from './AgentPeasScene.logic';
+import AgentPeasScene from './AgentPeasScene';
+import * as agentWorld from './AgentWorldScene.logic';
+import AgentWorldScene from './AgentWorldScene';
 
 export const SCENES = {
   sql_tables: { ...sqlTables, Component: SqlTablesScene },
@@ -73,4 +77,6 @@ export const SCENES = {
   informed_grid: { ...informedGrid, Component: InformedGridScene },
   bayes_dots: { ...bayesDots, Component: BayesDotsScene },
   ml_boundary: { ...mlBoundary, Component: MlBoundaryScene },
+  agent_peas: { ...agentPeas, Component: AgentPeasScene },
+  agent_world: { ...agentWorld, Component: AgentWorldScene },
 };

@@ -29,6 +29,8 @@ import * as searchRun from './scenes/SearchRunScene.logic.js';
 import * as informedGrid from './scenes/InformedGridScene.logic.js';
 import * as bayesDots from './scenes/BayesDotsScene.logic.js';
 import * as mlBoundary from './scenes/MlBoundaryScene.logic.js';
+import * as agentPeas from './scenes/AgentPeasScene.logic.js';
+import * as agentWorld from './scenes/AgentWorldScene.logic.js';
 
 const SCENES = {
   sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
@@ -37,6 +39,7 @@ const SCENES = {
   nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
   search_map: searchMap, search_run: searchRun, informed_grid: informedGrid, bayes_dots: bayesDots, ml_boundary: mlBoundary,
+  agent_peas: agentPeas, agent_world: agentWorld,
 };
 const sceneOf = (file) => JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0].scene;
 const scene = sceneOf('ise4_dbms_sql_scene.json');
@@ -176,6 +179,19 @@ const SOLUTIONS = {
   'ml-10': [{ type: 'showTest' }],
   'ml-11': [{ type: 'setModel', model: 'line' }],
   'ml-12': [{ type: 'setT', value: 5, live: true }],
+  // --- AI: Intelligent Agents ---
+  'agent-1': [['dirt-sensor', 'S'], ['bump-sensor', 'S']].map(([card, slot]) => ({ type: 'place', card, slot })),
+  'agent-2': [{ type: 'select', card: 'wheels' }, { type: 'place', slot: 'A' }, { type: 'place', card: 'suction', slot: 'A' }],
+  'agent-3': [['clean-pct', 'P'], ['battery', 'P'], ['room', 'E'], ['furniture', 'E']].map(([card, slot]) => ({ type: 'place', card, slot })),
+  'agent-4': [{ type: 'switchOn' }],
+  'agent-5': Array(4).fill({ type: 'step' }),
+  'agent-6': [{ type: 'run', n: 20 }, { type: 'run', n: 20 }],
+  'agent-7': [{ type: 'setAgent', agent: 'random' }, { type: 'run', n: 100 }, { type: 'run', n: 20 }],
+  'agent-8': [{ type: 'run', n: 100 }],
+  'agent-9': [{ type: 'run', n: 20 }],
+  'agent-10': [{ type: 'run', n: 20 }],
+  'agent-11': [{ type: 'setAgent', agent: 'reflex' }, { type: 'run', n: 20 }, { type: 'run', n: 20 }],
+  'agent-12': [{ type: 'run', n: 20 }, { type: 'run', n: 20 }],
 };
 
 const CONTENT_FILES = [
@@ -188,6 +204,7 @@ const CONTENT_FILES = [
   'ise4_ai_informed_scene.json',
   'ise4_ai_bayes_scene.json',
   'ise4_ai_ml_scene.json',
+  'ise4_ai_agents_scene.json',
 ];
 
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
@@ -345,6 +362,22 @@ test('ml: tapping a correctly classified email is rejected', () => {
   const r = mlBoundary.reduce({ ...mlBoundary.init({ data: 'tilted', t: 5 }) }, { type: 'tapPoint', i: 0 });
   assert.ok(r.reject);
   assert.deepEqual(r.state.tapped, []);
+});
+
+test('agents: reflex loops, model-based cleans and stops', () => {
+  const room = { walls: ['2,1', '3,1', '2,2'], dirt: ['4,0', '1,2', '3,2', '4,3', '0,3'] };
+  const reflex = full(agentWorld, agentWorld.reduce(agentWorld.init({ ...room, agent: 'reflex' }), { type: 'run', n: 200 }).state);
+  assert.equal(reflex.stopped, false);
+  assert.equal(reflex.cleanedCount, 3);
+  const model = full(agentWorld, agentWorld.reduce(agentWorld.init({ ...room, agent: 'model' }), { type: 'run', n: 200 }).state);
+  assert.deepEqual([model.stopped, model.allClean, model.steps], [true, true, 30]);
+});
+
+test('agents: a card in the wrong PEAS slot bounces with the reason', () => {
+  const r = agentPeas.reduce(agentPeas.init(), { type: 'place', card: 'clean-pct', slot: 'S' });
+  assert.ok(r.reject);
+  assert.match(r.reject.line, /PERFORMANCE/);
+  assert.deepEqual(r.state.placed, {});
 });
 
 test('conditions grammar', () => {
