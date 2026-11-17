@@ -7,7 +7,22 @@
 // pick a pose; they only say whether a judged pick was accepted ({ ok: true }) or rejected ({ reject }).
 // No React here, so node tests can import it.
 
+import { evaluate } from './conditions.js';
+
 export const RESULTS = Object.freeze(['correct', 'wrong', 'neutral']);
+
+/**
+ * Judge one settled move in a mission (the engine and the node tests both call this).
+ *   mission: { success, wrong? }; next: the scene's state + derived values after the move;
+ *   reject / ok: what the scene's reducer returned for the move.
+ * Returns { result, success, why } where why is the reject or the matched wrong-condition ({ line, highlight }).
+ */
+export function judgeMove(mission, next, { reject = null, ok = false } = {}) {
+  const success = evaluate(mission.success, next);
+  const hit = !success && !reject ? (mission.wrong ?? []).find((x) => evaluate(x.when, next)) ?? null : null;
+  const result = classifyMove({ success, reject, wrongHit: Boolean(hit), ok });
+  return { result, success, why: reject ?? hit };
+}
 
 /**
  * The result of one settled action.

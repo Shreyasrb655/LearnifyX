@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluate, getPath } from './engine/conditions.js';
+import { CHEER_UPS, VOICE, classifyMove, judgeMove, nextCheerUp, nextStreak, reactionFor } from './engine/reactions.js';
 import * as sqlTables from './scenes/SqlTablesScene.logic.js';
 import * as sqlFilter from './scenes/SqlFilterScene.logic.js';
 import * as sqlJoin from './scenes/SqlJoinScene.logic.js';
@@ -205,8 +206,141 @@ const SOLUTIONS = {
   'logic-9': [{ type: 'setConn', conn: 'imp' }],
   'logic-10': [{ type: 'tapObject', id: 'a' }],
   'logic-11': [{ type: 'setConn', conn: 'and' }],
-  'logic-12': [{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'and' }],
+  'logic-12': [{ type: 'setConn', conn: 'and' }, { type: 'setQuant', quant: 'exists' }],
 };
+
+// Phase 9: one scripted WRONG move per mission, played at the mission's opening state. The last move
+// is the one judged (earlier ones only set the scene up). The engine must call it 'wrong'.
+const WRONG_MOVES = {
+  'tables-2': [{ type: 'tapCol', col: 'name' }],
+  'tables-3': [{ type: 'pickKey', col: 'name' }],
+  'tables-4': [{ type: 'follow', id: 2 }],
+  'filter-2': [{ type: 'setThreshold', value: 70000 }],
+  'filter-3': [{ type: 'fold', col: 'name' }],
+  'filter-5': [{ type: 'setThreshold', value: 70000 }],
+  'join-1': [{ type: 'drop', emp: 1, dept: 20 }],
+  'join-2': [{ type: 'drop', emp: 1, dept: 20 }],
+  'join-3': [{ type: 'drop', emp: 1, dept: 20 }],
+  'join-4': [{ type: 'drop', emp: 1, dept: 20 }],
+  'join-5': [{ type: 'drop', emp: 1, dept: 20 }],
+  'sets-2': [{ type: 'setOp', op: 'except' }],
+  'agg-1': [{ type: 'setHaving', value: 50000 }],
+  'agg-2': [{ type: 'setHaving', value: 50000 }],
+  'agg-3': [{ type: 'setHaving', value: 70000 }],
+  'agg-5': [{ type: 'setHaving', value: 70000 }],
+  'order-1': [{ type: 'tapClause', clause: 'SELECT' }],
+  'order-2': [{ type: 'tapClause', clause: 'SELECT' }],
+  'order-3': [{ type: 'tapClause', clause: 'SELECT' }],
+  'order-4': [{ type: 'tapClause', clause: 'SELECT' }],
+  'order-5': [{ type: 'tapClause', clause: 'SELECT' }],
+  'files-1': [{ type: 'tapPhone', row: 'O4' }],
+  'files-2': [{ type: 'tapPhone', row: 'O4' }],
+  'files-3': [{ type: 'tapPhone', row: 'O4' }],
+  'files-4': [{ type: 'tapPhone', row: 'O4' }],
+  'levels-1': [{ type: 'place', card: 'card-view', level: 'internal' }],
+  'levels-2': [{ type: 'place', card: 'card-view', level: 'internal' }],
+  'levels-3': [{ type: 'place', card: 'card-view', level: 'internal' }],
+  'levels-4': [{ type: 'place', card: 'card-view', level: 'internal' }],
+  'models-1': [{ type: 'tapNode', node: 'tree-Riya-OS' }],
+  'models-2': [{ type: 'tapNode', node: 'tree-Riya-OS' }],
+  'models-3': [{ type: 'tapNode', node: 'tree-Riya-OS' }],
+  'models-4': [{ type: 'tapNode', node: 'tree-Riya-OS' }],
+  'er-1': [{ type: 'tapShape', shape: 'shape-student' }],
+  'er-2': [{ type: 'markWeak', shape: 'shape-loan' }],
+  'er-3': [{ type: 'markWeak', shape: 'shape-loan' }],
+  'er-4': [{ type: 'markWeak', shape: 'shape-loan' }],
+  'map-1': [{ type: 'placeFk', table: 'Dept' }],
+  'map-2': [{ type: 'placeFk', table: 'Dept' }],
+  'map-3': [{ type: 'placeFk', table: 'Dept' }],
+  'map-4': [{ type: 'placeFk', table: 'Dept' }],
+  '1nf-1': [{ type: 'flagCell', row: 'A2' }],
+  '1nf-2': [{ type: 'flagCell', row: 'A2' }],
+  '1nf-3': [{ type: 'flagCell', row: 'A2' }],
+  '1nf-4': [{ type: 'flagCell', row: 'A2' }],
+  '2nf-1': [{ type: 'tapKeyCol', col: 'marks' }],
+  '2nf-2': [{ type: 'tapKeyCol', col: 'marks' }],
+  '2nf-3': [{ type: 'tapKeyCol', col: 'marks' }],
+  '2nf-4': [{ type: 'tapKeyCol', col: 'marks' }],
+  '3nf-1': [{ type: 'tapDupRow', row: 'T3' }],
+  '3nf-2': [{ type: 'tapDupRow', row: 'T3' }],
+  '3nf-3': [{ type: 'tapDupRow', row: 'T3' }],
+  '3nf-4': [{ type: 'tapDupRow', row: 'T3' }],
+  'acid-1': [{ type: 'commit' }],
+  'acid-2': [{ type: 'commit' }],
+  'acid-3': [{ type: 'commit' }],
+  'acid-4': [{ type: 'commit' }],
+  'inter-1': [{ type: 'runOp', op: 'W1' }],
+  'inter-2': [{ type: 'runOp', op: 'W1' }],
+  'inter-3': [{ type: 'runOp', op: 'W1' }],
+  'inter-4': [{ type: 'runOp', op: 'W1' }],
+  'locks-1': [{ type: 'work', txn: 'T1' }],
+  'locks-2': [{ type: 'work', txn: 'T1' }],
+  'locks-3': [{ type: 'work', txn: 'T1' }],
+  'locks-4': [{ type: 'work', txn: 'T1' }],
+  'srch-map-1': [{ type: 'tapNode', node: 'G' }],
+  'srch-map-2': [{ type: 'tapNode', node: 'G' }],
+  'srch-map-3': [{ type: 'tapNode', node: 'G' }],
+  'srch-map-4': [{ type: 'tapNode', node: 'G' }],
+  'srch-run-1': [{ type: 'expand', node: 'A' }],
+  'srch-run-3': [{ type: 'expand', node: 'A' }],
+  'srch-run-4': [{ type: 'expand', node: 'A' }],
+  'srch-ucs-1': [{ type: 'expand', node: 'A' }],
+  'srch-ucs-2': [{ type: 'expand', node: 'A' }],
+  'srch-ucs-3': [{ type: 'expand', node: 'A' }],
+  'srch-ucs-4': [{ type: 'expand', node: 'A' }],
+  'inf-1': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-2': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-3': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-4': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-5': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-6': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-7': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-8': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-9': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-10': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-11': [{ type: 'moveGoal', cell: '0,3' }],
+  'inf-12': [{ type: 'moveGoal', cell: '0,3' }],
+  'bayes-1': [{ type: 'tapDot', i: 4 }],
+  'bayes-2': [{ type: 'tapDot', i: 4 }],
+  'bayes-3': [{ type: 'tapDot', i: 4 }],
+  'bayes-4': [{ type: 'tapDot', i: 4 }],
+  'bayes-5': [{ type: 'tapDot', i: 4 }],
+  'bayes-6': [{ type: 'tapDot', i: 0 }],
+  'bayes-7': [{ type: 'tapDot', i: 0 }],
+  'bayes-8': [{ type: 'tapDot', i: 0 }],
+  'bayes-9': [{ type: 'tapDot', i: 4 }],
+  'bayes-10': [{ type: 'tapDot', i: 4 }],
+  'bayes-11': [{ type: 'tapDot', i: 4 }],
+  'bayes-12': [{ type: 'tapDot', i: 4 }],
+  'ml-1': [{ type: 'tapPoint', i: 0 }],
+  'ml-2': [{ type: 'tapPoint', i: 0 }],
+  'ml-3': [{ type: 'tapPoint', i: 0 }],
+  'ml-4': [{ type: 'tapPoint', i: 0 }],
+  'ml-5': [{ type: 'tapPoint', i: 0 }],
+  'ml-6': [{ type: 'tapPoint', i: 10 }],
+  'ml-7': [{ type: 'tapPoint', i: 0 }],
+  'ml-8': [{ type: 'tapPoint', i: 0 }],
+  'ml-9': [{ type: 'tapPoint', i: 0 }],
+  'ml-10': [{ type: 'tapPoint', i: 0 }],
+  'ml-11': [{ type: 'tapPoint', i: 0 }],
+  'ml-12': [{ type: 'tapPoint', i: 0 }],
+  'agent-1': [{ type: 'place', card: 'clean-pct', slot: 'S' }],
+  'agent-2': [{ type: 'place', card: 'clean-pct', slot: 'S' }],
+  'agent-3': [{ type: 'place', card: 'clean-pct', slot: 'S' }],
+  'agent-4': [{ type: 'place', card: 'clean-pct', slot: 'S' }],
+  'logic-12': [{ type: 'setQuant', quant: 'exists' }],
+  'filter-4': [{ type: 'setThreshold', value: 70000 },{ type: 'fold', col: 'salary' }],
+  'sets-3': [{ type: 'flip' },{ type: 'setOp', op: 'except' }],
+  'logic-3': [{ type: 'setTool', tool: 'color' },{ type: 'tapObject', id: 'c' },{ type: 'tapObject', id: 'c' }],
+};
+
+// Missions that are pure exploration: no move in them can be wrong (no scene reject applies and the
+// content has no wrong-conditions), so they only ever get 'correct' or 'neutral'.
+const EXPLORE_ONLY = new Set([
+  'tables-1', 'filter-1', 'sets-1', 'sets-4', 'sets-5', 'agg-4', 'keys-1', 'keys-2', 'keys-3', 'keys-4', 'srch-run-2',
+  'agent-5', 'agent-6', 'agent-7', 'agent-8', 'agent-9', 'agent-10', 'agent-11', 'agent-12',
+  'logic-1', 'logic-2', 'logic-4', 'logic-5', 'logic-6', 'logic-7', 'logic-8', 'logic-9', 'logic-10', 'logic-11',
+]);
 
 const CONTENT_FILES = [
   'ise4_dbms_sql_scene.json',
@@ -234,6 +368,38 @@ for (const file of CONTENT_FILES) {
   });
 
   for (const ch of sc.chapters) {
+    // Phase 9: the result the engine reports for a move is what Steve reacts to, so it must be right.
+    test(`${file} ${ch.id}: a scripted wrong move is judged wrong, the solving move correct`, () => {
+      const mod = SCENES[ch.scene.kind];
+      const judge = (m, st, a) => {
+        const r = mod.reduce(st, a);
+        return { state: r.state, result: judgeMove(m, full(mod, r.state), r).result };
+      };
+      let s = mod.init(ch.scene.config ?? {});
+      ch.missions.forEach((m, i) => {
+        if (i > 0 && mod.clearSelection) s = mod.clearSelection(s);
+        if (m.on_start) s = mod.reduce(s, m.on_start).state;
+        const wrong = WRONG_MOVES[m.id];
+        assert.ok(wrong || EXPLORE_ONLY.has(m.id), `${m.id}: no scripted wrong move and not marked explore-only`);
+        assert.ok(!(wrong && EXPLORE_ONLY.has(m.id)), `${m.id}: both a wrong move and explore-only`);
+        if (wrong) {
+          let t = s;
+          wrong.slice(0, -1).forEach((a) => { t = mod.reduce(t, a).state; });
+          assert.equal(judge(m, t, wrong[wrong.length - 1]).result, 'wrong', `${m.id}: the scripted wrong move isn't judged wrong`);
+        } else {
+          assert.equal((m.wrong ?? []).length, 0, `${m.id} is explore-only but has wrong-conditions`);
+        }
+        // Playing the solution: no move is wrong, and the move that lands the mission is correct.
+        const moves = SOLUTIONS[m.id];
+        moves.forEach((a, k) => {
+          const r = judge(m, s, a);
+          s = r.state;
+          assert.notEqual(r.result, 'wrong', `${m.id}: solution move ${k + 1} is judged wrong`);
+          if (k === moves.length - 1) assert.equal(r.result, 'correct', `${m.id}: the solving move isn't judged correct`);
+        });
+      });
+    });
+
     test(`${file} ${ch.id}: each mission starts unsolved and its moves solve it`, () => {
       const mod = SCENES[ch.scene.kind];
       let s = mod.init(ch.scene.config ?? {});
@@ -411,4 +577,89 @@ test('conditions grammar', () => {
   assert.equal(evaluate({ path: 'list', op: 'set_eq', value: ['y', 'x'] }, st), true);
   assert.equal(evaluate({ all: [{ path: 'flag', op: 'falsy' }, { not: { path: 'list', op: 'includes', value: 'z' } }] }, st), true);
   assert.equal(evaluate({ any: [{ path: 'a.b', op: 'lt', value: 3 }, { path: 'list', op: 'len_eq', value: 3 }] }, st), false);
+});
+
+// ---------------- Phase 9: result -> reaction (engine/reactions.js) ----------------
+
+test('reactions: wrong -> encourage, correct -> celebrate, neutral -> idle', () => {
+  const ok = reactionFor('correct');
+  assert.equal(ok.pose, 'celebrate');
+  assert.equal(ok.mood, 'celebrate');
+  assert.equal(ok.bubble, 'success');
+  assert.deepEqual(ok.effects, { glow: 'mint', confetti: true, hearts: false, xp: false });
+  assert.equal(reactionFor('correct', { finale: true }).effects.xp, true);
+
+  const no = reactionFor('wrong');
+  assert.equal(no.pose, 'encourage');
+  assert.deepEqual(no.beats.map((b) => [b.pose, b.mood]), [['oops', 'oops'], ['encourage', 'cheerup']]);
+  assert.equal(no.beats[1].ms, 400);
+  assert.equal(no.bubble, 'nudge');
+  assert.deepEqual(no.effects, { glow: 'coral', confetti: false, hearts: true, xp: false });
+  // Never the celebrate look on a wrong move, at any streak.
+  for (const streak of [1, 2, 3, 4]) {
+    const r = reactionFor('wrong', { streak });
+    assert.ok(r.beats.every((b) => b.mood !== 'celebrate' && b.pose !== 'celebrate' && b.mood !== 'happy'), `streak ${streak}`);
+    assert.equal(r.effects.confetti, false);
+  }
+
+  const calm = reactionFor('neutral');
+  assert.deepEqual([calm.pose, calm.mood, calm.bubble], ['talk', 'idle', 'plain']);
+  assert.deepEqual([reactionFor('neutral', { gesture: 'idle' }).pose, reactionFor('neutral', { gesture: 'idle' }).mood], ['idle', 'idle']);
+  assert.equal(reactionFor('neutral', { gesture: 'celebrate' }).pose, 'talk', 'neutral can never borrow a result pose');
+  assert.deepEqual(calm.effects, { glow: null, confetti: false, hearts: false, xp: false });
+});
+
+test('reactions: voice is softer and slower for a correction', () => {
+  assert.deepEqual(reactionFor('wrong').voice, { rate: 0.95, pitch: 1.0 });
+  assert.deepEqual(reactionFor('correct').voice, { rate: 1.0, pitch: 1.1 });
+  assert.deepEqual(VOICE.neutral, { rate: 1.02, pitch: 1.05 });
+});
+
+test('reactions: help escalates on repeated wrongs and resets', () => {
+  assert.equal(reactionFor('wrong', { streak: 1 }).help, null);
+  assert.equal(reactionFor('wrong', { streak: 2 }).help, 'hint');
+  assert.equal(reactionFor('wrong', { streak: 2 }).beats[1].pose, 'lean');
+  assert.equal(reactionFor('wrong', { streak: 3 }).help, 'offer-demo');
+  let st = 0;
+  st = nextStreak(st, 'wrong');
+  st = nextStreak(st, 'neutral');
+  st = nextStreak(st, 'wrong');
+  assert.equal(st, 2);
+  assert.equal(nextStreak(st, 'correct'), 0);
+});
+
+test('reactions: classifyMove precedence', () => {
+  assert.equal(classifyMove({ success: true, reject: { line: 'x' } }), 'correct');
+  assert.equal(classifyMove({ reject: { line: 'x' }, ok: true }), 'wrong');
+  assert.equal(classifyMove({ wrongHit: true }), 'wrong');
+  assert.equal(classifyMove({ ok: true }), 'correct');
+  assert.equal(classifyMove({}), 'neutral');
+});
+
+test('reactions: the bug case (ML mission 2) - right dot correct, wrong dot wrong', () => {
+  const sc = sceneOf('ise4_ai_ml_scene.json');
+  const m = sc.chapters[0].missions[1];
+  assert.equal(m.id, 'ml-2');
+  let s = mlBoundary.reduce(mlBoundary.init(sc.chapters[0].scene.config), m.on_start).state;
+  const tap = (i) => {
+    const r = mlBoundary.reduce(s, { type: 'tapPoint', i });
+    return { r, res: judgeMove(m, full(mlBoundary, r.state), r).result };
+  };
+  assert.equal(tap(0).res, 'wrong');
+  const right = tap(11);
+  assert.equal(right.res, 'correct');
+  assert.equal(reactionFor(tap(0).res).pose, 'encourage');
+  assert.equal(reactionFor(right.res).pose, 'celebrate');
+});
+
+test('reactions: cheer-up lines never repeat back to back', () => {
+  assert.ok(CHEER_UPS.length >= 4 && CHEER_UPS.length <= 6);
+  let last = -1;
+  for (let k = 0; k < 500; k += 1) {
+    const i = nextCheerUp(last);
+    assert.ok(i >= 0 && i < CHEER_UPS.length);
+    assert.notEqual(i, last);
+    last = i;
+  }
+  for (const r of [0, 0.2, 0.5, 0.99]) for (let l = 0; l < CHEER_UPS.length; l += 1) assert.notEqual(nextCheerUp(l, () => r), l);
 });

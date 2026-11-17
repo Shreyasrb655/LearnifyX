@@ -8,7 +8,6 @@ import SteveChatPanel from '../steve/SteveChatPanel';
 import { MasteryBadge } from '../assessment/MasteryBadge';
 import { SCENES } from './scenes/registry';
 import { usableChapters } from './engine/usableChapters';
-import { evaluate } from './engine/conditions';
 import { loadSceneProgress, saveSceneProgress } from './engine/sceneProgress';
 import { useSteveVoice } from './engine/useSteveVoice';
 import { useMediaQuery } from './engine/useMediaQuery';
@@ -19,7 +18,7 @@ import { localIntent, useSpeechInput } from './voice/speechInput';
 import { cancelSpeech } from './voice/voice';
 import { isVibrant, topicVars } from './topicTheme';
 import { CONFETTI } from './scenes/sceneColors';
-import { CHEER_UPS, classifyMove, nextCheerUp, reactionFor } from './engine/reactions';
+import { CHEER_UPS, judgeMove, nextCheerUp, reactionFor } from './engine/reactions';
 
 // The scene lesson: a topic is a list of chapters; each chapter is one interactive scene and 3-5
 // missions (discover -> apply -> twist -> predict). A mission is done when its success condition holds
@@ -384,15 +383,12 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     if (live.current.view.phase !== 'mission') return;
     const P = full(prevRaw);
     const N = full(nextRaw);
-    const success = evaluate(m.success, N);
-    const w = !success && !reject ? (m.wrong ?? []).find((x) => evaluate(x.when, N)) : null;
-    const result = classifyMove({ success, reject, wrongHit: Boolean(w), ok });
+    const { result, success, why } = judgeMove(m, N, { reject, ok });
     if (result === 'correct' && success) {
       completeMission();
       return;
     }
     if (result === 'wrong') {
-      const why = reject ?? w;
       wrongMove(why.line, why.highlight);
       return;
     }
