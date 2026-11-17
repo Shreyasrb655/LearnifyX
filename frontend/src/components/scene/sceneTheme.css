@@ -10,19 +10,24 @@
  * Each role has a saturated base (borders, strokes, solid marks), an -ink (text) and a -fill (pastel).
  */
 @theme static {
-  /* surfaces and text */
-  --color-scene-canvas: var(--color-app-bg);
-  --color-scene-panel: var(--color-card-bg);
-  --color-scene-line: var(--color-card-border);
-  --color-scene-ink: var(--color-text-main);
-  --color-scene-ink-soft: var(--color-text-muted);
-  --color-scene-accent: var(--color-sage-accent);
-  --color-scene-accent-ink: var(--color-accent-ink);
-  --color-scene-on-accent: var(--color-btn-primary-text);
-  --color-scene-on-bright: #1f2937;
-  --color-scene-neutral: #94a3b8;
-  --color-scene-neutral-deep: #64748b;
-  --color-scene-scrim: #000000;
+  /* surfaces and text: a warm, light canvas (the app shell around it stays dark) */
+  --color-scene-canvas: #fbf8f3;
+  --color-scene-panel: #ffffff;
+  --color-scene-line: #e7e1d6;
+  --color-scene-ink: #1f2a44;
+  --color-scene-ink-soft: #5b6478;
+  --color-scene-accent: #4f6bed;
+  --color-scene-accent-ink: #3a52c4;
+  --color-scene-on-accent: #ffffff;
+  --color-scene-on-bright: #1f2a44;
+  --color-scene-neutral: #a3acbd;
+  --color-scene-neutral-deep: #6b7489;
+  --color-scene-scrim: #1f2a44;
+
+  --shadow-scene: 0 8px 24px rgb(30 40 80 / 0.08);
+  --shadow-scene-lift: 0 12px 32px rgb(30 40 80 / 0.12);
+  --radius-scene: 20px;
+  --font-scene: "Nunito", "Inter", system-ui, sans-serif;
 
   /* meaning colours */
   --color-scene-active: #38bdf8;
@@ -56,4 +61,27 @@
   --color-scene-obj-red: #f87171;
   --color-scene-obj-blue: #38bdf8;
   --color-scene-obj-green: #4ade80;
+}
+
+/*
+ * .scene-surface marks the teaching block and the visual test card. Inside it the app's shared tokens
+ * (used by generic children such as the question header and Steve's hint button) point at the light
+ * scene palette, the rounded scene font applies, and small text steps up to stay readable.
+ */
+.scene-surface {
+  --color-app-bg: var(--color-scene-canvas);
+  --color-card-bg: var(--color-scene-panel);
+  --color-card-border: var(--color-scene-line);
+  --color-text-main: var(--color-scene-ink);
+  --color-text-muted: var(--color-scene-ink-soft);
+  --color-sage-accent: var(--color-scene-accent);
+  --color-accent-ink: var(--color-scene-accent-ink);
+  --color-btn-primary-text: var(--color-scene-on-accent);
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  font-family: var(--font-scene);
+  color: var(--color-scene-ink);
+  color-scheme: light;
 }

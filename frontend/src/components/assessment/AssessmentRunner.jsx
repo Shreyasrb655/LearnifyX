@@ -5,6 +5,7 @@ import { useElapsedTimer, formatSeconds } from '../../hooks/useElapsedTimer';
 import { ProgressBar } from '../ui/ProgressBar';
 import QuestionRenderer from './QuestionRenderer';
 import SteveHintButton from './SteveHintButton';
+import { hasVisual } from '../scene/visual/visualKinds';
 import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from './assessmentUtils';
 
 /**
@@ -135,7 +136,9 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
       </div>
 
       {/* Question */}
-      <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8">
+      <div className={hasVisual(question)
+        ? 'scene-surface bg-scene-canvas rounded-scene shadow-scene p-5 sm:p-8'
+        : 'bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8'}>
         <QuestionRenderer key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
         {hintsAllowed && (
           <SteveHintButton key={`hint-${question.question_id}`} topicId={question.topic_id} questionId={question.question_id} />

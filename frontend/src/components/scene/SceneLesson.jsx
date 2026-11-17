@@ -531,9 +531,9 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       : null;
 
   return (
-    <div className={`max-w-[1240px] mx-auto ${wide ? 'pb-10' : 'pb-48'}`} data-testid="scene-lesson" data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
+    <div className={`scene-surface max-w-[1240px] mx-auto rounded-[28px] bg-scene-canvas p-3 sm:p-5 ${wide ? 'pb-10' : 'pb-48'}`} data-testid="scene-lesson" data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
       {/* Slim top bar */}
-      <header className="rounded-2xl border border-scene-line bg-scene-panel px-3 sm:px-4 py-2.5">
+      <header className="rounded-scene bg-scene-panel shadow-scene px-3 sm:px-5 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Link to={`/subjects/${topic.subject_id}`} className="inline-flex items-center text-scene-ink-soft hover:text-scene-ink" aria-label={`Back to ${topic.subject_name}`}>
             <ChevronLeft className="h-5 w-5" />
@@ -592,7 +592,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
 
       <div ref={rootRef} className="relative mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         {/* Narrow screens: Steve docks at the bottom as a compact strip, never over the scene. */}
-        <section className="relative rounded-3xl border border-scene-line bg-scene-canvas/40 p-3 sm:p-5 min-h-[62vh]" data-testid="scene-area">
+        <section className="relative rounded-scene bg-scene-panel shadow-scene p-4 sm:p-6 min-h-[62vh]" data-testid="scene-area">
           {chapterConcepts.length > 0 && phase === 'mission' && (
             <div className="mb-3 flex flex-wrap gap-1.5" data-testid="concept-tray">
               {chapterConcepts.map((c) => (
@@ -617,14 +617,14 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
           {/* Waiting on a prediction: the scene stays visible but locked until a chip is picked. */}
           {phase === 'mission' && predict.pending && (
             <button type="button" data-testid="predict-veil" aria-label="Make a prediction first" onClick={() => dispatch({ type: 'locked' })}
-              className="absolute inset-0 z-10 rounded-3xl bg-scene-canvas/45 backdrop-blur-[1px] cursor-help flex items-start justify-center pt-6">
+              className="absolute inset-0 z-10 rounded-scene bg-scene-canvas/45 backdrop-blur-[1px] cursor-help flex items-start justify-center pt-6">
               <span className="rounded-full bg-scene-frontier/90 px-4 py-1.5 text-sm font-bold text-scene-on-bright shadow">Predict first: pick a chip next to Steve</span>
             </button>
           )}
 
           {phase === 'chapter_end' && (
             <motion.div data-testid="chapter-end" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-              className="absolute inset-0 z-20 rounded-3xl bg-scene-canvas/80 backdrop-blur-sm p-5 sm:p-8 flex flex-col">
+              className="absolute inset-0 z-20 rounded-scene bg-scene-canvas/90 backdrop-blur-sm p-5 sm:p-8 flex flex-col">
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-scene-accent-ink"><PartyPopper className="h-4 w-4" /> Chapter {view.chapter + 1} complete</p>
               <h2 className="mt-1 text-2xl font-bold text-scene-ink">{chapter.title}</h2>
               <p className="mt-4 text-sm text-scene-ink-soft">Concepts you've discovered so far</p>
