@@ -43,7 +43,7 @@ export default function SteveHintButton({ topicId, questionId }) {
     <div className="mt-6" data-topic-id={topicId}>
       {!hint && (
         <button type="button" onClick={askSteve} disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sage-accent/40 text-sm font-medium text-accent-ink hover:bg-sage-accent/10 disabled:opacity-60 transition-colors">
+          className="steve-hint-btn inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sage-accent/40 text-sm font-medium text-accent-ink hover:bg-sage-accent/10 disabled:opacity-60 transition-colors">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
           {loading ? 'Steve is thinking…' : 'Ask Steve for a hint'}
         </button>

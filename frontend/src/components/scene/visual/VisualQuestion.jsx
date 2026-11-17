@@ -175,11 +175,11 @@ function CountEntry({ question, value, onChange }) {
       {p.tables?.length > 0 && <Tables p={p} tapKeys={[]} />}
       <div className="flex items-center gap-3">
         <span className="text-sm font-semibold text-scene-ink">{p.count_label ?? 'Rows returned:'}</span>
-        <button type="button" aria-label="One fewer" onClick={() => set((n ?? 1) - 1)} className="h-10 w-10 rounded-full border-2 border-scene-line grid place-items-center text-scene-ink hover:border-scene-accent/60"><Minus className="h-4 w-4" /></button>
+        <button type="button" aria-label="One fewer" onClick={() => set((n ?? 1) - 1)} className="scene-tool tone-topic h-11 w-11 !p-0 rounded-full border-2 border-scene-line grid place-items-center text-scene-ink hover:border-scene-accent/60"><Minus className="h-4 w-4" /></button>
         <input type="number" aria-label={p.count_label ?? 'Number of rows'} inputMode="numeric" min={0} max={99} value={n ?? ''}
           onChange={(e) => (e.target.value === '' ? onChange(undefined) : set(Number(e.target.value)))}
           className="w-20 text-center rounded-xl border-2 border-scene-line bg-scene-canvas px-2 py-2 text-xl font-bold text-scene-ink focus:border-scene-accent focus:outline-none" />
-        <button type="button" aria-label="One more" onClick={() => set((n ?? -1) + 1)} className="h-10 w-10 rounded-full border-2 border-scene-line grid place-items-center text-scene-ink hover:border-scene-accent/60"><Plus className="h-4 w-4" /></button>
+        <button type="button" aria-label="One more" onClick={() => set((n ?? -1) + 1)} className="scene-tool tone-topic h-11 w-11 !p-0 rounded-full border-2 border-scene-line grid place-items-center text-scene-ink hover:border-scene-accent/60"><Plus className="h-4 w-4" /></button>
       </div>
     </div>
   );

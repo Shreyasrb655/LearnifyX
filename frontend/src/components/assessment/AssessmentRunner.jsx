@@ -14,8 +14,10 @@ import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheRe
  * Answers are kept by question_id and saved locally per attempt, so a resumed attempt rehydrates them.
  * onComplete(result) gets the submit response data. On 409 (already submitted) it fetches the stored result,
  * falling back to the locally cached one: onComplete(resultOrNull, { alreadySubmitted: true }).
+ * vibrant: the page sits on a vibrant topic canvas (.scene-vibrant), so the header, progress, chips and
+ * navigation use the chunky scene styles instead of the dark app cards.
  */
-export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds = null }) {
+export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds = null, vibrant = false }) {
   const { attempt_id: attemptId, questions } = attempt;
   const [draft] = useState(() => readDraft(attemptId));
 
@@ -105,7 +107,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     // data-steve-avoid: the wandering Steve never sits on the running test.
     <div className="space-y-6" data-steve-avoid>
       {/* Header: progress + timer */}
-      <div className="bg-card-bg border border-card-border rounded-2xl p-5">
+      <div className={vibrant ? 'scene-card edge-result p-5' : 'bg-card-bg border border-card-border rounded-2xl p-5'} data-testid="test-header">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div>
             <p className="text-sm text-text-muted">{question.subject_name} · {question.topic_name}</p>
@@ -117,17 +119,26 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
             {formatSeconds(remainingSeconds ?? elapsedSeconds)}
           </div>
         </div>
-        <ProgressBar progress={(answeredCount / questions.length) * 100} color="bg-sage-accent" className="!bg-card-border" />
-        <p className="text-xs text-text-muted mt-2">{answeredCount} of {questions.length} answered</p>
+        {vibrant ? (
+          <div className="h-4 w-full rounded-full bg-scene-line/70 overflow-hidden" role="progressbar" aria-valuenow={Math.round((answeredCount / questions.length) * 100)} aria-valuemin="0" aria-valuemax="100">
+            <div className="topic-progress h-full rounded-full transition-all duration-300 ease-out" style={{ width: `${Math.max(answeredCount ? 4 : 0, (answeredCount / questions.length) * 100)}%` }} />
+          </div>
+        ) : (
+          <ProgressBar progress={(answeredCount / questions.length) * 100} color="bg-sage-accent" className="!bg-card-border" />
+        )}
+        <p className={`text-xs mt-2 ${vibrant ? 'font-semibold text-scene-ink-soft' : 'text-text-muted'}`}>{answeredCount} of {questions.length} answered</p>
         <div className="flex flex-wrap gap-1.5 mt-3" aria-label="Jump to question">
           {questions.map((q, i) => {
             const done = isAnswered(answers[q.question_id]);
             return (
               <button key={q.question_id} type="button" onClick={() => goTo(i)} aria-label={`Question ${i + 1}${done ? ', answered' : ''}`}
                 aria-current={i === index ? 'step' : undefined}
-                className={`h-7 w-7 rounded-md text-xs font-semibold transition-colors ${
-                  i === index ? 'bg-sage-accent text-btn-primary-text'
-                    : done ? 'bg-sage-accent/20 text-accent-ink' : 'bg-app-bg text-text-muted hover:text-text-main border border-card-border'}`}>
+                className={vibrant
+                  ? `h-9 w-9 !p-0 text-sm ${i === index ? 'scene-primary' : done ? 'scene-tool tone-mint' : 'scene-tool tone-topic chip-todo'}`
+                  : `h-7 w-7 rounded-md text-xs font-semibold transition-colors ${
+                    i === index ? 'bg-sage-accent text-btn-primary-text'
+                      : done ? 'bg-sage-accent/20 text-accent-ink' : 'bg-app-bg text-text-muted hover:text-text-main border border-card-border'}`}
+                aria-pressed={vibrant && done && i !== index ? true : undefined}>
                 {i + 1}
               </button>
             );
@@ -136,7 +147,9 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
       </div>
 
       {/* Question */}
-      <div className={hasVisual(question)
+      <div className={vibrant
+        ? 'scene-card p-5 sm:p-8'
+        : hasVisual(question)
         ? 'scene-surface bg-scene-canvas rounded-scene shadow-scene p-5 sm:p-8'
         : 'bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8'}>
         <QuestionRenderer key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
@@ -148,18 +161,18 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
       {/* Navigation */}
       <div className="flex items-center justify-between gap-3">
         <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0}
-          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-card-border text-text-main font-medium hover:border-sage-accent/50 disabled:opacity-40 disabled:hover:border-card-border">
+          className={`${vibrant ? 'scene-tool tone-topic' : ''} inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-card-border text-text-main font-medium hover:border-sage-accent/50 disabled:opacity-40 disabled:hover:border-card-border`}>
           <ChevronLeft className="h-4 w-4" /> Previous
         </button>
         {isLast ? (
           <button type="button" onClick={() => (unanswered ? setConfirming(true) : submit())} disabled={submitting}
-            className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
+            className={`${vibrant ? 'scene-primary' : ''} inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60`}>
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {submitting ? 'Submitting…' : 'Submit test'}
           </button>
         ) : (
           <button type="button" onClick={() => goTo(index + 1)}
-            className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90">
+            className={`${vibrant ? 'scene-primary' : ''} inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90`}>
             Next <ChevronRight className="h-4 w-4" />
           </button>
         )}
@@ -175,7 +188,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
       )}
 
       {confirming && (
-        <div className="bg-card-bg border border-yellow-500/40 rounded-2xl p-5" role="alertdialog" aria-label="Confirm submit">
+        <div className={vibrant ? 'scene-card edge-formula p-5' : 'bg-card-bg border border-yellow-500/40 rounded-2xl p-5'} role="alertdialog" aria-label="Confirm submit">
           <p className="text-text-main font-medium">Submit with {unanswered} unanswered question{unanswered === 1 ? '' : 's'}?</p>
           <p className="text-sm text-text-muted mt-1">Unanswered questions score 0.</p>
           <div className="flex justify-end gap-3 mt-4">
@@ -183,7 +196,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
               Keep going
             </button>
             <button type="button" onClick={submit} disabled={submitting}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-sage-accent text-btn-primary-text font-medium disabled:opacity-60">
+              className="scene-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-sage-accent text-btn-primary-text font-medium disabled:opacity-60">
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />} Submit anyway
             </button>
           </div>

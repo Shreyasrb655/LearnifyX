@@ -8,6 +8,7 @@ import { useToast } from '../../components/ui/Toast';
 import { steveEvents } from '../../components/steve/steveBus';
 import { revealsFromResult } from '../../components/steve/steveReveals';
 import { useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
+import { isVibrant, topicVars } from '../../components/scene/topicTheme';
 
 const COPY = {
   evaluation: {
@@ -97,19 +98,22 @@ export default function AssessmentPage({ kind }) {
   };
 
   const copy = COPY[visual ? 'visual' : kind];
+  // Phase 8: a vibrant topic's visual test sits wholly on the scene canvas (header, progress, question, nav).
+  const vibrant = visual && isVibrant(topicId);
 
   return (
-    <div className={`${visual ? 'max-w-5xl' : 'max-w-3xl'} mx-auto space-y-6`}>
-      <div className="flex items-center gap-3">
-        <ClipboardCheck className="h-7 w-7 text-accent-ink" />
+    <div className={`${visual ? 'max-w-5xl' : 'max-w-3xl'} mx-auto space-y-6 ${vibrant ? 'scene-surface scene-vibrant topic-wash rounded-[28px] p-3 sm:p-6' : ''}`}
+      style={vibrant ? topicVars(topicId) : undefined} data-theme={vibrant ? 'vibrant' : undefined} data-testid="assessment-page">
+      <div className={`flex items-center gap-3 ${vibrant ? 'topic-band rounded-scene shadow-scene px-5 py-4' : ''}`} data-testid="test-title">
+        <ClipboardCheck className={`h-7 w-7 ${vibrant ? 'text-white' : 'text-accent-ink'}`} />
         <div>
-          <h1 className="text-2xl font-bold text-text-main">{copy.title}</h1>
-          {attempt?.questions?.[0] && kind === 'topic' && <p className="text-sm text-text-muted">{attempt.questions[0].topic_name}</p>}
+          <h1 className={`text-2xl font-bold ${vibrant ? 'text-white font-extrabold' : 'text-text-main'}`}>{copy.title}</h1>
+          {attempt?.questions?.[0] && kind === 'topic' && <p className={`text-sm ${vibrant ? 'text-white font-semibold' : 'text-text-muted'}`}>{attempt.questions[0].topic_name}</p>}
         </div>
       </div>
 
       {(phase === 'intro' || phase === 'starting') && (
-        <div className="bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8">
+        <div className={vibrant ? 'scene-card edge-result p-6 sm:p-8' : 'bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8'}>
           <p className="text-text-muted leading-relaxed">{copy.blurb}</p>
           {visual && (
             <p className="text-sm text-text-muted mt-3">
@@ -123,7 +127,7 @@ export default function AssessmentPage({ kind }) {
             <p className="flex items-center gap-2 text-sm text-red-400 mt-4" role="alert"><AlertCircle className="h-4 w-4" /> {error}</p>
           )}
           <button type="button" onClick={start} disabled={phase === 'starting' || poolPending} data-testid="start-test" data-pool={visual ? 'visual' : 'standard'}
-            className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
+            className="scene-primary mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
             {phase === 'starting' && <Loader2 className="h-4 w-4 animate-spin" />}
             {phase === 'starting' ? 'Starting…' : 'Start test'}
           </button>
@@ -133,9 +137,9 @@ export default function AssessmentPage({ kind }) {
       {phase === 'running' && attempt && (
         <>
           {attempt.resumed && (
-            <p className="text-sm text-accent-ink">Welcome back - your test is resumed where you left it.</p>
+            <p className="text-sm font-semibold text-accent-ink">Welcome back - your test is resumed where you left it.</p>
           )}
-          <AssessmentRunner attempt={attempt} onComplete={handleComplete} />
+          <AssessmentRunner attempt={attempt} onComplete={handleComplete} vibrant={vibrant} />
         </>
       )}
 
