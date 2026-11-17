@@ -134,7 +134,11 @@ function HavingSlider({ question, value, onChange }) {
   const p = question.presentation;
   const { min, max, step } = p.slider;
   const pos = (v) => `${((v - min) / (max - min)) * 100}%`;
-  const fmtK = (v) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k`;
+  // slider.format: 'k' (default, thousands as 52k), 'plain' (whole numbers) or 'percent' (0-100 as 35%).
+  const fmtK = {
+    plain: (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 }),
+    percent: (v) => `${v.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`,
+  }[p.slider.format] ?? ((v) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k`);
   return (
     <div className="space-y-4">
       <SqlBox sql={p.sql} />
@@ -150,7 +154,7 @@ function HavingSlider({ question, value, onChange }) {
             </div>
           </div>
         ))}
-        <p className="text-xs text-text-muted">Each dot is one employee's salary.</p>
+        <p className="text-xs text-text-muted">{p.dots_note ?? "Each dot is one employee's salary."}</p>
       </div>
       <div className="rounded-2xl border border-card-border bg-card-bg px-4 pt-3 pb-2">
         <ValueSlider min={min} max={max} step={step} value={value ?? null} offLabel="drag to set" thumbId="visual-thumb"
@@ -167,11 +171,11 @@ function CountEntry({ question, value, onChange }) {
   return (
     <div className="space-y-4">
       <SqlBox sql={p.sql} />
-      <Tables p={p} tapKeys={[]} />
+      {p.tables?.length > 0 && <Tables p={p} tapKeys={[]} />}
       <div className="flex items-center gap-3">
-        <span className="text-sm font-semibold text-text-main">Rows returned:</span>
+        <span className="text-sm font-semibold text-text-main">{p.count_label ?? 'Rows returned:'}</span>
         <button type="button" aria-label="One fewer" onClick={() => set((n ?? 1) - 1)} className="h-10 w-10 rounded-full border-2 border-card-border grid place-items-center text-text-main hover:border-sage-accent/60"><Minus className="h-4 w-4" /></button>
-        <input type="number" aria-label="Number of rows" inputMode="numeric" min={0} max={99} value={n ?? ''}
+        <input type="number" aria-label={p.count_label ?? 'Number of rows'} inputMode="numeric" min={0} max={99} value={n ?? ''}
           onChange={(e) => (e.target.value === '' ? onChange(undefined) : set(Number(e.target.value)))}
           className="w-20 text-center rounded-xl border-2 border-card-border bg-app-bg px-2 py-2 text-xl font-bold text-text-main focus:border-sage-accent focus:outline-none" />
         <button type="button" aria-label="One more" onClick={() => set((n ?? -1) + 1)} className="h-10 w-10 rounded-full border-2 border-card-border grid place-items-center text-text-main hover:border-sage-accent/60"><Plus className="h-4 w-4" /></button>

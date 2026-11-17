@@ -26,6 +26,7 @@ export const SCENE_KINDS = [
   'er_keys', 'er_build', 'er_map',
   'nf_atomic', 'nf_partial', 'nf_transitive',
   'txn_atomic', 'txn_interleave', 'txn_locks',
+  'search_map', 'search_run',
 ];
 export const MISSION_ARCS = ['discover', 'apply', 'twist', 'predict'];
 export const CONDITION_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'includes', 'set_eq', 'len_eq', 'len_gte', 'truthy', 'falsy'];
@@ -202,6 +203,8 @@ export function validatePresentation(q, where, errors) {
     case 'having_slider': {
       const s = p.slider;
       if (!isObj(s) || !isNum(s.min) || !isNum(s.max) || !isNum(s.step) || s.step <= 0 || s.min >= s.max) err('presentation.slider needs min < max and step > 0');
+      else if (s.format !== undefined && !['k', 'plain', 'percent'].includes(s.format)) err('presentation.slider.format must be k|plain|percent');
+      if (p.dots_note !== undefined && !isStr(p.dots_note)) err('presentation.dots_note must be a string');
       if (!Array.isArray(p.groups) || p.groups.length < 2 || !p.groups.every((g) => isStr(g?.label) && Array.isArray(g?.values) && g.values.every(isNum)))
         err('presentation.groups must be [{label, values: [numbers]}] (at least 2)');
       break;
@@ -209,6 +212,7 @@ export function validatePresentation(q, where, errors) {
     case 'count_entry':
       validateTables(p.tables, where, errors);
       if (!isStr(p.sql)) err('count_entry needs the query in presentation.sql');
+      if (p.count_label !== undefined && !isStr(p.count_label)) err('presentation.count_label must be a string');
       break;
     case 'venn_region':
       if (!optionKeys.every((k) => VENN_REGIONS.includes(k))) err(`venn option keys must be regions: ${VENN_REGIONS.join('|')}`);

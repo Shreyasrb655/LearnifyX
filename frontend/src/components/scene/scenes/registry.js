@@ -38,6 +38,10 @@ import * as txnInterleave from './TxnInterleaveScene.logic';
 import TxnInterleaveScene from './TxnInterleaveScene';
 import * as txnLocks from './TxnLocksScene.logic';
 import TxnLocksScene from './TxnLocksScene';
+import * as searchMap from './SearchMapScene.logic';
+import SearchMapScene from './SearchMapScene';
+import * as searchRun from './SearchRunScene.logic';
+import SearchRunScene from './SearchRunScene';
 
 export const SCENES = {
   sql_tables: { ...sqlTables, Component: SqlTablesScene },
@@ -58,4 +62,6 @@ export const SCENES = {
   txn_atomic: { ...txnAtomic, Component: TxnAtomicScene },
   txn_interleave: { ...txnInterleave, Component: TxnInterleaveScene },
   txn_locks: { ...txnLocks, Component: TxnLocksScene },
+  search_map: { ...searchMap, Component: SearchMapScene },
+  search_run: { ...searchRun, Component: SearchRunScene },
 };

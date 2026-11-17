@@ -24,6 +24,8 @@ import * as nfTransitive from './scenes/NfTransitiveScene.logic.js';
 import * as txnAtomic from './scenes/TxnAtomicScene.logic.js';
 import * as txnInterleave from './scenes/TxnInterleaveScene.logic.js';
 import * as txnLocks from './scenes/TxnLocksScene.logic.js';
+import * as searchMap from './scenes/SearchMapScene.logic.js';
+import * as searchRun from './scenes/SearchRunScene.logic.js';
 
 const SCENES = {
   sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
@@ -31,6 +33,7 @@ const SCENES = {
   er_keys: erKeys, er_build: erBuild, er_map: erMap,
   nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
+  search_map: searchMap, search_run: searchRun,
 };
 const sceneOf = (file) => JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0].scene;
 const scene = sceneOf('ise4_dbms_sql_scene.json');
@@ -118,6 +121,19 @@ const SOLUTIONS = {
   'locks-2': [{ type: 'lock', txn: 'T1', res: 'x' }, { type: 'lock', txn: 'T2', res: 'x' }],
   'locks-3': [{ type: 'lock', txn: 'T1', res: 'x' }, { type: 'lock', txn: 'T2', res: 'y' }, { type: 'lock', txn: 'T1', res: 'y' }, { type: 'lock', txn: 'T2', res: 'x' }],
   'locks-4': [{ type: 'lock', txn: 'T1', res: 'x' }, { type: 'unlock', txn: 'T1', res: 'x' }, { type: 'lock', txn: 'T1', res: 'y' }],
+  // --- AI: Problem Solving and Search ---
+  'srch-map-1': ['A', 'B'].map((node) => ({ type: 'tapNode', node })),
+  'srch-map-2': ['B', 'G'].map((node) => ({ type: 'tapNode', node })),
+  'srch-map-3': ['B', 'E', 'H', 'G'].map((node) => ({ type: 'tapNode', node })),
+  'srch-map-4': ['C', 'D', 'S'].map((node) => ({ type: 'tapNode', node })),
+  'srch-run-1': Array(7).fill({ type: 'step' }),
+  'srch-run-2': [{ type: 'setMode', mode: 'dfs' }, { type: 'run' }],
+  'srch-run-3': [{ type: 'toggleExplored' }, { type: 'run' }],
+  'srch-run-4': ['B', 'C', 'D'].map((node) => ({ type: 'expand', node })),
+  'srch-ucs-1': [{ type: 'run' }],
+  'srch-ucs-2': ['S', 'A', 'B'].map((node) => ({ type: 'expand', node })),
+  'srch-ucs-3': Array(4).fill({ type: 'step' }),
+  'srch-ucs-4': [{ type: 'run' }],
 };
 
 const CONTENT_FILES = [
@@ -126,6 +142,7 @@ const CONTENT_FILES = [
   'ise4_dbms_er_scene.json',
   'ise4_dbms_normalization_scene.json',
   'ise4_dbms_transactions_scene.json',
+  'ise4_ai_search_scene.json',
 ];
 
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
@@ -201,6 +218,31 @@ test('set operations give the expected names', () => {
   assert.deepEqual(run({ type: 'setOp', op: 'intersect' }), ['Karan']);
   assert.deepEqual(run({ type: 'setOp', op: 'except' }), ['Meena', 'John']);
   assert.deepEqual(run({ type: 'setOp', op: 'except' }, { type: 'flip' }), ['Priya']);
+});
+
+test('search: BFS, DFS and UCS return their documented paths', () => {
+  const run = (mode) => full(searchRun, searchRun.reduce(searchRun.init({ mode }), { type: 'run' }).state);
+  assert.deepEqual(run('bfs').path, ['S', 'B', 'G']);
+  assert.deepEqual(run('dfs').path, ['S', 'A', 'D', 'G']);
+  const u = run('ucs');
+  assert.deepEqual(u.path, ['S', 'B', 'E', 'H', 'G']);
+  assert.equal(u.pathCost, 6);
+  assert.equal(u.goalFirstG, 11);
+});
+
+test('search: a wrong expansion is rejected and points at the right node', () => {
+  const s = searchRun.reduce(searchRun.init({ mode: 'bfs' }), { type: 'reset', mode: 'bfs', pre: 2 }).state;
+  const r = searchRun.reduce(s, { type: 'expand', node: 'C' });
+  assert.ok(r.reject);
+  assert.deepEqual(r.reject.highlight, ['node-B']);
+  assert.match(r.reject.line, /OLDEST/);
+});
+
+test('search map: a road that does not exist is rejected', () => {
+  const s = searchMap.reduce(searchMap.init(), { type: 'task', task: 'path' }).state;
+  const r = searchMap.reduce(s, { type: 'tapNode', node: 'G' });
+  assert.ok(r.reject);
+  assert.equal(r.state.path.length, 1);
 });
 
 test('conditions grammar', () => {

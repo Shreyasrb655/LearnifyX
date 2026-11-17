@@ -1,0 +1,357 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "topics": [
+    {
+      "name": "Problem Solving and Search",
+      "order": 2,
+      "difficulty": "INTERMEDIATE",
+      "scene": {
+        "version": 1,
+        "chapters": [
+          {
+            "id": "ch-search-map",
+            "title": "A problem is a map",
+            "scene": { "kind": "search_map", "config": { "task": "succ", "of": "S" } },
+            "missions": [
+              {
+                "id": "srch-map-1",
+                "arc": "discover",
+                "goal": "Tap every state one road away from S.",
+                "success": { "path": "tapped", "op": "set_eq", "value": ["A", "B"] },
+                "steve": {
+                  "start": "This map IS the problem. Circles are states, roads are actions. The agent stands at S. Tap every state it can reach in ONE move.",
+                  "success": "A and B: the successors of S. Search is just asking 'where can I go from here?' over and over.",
+                  "hint": "Follow each road that leaves S."
+                },
+                "hint_target": "node-S",
+                "demo": { "tap": "node-A" },
+                "concept_reveal": "Successor function",
+                "wrong": [
+                  { "when": { "path": "wrongTaps", "op": "gt", "value": 0 }, "line": "That state is more than one road from S. Successors are exactly one action away. Tap it again to drop it.", "highlight": ["edge-A-S", "edge-B-S"] }
+                ]
+              },
+              {
+                "id": "srch-map-2",
+                "arc": "apply",
+                "goal": "Build any route from S to G, one road at a time.",
+                "success": { "path": "pathEnd", "op": "eq", "value": "G" },
+                "steve": {
+                  "start": "Plan a trip. Tap a neighbour of the blue state to drive there. Keep going until you reach G, the goal.",
+                  "success": "Initial state to goal state, one action per road: that sequence is a solution.",
+                  "hint": "Tap a circle joined to the blue one by a road."
+                },
+                "hint_target": "node-B",
+                "demo": { "tap": "node-B" },
+                "concept_reveal": "Solution = path to goal",
+                "on_start": { "type": "task", "task": "path" }
+              },
+              {
+                "id": "srch-map-3",
+                "arc": "twist",
+                "goal": "Find a route to G that costs 6 or less.",
+                "success": { "all": [ { "path": "pathEnd", "op": "eq", "value": "G" }, { "path": "pathCost", "op": "lte", "value": 6 } ] },
+                "steve": {
+                  "start": "Every road has a price. Find a route to G costing 6 or less. Tap the last state again to back up.",
+                  "success": "S, B, E, H, G: four roads for 6, while S, B, G is two roads for 11. Optimal means cheapest PATH COST, not fewest steps.",
+                  "hint": "Skip the road that costs 9. Go through E and H."
+                },
+                "hint_target": "node-E",
+                "demo": { "tap": "node-B" },
+                "concept_reveal": "Cheapest is not fewest steps",
+                "on_start": { "type": "task", "task": "path" },
+                "wrong": [
+                  { "when": { "all": [ { "path": "pathEnd", "op": "eq", "value": "G" }, { "path": "pathCost", "op": "gt", "value": 6 } ] }, "line": "That reaches G, but it costs more than 6. Fewer roads isn't cheaper: read the numbers. Tap G to back up.", "highlight": ["edge-B-G"] }
+                ]
+              },
+              {
+                "id": "srch-map-4",
+                "arc": "predict",
+                "goal": "Tap every successor of A.",
+                "success": { "path": "tapped", "op": "set_eq", "value": ["C", "D", "S"] },
+                "steve": {
+                  "start": "Now tap every state A can reach in one move.",
+                  "success": "C, D, and S too. Roads run both ways, so a search can walk in circles. Keep that in mind for the next chapter.",
+                  "hint": "Count every road touching A, including the one back to S."
+                },
+                "hint_target": "node-A",
+                "demo": { "tap": "node-S" },
+                "predict": {
+                  "prompt": "How many states can the agent reach from A in one move?",
+                  "chips": [ { "id": "2", "label": "2" }, { "id": "3", "label": "3" }, { "id": "4", "label": "4" } ],
+                  "answer": "3"
+                },
+                "concept_reveal": "Actions can lead back",
+                "on_start": { "type": "task", "task": "succ", "of": "A" },
+                "wrong": [
+                  { "when": { "path": "wrongTaps", "op": "gt", "value": 0 }, "line": "Only states joined to A by a single road count. Tap that one again to drop it.", "highlight": ["node-A"] }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "ch-search-run",
+            "title": "BFS floods, DFS dives",
+            "scene": { "kind": "search_run", "config": { "mode": "bfs" } },
+            "missions": [
+              {
+                "id": "srch-run-1",
+                "arc": "discover",
+                "goal": "Step BFS until it reaches G.",
+                "success": { "all": [ { "path": "mode", "op": "eq", "value": "bfs" }, { "path": "found", "op": "truthy" } ] },
+                "steve": {
+                  "start": "Breadth-first search. Press Step and watch the amber frontier spread like a flood, one ring of roads at a time.",
+                  "success": "S, then A and B, then C, D, E: ring by ring. The frontier was a FIFO queue: first in, first out.",
+                  "hint": "Keep pressing Step, or Run to goal."
+                },
+                "hint_target": "btn-step",
+                "demo": { "tap": "btn-step" },
+                "concept_reveal": "BFS: FIFO queue, level by level"
+              },
+              {
+                "id": "srch-run-2",
+                "arc": "apply",
+                "goal": "Switch to DFS and run it to G.",
+                "success": { "all": [ { "path": "mode", "op": "eq", "value": "dfs" }, { "path": "found", "op": "truthy" } ] },
+                "steve": {
+                  "start": "Same map, other strategy. Switch to DFS and step it. Watch where it goes after A.",
+                  "success": "S, A, C, F, dead end, back up to D, then G. DFS dives down one road as deep as it can. Its frontier is a LIFO stack.",
+                  "hint": "Tap DFS, then Step."
+                },
+                "hint_target": "mode-dfs",
+                "demo": { "tap": "mode-dfs" },
+                "concept_reveal": "DFS: LIFO stack, dives deep"
+              },
+              {
+                "id": "srch-run-3",
+                "arc": "twist",
+                "goal": "Turn the explored set off, then run DFS.",
+                "success": { "path": "loop", "op": "truthy" },
+                "steve": {
+                  "start": "Twist: what if DFS forgets where it has been? Switch the explored set OFF and run it.",
+                  "success": "A, C, A, C... without memory, DFS walks the same loop forever. The explored set is what makes graph search finish.",
+                  "hint": "Tap 'Explored set: on' to switch it off, then Run to goal."
+                },
+                "hint_target": "toggle-explored",
+                "demo": { "tap": "toggle-explored" },
+                "concept_reveal": "Explored set stops loops",
+                "on_start": { "type": "reset", "mode": "dfs" }
+              },
+              {
+                "id": "srch-run-4",
+                "arc": "predict",
+                "goal": "Tap the node BFS expands next, three times.",
+                "success": { "path": "tapExpands", "op": "gte", "value": 3 },
+                "steve": {
+                  "start": "Your turn to be BFS. Tap the frontier node it expands next, three times in a row.",
+                  "success": "B, C, D: always the oldest in the queue. B was waiting since S, so it beat A's children.",
+                  "hint": "The queue reads left to right, oldest on the left."
+                },
+                "hint_target": "frontier-panel",
+                "demo": { "tap": "node-B" },
+                "predict": {
+                  "prompt": "BFS has expanded S and A. Which node comes off the queue next?",
+                  "chips": [ { "id": "B", "label": "B" }, { "id": "C", "label": "C" }, { "id": "D", "label": "D" } ],
+                  "answer": "B"
+                },
+                "concept_reveal": "Frontier order decides everything",
+                "on_start": { "type": "reset", "mode": "bfs", "pre": 2 },
+                "wrong": [
+                  { "when": { "all": [ { "path": "found", "op": "truthy" }, { "path": "tapExpands", "op": "lt", "value": 3 } ] }, "line": "The buttons ran it for you! Press reset, then tap the nodes yourself.", "highlight": ["btn-reset"] }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "ch-search-ucs",
+            "title": "Uniform cost: price matters",
+            "scene": { "kind": "search_run", "config": { "mode": "bfs", "weights": true } },
+            "missions": [
+              {
+                "id": "srch-ucs-1",
+                "arc": "discover",
+                "goal": "Run BFS on the priced map and check its cost.",
+                "success": { "all": [ { "path": "mode", "op": "eq", "value": "bfs" }, { "path": "found", "op": "truthy" } ] },
+                "steve": {
+                  "start": "Same map, now with road prices. Run BFS and look at the cost of the path it finds.",
+                  "success": "S, B, G: only two roads, but cost 11. BFS counts steps, not price, so it's only optimal when every road costs the same.",
+                  "hint": "Press Run to goal."
+                },
+                "hint_target": "btn-run",
+                "demo": { "tap": "btn-run" },
+                "concept_reveal": "BFS ignores step costs"
+              },
+              {
+                "id": "srch-ucs-2",
+                "arc": "apply",
+                "goal": "In UCS, tap the cheapest frontier node, three times.",
+                "success": { "all": [ { "path": "mode", "op": "eq", "value": "ucs" }, { "path": "tapExpands", "op": "gte", "value": 3 } ] },
+                "steve": {
+                  "start": "Uniform-cost search expands the cheapest path so far, g of n. Read the amber g tags and tap the cheapest, three times.",
+                  "success": "0, then 1, then 2. UCS ignores age and depth: its frontier is a priority queue ordered by g of n.",
+                  "hint": "Pick the smallest g= tag on the map."
+                },
+                "hint_target": "frontier-panel",
+                "demo": { "tap": "node-S" },
+                "concept_reveal": "UCS: lowest g(n) first",
+                "on_start": { "type": "reset", "mode": "ucs" },
+                "wrong": [
+                  { "when": { "all": [ { "path": "found", "op": "truthy" }, { "path": "tapExpands", "op": "lt", "value": 3 } ] }, "line": "The buttons ran it for you! Press reset, then tap the nodes yourself.", "highlight": ["btn-reset"] }
+                ]
+              },
+              {
+                "id": "srch-ucs-3",
+                "arc": "twist",
+                "goal": "Keep stepping until G's price on the frontier drops.",
+                "success": { "path": "goalImproved", "op": "truthy" },
+                "steve": {
+                  "start": "Once B is expanded, G sits on the frontier at 11. Is UCS done? Keep stepping and watch G's tag.",
+                  "success": "G was on the frontier at 11, then H found a way costing 6. Stopping when G was first SEEN would have paid 11. UCS tests the goal when it expands it.",
+                  "hint": "Press Step a few more times and watch the tag under G."
+                },
+                "hint_target": "btn-step",
+                "demo": { "tap": "btn-step" },
+                "concept_reveal": "Goal test on expansion"
+              },
+              {
+                "id": "srch-ucs-4",
+                "arc": "predict",
+                "goal": "Run UCS all the way to the goal.",
+                "success": { "all": [ { "path": "mode", "op": "eq", "value": "ucs" }, { "path": "found", "op": "truthy" } ] },
+                "steve": {
+                  "start": "Run it and see which route comes back.",
+                  "success": "Four roads, cost 6: the cheapest route on the map. With positive road costs UCS is optimal, where BFS was not.",
+                  "hint": "Press Run to goal."
+                },
+                "hint_target": "btn-run",
+                "demo": { "tap": "btn-run" },
+                "predict": {
+                  "prompt": "UCS is about to finish. Which route will it return?",
+                  "chips": [ { "id": "short", "label": "S B G, 2 roads" }, { "id": "long", "label": "S B E H G, 4 roads" } ],
+                  "answer": "long"
+                },
+                "concept_reveal": "UCS is optimal",
+                "on_start": { "type": "reset", "mode": "ucs" }
+              }
+            ]
+          }
+        ]
+      },
+      "questions": [
+        {
+          "difficulty": "medium",
+          "qtype": "ordering",
+          "prompt": "Visual: drag the nodes into the order breadth-first search expands them (children are visited left to right).",
+          "options": [
+            { "key": "A", "text": "P" }, { "key": "B", "text": "S" }, { "key": "C", "text": "K" },
+            { "key": "D", "text": "R" }, { "key": "E", "text": "M" }, { "key": "F", "text": "Q" }
+          ],
+          "presentation": { "kind": "clause_order", "sql": "Tree, children left to right:\nS → M, K\nM → Q, P\nK → R", "top_label": "First expanded at the top" },
+          "correct": ["B", "E", "C", "F", "A", "D"],
+          "explanation": "BFS uses a FIFO queue, so it finishes each level before the next: S, then M and K, then Q, P and R."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "ordering",
+          "prompt": "Visual: same tree. Drag the nodes into the order depth-first search expands them.",
+          "options": [
+            { "key": "A", "text": "P" }, { "key": "B", "text": "S" }, { "key": "C", "text": "K" },
+            { "key": "D", "text": "R" }, { "key": "E", "text": "M" }, { "key": "F", "text": "Q" }
+          ],
+          "presentation": { "kind": "clause_order", "sql": "Tree, children left to right:\nS → M, K\nM → Q, P\nK → R", "top_label": "First expanded at the top" },
+          "correct": ["B", "E", "F", "A", "C", "D"],
+          "explanation": "DFS uses a LIFO stack: it dives S, M, Q, backs up to P, and only then visits K and R."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: BFS on this tree has expanded S and M. Tap every node that is on the frontier right now.",
+          "options": [
+            { "key": "N1", "text": "S" }, { "key": "N2", "text": "M" }, { "key": "N3", "text": "K" },
+            { "key": "N4", "text": "Q" }, { "key": "N5", "text": "P" }, { "key": "N6", "text": "R" }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "sql": "Tree, children left to right:\nS → M, K\nM → Q, P\nK → R",
+            "tap_table": "nodes",
+            "tables": [
+              {
+                "name": "nodes",
+                "columns": ["node", "parent", "depth"],
+                "rows": [
+                  { "key": "N1", "cells": ["S", "-", 0] },
+                  { "key": "N2", "cells": ["M", "S", 1] },
+                  { "key": "N3", "cells": ["K", "S", 1] },
+                  { "key": "N4", "cells": ["Q", "M", 2] },
+                  { "key": "N5", "cells": ["P", "M", 2] },
+                  { "key": "N6", "cells": ["R", "K", 2] }
+                ]
+              }
+            ]
+          },
+          "correct": ["N3", "N4", "N5"],
+          "explanation": "Expanding S adds M and K; expanding M removes M and adds Q and P. K, Q and P wait on the frontier. R appears only once K is expanded."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "numeric",
+          "prompt": "Visual: uniform-cost search runs on these two-way roads from S to G. Enter the cost of the path it returns.",
+          "presentation": {
+            "kind": "count_entry",
+            "sql": "-- two-way roads with costs\n-- search from S to G with uniform-cost search",
+            "count_label": "Path cost:",
+            "tables": [
+              {
+                "name": "roads",
+                "columns": ["from", "to", "cost"],
+                "rows": [
+                  { "key": "R1", "cells": ["S", "A", 1] },
+                  { "key": "R2", "cells": ["S", "B", 5] },
+                  { "key": "R3", "cells": ["A", "B", 1] },
+                  { "key": "R4", "cells": ["A", "G", 7] },
+                  { "key": "R5", "cells": ["B", "G", 2] }
+                ]
+              }
+            ]
+          },
+          "correct": { "value": 4, "tolerance": 0 },
+          "explanation": "UCS returns the cheapest path: S→A (1), A→B (1), B→G (2) = 4. S→A→G costs 8 and S→B→G costs 7."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "mcq",
+          "prompt": "Visual: breadth-first search on a map where road costs differ. Click the region it belongs to.",
+          "options": [
+            { "key": "A_ONLY", "text": "Complete, but not optimal" },
+            { "key": "BOTH", "text": "Complete and optimal" },
+            { "key": "B_ONLY", "text": "Optimal, but not complete" },
+            { "key": "NEITHER", "text": "Neither" }
+          ],
+          "presentation": { "kind": "venn_region", "sets": { "a": { "label": "Complete" }, "b": { "label": "Optimal" } } },
+          "correct": "A_ONLY",
+          "explanation": "On a finite map BFS always finds a goal (complete), but it returns the path with the fewest steps, which is not the cheapest when costs differ."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "numeric",
+          "prompt": "Visual: these four nodes are on uniform-cost search's frontier. Drag the bar to the g(n) of the node it expands next.",
+          "presentation": {
+            "kind": "having_slider",
+            "sql": "frontier: P (g=7), Q (g=4), R (g=9), T (g=5)",
+            "dots_note": "Each dot is one frontier node's path cost so far, g(n).",
+            "slider": { "min": 0, "max": 12, "step": 1, "format": "plain", "label": "g(n)", "ticks": [0, 3, 6, 9, 12] },
+            "groups": [
+              { "label": "node P", "values": [7] },
+              { "label": "node Q", "values": [4] },
+              { "label": "node R", "values": [9] },
+              { "label": "node T", "values": [5] }
+            ]
+          },
+          "correct": { "value": 4, "tolerance": 0 },
+          "explanation": "UCS always expands the frontier node with the lowest path cost g(n): Q at 4."
+        }
+      ]
+    }
+  ]
+}
