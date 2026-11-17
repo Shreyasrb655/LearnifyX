@@ -26,7 +26,7 @@ function reduce(state, action) {
       if (action.shape !== 'shape-installment') {
         return { state, reject: { line: 'Loan stands on its own: its loan_no identifies it. Installment is the one that can\'t exist alone.', highlight: ['shape-installment'] } };
       }
-      return { state: { ...state, weakMarked: true } };
+      return { state: { ...state, weakMarked: true }, ok: true };
     }
     case 'addLikes':
       return { state: { ...state, likesAdded: true } };

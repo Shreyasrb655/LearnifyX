@@ -19,6 +19,7 @@ import { localIntent, useSpeechInput } from './voice/speechInput';
 import { cancelSpeech } from './voice/voice';
 import { isVibrant, topicVars } from './topicTheme';
 import { CONFETTI } from './scenes/sceneColors';
+import { CHEER_UPS, classifyMove, nextCheerUp, reactionFor } from './engine/reactions';
 
 // The scene lesson: a topic is a list of chapters; each chapter is one interactive scene and 3-5
 // missions (discover -> apply -> twist -> predict). A mission is done when its success condition holds
@@ -30,6 +31,8 @@ const XP_PER_MISSION = 10;
 const IDLE_HINT_MS = 8000;
 const IDLE_DEMO_MS = 10000;
 const LIVE_SETTLE_MS = 700;
+// A result reaction (celebrate / encourage) stays at least this long, even when its line is skipped.
+const REACTION_MIN_MS = 1800;
 const QUICK = ['yes', 'no', 'again', 'hint', 'next'];
 const NUMBER_WORDS = { zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10' };
 
@@ -89,6 +92,12 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   const [highlight, setHighlight] = useState([]);
   const [demo, setDemo] = useState(null);
   const [burst, setBurst] = useState(null);
+  // Phase 9: Steve's reaction to the last judged move. Pose, mood, bubble and voice all come from
+  // reactionFor(result) in engine/reactions.js, never from a scene.
+  const [reaction, setReaction] = useState(null);
+  const [helpOffer, setHelpOffer] = useState(false);
+  const wrongStreak = useRef(0);
+  const lastCheer = useRef(-1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [chapterMenu, setChapterMenu] = useState(false);
   const chapterMenuRef = useRef(null);
@@ -101,6 +110,27 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     el.classList.remove('scene-yay', 'scene-oops');
     void el.offsetWidth; // restart the animation
     el.classList.add(cls);
+  }, []);
+  const reactKey = useRef(0);
+  /** Start Steve's reaction to a result (and the scene panel's mint glow / coral shake). */
+  const react = useCallback((result, opts = {}) => {
+    const r = { ...reactionFor(result, opts), key: ++reactKey.current };
+    setReaction(r);
+    if (r.effects.glow) cue(r.effects.glow === 'mint' ? 'scene-yay' : 'scene-oops');
+    return r;
+  }, [cue]);
+  /** Say a line in a reaction's bubble tone and voice; the reaction ends a moment after the line. */
+  const sayAs = useCallback(async (r, line, opts = {}) => {
+    const t0 = Date.now();
+    const out = await say(line, { ...opts, pose: r.pose, tone: r.bubble, voice: r.voice });
+    const hold = Math.max(500, REACTION_MIN_MS - (Date.now() - t0));
+    setTimeout(() => setReaction((x) => (x?.key === r.key ? null : x)), hold);
+    return out;
+  }, [say]);
+  /** A new mission (or chapter) starts with a clean slate: no wrong streak, no pending help offer. */
+  const resetStreak = useCallback(() => {
+    wrongStreak.current = 0;
+    setHelpOffer(false);
   }, []);
   // Docked Steve strip on narrow screens (< 1024px, Tailwind's lg).
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -170,6 +200,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     setPredict({ pending: false, guess: null });
     setHighlight([]);
     setDemo(null);
+    setReaction(null);
+    resetStreak();
     introduced.current = null;
     const last = i + 1 >= chapters.length;
     setView(snap?.done
@@ -179,7 +211,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     setProgress((p) => ({ ...p, chapter: Math.max(p.chapter ?? 0, i), maxChapter: Math.max(p.maxChapter ?? 0, i) }));
     setChapterMenu(false);
     markActivity();
-  }, [chapters, markActivity, snapshotChapter]);
+  }, [chapters, markActivity, snapshotChapter, resetStreak]);
 
   /** Chapter menu pick: locked chapters and the current one do nothing. */
   const pickChapter = useCallback((i) => {
@@ -219,6 +251,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     const t = setTimeout(() => {
       if (introduced.current === introKey) return;
       introduced.current = introKey;
+      resetStreak();
       if (m.on_start) {
         const r = live.current.module.reduce(sceneRef.current, m.on_start);
         sceneRef.current = r.state;
@@ -235,7 +268,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       }
     }, reduceMotion ? 0 : 350);
     return () => clearTimeout(t);
-  }, [introKey, view.phase, mission, markActivity, say, reduceMotion]);
+  }, [introKey, view.phase, mission, markActivity, say, reduceMotion, resetStreak]);
 
   const choosePrediction = useCallback((chipId) => {
     const m = live.current.mission;
@@ -255,8 +288,10 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     setView((x) => ({ ...x, phase: 'celebrate' }));
     setHighlight([]);
     setDemo(null);
-    setBurst({ n: Date.now(), xp: XP_PER_MISSION, label: m.concept_reveal ?? null });
-    cue('scene-yay');
+    resetStreak();
+    // CORRECT = CELEBRATE: arms-up jump + confetti (Steve), mint glow (scene), +XP pop (mission landed).
+    const r = react('correct', { finale: true });
+    if (r.effects.xp) setBurst({ n: Date.now(), xp: XP_PER_MISSION, label: m.concept_reveal ?? null });
     setProgress((p) => {
       const fresh = !p.done.includes(m.id);
       const hasConcept = m.concept_reveal && p.concepts.some((c) => c.chapter === ch.id && c.label === m.concept_reveal);
@@ -273,7 +308,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       const got = m.predict.chips.find((c) => c.id === pr.guess)?.label;
       pre = pr.guess === m.predict.answer ? `You called it: ${ans}! ` : `You guessed ${got}, but it's ${ans}. That's the surprise here. `;
     }
-    await say(`${pre}${m.steve.success}`, { pose: 'happy', mood: 'celebrate' });
+    await sayAs(r, `${pre}${m.steve.success}`);
     if (token !== runToken.current) return;
     await sleep(reduceMotion ? 50 : 450);
     if (token !== runToken.current) return;
@@ -296,50 +331,81 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       setView({ chapter: v.chapter, mission: v.mission, phase: 'chapter_end' });
       setProgress((p) => ({ ...p, maxChapter: Math.max(p.maxChapter ?? 0, v.chapter + 1) }));
       const next = chapters[v.chapter + 1];
-      say(`Chapter ${v.chapter + 1} done! Look at what you found. Ready for ${next.title}? Say yes, or tap Next chapter.`, { pose: 'happy' });
+      sayAs(react('correct'), `Chapter ${v.chapter + 1} done! Look at what you found. Ready for ${next.title}? Say yes, or tap Next chapter.`);
       return;
     }
     setView({ chapter: v.chapter, mission: v.mission, phase: 'topic_end' });
     setProgress((p) => ({ ...p, finished: true }));
-    say(`That's all of ${topic.name}! Here's everything you discovered. When you're ready, the visual test checks it for real and updates your mastery.`, { pose: 'happy', mood: 'celebrate' });
-  }, [chapters, say, topic.name, reduceMotion, cue]);
+    sayAs(react('correct'), `That's all of ${topic.name}! Here's everything you discovered. When you're ready, the visual test checks it for real and updates your mastery.`);
+  }, [chapters, sayAs, react, resetStreak, topic.name, reduceMotion]);
 
   // ---------- wrong move ----------
+  // WRONG = ENCOURAGE, with help that grows on repeated mistakes in the same mission:
+  //   1st: the scene's correction line; 2nd: Steve leans in and points, and says the hint;
+  //   3rd+: he offers the ghost-hand demo with Yes / No chips.
   const lastWrong = useRef(0);
   const wrongMove = useCallback((line, hl) => {
     const m = live.current.mission;
     lastWrong.current = Date.now();
-    const target = hl?.length ? hl : [targetOf(m)].filter(Boolean);
-    setHighlight(target);
-    cue('scene-oops');
-    say(line ?? m.steve.wrong ?? `Not quite. ${m.goal}`, { pose: 'encourage' });
-  }, [say, cue]);
+    wrongStreak.current += 1;
+    const r = react('wrong', { streak: wrongStreak.current });
+    const ci = nextCheerUp(lastCheer.current);
+    lastCheer.current = ci;
+    const cheer = CHEER_UPS[ci];
+    const correction = line ?? m.steve.wrong ?? `Not quite. ${m.goal}`;
+    const hintTarget = [targetOf(m)].filter(Boolean);
+    if (r.help === 'offer-demo' && m.demo) {
+      setHighlight(hintTarget);
+      setHelpOffer(true);
+      sayAs(r, `${cheer} Want me to show you?`);
+      return;
+    }
+    if (r.help === 'hint' || r.help === 'offer-demo') {
+      setHighlight(hintTarget.length ? hintTarget : hl ?? []);
+      sayAs(r, `${cheer} ${m.steve.hint ?? correction}`);
+      return;
+    }
+    setHighlight(hl?.length ? hl : hintTarget);
+    sayAs(r, `${cheer} ${correction}`);
+  }, [react, sayAs]);
+
+  /** A right pick that doesn't finish the mission yet: a small celebrate, no XP. */
+  const goodMove = useCallback((line) => {
+    wrongStreak.current = 0;
+    setHelpOffer(false);
+    const r = react('correct');
+    sayAs(r, line, { minor: true });
+  }, [react, sayAs]);
 
   // ---------- what happens after the scene changed ----------
-  const settle = useCallback((action, prevRaw, nextRaw, reject) => {
+  // Every settled action gets ONE result (classifyMove): correct | wrong | neutral.
+  const settle = useCallback((action, prevRaw, nextRaw, reject, ok) => {
     const { mission: m, module: mod } = live.current;
     if (live.current.view.phase !== 'mission') return;
     const P = full(prevRaw);
     const N = full(nextRaw);
-    // Success first: a move can be "wrong" and still complete the mission (trying to place Dev is the point).
-    if (evaluate(m.success, N)) {
+    const success = evaluate(m.success, N);
+    const w = !success && !reject ? (m.wrong ?? []).find((x) => evaluate(x.when, N)) : null;
+    const result = classifyMove({ success, reject, wrongHit: Boolean(w), ok });
+    if (result === 'correct' && success) {
       completeMission();
       return;
     }
-    if (reject) {
-      wrongMove(reject.line, reject.highlight);
-      return;
-    }
-    const w = (m.wrong ?? []).find((x) => evaluate(x.when, N));
-    if (w) {
-      wrongMove(w.line, w.highlight);
+    if (result === 'wrong') {
+      const why = reject ?? w;
+      wrongMove(why.line, why.highlight);
       return;
     }
     const line = m.narrate?.[action.type] ?? mod.narrate(action, P, N);
+    if (result === 'correct') {
+      goodMove(line ?? 'Yes, that one!');
+      return;
+    }
     if (line) say(line, { minor: true, pose: 'talk' });
-  }, [full, wrongMove, completeMission, say]);
+  }, [full, wrongMove, goodMove, completeMission, say]);
 
   const liveReject = useRef(null);
+  const liveOk = useRef(false);
   const lastLockNudge = useRef(0);
   useEffect(() => () => clearTimeout(liveTimer.current), []);
 
@@ -360,7 +426,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       setDemo(null);
     }
     const prev = sceneRef.current;
-    const { state: next, reject } = mod.reduce(prev, action);
+    const { state: next, reject, ok } = mod.reduce(prev, action);
     sceneRef.current = next;
     if (next !== prev) setSceneState(next);
     // After the mission is done (celebrating, chapter end) the scene stays playable, without judging.
@@ -368,15 +434,16 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     if (action.live) {
       if (!liveBase.current) liveBase.current = prev;
       liveReject.current = reject ?? null;
+      liveOk.current = Boolean(ok);
       clearTimeout(liveTimer.current);
       liveTimer.current = setTimeout(() => {
         const base = liveBase.current;
         liveBase.current = null;
-        settle(action, base, sceneRef.current, liveReject.current);
+        settle(action, base, sceneRef.current, liveReject.current, liveOk.current);
       }, LIVE_SETTLE_MS);
       return;
     }
-    settle(action, prev, next, reject);
+    settle(action, prev, next, reject, Boolean(ok));
   }, [markActivity, say, settle]);
 
   // ---------- hints, idle nudges, ghost-hand demo ----------
@@ -405,6 +472,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       return;
     }
     setHighlight([]);
+    setHelpOffer(false);
     say('Watch my hand. Then you try.', { pose: 'point' });
     setDemo({ ...m.demo, n: Date.now() });
   }, [giveHint, say]);
@@ -431,6 +499,16 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     return () => clearInterval(t);
   }, [giveHint, playDemo]);
 
+  // The 3rd-wrong offer: Yes plays the ghost-hand demo, No leaves the student to it.
+  const answerHelp = useCallback((yes) => {
+    setHelpOffer(false);
+    markActivity();
+    if (yes) playDemo();
+    else say('Okay! You\'ve got this. Say hint any time.', { pose: 'talk' });
+  }, [markActivity, playDemo, say]);
+  const helpOfferRef = useRef(false);
+  useEffect(() => { helpOfferRef.current = helpOffer; }, [helpOffer]);
+
   // ---------- talking back: mic, tap chips, Ask Steve ----------
   const nextChapter = useCallback(() => {
     const v = live.current.view;
@@ -444,6 +522,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       const yn = m.predict.chips.find((c) => words(c.label)[0] === intent || c.id === intent);
       if (yn) return choosePrediction(yn.id);
     }
+    if (helpOfferRef.current && v.phase === 'mission' && (intent === 'yes' || intent === 'no')) return answerHelp(intent === 'yes');
     switch (intent) {
       case 'again': return say(voice.lastLine.current ?? m.steve.start, { pose: 'talk', repeat: true });
       case 'hint': return giveHint();
@@ -452,13 +531,13 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
         if (v.phase === 'chapter_end') return nextChapter();
         if (v.phase === 'topic_end') return say('Tap "Take the visual test" when you\'re ready. Good luck!', { pose: 'point' });
         if (intent === 'yes') return say(`Great! ${m.goal}`, { pose: 'point' });
-        return say('Let\'s finish this one first. Here\'s a hint.', { pose: 'encourage' }).then(giveHint);
+        return say('Let\'s finish this one first. Here\'s a hint.', { pose: 'talk' }).then(giveHint);
       case 'no':
         if (v.phase === 'chapter_end') return say('No rush. Look around the scene, and say next when you\'re ready.', { pose: 'talk' });
         return say('Okay! Say hint any time you want a nudge.', { pose: 'talk' });
       default: return undefined;
     }
-  }, [markActivity, choosePrediction, say, voice.lastLine, giveHint, nextChapter]);
+  }, [markActivity, choosePrediction, say, voice.lastLine, giveHint, nextChapter, answerHelp]);
 
   // Anything that isn't a short reply goes to Ask Steve; his answer is spoken when it arrives.
   const chat = steve?.chats?.[chatKey(topic.id)];
@@ -476,7 +555,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       say(speakable(last.text), { pose: 'talk' });
     } else if (chat.error && !chat.thinking) {
       awaitingReply.current = null;
-      say('My chat brain is resting right now, but I can still help here. Say hint for a nudge.', { pose: 'encourage' });
+      say('My chat brain is resting right now, but I can still help here. Say hint for a nudge.', { pose: 'talk' });
     }
   }, [chat, say]);
 
@@ -524,12 +603,12 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     const b = me.getBoundingClientRect();
     setStevePoint(a.left + a.width / 2 < b.left + b.width / 2 ? -1 : 1);
   }, [highlight]);
+  // A result reaction (correct / wrong) wins; otherwise the calm neutral gesture for what he's doing.
+  // Both come from reactionFor() in engine/reactions.js.
   const capPose = voice.caption?.pose;
-  const pose = voice.speaking || capPose === 'happy'
-    ? (capPose ?? 'talk')
-    : predict.pending ? 'think' : demo ? 'point' : 'idle';
-  const poseKey = voice.caption?.id ?? 0;
-  const mood = voice.caption?.mood ?? null;
+  const calm = reactionFor('neutral', { gesture: voice.speaking ? (capPose ?? 'talk') : predict.pending ? 'think' : demo ? 'point' : 'idle' });
+  const shown = reaction ?? calm;
+  const poseKey = reaction ? `r${reaction.key}` : voice.caption?.id ?? 0;
 
   // ---------- render ----------
   const conceptsSoFar = progress.concepts;
@@ -543,7 +622,9 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
 
   const predictChips = phase === 'mission' && predict.pending && mission.predict
     ? mission.predict.chips.map((c) => ({ id: c.id, label: c.label, onClick: () => choosePrediction(c.id) }))
-    : phase === 'chapter_end'
+    : phase === 'mission' && helpOffer
+      ? [{ id: 'help-yes', label: 'Yes', onClick: () => answerHelp(true) }, { id: 'help-no', label: 'No', onClick: () => answerHelp(false) }]
+      : phase === 'chapter_end'
       ? [{ id: 'next', label: `Next chapter: ${chapters[view.chapter + 1]?.title}`, onClick: nextChapter }]
       : null;
 
@@ -674,9 +755,9 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
           )}
         </section>
 
-        <SteveStage layout={wide ? 'side' : 'dock'} pose={pose} poseKey={poseKey} towards={stevePoint} mood={mood} caption={voice.caption} speaking={voice.speaking}
+        <SteveStage layout={wide ? 'side' : 'dock'} reaction={shown} poseKey={poseKey} towards={stevePoint} caption={voice.caption} speaking={voice.speaking}
           settings={settings} onSettings={(patch) => { updateSettings(patch); if (patch.muted) cancelSpeech(); }}
-          mic={mic} chips={predictChips} chipsLabel={phase === 'chapter_end' ? 'Keep going' : 'Your prediction'}
+          mic={mic} chips={predictChips} chipsLabel={phase === 'chapter_end' ? 'Keep going' : helpOffer && !predict.pending ? 'Want me to show you?' : 'Your prediction'}
           quickChips={QUICK} onQuick={handleIntent} onAsk={() => setDrawerOpen(true)} onDockHeight={setDockH} />
 
         <SceneOverlay rootRef={rootRef} highlight={highlight} demo={demo} onDemoDone={() => setDemo(null)} />

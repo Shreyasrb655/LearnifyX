@@ -22,21 +22,21 @@ function reduce(state, action) {
         return { state, reject: { line: 'That phone is stored once. Riya\'s is the one the file repeats: find all her rows.', highlight: RIYA_ROWS.map((r) => `cell-phone-${r}`) } };
       }
       if (state.dupTapped.includes(action.row)) return { state };
-      return { state: { ...state, dupTapped: [...state.dupTapped, action.row] } };
+      return { state: { ...state, dupTapped: [...state.dupTapped, action.row] }, ok: true };
     }
     case 'editPhone': {
       if (state.view === 'db') return { state: { ...state, dbFixed: true } };
       if (!RIYA_ROWS.includes(action.row)) {
         return { state, reject: { line: 'Riya is the one with the new number. Update one of her rows.', highlight: ['edit-O2'] } };
       }
-      return { state: { ...state, editedRow: action.row } };
+      return { state: { ...state, editedRow: action.row }, ok: true };
     }
     case 'deleteRow': {
       if (action.row !== 'O5') {
         const who = FILE_ROWS.find((r) => r.id === action.row)?.student;
         return { state, reject: { line: `${who} has other rows, so nothing is lost yet. Delete Diya's row: it's her only one.`, highlight: ['delete-O5'] } };
       }
-      return { state: { ...state, deleted: 'O5' } };
+      return { state: { ...state, deleted: 'O5' }, ok: true };
     }
     case 'switchView':
       return { state: { ...state, view: action.view ?? (state.view === 'file' ? 'db' : 'file') } };

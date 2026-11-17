@@ -111,7 +111,7 @@ function reduce(state, action) {
               : `UCS takes the cheapest path so far. ${want.id} has g = ${want.g}, ${action.node} has g = ${state.frontier[at].g}.`;
         return { state, reject: { line: why, highlight: [`node-${want.id}`] } };
       }
-      return { state: { ...expandAt(state, at), tapExpands: state.tapExpands + 1 } };
+      return { state: { ...expandAt(state, at), tapExpands: state.tapExpands + 1 }, ok: true };
     }
     case 'setMode':
       if (!MODES.includes(action.mode)) return { state };

@@ -24,7 +24,7 @@ function reduce(state, action) {
         return { state, reject: { line: 'Diya is the only CSE student, so nothing repeats in her row yet. Which rows carry the SAME department facts?', highlight: ISE_ROWS.map((r) => `nf3-row-${r}`) } };
       }
       if (state.dupRows.includes(action.row)) return { state };
-      return { state: { ...state, dupRows: [...state.dupRows, action.row] } };
+      return { state: { ...state, dupRows: [...state.dupRows, action.row] }, ok: true };
     }
     case 'drawArrow': {
       const a = CHAIN.find((x) => x.id === action.arrow);
@@ -32,7 +32,7 @@ function reduce(state, action) {
         return { state, reject: { line: 'That arrow points the wrong way. Follow the data: usn fixes dept_id, and dept_id fixes the department\'s facts.', highlight: CHAIN.map((x) => x.id) } };
       }
       if (state.arrows.includes(a.id)) return { state };
-      return { state: { ...state, arrows: [...state.arrows, a.id] } };
+      return { state: { ...state, arrows: [...state.arrows, a.id] }, ok: true };
     }
     case 'updateHod': {
       if (state.split) return { state };

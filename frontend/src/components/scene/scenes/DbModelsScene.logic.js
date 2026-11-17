@@ -33,14 +33,14 @@ function reduce(state, action) {
         return { state, reject: { line: 'That node is stored once. DBMS is the course the tree copies: it sits under two students.', highlight: DBMS_NODES } };
       }
       if (state.dupTapped.includes(action.node)) return { state };
-      return { state: { ...state, dupTapped: [...state.dupTapped, action.node] } };
+      return { state: { ...state, dupTapped: [...state.dupTapped, action.node] }, ok: true };
     }
     case 'tapTable': {
       if (state.model !== 'tables') return { state };
       if (action.name !== 'enrols') {
         return { state, reject: { line: `${action.name} stores ${action.name === 'students' ? 'students' : 'courses'}, each once. The links live somewhere else.`, highlight: ['table-enrols'] } };
       }
-      return { state: { ...state, relTapped: 'enrols' } };
+      return { state: { ...state, relTapped: 'enrols' }, ok: true };
     }
     case 'tryMN': {
       if (state.model !== 'tree') {
@@ -53,7 +53,7 @@ function reduce(state, action) {
         return { state, reject: { line: 'That pair points at a different course. DBMS is C1: find the rows with course_id C1.', highlight: DBMS_ENROLS.map((i) => `enrol-${i}`) } };
       }
       if (state.pairsTapped.includes(action.id)) return { state };
-      return { state: { ...state, pairsTapped: [...state.pairsTapped, action.id] } };
+      return { state: { ...state, pairsTapped: [...state.pairsTapped, action.id] }, ok: true };
     }
     default:
       return { state };

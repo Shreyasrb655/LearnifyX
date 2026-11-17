@@ -44,7 +44,7 @@ function reduce(state, action) {
       if (byId[card].slot !== action.slot) {
         return { state: { ...state, selected: null }, reject: { line: `Not ${SLOT_NAME[action.slot]}. ${WHY[card]}`, highlight: [`slot-${byId[card].slot}`] } };
       }
-      return { state: { ...state, placed: { ...state.placed, [card]: action.slot }, selected: null } };
+      return { state: { ...state, placed: { ...state.placed, [card]: action.slot }, selected: null }, ok: true };
     }
     case 'switchOn': {
       const missing = CARDS.filter((c) => !state.placed[c.id]);

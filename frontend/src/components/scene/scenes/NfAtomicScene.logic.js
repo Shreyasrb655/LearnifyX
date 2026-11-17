@@ -19,7 +19,7 @@ function reduce(state, action) {
         return { state, reject: { line: 'That cell holds exactly one value: it\'s already atomic. Find a cell holding a list.', highlight: NON_ATOMIC.map((r) => `cell-phones-${r}`) } };
       }
       if (state.flagged.includes(action.row)) return { state };
-      return { state: { ...state, flagged: [...state.flagged, action.row] } };
+      return { state: { ...state, flagged: [...state.flagged, action.row] }, ok: true };
     }
     case 'split':
       return { state: { ...state, split: true, flagged: [] } };

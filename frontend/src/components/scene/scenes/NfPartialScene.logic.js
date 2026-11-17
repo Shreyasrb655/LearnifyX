@@ -20,7 +20,7 @@ function reduce(state, action) {
         return { state, reject: { line: `${action.col} is a fact ABOUT an enrolment, not part of its name. Which two columns together name one enrolment?`, highlight: KEY_COLS.map((c) => `enrol-head-${c}`) } };
       }
       if (state.keyTapped.includes(action.col)) return { state };
-      return { state: { ...state, keyTapped: [...state.keyTapped, action.col] } };
+      return { state: { ...state, keyTapped: [...state.keyTapped, action.col] }, ok: true };
     }
     case 'assignDep': {
       const want = DEP_TARGETS[action.attr];
@@ -33,14 +33,14 @@ function reduce(state, action) {
         }[action.attr];
         return { state, reject: { line: why, highlight: [`dep-${action.attr}-${want}`] } };
       }
-      return { state: { ...state, deps: { ...state.deps, [action.attr]: action.target } } };
+      return { state: { ...state, deps: { ...state.deps, [action.attr]: action.target } }, ok: true };
     }
     case 'tapFeeRow': {
       if (!DBMS_FEE_ROWS.includes(action.row)) {
         return { state, reject: { line: 'That row is for a different course. DBMS is C1: its fee is written once per C1 row.', highlight: DBMS_FEE_ROWS.map((r) => `enrol-row-${r}`) } };
       }
       if (state.feeRows.includes(action.row)) return { state };
-      return { state: { ...state, feeRows: [...state.feeRows, action.row] } };
+      return { state: { ...state, feeRows: [...state.feeRows, action.row] }, ok: true };
     }
     case 'split': {
       if (Object.keys(state.deps).length < 3) {

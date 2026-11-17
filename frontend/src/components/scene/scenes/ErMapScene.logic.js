@@ -17,7 +17,7 @@ function reduce(state, action) {
         return { state, reject: { line: 'Dept is the one side: one row can\'t hold every student\'s usn. The many side gets the key.', highlight: ['fk-on-Student'] } };
       }
       if (action.table !== 'Student') return { state };
-      return { state: { ...state, fkSide: 'Student' } };
+      return { state: { ...state, fkSide: 'Student' }, ok: true };
     }
     case 'tryMnFk': {
       return {

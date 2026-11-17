@@ -72,7 +72,7 @@ function reduce(state, action) {
         const why = kind === 'tp' ? 'That person really is sick: a TRUE positive.' : 'That person tested negative.';
         return { state, reject: { line: `${why} Look for a + on a healthy (grey) dot.` } };
       }
-      return { state: { ...state, tapped } };
+      return { state: { ...state, tapped }, ok: !state.tapped.includes(i) };
     }
     case 'setPrev':
       return { state: { ...state, prev: clamp(Number(action.value), 0.1, 100), tapped: [], retested: false } };

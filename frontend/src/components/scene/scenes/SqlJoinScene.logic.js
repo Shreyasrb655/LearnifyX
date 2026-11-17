@@ -22,7 +22,7 @@ function reduce(state, action) {
           reject: { line: `${e.name}'s dept_id is ${e.dept_id}, but ${deptName(action.dept)} has id ${action.dept}. Keys must match: try ${deptName(e.dept_id)}.`, highlight: [`dept-${e.dept_id}`] },
         };
       }
-      return { state: { ...state, placed: { ...state.placed, [e.id]: e.dept_id } } };
+      return { state: { ...state, placed: { ...state.placed, [e.id]: e.dept_id } }, ok: true };
     }
     case 'addTwist':
       return { state: { ...state, twist: true, ran: false, mode: null } };

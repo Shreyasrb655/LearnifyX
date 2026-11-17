@@ -45,10 +45,11 @@ export function cancelSpeech() {
 /**
  * Say a line. Cancels the current one first.
  *   muted: no audio, timed captions only.
+ *   rate / pitch: Phase 9 result voices (engine/reactions.js VOICE); defaults are Steve's usual voice.
  *   onstart(), onword(charIndex) (only with real speech), onend({ cancelled, spoken })
  * Returns a cancel function.
  */
-export function speak(text, { muted = false, onstart, onword, onend } = {}) {
+export function speak(text, { muted = false, rate = 1.02, pitch = 1.05, onstart, onword, onend } = {}) {
   cancelSpeech();
   let done = false;
   let timer = null;
@@ -75,8 +76,8 @@ export function speak(text, { muted = false, onstart, onword, onend } = {}) {
   const u = new SpeechSynthesisUtterance(text);
   if (chosen) u.voice = chosen;
   u.lang = chosen?.lang ?? 'en-US';
-  u.rate = 1.02;
-  u.pitch = 1.05;
+  u.rate = rate;
+  u.pitch = pitch;
   let started = false;
   let fellBack = false;
   u.onstart = () => { started = true; onstart?.(); };

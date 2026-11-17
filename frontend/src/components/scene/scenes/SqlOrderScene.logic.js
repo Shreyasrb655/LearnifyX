@@ -33,7 +33,7 @@ function reduce(state, action) {
           : `Not yet: ${action.clause} runs later. What needs to happen right after ${state.taps[state.taps.length - 1]}?`;
         return { state, reject: { line: hint, highlight: [`clause-${want.replace(' ', '-')}`] } };
       }
-      return { state: { ...state, taps: [...state.taps, action.clause] } };
+      return { state: { ...state, taps: [...state.taps, action.clause] }, ok: true };
     }
     case 'resetTaps':
       return { state: { ...state, taps: [] } };

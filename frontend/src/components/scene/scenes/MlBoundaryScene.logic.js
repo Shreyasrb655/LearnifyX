@@ -100,7 +100,7 @@ function reduce(state, action) {
       if (predict(state, pts[i]) === (pts[i][2] === 1)) {
         return { state, reject: { line: `The boundary gets that one right: it is ${pts[i][2] ? 'spam on the spam side' : 'a normal email on the normal side'}. Look for points on the WRONG side.` } };
       }
-      return { state: { ...state, tapped: [...state.tapped, i] } };
+      return { state: { ...state, tapped: [...state.tapped, i] }, ok: true };
     }
     case 'setModel':
       if (!['line', 'memorize'].includes(action.model)) return { state };

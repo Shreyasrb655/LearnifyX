@@ -29,7 +29,7 @@ function reduce(state, action) {
         }[card.id];
         return { state, reject: { line: `${hint} Which level is that?`, highlight: [`level-${card.level}`] } };
       }
-      return { state: { ...state, placed: { ...state.placed, [card.id]: action.level } } };
+      return { state: { ...state, placed: { ...state.placed, [card.id]: action.level } }, ok: true };
     }
     case 'addIndex':
       return { state: { ...state, indexAdded: true, checked: [] } };
@@ -42,7 +42,7 @@ function reduce(state, action) {
           reject: { line: `${LEVEL_NAME[action.level]} didn't change: the index only reorganises storage. That's physical data independence.`, highlight: ['level-internal'] },
         };
       }
-      return { state: { ...state, checked: [...state.checked, action.level] } };
+      return { state: { ...state, checked: [...state.checked, action.level] }, ok: state.indexAdded && !state.attrAdded };
     }
     case 'addAttr':
       return { state: { ...state, attrAdded: true } };
