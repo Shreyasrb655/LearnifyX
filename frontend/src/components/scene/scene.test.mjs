@@ -26,6 +26,7 @@ import * as txnInterleave from './scenes/TxnInterleaveScene.logic.js';
 import * as txnLocks from './scenes/TxnLocksScene.logic.js';
 import * as searchMap from './scenes/SearchMapScene.logic.js';
 import * as searchRun from './scenes/SearchRunScene.logic.js';
+import * as informedGrid from './scenes/InformedGridScene.logic.js';
 
 const SCENES = {
   sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
@@ -33,7 +34,7 @@ const SCENES = {
   er_keys: erKeys, er_build: erBuild, er_map: erMap,
   nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
-  search_map: searchMap, search_run: searchRun,
+  search_map: searchMap, search_run: searchRun, informed_grid: informedGrid,
 };
 const sceneOf = (file) => JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0].scene;
 const scene = sceneOf('ise4_dbms_sql_scene.json');
@@ -134,6 +135,19 @@ const SOLUTIONS = {
   'srch-ucs-2': ['S', 'A', 'B'].map((node) => ({ type: 'expand', node })),
   'srch-ucs-3': Array(4).fill({ type: 'step' }),
   'srch-ucs-4': [{ type: 'run' }],
+  // --- AI: Informed Search ---
+  'inf-1': ['1,3', '2,3', '3,3'].map((cell) => ({ type: 'inspect', cell })),
+  'inf-2': [{ type: 'moveGoal', cell: '9,5', live: true }, { type: 'moveGoal', cell: '9,6', live: true }],
+  'inf-3': [{ type: 'setTool', tool: 'wall' }, ...['6,2', '6,3', '6,4', '6,5', '6,6'].map((cell) => ({ type: 'toggleWall', cell, on: true }))],
+  'inf-4': [{ type: 'inspect', cell: '0,3' }],
+  'inf-5': [{ type: 'setH', h: 'zero' }],
+  'inf-6': [{ type: 'setH', h: 'manhattan' }, { type: 'moveGoal', cell: '8,1' }],
+  'inf-7': [{ type: 'setAlgo', algo: 'greedy' }],
+  'inf-8': [{ type: 'setAlgo', algo: 'astar' }],
+  'inf-9': [{ type: 'inspect', cell: '4,3' }],
+  'inf-10': [{ type: 'setTool', tool: 'wall' }, { type: 'toggleWall', cell: '4,0' }, { type: 'toggleWall', cell: '4,6' }],
+  'inf-11': [{ type: 'setH', h: 'over' }],
+  'inf-12': [{ type: 'setH', h: 'manhattan' }],
 };
 
 const CONTENT_FILES = [
@@ -143,6 +157,7 @@ const CONTENT_FILES = [
   'ise4_dbms_normalization_scene.json',
   'ise4_dbms_transactions_scene.json',
   'ise4_ai_search_scene.json',
+  'ise4_ai_informed_scene.json',
 ];
 
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
@@ -243,6 +258,27 @@ test('search map: a road that does not exist is rejected', () => {
   const r = searchMap.reduce(s, { type: 'tapNode', node: 'G' });
   assert.ok(r.reject);
   assert.equal(r.state.path.length, 1);
+});
+
+test('informed: the documented costs and explored counts hold', () => {
+  const run = (cfg, patch = {}) => full(informedGrid, { ...informedGrid.init(cfg), ...patch });
+  const hook = ['5,0', '5,1', '5,2', '5,3', '5,4', '5,5', '6,5', '7,5', '8,5'];
+  assert.equal(run({ walls: hook }).exploredCount, 35);
+  assert.equal(run({ walls: hook }, { h: 'zero' }).exploredCount, 43);
+  assert.deepEqual([run({ walls: hook, goal: '8,1' }).pathCost, run({ walls: hook, goal: '8,1' }, { algo: 'greedy' }).pathCost], [18, 22]);
+  const mud = [];
+  for (let x = 3; x <= 6; x += 1) for (let y = 1; y <= 5; y += 1) mud.push(`${x},${y}`);
+  const honest = run({ mud });
+  const lying = run({ mud }, { h: 'over' });
+  assert.deepEqual([honest.pathCost, honest.exploredCount, lying.pathCost, lying.exploredCount], [15, 29, 25, 16]);
+  assert.equal(lying.isOptimal, false);
+});
+
+test('informed: the goal cannot be dropped on a wall', () => {
+  const s = informedGrid.init({ walls: ['5,5'] });
+  const r = informedGrid.reduce(s, { type: 'moveGoal', cell: '5,5' });
+  assert.ok(r.reject);
+  assert.equal(r.state.goal, '9,3');
 });
 
 test('conditions grammar', () => {

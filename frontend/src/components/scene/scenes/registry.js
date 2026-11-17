@@ -42,6 +42,8 @@ import * as searchMap from './SearchMapScene.logic';
 import SearchMapScene from './SearchMapScene';
 import * as searchRun from './SearchRunScene.logic';
 import SearchRunScene from './SearchRunScene';
+import * as informedGrid from './InformedGridScene.logic';
+import InformedGridScene from './InformedGridScene';
 
 export const SCENES = {
   sql_tables: { ...sqlTables, Component: SqlTablesScene },
@@ -64,4 +66,5 @@ export const SCENES = {
   txn_locks: { ...txnLocks, Component: TxnLocksScene },
   search_map: { ...searchMap, Component: SearchMapScene },
   search_run: { ...searchRun, Component: SearchRunScene },
+  informed_grid: { ...informedGrid, Component: InformedGridScene },
 };
