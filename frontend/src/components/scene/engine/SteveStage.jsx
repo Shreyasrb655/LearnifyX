@@ -1,16 +1,18 @@
-import { useEffect, useRef } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Mic, MicOff, MessageCircle, Volume2, VolumeX } from 'lucide-react';
 import SteveCharacter from '../../steve/SteveCharacter';
 import StevePose from '../../steve/StevePose';
 
-// Steve inside a scene lesson: the character (pose follows what he's doing), his caption bubble with
-// the spoken words lighting up, prediction chips, the push-to-talk mic (or tap chips where the
-// browser can't listen), and the voice settings.
+// Steve inside a scene lesson: the character, his caption bubble with the spoken words lighting up,
+// prediction chips, the push-to-talk mic (or tap chips where the browser can't listen), and the voice
+// settings. Phase 9: his pose, mood, bubble tone and effects come only from `reaction`, which is
+// reactionFor(result) from engine/reactions.js (correct = celebrate, wrong = encourage, neutral = calm).
 
 function Caption({ caption, speaking, compact = false }) {
   if (!caption) return null;
   const { text, word } = caption;
+  const tone = caption.tone ?? 'plain';
   // Split on spaces, keeping each word's start offset so boundary events can light words up.
   const parts = [];
   const re = /\S+/g;
@@ -18,9 +20,9 @@ function Caption({ caption, speaking, compact = false }) {
   while ((m = re.exec(text))) parts.push({ w: m[0], at: m.index });
   const lit = (p) => word >= p.at || (!speaking && word >= text.length);
   return (
-    <motion.div key={caption.id} data-testid="steve-caption" initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+    <motion.div key={caption.id} data-testid="steve-caption" data-tone={tone} initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0 }} transition={{ duration: 0.18 }} aria-live="polite"
-      className={`steve-bubble relative rounded-[20px] border border-scene-special/35 bg-scene-special-fill text-lg shadow-scene ${compact
+      className={`steve-bubble tone-${tone} relative rounded-[20px] border border-scene-special/35 bg-scene-special-fill text-lg shadow-scene ${compact
         ? 'steve-bubble-left ml-2 px-3.5 py-2 leading-snug'
         : 'steve-bubble-down px-4 py-3 leading-relaxed'}`}>
       <p className="relative">
@@ -32,10 +34,51 @@ function Caption({ caption, speaking, compact = false }) {
   );
 }
 
-const MOOD_FOR = { happy: 'celebrate', encourage: 'encourage', think: 'think', point: 'idle', talk: 'idle', idle: 'idle' };
+/**
+ * Plays a reaction's beats in order (wrong: "oops" for ~400ms, then the supportive beat). A new
+ * reaction (new key) starts again from its first beat. Returns the current { pose, mood }.
+ */
+function useBeats(reaction, key) {
+  const [i, setI] = useState(0);
+  const beats = reaction?.beats ?? [{ pose: reaction?.pose ?? 'idle', mood: reaction?.mood ?? 'idle', ms: 0 }];
+  const sig = `${key}|${beats.map((b) => `${b.pose}:${b.mood}:${b.ms}`).join(',')}`;
+  useEffect(() => {
+    setI(0);
+    const timers = beats.slice(1).map((b, n) => setTimeout(() => setI(n + 1), b.ms));
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+  return beats[Math.min(i, beats.length - 1)];
+}
+
+// WRONG: a soft puff of small warm-amber hearts and sparkles beside Steve (not confetti). Stilled by
+// reduced motion.
+const PUFF = [
+  { x: -18, y: -34, d: 0, s: 1, k: 'heart' },
+  { x: 14, y: -44, d: 0.08, s: 0.8, k: 'spark' },
+  { x: 30, y: -26, d: 0.16, s: 0.9, k: 'heart' },
+  { x: -2, y: -54, d: 0.22, s: 0.7, k: 'spark' },
+];
+function HeartsPuff() {
+  const reduce = useReducedMotion();
+  if (reduce) return null;
+  return (
+    <span className="pointer-events-none absolute right-1 top-3 z-10" aria-hidden data-testid="steve-hearts">
+      {PUFF.map((p, i) => (
+        <motion.svg key={i} viewBox="0 0 24 24" width={14 * p.s} height={14 * p.s} className="absolute"
+          initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }} animate={{ x: p.x, y: p.y, opacity: [0, 1, 1, 0], scale: [0.4, 1, 1, 0.9] }}
+          transition={{ duration: 1.4, delay: p.d, ease: 'easeOut', times: [0, 0.25, 0.7, 1] }}>
+          {p.k === 'heart'
+            ? <path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 5 6.4 5c2 0 3.6 1.2 4.4 2.6h2.4C14 6.2 15.6 5 17.6 5 21 5 23.1 8.3 21.6 11.7 19.5 16.4 12 21 12 21z" fill="#F59E0B" stroke="#D97706" strokeWidth="1" />
+            : <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" fill="#FDBA74" stroke="#F59E0B" strokeWidth="1" />}
+        </motion.svg>
+      ))}
+    </span>
+  );
+}
 
 /** Narrow screens: Steve as a compact strip docked at the bottom (avatar + caption + chips). */
-function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, onDockHeight }) {
+function DockStrip({ pose, poseKey, towards, moodName, result, puff, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, onDockHeight }) {
   // Report the strip's live height (it grows with chips / long captions) so the page pads by that much.
   const ref = useRef(null);
   useEffect(() => {
@@ -48,13 +91,14 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
     return () => { ro?.disconnect(); onDockHeight(0); };
   }, [onDockHeight]);
   return (
-    <aside ref={ref} data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
+    <aside ref={ref} data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-steve-mood={moodName} data-steve-result={result} data-speaking={speaking ? 'true' : 'false'}
       className="scene-surface fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur shadow-scene-lift px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="max-w-[1240px] mx-auto flex items-start gap-3">
         <div data-scene-id="steve-stage-avatar" className="relative shrink-0 self-end">
           <StevePose pose={pose} poseKey={poseKey} towards={towards}>
             <SteveCharacter mood={moodName} size={56} />
           </StevePose>
+          {puff && <HeartsPuff key={puff} />}
           {speaking && !settings.muted && (
             <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-scene-special text-scene-on-accent shadow" title="Steve is speaking">
               <Volume2 className="h-2.5 w-2.5" />
@@ -113,18 +157,22 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
 }
 
 export default function SteveStage({
-  pose, poseKey, towards, mood, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, onDockHeight, layout = 'side',
+  reaction, poseKey, towards, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk, onDockHeight, layout = 'side',
 }) {
-  const moodName = mood ?? MOOD_FOR[pose] ?? 'idle';
+  const beat = useBeats(reaction, poseKey);
+  const pose = beat.pose;
+  const moodName = beat.mood;
+  const result = reaction?.result ?? 'neutral';
+  const puff = reaction?.effects?.hearts ? poseKey : null;
   if (layout === 'dock') {
     return (
-      <DockStrip pose={pose} poseKey={poseKey} towards={towards} moodName={moodName} caption={caption} speaking={speaking}
+      <DockStrip pose={pose} poseKey={poseKey} towards={towards} moodName={moodName} result={result} puff={puff} caption={caption} speaking={speaking}
         settings={settings} onSettings={onSettings} mic={mic} chips={chips} chipsLabel={chipsLabel}
         quickChips={quickChips} onQuick={onQuick} onAsk={onAsk} onDockHeight={onDockHeight} />
     );
   }
   return (
-    <aside data-testid="steve-stage" data-steve-layout="side" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
+    <aside data-testid="steve-stage" data-steve-layout="side" data-steve-pose-name={pose} data-steve-mood={moodName} data-steve-result={result} data-speaking={speaking ? 'true' : 'false'}
       className="flex flex-col gap-3 lg:sticky lg:top-2 self-start">
       <div className="min-h-[7.5rem] flex flex-col justify-end">
         <AnimatePresence mode="wait">
@@ -137,6 +185,7 @@ export default function SteveStage({
           <StevePose pose={pose} poseKey={poseKey} towards={towards}>
             <SteveCharacter mood={moodName} size={104} />
           </StevePose>
+          {puff && <HeartsPuff key={puff} />}
           {speaking && !settings.muted && (
             <span className="absolute -top-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-scene-special text-scene-on-accent shadow" title="Steve is speaking">
               <Volume2 className="h-3.5 w-3.5" />

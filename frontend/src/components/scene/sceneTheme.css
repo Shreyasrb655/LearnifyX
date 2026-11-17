@@ -146,6 +146,18 @@
 /* docked strip: Steve sits to the left */
 .steve-bubble-left::after { left: -8.5px; bottom: 14px; border-top: 0; border-left: 0; transform: rotate(135deg); }
 
+/* Phase 9: a WRONG move's bubble is a warm amber -> peach nudge with dark ink, so the colour alone
+   says "nudge", never the violet/pink success bubble. (The vibrant rules further down repeat it.) */
+.steve-bubble.tone-nudge {
+  background: linear-gradient(135deg, #fcd34d 0%, #fdba8c 100%);
+  border-color: transparent;
+  color: #3b1f06;
+  box-shadow: 0 10px 24px rgb(217 119 6 / 0.22);
+}
+.steve-bubble.tone-nudge::after { background: #fdc274; border: 0; }
+.steve-bubble.tone-nudge .cap-word { color: #3b1f06; }
+.steve-bubble.tone-nudge .cap-word.cap-dim { color: #6b3a0f; }
+
 /* mic while listening: a slow coral halo instead of a blinking fill */
 @keyframes scene-listening {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-scene-wrong) 35%, transparent); }
@@ -326,6 +338,14 @@
 .scene-vibrant .steve-bubble::after { background: #95209b; border: 0; }
 .scene-vibrant .steve-bubble .cap-word { color: #ffffff; }
 .scene-vibrant .steve-bubble .cap-word.cap-dim { color: rgb(255 255 255 / 0.88); }
+.scene-vibrant .steve-bubble.tone-nudge {
+  background: linear-gradient(135deg, #fcd34d 0%, #fdba8c 100%);
+  color: #3b1f06;
+  box-shadow: 0 10px 24px rgb(217 119 6 / 0.25);
+}
+.scene-vibrant .steve-bubble.tone-nudge::after { background: #fdc274; }
+.scene-vibrant .steve-bubble.tone-nudge .cap-word { color: #3b1f06; }
+.scene-vibrant .steve-bubble.tone-nudge .cap-word.cap-dim { color: #6b3a0f; }
 .scene-vibrant .steve-btn {
   background-color: var(--scene-deep-violet);
   color: #fff;

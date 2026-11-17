@@ -13,8 +13,20 @@ function gesture(pose, towards) {
     case 'think': return [[{ ...REST, rotate: [0, -8, -4, -6] }, { duration: 0.7, ease: 'easeOut' }]];
     // One pop and a little settle: pleased, not bouncy.
     case 'happy': return [[{ x: 0, y: [0, -12, 0, -4, 0], rotate: [0, -3, 2, 0], scaleX: [1, 0.97, 1.04, 1], scaleY: [1, 1.05, 0.96, 1] }, { duration: 0.75, ease: 'easeOut' }]];
-    // A soft nod: down, up, a smaller down.
-    case 'encourage': return [[{ x: 0, y: [0, 4, 0, 2, 0], rotate: [0, 3, 0, 2, 0], scaleX: 1, scaleY: [1, 0.98, 1, 0.99, 1] }, { duration: 1, ease: 'easeInOut' }]];
+    // Phase 9 CORRECT: a real jump with squash and stretch (his mood raises both arms + confetti).
+    case 'celebrate': return [[{ x: 0, y: [0, 3, -20, 0, -7, 0], rotate: [0, 0, -4, 3, 0, 0], scaleX: [1, 1.06, 0.95, 1.05, 0.98, 1], scaleY: [1, 0.92, 1.08, 0.94, 1.02, 1] }, { duration: 0.9, ease: 'easeOut' }]];
+    // Phase 9 WRONG, beat 1 (~400ms): "oops", a small lean back away from the scene. No jump.
+    case 'oops': return [[{ x: -towards * 4, y: 0, rotate: -towards * 7, scaleX: 1, scaleY: [1, 1.03, 1] }, { duration: 0.32, ease: 'easeOut' }]];
+    // Phase 9 WRONG, beat 2: a warm head tilt held, with a gentle side-to-side sway (never a bounce).
+    case 'encourage': return [
+      [{ x: 0, y: 0, scaleX: 1, scaleY: 1 }, SETTLE],
+      [{ rotate: [5, 2, 6, 3, 5] }, { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }],
+    ];
+    // Phase 9 2nd wrong in a row: lean toward the scene (the hint target) with the same gentle sway.
+    case 'lean': return [
+      [{ x: towards * 12, y: -2, scaleX: 1, scaleY: 1 }, LEAN],
+      [{ rotate: [towards * 10, towards * 7, towards * 10] }, { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }],
+    ];
     // Lean toward the content and stay there until the pose ends.
     case 'point': return [[{ ...REST, x: towards * 10, y: -2, rotate: towards * 9 }, LEAN]];
     // Talking (scene lessons): a small lively bob that repeats for as long as he's speaking.
@@ -32,7 +44,7 @@ function gesture(pose, towards) {
 
 /**
  * Body language for Steve, layered over his mood animation (steve.css moves his parts; this moves
- * the whole character). pose: idle | think | happy | encourage | point | talk. poseKey replays a gesture
+ * the whole character). pose: idle | think | happy | celebrate | oops | encourage | lean | point | talk. poseKey replays a gesture
  * when the same pose fires twice. towards: -1 / 1, which way "point" leans (toward the content).
  * Idle adds a slow breath and an occasional blink at random intervals. Reduced motion: no gestures.
  */
