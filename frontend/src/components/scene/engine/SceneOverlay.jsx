@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Hand, Sparkles } from 'lucide-react';
-import { CONFETTI, tint } from '../scenes/sceneColors';
+import { Hand } from 'lucide-react';
+import { tint } from '../scenes/sceneColors';
 
 // Drawn over the whole lesson area (scene + Steve): pulsing rings on highlighted elements
-// ([data-scene-id]), Steve's ghost hand demo, and the mission-complete burst with the "+XP" pop.
+// ([data-scene-id]) and Steve's ghost hand demo. (The +XP pop lives by the XP counter in the header.)
 
 function rectOf(root, id) {
   if (!root || !id) return null;
@@ -75,32 +75,7 @@ function GhostHand({ rootRef, originId, demo, onDone }) {
   );
 }
 
-function Burst({ burst }) {
-  return (
-    <div className="absolute z-[46] pointer-events-none left-[38%] top-[90px]" data-testid="mission-burst">
-      {Array.from({ length: 10 }, (_, i) => {
-        const a = (i / 10) * Math.PI * 2;
-        return (
-          <motion.span key={i} className="absolute h-1.5 w-1.5 rounded-full" style={{ background: CONFETTI[i % CONFETTI.length] }}
-            initial={{ x: 0, y: 0, opacity: 0.9, scale: 0.6 }} animate={{ x: Math.cos(a) * 56, y: Math.sin(a) * 38 + 18, opacity: 0, scale: 1 }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
-        );
-      })}
-      <motion.div initial={{ y: 0, opacity: 0, scale: 0.6 }} animate={{ y: -46, opacity: [0, 1, 1, 0], scale: 1 }} transition={{ duration: 1.6, times: [0, 0.15, 0.75, 1] }}
-        className="absolute -translate-x-1/2 whitespace-nowrap text-2xl font-black text-scene-frontier-ink drop-shadow">
-        +{burst.xp} XP
-      </motion.div>
-      {burst.label && (
-        <motion.div initial={{ y: 10, opacity: 0 }} animate={{ y: 18, opacity: [0, 1, 1, 0] }} transition={{ duration: 2.2, times: [0, 0.15, 0.8, 1] }}
-          className="absolute -translate-x-1/2 mt-6 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full bg-scene-accent px-3 py-1 text-sm font-bold text-scene-on-accent shadow-lg">
-          <Sparkles className="h-4 w-4" /> {burst.label}
-        </motion.div>
-      )}
-    </div>
-  );
-}
-
-export default function SceneOverlay({ rootRef, highlight, demo, onDemoDone, burst, originId = 'steve-stage-avatar' }) {
+export default function SceneOverlay({ rootRef, highlight, demo, onDemoDone, originId = 'steve-stage-avatar' }) {
   const rects = useRects(rootRef, highlight, highlight.length > 0);
   const demoDone = useRef(onDemoDone);
   useEffect(() => { demoDone.current = onDemoDone; });
@@ -118,9 +93,6 @@ export default function SceneOverlay({ rootRef, highlight, demo, onDemoDone, bur
       })}
       <AnimatePresence>
         {demo && <GhostHand key={demo.n} rootRef={rootRef} originId={originId} demo={demo} onDone={() => demoDone.current?.()} />}
-      </AnimatePresence>
-      <AnimatePresence>
-        {burst && <Burst key={burst.n} burst={burst} />}
       </AnimatePresence>
     </div>
   );

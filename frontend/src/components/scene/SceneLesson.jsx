@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ChevronDown, ChevronLeft, LayoutList, ListChecks, Lock, PartyPopper, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, LayoutList, ListChecks, Lock, PartyPopper, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useSteve, chatKey } from '../steve/steveContext';
 import SteveChatPanel from '../steve/SteveChatPanel';
@@ -18,6 +18,7 @@ import { useVoiceSettings } from './voice/voiceSettings';
 import { localIntent, useSpeechInput } from './voice/speechInput';
 import { cancelSpeech } from './voice/voice';
 import { isVibrant, topicVars } from './topicTheme';
+import { CONFETTI } from './scenes/sceneColors';
 
 // The scene lesson: a topic is a list of chapters; each chapter is one interactive scene and 3-5
 // missions (discover -> apply -> twist -> predict). A mission is done when its success condition holds
@@ -103,6 +104,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   }, []);
   // Docked Steve strip on narrow screens (< 1024px, Tailwind's lg).
   const wide = useMediaQuery('(min-width: 1024px)');
+  // B2: the docked Steve strip reports its height so the page can pad by exactly that much.
+  const [dockH, setDockH] = useState(0);
   // Where each visited chapter was left this session (scene state + mission), so hopping chapters
   // from the menu never throws away mission progress.
   const chapterSnaps = useRef({});
@@ -546,8 +549,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
 
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
-    <div className={`scene-surface max-w-[1240px] mx-auto rounded-[28px] p-3 sm:p-5 ${vibrant ? 'scene-vibrant topic-wash' : 'bg-scene-canvas'} ${wide ? 'pb-10' : 'pb-48'}`}
-      style={vibrant ? topicVars(topic.id) : undefined}
+    <div className={`scene-surface max-w-[1240px] mx-auto rounded-[28px] p-3 sm:p-5 ${vibrant ? 'scene-vibrant topic-wash' : 'bg-scene-canvas'} ${wide ? 'pb-10' : dockH ? '' : 'pb-48'}`}
+      style={{ ...(vibrant ? topicVars(topic.id) : {}), ...(!wide && dockH ? { paddingBottom: dockH + 24 } : {}) }}
       data-testid="scene-lesson" data-theme={vibrant ? 'vibrant' : 'calm'} data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
       {/* Slim top bar (vibrant: the topic gradient band on top, the mission line on white below) */}
       <header className={`rounded-scene bg-scene-panel shadow-scene ${vibrant ? '' : 'px-3 sm:px-5 py-3'}`}>
@@ -589,8 +592,10 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
             ))}
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <span className={`inline-flex items-center gap-1 text-sm font-semibold text-scene-frontier-ink ${vibrant ? 'rounded-full bg-white px-2.5 py-0.5 font-extrabold shadow-sm' : ''}`} title="Lesson XP (just for fun: the visual test awards real XP)" data-testid="lesson-xp">
+            <span className={`relative inline-flex items-center gap-1 text-sm font-semibold text-scene-frontier-ink ${vibrant ? 'rounded-full bg-white px-2.5 py-0.5 font-extrabold shadow-sm' : ''}`} title="Lesson XP (just for fun: the visual test awards real XP)" data-testid="lesson-xp">
               <Star className={`h-4 w-4 ${vibrant ? 'text-scene-frontier' : ''}`} fill="currentColor" /> {progress.xp}
+              {/* B3: the +XP pop rises from the counter itself, so it never covers the scene's buttons. */}
+              <AnimatePresence>{burst && <XpPop key={burst.n} xp={burst.xp} />}</AnimatePresence>
             </span>
             <MasteryBadge state={mastery.state} score={mastery.mastery_score} tone="scene" />
             <Link to="?view=steps" title="Switch to the step-by-step cards" className={`hidden sm:inline-flex items-center gap-1 text-xs ${vibrant ? 'text-white font-semibold hover:underline' : 'text-scene-ink-soft hover:text-scene-ink'}`}>
@@ -613,14 +618,17 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
         {/* Narrow screens: Steve docks at the bottom as a compact strip, never over the scene. */}
         <section ref={sceneAreaRef} onAnimationEnd={(e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('scene-yay', 'scene-oops'); }}
           className={`relative rounded-scene min-h-[62vh] ${vibrant ? '' : 'bg-scene-panel shadow-scene p-4 sm:p-6'}`} data-testid="scene-area">
-          {chapterConcepts.length > 0 && phase === 'mission' && (
-            <div className="mb-3 flex flex-wrap gap-1.5" data-testid="concept-tray">
+          {/* B1: concept labels live in this docked strip above the scene, never floating over it. */}
+          {phase !== 'topic_end' && (
+            <div className={`mb-3 flex flex-wrap items-center gap-1.5 min-h-9 ${vibrant ? 'scene-card px-3 py-1.5' : ''}`} data-testid="concept-tray">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-scene-ink-soft mr-1">Concepts</span>
               {chapterConcepts.map((c) => (
-                <motion.span key={c.label} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
+                <motion.span key={c.label} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} data-testid="concept-chip"
                   className="inline-flex items-center gap-1 rounded-full border border-scene-accent/40 bg-scene-accent/10 px-2.5 py-0.5 text-xs font-semibold text-scene-accent-ink">
                   <Sparkles className="h-3 w-3" /> {c.label}
                 </motion.span>
               ))}
+              {chapterConcepts.length === 0 && <span className="text-xs text-scene-ink-soft">finish a mission to collect one</span>}
             </div>
           )}
 
@@ -669,9 +677,9 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
         <SteveStage layout={wide ? 'side' : 'dock'} pose={pose} poseKey={poseKey} towards={stevePoint} mood={mood} caption={voice.caption} speaking={voice.speaking}
           settings={settings} onSettings={(patch) => { updateSettings(patch); if (patch.muted) cancelSpeech(); }}
           mic={mic} chips={predictChips} chipsLabel={phase === 'chapter_end' ? 'Keep going' : 'Your prediction'}
-          quickChips={QUICK} onQuick={handleIntent} onAsk={() => setDrawerOpen(true)} />
+          quickChips={QUICK} onQuick={handleIntent} onAsk={() => setDrawerOpen(true)} onDockHeight={setDockH} />
 
-        <SceneOverlay rootRef={rootRef} highlight={highlight} demo={demo} onDemoDone={() => setDemo(null)} burst={burst} />
+        <SceneOverlay rootRef={rootRef} highlight={highlight} demo={demo} onDemoDone={() => setDemo(null)} />
       </div>
 
       {chat?.thinking && <p className="mt-2 text-xs text-scene-ink-soft" data-testid="ask-note">Steve is thinking about your question…</p>}
@@ -681,39 +689,95 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   );
 }
 
+function XpPop({ xp }) {
+  return (
+    <span className="pointer-events-none absolute left-1/2 top-full z-30" data-testid="xp-pop" aria-hidden>
+      {Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2;
+        return (
+          <motion.span key={i} className="absolute h-1.5 w-1.5 rounded-full" style={{ background: CONFETTI[i % CONFETTI.length] }}
+            initial={{ x: 0, y: 0, opacity: 0.9 }} animate={{ x: Math.cos(a) * 26, y: Math.sin(a) * 16 - 10, opacity: 0 }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />
+        );
+      })}
+      <motion.span initial={{ y: 4, opacity: 0, scale: 0.7 }} animate={{ y: [4, -2, -2, -10], opacity: [0, 1, 1, 0], scale: 1 }} exit={{ opacity: 0 }}
+        transition={{ duration: 1.6, times: [0, 0.15, 0.75, 1] }}
+        className="absolute -translate-x-1/2 mt-1 whitespace-nowrap rounded-full bg-scene-frontier px-2 py-0.5 text-sm font-black text-scene-on-bright shadow-md">
+        +{xp} XP
+      </motion.span>
+    </span>
+  );
+}
+
+// B6: the light completion screen after a topic's last mission: XP earned, the concepts as chips,
+// "Take the visual test" and "Replay", and a small confetti burst (stilled by reduced motion).
+function RecapConfetti() {
+  const reduce = useReducedMotion();
+  if (reduce) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-40 overflow-hidden" aria-hidden data-testid="recap-confetti">
+      {Array.from({ length: 22 }, (_, i) => (
+        <motion.span key={i} className="absolute top-0 h-2 w-2 rounded-[3px]" style={{ left: `${4 + ((i * 37) % 92)}%`, background: CONFETTI[i % CONFETTI.length] }}
+          initial={{ y: -12, opacity: 0, rotate: 0 }} animate={{ y: 90 + (i % 5) * 14, opacity: [0, 1, 1, 0], rotate: (i % 2 ? 1 : -1) * 160 }}
+          transition={{ duration: 1.6 + (i % 4) * 0.2, delay: (i % 6) * 0.05, ease: 'easeOut' }} />
+      ))}
+    </div>
+  );
+}
+
 function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test, onReplay }) {
   return (
-    <div data-testid="topic-end" className={vibrant ? 'scene-card edge-result p-5 sm:p-7' : 'p-1 sm:p-3'}>
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-scene-accent-ink"><PartyPopper className="h-4 w-4" /> Topic complete · {xp} lesson XP</p>
-      <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-scene-ink">You worked through {topic.name}</h2>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        {chapters.map((c, i) => (
-          <div key={c.id} className="rounded-2xl border border-scene-line bg-scene-panel p-4">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="font-semibold text-scene-ink"><span className="text-scene-ink-soft mr-1">{i + 1}.</span>{c.title}</p>
-              <button type="button" onClick={() => onReplay(i)} className="text-xs text-scene-accent-ink hover:underline">Replay</button>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {concepts.filter((x) => x.chapter === c.id).map((x) => (
-                <span key={x.label} className="inline-flex items-center gap-1 rounded-full bg-scene-accent/10 border border-scene-accent/40 px-2.5 py-0.5 text-xs font-semibold text-scene-accent-ink">
-                  <Sparkles className="h-3 w-3" /> {x.label}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
+    <div data-testid="topic-end" className={`relative ${vibrant ? 'scene-card edge-result p-5 sm:p-8' : 'p-1 sm:p-3'}`}>
+      <RecapConfetti />
+      <p className="relative flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-scene-accent-ink"><PartyPopper className="h-4 w-4" /> Topic complete</p>
+      <h2 className="relative mt-1 text-2xl sm:text-3xl font-extrabold text-scene-ink">You worked through {topic.name}</h2>
+
+      <div className="relative mt-5 flex flex-wrap items-end gap-x-8 gap-y-3">
+        <p className="flex items-end gap-2">
+          <b className="topic-num" data-testid="recap-xp">+{xp}</b>
+          <span className="pb-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">lesson XP earned</span>
+        </p>
+        <p className="flex items-end gap-2">
+          <b className="topic-num">{concepts.length}</b>
+          <span className="pb-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">concept{concepts.length === 1 ? '' : 's'} learned</span>
+        </p>
       </div>
-      <div className="mt-6 flex flex-col sm:flex-row gap-3">
+
+      <div className="relative mt-5 space-y-3" data-testid="recap-concepts">
+        {chapters.map((c, i) => {
+          const mine = concepts.filter((x) => x.chapter === c.id);
+          return (
+            <div key={c.id}>
+              <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">{i + 1}. {c.title}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {mine.map((x, j) => (
+                  <motion.span key={x.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + (i * 3 + j) * 0.05 }}
+                    className="inline-flex items-center gap-1 rounded-full bg-scene-accent px-3 py-1 text-sm font-bold text-scene-on-accent">
+                    <Sparkles className="h-3.5 w-3.5" /> {x.label}
+                  </motion.span>
+                ))}
+                {mine.length === 0 && <span className="text-xs text-scene-ink-soft">no concepts collected in this chapter yet</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="relative mt-7 flex flex-col sm:flex-row flex-wrap gap-3">
         {visualCount > 0 && (
           <Link to={`/assessments/topic/${topic.id}?pool=visual`} data-testid="take-visual-test"
             className="scene-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
             <ListChecks className="h-5 w-5" /> Take the visual test <ArrowRight className="h-4 w-4" />
           </Link>
         )}
+        <button type="button" onClick={() => onReplay(0)} data-testid="recap-replay"
+          className="scene-tool tone-topic inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border-2 border-scene-line text-scene-ink font-semibold">
+          <RotateCcw className="h-4 w-4" /> Replay
+        </button>
         {test.question_count > 0 && (
           <Link to={`/assessments/topic/${topic.id}?pool=standard`} data-testid="take-standard-test"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-scene-line text-scene-ink font-medium hover:bg-scene-canvas">
-            Standard topic test
+            className="self-center text-sm font-semibold text-scene-accent-ink hover:underline">
+            or the standard topic test
           </Link>
         )}
       </div>
