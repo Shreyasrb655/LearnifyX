@@ -165,10 +165,13 @@ function HavingSlider({ question, value, onChange }) {
   );
 }
 
+const COUNT_MAX = 9999;
+
 function CountEntry({ question, value, onChange }) {
   const p = question.presentation;
   const n = value ?? null;
-  const set = (v) => onChange(Math.max(0, Math.min(99, v)));
+  // Up to 9,999: some answers are amounts (a Transactions question's balance is 1,500), not just row counts.
+  const set = (v) => onChange(Math.max(0, Math.min(COUNT_MAX, v)));
   return (
     <div className="space-y-4">
       <SqlBox sql={p.sql} />
@@ -176,9 +179,9 @@ function CountEntry({ question, value, onChange }) {
       <div className="flex items-center gap-3">
         <span className="text-sm font-semibold text-scene-ink">{p.count_label ?? 'Rows returned:'}</span>
         <button type="button" aria-label="One fewer" onClick={() => set((n ?? 1) - 1)} className="scene-tool tone-topic h-11 w-11 !p-0 rounded-full border-2 border-scene-line grid place-items-center text-scene-ink hover:border-scene-accent/60"><Minus className="h-4 w-4" /></button>
-        <input type="number" aria-label={p.count_label ?? 'Number of rows'} inputMode="numeric" min={0} max={99} value={n ?? ''}
+        <input type="number" aria-label={p.count_label ?? 'Number of rows'} inputMode="numeric" min={0} max={COUNT_MAX} value={n ?? ''}
           onChange={(e) => (e.target.value === '' ? onChange(undefined) : set(Number(e.target.value)))}
-          className="no-spin w-20 text-center rounded-xl border-2 border-scene-line bg-scene-canvas px-2 py-2 text-xl font-bold text-scene-ink focus:border-scene-accent focus:outline-none" />
+          className="no-spin w-24 text-center rounded-xl border-2 border-scene-line bg-scene-canvas px-2 py-2 text-xl font-bold text-scene-ink focus:border-scene-accent focus:outline-none" />
         <button type="button" aria-label="One more" onClick={() => set((n ?? -1) + 1)} className="scene-tool tone-topic h-11 w-11 !p-0 rounded-full border-2 border-scene-line grid place-items-center text-scene-ink hover:border-scene-accent/60"><Plus className="h-4 w-4" /></button>
       </div>
     </div>
