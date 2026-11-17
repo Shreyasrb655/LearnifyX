@@ -2,7 +2,7 @@ import { Eye, FlaskConical, Layers, RefreshCcw, Users } from 'lucide-react';
 import { ToolButton, ValueSlider } from './sceneUi';
 import { sc, tint } from './sceneColors';
 
-// Reasoning under Uncertainty: a crowd as dots. Rose = sick (once revealed), a gold ring = tested
+// Reasoning under Uncertainty: a crowd as dots. Coral = sick, sky = healthy (once revealed), an amber ring = tested
 // positive, violet = tapped. "Group positives" moves everyone into four piles so P(sick | +) can be
 // read straight off the positives pile. config.sliders picks which of prev / sens / fpr can be dragged.
 
@@ -39,28 +39,28 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
   const sliders = config.sliders ?? [];
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <ToolButton id="btn-reveal" active={state.revealSick} onClick={() => dispatch({ type: 'showDisease' })}><Eye className="h-4 w-4" /> Show who is sick</ToolButton>
-        <ToolButton id="btn-test" active={state.tested} onClick={() => dispatch({ type: 'applyTest' })}><FlaskConical className="h-4 w-4" /> Apply the test</ToolButton>
-        <ToolButton id="btn-group" active={state.grouped} onClick={() => dispatch({ type: 'group' })}><Layers className="h-4 w-4" /> {state.grouped ? 'Back to the crowd' : 'Group positives'}</ToolButton>
+      <div className="scene-card edge-controls px-3 py-3 flex flex-wrap items-center gap-2" data-scene-id="toolbar">
+        <ToolButton id="btn-reveal" color="coral" active={state.revealSick} onClick={() => dispatch({ type: 'showDisease' })}><Eye className="h-4 w-4" /> Show who is sick</ToolButton>
+        <ToolButton id="btn-test" color="amber" active={state.tested} onClick={() => dispatch({ type: 'applyTest' })}><FlaskConical className="h-4 w-4" /> Apply the test</ToolButton>
+        <ToolButton id="btn-group" color="violet" active={state.grouped} onClick={() => dispatch({ type: 'group' })}><Layers className="h-4 w-4" /> {state.grouped ? 'Back to the crowd' : 'Group positives'}</ToolButton>
         {config.allowPop && (
-          <ToolButton id="btn-pop" active={state.pop === 1000} onClick={() => dispatch({ type: 'setPop', pop: state.pop === 1000 ? 100 : 1000, prev: state.pop === 1000 ? 1 : 0.1 })}>
+          <ToolButton id="btn-pop" color="sky" active={state.pop === 1000} onClick={() => dispatch({ type: 'setPop', pop: state.pop === 1000 ? 100 : 1000, prev: state.pop === 1000 ? 1 : 0.1 })}>
             <Users className="h-4 w-4" /> {state.pop === 1000 ? '100 people, 1% sick' : '1,000 people, 0.1% sick'}
           </ToolButton>
         )}
         {config.allowRetest && (
-          <ToolButton id="btn-retest" active={state.retested} onClick={() => dispatch({ type: 'retest' })}><RefreshCcw className="h-4 w-4" /> Retest the positives</ToolButton>
+          <ToolButton id="btn-retest" color="sky" active={state.retested} onClick={() => dispatch({ type: 'retest' })}><RefreshCcw className="h-4 w-4" /> Retest the positives</ToolButton>
         )}
       </div>
 
-      <div className="rounded-2xl border border-scene-line bg-scene-panel p-2 sm:p-3 text-scene-ink" data-scene-id="crowd">
+      <div className="scene-card p-2 sm:p-3 text-scene-ink" data-scene-id="crowd">
         <svg viewBox={`0 0 640 ${h}`} className="w-full" role="img" aria-label={`${state.pop} people`}>
           {state.grouped && (
             <g className="pointer-events-none">
-              <rect x="12" y="8" width="230" height={h - 12} rx="12" fill={tint('frontier', 6)} stroke={tint('frontier', 50)} />
-              <text x="22" y="28" fontSize="13" fontWeight="700" fill={sc('frontier-ink')}>Tested positive · {derived.positives}</text>
-              <rect x="252" y="8" width="380" height={h - 12} rx="12" fill="none" stroke={tint('neutral', 35)} />
-              <text x="262" y="28" fontSize="13" fontWeight="700" className="fill-current" opacity="0.7">Tested negative · {state.pop - derived.positives}</text>
+              <rect x="12" y="8" width="230" height={h - 12} rx="14" fill={tint('frontier', 12)} stroke={sc('frontier')} strokeWidth="2.5" />
+              <text x="24" y="29" fontSize="14" fontWeight="800" fill={sc('frontier-ink')}>Tested positive · {derived.positives}</text>
+              <rect x="252" y="8" width="380" height={h - 12} rx="14" fill={tint('neutral', 8)} stroke={sc('neutral')} strokeWidth="2" strokeDasharray="6 5" />
+              <text x="264" y="29" fontSize="14" fontWeight="800" fill={sc('ink-soft')}>Tested negative · {state.pop - derived.positives}</text>
             </g>
           )}
           {pos.map((p, i) => {
@@ -68,46 +68,56 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
             const sick = k === 'tp' || k === 'fn';
             const positive = state.tested && (k === 'tp' || k === 'fp');
             const tapped = state.tapped.includes(i);
-            const fill = tapped ? sc('special') : state.revealSick ? (sick ? sc('data-pos') : tint('data-neg', 55)) : tint('neutral', 55);
+            // Solid, saturated people: coral sick, sky healthy, slate before anyone is revealed, violet tapped.
+            const fill = tapped ? sc('special') : state.revealSick ? (sick ? sc('data-pos') : sc('data-neg')) : sc('neutral');
+            const big = state.pop > 100;
             return (
-              <circle key={i} data-scene-id={`dot-${i}`} cx={p.x} cy={p.y} r={r} fill={fill}
-                stroke={positive ? sc('frontier') : 'none'} strokeWidth={positive ? (state.pop > 100 ? 2 : 3.5) : 0}
+              <circle key={i} data-scene-id={`dot-${i}`} cx={p.x} cy={p.y} r={positive && !big ? r - 1 : r} fill={fill}
+                stroke={positive ? sc('frontier') : 'none'} strokeWidth={positive ? (big ? 2.2 : 3.5) : 0}
                 onClick={clickable ? () => dispatch({ type: 'tapDot', i }) : undefined}
                 style={{ transition: 'cx 0.35s cubic-bezier(0.22, 1, 0.36, 1), cy 0.35s cubic-bezier(0.22, 1, 0.36, 1), fill 0.3s ease-out' }} className={clickable ? 'cursor-pointer' : ''} />
             );
           })}
         </svg>
-        <div className="flex flex-wrap gap-3 px-2 text-xs text-scene-ink-soft">
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-data-pos" /> sick{state.revealSick ? '' : ' (hidden)'}</span>
-          <span className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${state.revealSick ? 'bg-scene-data-neg/60' : 'bg-scene-neutral/60'}`} /> healthy</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-scene-frontier" /> tested positive</span>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pb-1 text-sm font-semibold text-scene-ink">
+          <span className="inline-flex items-center gap-1.5"><span className={`h-3.5 w-3.5 rounded-full ${state.revealSick ? 'bg-scene-data-pos' : 'bg-scene-neutral'}`} /> sick{state.revealSick ? '' : ' (hidden)'}</span>
+          <span className="inline-flex items-center gap-1.5"><span className={`h-3.5 w-3.5 rounded-full ${state.revealSick ? 'bg-scene-data-neg' : 'bg-scene-neutral'}`} /> healthy</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-full border-[3px] border-scene-frontier" /> tested positive</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-full bg-scene-special" /> tapped</span>
         </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-[1.1fr_1fr]">
-        <div className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-3 space-y-1 font-mono text-sm text-scene-ink" data-scene-id="numbers">
+        <div className="scene-card edge-formula px-4 py-3 space-y-1.5 font-mono text-sm sm:text-[15px] text-scene-ink" data-scene-id="numbers">
+          <p className="font-sans text-xs font-bold uppercase tracking-wide text-scene-frontier-ink">The numbers</p>
           <p>P(sick) = <b>{state.prev}%</b> <span className="text-scene-ink-soft">· {derived.sickCount} of {state.pop.toLocaleString('en-US')}</span></p>
           <p>P(+ | sick) = <b>{state.sens}%</b> <span className="text-scene-ink-soft">· P(+ | healthy) = {state.fpr}%</span></p>
-          {state.tested && <p className="text-scene-ink-soft">positives: <span className="text-scene-wrong-ink">{derived.tp} sick</span> + {derived.fp} healthy</p>}
+          {state.tested && <p className="text-scene-ink-soft">positives: <b className="text-scene-wrong-ink">{derived.tp} sick</b> + <b className="text-scene-active-ink">{derived.fp} healthy</b></p>}
         </div>
-        <div className="rounded-2xl border border-scene-frontier/50 bg-scene-frontier/5 px-4 py-3" data-scene-id="posterior">
-          <p className="text-xs font-semibold uppercase tracking-wide text-scene-frontier-ink">P(sick | tested +)</p>
+        <div className="scene-card edge-result px-4 py-3" data-scene-id="posterior">
+          <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">P(sick | tested +)</p>
           {state.tested ? (
             <>
-              <p className="mt-1 font-mono text-scene-ink">
-                {derived.tp} / ({derived.tp} + {derived.fp}) ≈ <b className="text-2xl" data-testid="posterior">{derived.posteriorPct}%</b>
-              </p>
-              <div className="mt-2 h-3 rounded-full bg-scene-line overflow-hidden flex">
+              <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
+                <b className="topic-num" data-testid="posterior">{derived.posteriorPct}%</b>
+                <span className="pb-1 font-mono text-sm text-scene-ink-soft">= {derived.tp} / ({derived.tp} + {derived.fp})</span>
+              </div>
+              <div className="mt-2 h-4 rounded-full bg-scene-active overflow-hidden flex" aria-hidden="true">
                 <div className="bg-scene-data-pos transition-all duration-300 ease-out" style={{ width: `${derived.posteriorPct}%` }} />
               </div>
-              {state.retested && <p className="mt-2 font-mono text-sm text-scene-ink" data-scene-id="retest-result">After a 2nd positive: <b className="text-lg">{derived.posterior2Pct}%</b></p>}
+              <div className="mt-1 flex justify-between text-xs font-semibold"><span className="text-scene-wrong-ink">sick</span><span className="text-scene-active-ink">healthy</span></div>
+              {state.retested && (
+                <p className="mt-2 flex items-end gap-2 font-mono text-sm text-scene-ink" data-scene-id="retest-result">
+                  <span className="pb-1">After a 2nd positive:</span> <b className="topic-num">{derived.posterior2Pct}%</b>
+                </p>
+              )}
             </>
           ) : <p className="mt-1 text-sm text-scene-ink-soft">Apply the test to find out.</p>}
         </div>
       </div>
 
       {sliders.length > 0 && (
-        <div className="rounded-2xl border border-scene-line bg-scene-panel px-6 pt-3 pb-1 grid gap-x-10 gap-y-3 md:grid-cols-3" data-scene-id="sliders">
+        <div className="scene-card edge-controls px-6 pt-3 pb-1 grid gap-x-10 gap-y-3 md:grid-cols-3" data-scene-id="sliders">
           {sliders.map((k) => {
             const sl = SLIDERS[k];
             return (

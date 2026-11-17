@@ -17,6 +17,7 @@ import SteveStage from './engine/SteveStage';
 import { useVoiceSettings } from './voice/voiceSettings';
 import { localIntent, useSpeechInput } from './voice/speechInput';
 import { cancelSpeech } from './voice/voice';
+import { isVibrant, topicVars } from './topicTheme';
 
 // The scene lesson: a topic is a list of chapters; each chapter is one interactive scene and 3-5
 // missions (discover -> apply -> twist -> predict). A mission is done when its success condition holds
@@ -534,6 +535,8 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   const phase = view.phase;
   const missionDone = (i) => (phase !== 'mission' ? i <= view.mission : i < view.mission);
   const visualCount = test.visual_question_count ?? 0;
+  // Phase 8 vibrant theme: topic gradient band, washed canvas, chunky buttons (sceneTheme.css).
+  const vibrant = isVibrant(topic.id);
 
   const predictChips = phase === 'mission' && predict.pending && mission.predict
     ? mission.predict.chips.map((c) => ({ id: c.id, label: c.label, onClick: () => choosePrediction(c.id) }))
@@ -543,17 +546,19 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
 
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
-    <div className={`scene-surface max-w-[1240px] mx-auto rounded-[28px] bg-scene-canvas p-3 sm:p-5 ${wide ? 'pb-10' : 'pb-48'}`} data-testid="scene-lesson" data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
-      {/* Slim top bar */}
-      <header className="rounded-scene bg-scene-panel shadow-scene px-3 sm:px-5 py-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Link to={`/subjects/${topic.subject_id}`} className="inline-flex items-center text-scene-ink-soft hover:text-scene-ink" aria-label={`Back to ${topic.subject_name}`}>
+    <div className={`scene-surface max-w-[1240px] mx-auto rounded-[28px] p-3 sm:p-5 ${vibrant ? 'scene-vibrant topic-wash' : 'bg-scene-canvas'} ${wide ? 'pb-10' : 'pb-48'}`}
+      style={vibrant ? topicVars(topic.id) : undefined}
+      data-testid="scene-lesson" data-theme={vibrant ? 'vibrant' : 'calm'} data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}>
+      {/* Slim top bar (vibrant: the topic gradient band on top, the mission line on white below) */}
+      <header className={`rounded-scene bg-scene-panel shadow-scene ${vibrant ? '' : 'px-3 sm:px-5 py-3'}`}>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${vibrant ? 'topic-band rounded-t-scene px-3 sm:px-5 py-3' : ''}`} data-testid="lesson-band">
+          <Link to={`/subjects/${topic.subject_id}`} className={`inline-flex items-center ${vibrant ? 'text-white/90 hover:text-white' : 'text-scene-ink-soft hover:text-scene-ink'}`} aria-label={`Back to ${topic.subject_name}`}>
             <ChevronLeft className="h-5 w-5" />
           </Link>
-          <h1 className="font-bold text-scene-ink truncate max-w-[16rem]">{topic.name}</h1>
+          <h1 className={`font-bold truncate ${vibrant ? 'max-w-[24rem]' : 'max-w-[16rem]'} ${vibrant ? 'text-white text-lg sm:text-xl font-extrabold' : 'text-scene-ink'}`}>{topic.name}</h1>
           <div className="relative" ref={chapterMenuRef}>
             <button type="button" onClick={() => setChapterMenu((o) => !o)} data-testid="chapter-menu" aria-expanded={chapterMenu} aria-haspopup="menu"
-              className="inline-flex items-center gap-1 rounded-full bg-scene-canvas px-3 py-1 text-sm text-scene-ink hover:bg-scene-line/50">
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm text-scene-ink ${vibrant ? 'bg-white font-semibold shadow-sm hover:bg-white/90' : 'bg-scene-canvas hover:bg-scene-line/50'}`}>
               <span className="text-scene-ink-soft">Ch {view.chapter + 1}/{chapters.length}</span> {chapter.title} <ChevronDown className="h-4 w-4 text-scene-ink-soft" />
             </button>
             {chapterMenu && (
@@ -578,22 +583,24 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
           <div className="flex items-center gap-1.5" aria-label="Missions in this chapter" data-testid="mission-dots">
             {chapter.missions.map((m, i) => (
               <span key={m.id} title={m.goal}
-                className={`h-2.5 rounded-full transition-all ${i === view.mission && phase === 'mission' ? 'w-6 bg-scene-accent' : missionDone(i) ? 'w-2.5 bg-scene-accent/70' : 'w-2.5 bg-scene-line'}`} />
+                className={`rounded-full transition-all ${vibrant
+                  ? `h-3 ring-2 ring-white/70 ${i === view.mission && phase === 'mission' ? 'w-8 bg-white' : missionDone(i) ? 'w-3 bg-white/85' : 'w-3 bg-white/25'}`
+                  : `h-2.5 ${i === view.mission && phase === 'mission' ? 'w-6 bg-scene-accent' : missionDone(i) ? 'w-2.5 bg-scene-accent/70' : 'w-2.5 bg-scene-line'}`}`} />
             ))}
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-scene-frontier-ink" title="Lesson XP (just for fun: the visual test awards real XP)" data-testid="lesson-xp">
-              <Star className="h-4 w-4" fill="currentColor" /> {progress.xp}
+            <span className={`inline-flex items-center gap-1 text-sm font-semibold text-scene-frontier-ink ${vibrant ? 'rounded-full bg-white px-2.5 py-0.5 font-extrabold shadow-sm' : ''}`} title="Lesson XP (just for fun: the visual test awards real XP)" data-testid="lesson-xp">
+              <Star className={`h-4 w-4 ${vibrant ? 'text-scene-frontier' : ''}`} fill="currentColor" /> {progress.xp}
             </span>
             <MasteryBadge state={mastery.state} score={mastery.mastery_score} tone="scene" />
-            <Link to="?view=steps" title="Switch to the step-by-step cards" className="hidden sm:inline-flex items-center gap-1 text-xs text-scene-ink-soft hover:text-scene-ink">
+            <Link to="?view=steps" title="Switch to the step-by-step cards" className={`hidden sm:inline-flex items-center gap-1 text-xs ${vibrant ? 'text-white font-semibold hover:underline' : 'text-scene-ink-soft hover:text-scene-ink'}`}>
               <LayoutList className="h-4 w-4" /> Cards
             </Link>
           </div>
         </div>
         <AnimatePresence mode="wait" initial={false}>
           <motion.p key={`${mission.id}-${phase}`} data-testid="mission-line" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }} className="mt-1.5 text-[15px] font-semibold text-scene-ink">
+            transition={{ duration: 0.22 }} className={`text-[15px] font-semibold text-scene-ink ${vibrant ? 'px-3 sm:px-5 py-2.5 sm:text-base' : 'mt-1.5'}`}>
             {phase === 'mission' || phase === 'celebrate'
               ? <><span className="text-scene-accent-ink mr-1.5">Mission {view.mission + 1}:</span>{mission.goal}</>
               : phase === 'chapter_end' ? <><span className="text-scene-accent-ink mr-1.5">Chapter complete.</span>Ready for the next one?</>
@@ -605,7 +612,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
       <div ref={rootRef} className="relative mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         {/* Narrow screens: Steve docks at the bottom as a compact strip, never over the scene. */}
         <section ref={sceneAreaRef} onAnimationEnd={(e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('scene-yay', 'scene-oops'); }}
-          className="relative rounded-scene bg-scene-panel shadow-scene p-4 sm:p-6 min-h-[62vh]" data-testid="scene-area">
+          className={`relative rounded-scene min-h-[62vh] ${vibrant ? '' : 'bg-scene-panel shadow-scene p-4 sm:p-6'}`} data-testid="scene-area">
           {chapterConcepts.length > 0 && phase === 'mission' && (
             <div className="mb-3 flex flex-wrap gap-1.5" data-testid="concept-tray">
               {chapterConcepts.map((c) => (
@@ -618,7 +625,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
           )}
 
           {phase === 'topic_end' ? (
-            <TopicRecap topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={(i) => enterChapter(i, { fresh: true })} />
+            <TopicRecap vibrant={vibrant} topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={(i) => enterChapter(i, { fresh: true })} />
           ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={chapter.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}>
@@ -651,7 +658,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
               </div>
               <div className="mt-auto pt-6">
                 <button type="button" data-scene-id="next-chapter" data-testid="next-chapter" onClick={nextChapter}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
+                  className="scene-primary inline-flex items-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
                   Next chapter: {chapters[view.chapter + 1]?.title} <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -674,9 +681,9 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
   );
 }
 
-function TopicRecap({ topic, chapters, concepts, xp, visualCount, test, onReplay }) {
+function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test, onReplay }) {
   return (
-    <div data-testid="topic-end" className="p-1 sm:p-3">
+    <div data-testid="topic-end" className={vibrant ? 'scene-card edge-result p-5 sm:p-7' : 'p-1 sm:p-3'}>
       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-scene-accent-ink"><PartyPopper className="h-4 w-4" /> Topic complete · {xp} lesson XP</p>
       <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-scene-ink">You worked through {topic.name}</h2>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -699,7 +706,7 @@ function TopicRecap({ topic, chapters, concepts, xp, visualCount, test, onReplay
       <div className="mt-6 flex flex-col sm:flex-row gap-3">
         {visualCount > 0 && (
           <Link to={`/assessments/topic/${topic.id}?pool=visual`} data-testid="take-visual-test"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
+            className="scene-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
             <ListChecks className="h-5 w-5" /> Take the visual test <ArrowRight className="h-4 w-4" />
           </Link>
         )}
