@@ -78,7 +78,7 @@ function ErMapScene({ state, derived, dispatch }) {
               enrols(<span className="text-scene-special-ink">usn → Student</span>, <span className="text-scene-special-ink">course_id → Course</span>)
             </motion.div>
           )}
-          {state.tables.length === 0 && <p className="text-sm text-scene-ink-soft/70">Nothing mapped yet.</p>}
+          {state.tables.length === 0 && <p className="text-sm text-scene-ink-soft">Nothing mapped yet.</p>}
         </div>
       </div>
     </div>

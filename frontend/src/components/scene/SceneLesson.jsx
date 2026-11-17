@@ -585,7 +585,7 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
             <span className="inline-flex items-center gap-1 text-sm font-semibold text-scene-frontier-ink" title="Lesson XP (just for fun: the visual test awards real XP)" data-testid="lesson-xp">
               <Star className="h-4 w-4" fill="currentColor" /> {progress.xp}
             </span>
-            <MasteryBadge state={mastery.state} score={mastery.mastery_score} />
+            <MasteryBadge state={mastery.state} score={mastery.mastery_score} tone="scene" />
             <Link to="?view=steps" title="Switch to the step-by-step cards" className="hidden sm:inline-flex items-center gap-1 text-xs text-scene-ink-soft hover:text-scene-ink">
               <LayoutList className="h-4 w-4" /> Cards
             </Link>

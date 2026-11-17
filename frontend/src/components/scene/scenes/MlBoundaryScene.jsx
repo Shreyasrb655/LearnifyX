@@ -79,7 +79,7 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
               {!memo && <line x1={sx(xAt(-1))} y1={sy(-1)} x2={sx(xAt(11))} y2={sy(11)} stroke={sc('frontier')} strokeWidth="3" />}
             </g>
             <text x={X1 - 4} y={Y1 + 16} textAnchor="end" fontSize="12" fontWeight="700" fill={sc('data-pos-ink')}>called spam</text>
-            <text x={X0 + 6} y={Y1 + 16} fontSize="12" fontWeight="700" className="fill-current" opacity="0.6">called normal</text>
+            <text x={X0 + 6} y={Y1 + 16} fontSize="12" fontWeight="700" fill={sc('data-neg-ink')}>called normal</text>
             <text x={(X0 + X1) / 2} y="352" textAnchor="middle" fontSize="12" className="fill-current" opacity="0.7">suspicious words →</text>
             <text x="16" y={(Y0 + Y1) / 2} textAnchor="middle" fontSize="12" className="fill-current" opacity="0.7" transform={`rotate(-90 16 ${(Y0 + Y1) / 2})`}>links →</text>
 

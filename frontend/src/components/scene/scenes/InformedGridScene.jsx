@@ -93,11 +93,11 @@ function InformedGridScene({ state, derived, dispatch, config }) {
               <div key={c} data-cell={c} data-scene-id={isGoal ? 'cell-goal' : isFlag ? 'cell-flag' : `cell-${x}-${y}`}
                 onPointerDown={(e) => onDown(e, c)} onPointerEnter={() => onEnter(c)}
                 className={`relative aspect-square rounded-md border text-[10px] sm:text-xs font-bold grid place-items-center ${cls} ${isGoal ? 'cursor-grab' : state.tool === 'wall' ? 'cursor-crosshair' : 'cursor-pointer'} ${shown === c ? 'ring-2 ring-scene-frontier' : ''}`}>
-                {isStart && <span className="text-scene-active-ink text-sm sm:text-base">S</span>}
+                {isStart && <span className="text-scene-ink font-extrabold text-sm sm:text-base">S</span>}
                 {isGoal && <span className="absolute inset-0.5 rounded border-2 border-scene-special bg-scene-special-fill grid place-items-center text-sm sm:text-base text-scene-special-ink">G</span>}
                 {isFlag && <Flag className="h-4 w-4 text-scene-wrong-ink" />}
-                {mud && !isGoal && !onPath && <span className="text-[9px] text-scene-frontier-ink/70">{MUD_COST}</span>}
-                {mud && onPath && !isGoal && <span className="text-[9px] text-scene-frontier-ink">{MUD_COST}</span>}
+                {mud && !isGoal && !onPath && <span className="text-[10px] text-scene-ink">{MUD_COST}</span>}
+                {mud && onPath && !isGoal && <span className="text-[10px] text-scene-ink">{MUD_COST}</span>}
               </div>
             );
           }))}

@@ -40,11 +40,11 @@ function TxnAtomicScene({ state, derived, dispatch }) {
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Transfer ₹{fmt(AMOUNT)} from A to B — one transaction, two steps</p>
         <div className="space-y-1.5 font-mono text-[13px] sm:text-sm">
           {steps.map((s) => (
-            <div key={s.n} className={`px-2 py-1 rounded ${state.step >= s.n ? 'bg-scene-accent/15 text-scene-ink' : 'text-scene-ink-soft/70'}`}>
+            <div key={s.n} className={`px-2 py-1 rounded ${state.step >= s.n ? 'bg-scene-accent/15 text-scene-ink' : 'text-scene-ink-soft'}`}>
               {state.step >= s.n ? '✓' : '○'} {s.label}
             </div>
           ))}
-          <div className={`px-2 py-1 rounded ${state.committed ? 'bg-scene-accent/20 text-scene-accent-ink font-bold' : 'text-scene-ink-soft/70'}`}>
+          <div className={`px-2 py-1 rounded ${state.committed ? 'bg-scene-accent/20 text-scene-accent-ink font-bold' : 'text-scene-ink-soft'}`}>
             {state.committed ? '✓' : '○'} COMMIT
           </div>
         </div>

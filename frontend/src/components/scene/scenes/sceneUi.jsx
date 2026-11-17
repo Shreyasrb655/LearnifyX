@@ -9,7 +9,7 @@ export function QueryCard({ lines, title = 'SQL', className = '' }) {
       <p className="text-[10px] font-sans font-semibold uppercase tracking-wider text-scene-ink-soft mb-1">{title}</p>
       {lines.map((l) => (
         <div key={l.id ?? l.text} data-scene-id={l.id}
-          className={`rounded px-1 -mx-1 transition-colors ${l.active ? 'bg-scene-accent/20 text-scene-ink' : l.dim ? 'text-scene-ink-soft/60' : 'text-scene-ink'} ${l.error ? 'bg-scene-wrong-fill text-scene-wrong-ink' : ''}`}>
+          className={`rounded px-1 -mx-1 transition-colors ${l.active ? 'bg-scene-accent/20 text-scene-ink' : l.dim ? 'text-scene-ink-soft' : 'text-scene-ink'} ${l.error ? 'bg-scene-wrong-fill text-scene-wrong-ink' : ''}`}>
           {l.text}
         </div>
       ))}

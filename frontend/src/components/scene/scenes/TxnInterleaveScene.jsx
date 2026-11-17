@@ -48,7 +48,7 @@ function TxnInterleaveScene({ state, derived, dispatch }) {
               </motion.span>
             ))}
             {state.aborted && <span className="px-2.5 py-1 rounded-lg font-mono text-sm font-bold bg-scene-wrong-fill text-scene-wrong-ink">ABORT T1</span>}
-            {state.schedule.length === 0 && <span className="text-sm text-scene-ink-soft/70">tap operations below</span>}
+            {state.schedule.length === 0 && <span className="text-sm text-scene-ink-soft">tap operations below</span>}
           </div>
         </div>
         <ToolButton id="reset-schedule" onClick={() => dispatch({ type: 'reset' })}><RotateCcw className="h-4 w-4" /> Reset</ToolButton>

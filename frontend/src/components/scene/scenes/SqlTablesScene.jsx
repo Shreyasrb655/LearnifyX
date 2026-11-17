@@ -19,7 +19,7 @@ function SqlTablesScene({ state, dispatch }) {
           </button>
           <button type="button" data-scene-id={`emp-key-${col}`} aria-label={`Make ${col} the primary key`} title={`Make ${col} the primary key`}
             onClick={() => dispatch({ type: 'pickKey', col })}
-            className={`p-1 rounded-md transition-colors ${isKey ? 'text-scene-frontier-ink bg-scene-frontier-fill' : 'text-scene-ink-soft/60 hover:text-scene-frontier-ink'}`}>
+            className={`p-1 rounded-md transition-colors ${isKey ? 'text-scene-frontier-ink bg-scene-frontier-fill' : 'text-scene-ink-soft hover:text-scene-frontier-ink'}`}>
             <KeyRound className="h-3.5 w-3.5" />
           </button>
         </div>

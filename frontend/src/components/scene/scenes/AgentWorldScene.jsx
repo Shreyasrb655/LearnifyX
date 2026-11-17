@@ -54,7 +54,7 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
                 : dirt ? 'bg-scene-sand border-scene-sand-line' : 'bg-scene-canvas border-scene-line';
               return (
                 <div key={c} data-scene-id={`cell-${x}-${y}`} className={`relative aspect-square rounded-md border ${cls}`}>
-                  {dirt && <span className="absolute inset-0 grid place-items-center text-[10px] text-scene-frontier-ink/80">dirt</span>}
+                  {dirt && <span className="absolute inset-0 grid place-items-center text-[10px] text-scene-ink">dirt</span>}
                   {!seen && !wall && !robot && <span className="absolute inset-0 rounded-md bg-scene-neutral/55" title="never perceived" />}
                   {state.trail.includes(c) && !robot && !dirt && <span className="absolute inset-[38%] rounded-full bg-scene-active-fill" />}
                   {robot && (

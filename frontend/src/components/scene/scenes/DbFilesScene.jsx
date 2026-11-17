@@ -30,7 +30,7 @@ function FileTable({ state, derived, dispatch }) {
               if (state.deleted === r.id) {
                 return (
                   <tr key={r.id} className="border-b border-scene-line/60 last:border-0">
-                    <td colSpan={FILE_COLUMNS.length + 1} className="px-3 py-2 text-sm text-scene-wrong-ink/80 italic" data-scene-id="deleted-row">
+                    <td colSpan={FILE_COLUMNS.length + 1} className="px-3 py-2 text-sm text-scene-wrong-ink italic" data-scene-id="deleted-row">
                       row deleted — and {r.student}'s phone number went with it
                     </td>
                   </tr>

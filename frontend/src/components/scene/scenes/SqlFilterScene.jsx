@@ -49,7 +49,7 @@ function SqlFilterScene({ state, dispatch, derived }) {
                         onClick={() => dispatch({ type: isFolded ? 'unfold' : 'fold', col: c })}
                         aria-label={isFolded ? `Show column ${c}` : `Fold away column ${c}`}
                         title={isFolded ? `Show ${c}` : `Fold ${c} away`}
-                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-xs font-semibold transition-colors ${isFolded ? 'text-scene-ink-soft/60 bg-scene-line/40' : 'text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/50'}`}>
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-xs font-semibold transition-colors ${isFolded ? 'text-scene-ink-soft bg-scene-line/40' : 'text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/50'}`}>
                         {isFolded ? <ChevronsLeftRight className="h-3.5 w-3.5" /> : <>{c} <EyeOff className="h-3 w-3 opacity-50" /></>}
                       </button>
                     </th>

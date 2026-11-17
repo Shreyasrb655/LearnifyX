@@ -62,7 +62,7 @@ function DbLevelsScene({ state, dispatch }) {
                 {l.id === 'conceptual' && state.attrAdded && (
                   <span className="px-3 py-1 rounded-full bg-scene-special-fill border border-scene-special/40 text-sm font-semibold text-scene-ink">NEW: email attribute</span>
                 )}
-                {cards.length === 0 && <span className="text-xs text-scene-ink-soft/70 self-center">drop zone</span>}
+                {cards.length === 0 && <span className="text-xs text-scene-ink-soft self-center">drop zone</span>}
               </div>
             </motion.button>
           );
