@@ -10,3 +10,6 @@ export const VISUAL_LABELS = {
 };
 
 export const hasVisual = (q) => Boolean(q?.presentation && VISUAL_LABELS[q.presentation.kind]);
+
+/** B4: display-only. A leading "Visual:" in a question's text is dropped on screen (the DB keeps it). */
+export const displayPrompt = (text) => String(text ?? '').replace(/^\s*visual\s*:\s*/i, '');

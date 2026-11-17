@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Square, SquareCheck } from 'lucide-react';
 import VisualQuestion from '../scene/visual/VisualQuestion';
-import { VISUAL_LABELS, hasVisual } from '../scene/visual/visualKinds';
+import { VISUAL_LABELS, hasVisual, displayPrompt } from '../scene/visual/visualKinds';
 
 /**
  * Renders one assessment question and reports the learner's response in the exact shape
@@ -169,7 +169,7 @@ export default function QuestionRenderer({ question, value, onChange }) {
     <div>
       <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">{visual ? VISUAL_LABELS[question.presentation.kind] : QTYPE_LABELS[qtype] ?? qtype}</p>
       <h2 className={`text-lg sm:text-xl font-semibold text-text-main leading-relaxed mb-6 ${qtype === 'code_output' ? 'whitespace-pre-wrap' : ''}`}>
-        {prompt}
+        {visual ? displayPrompt(prompt) : prompt}
       </h2>
       {input}
     </div>

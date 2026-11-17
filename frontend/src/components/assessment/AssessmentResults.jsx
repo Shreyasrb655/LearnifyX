@@ -1,3 +1,4 @@
+import { displayPrompt } from '../scene/visual/visualKinds';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { BookOpen, Check, CheckCircle2, Flame, ListChecks, Medal, Minus, Sparkles, Target, TrendingUp, Trophy, X } from 'lucide-react';
@@ -40,7 +41,7 @@ function TopicList({ title, icon: Icon, topics, empty, tone, valueOf, valueTitle
  */
 function AnswerReview({ answers, questions = [] }) {
   const [selected, setSelected] = useState(null);
-  const promptOf = new Map(questions.map((q) => [q.question_id, q.prompt]));
+  const promptOf = new Map(questions.map((q) => [q.question_id, displayPrompt(q.prompt)]));
   const pick = (a) => {
     setSelected(a.question_id);
     if (a.is_correct) steveEvents.onAnswerCorrect({ questionId: a.question_id });

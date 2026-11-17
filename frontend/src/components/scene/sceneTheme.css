@@ -339,3 +339,8 @@
 .scene-vibrant .steve-btn:hover { filter: brightness(1.08); background-color: var(--scene-deep-violet); }
 .scene-vibrant .steve-btn:active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
 .scene-vibrant .steve-btn.scene-listening { background-color: var(--scene-deep-coral); border-bottom-color: #9f1239; }
+
+/* B5: count inputs keep only the custom - / + buttons (no native spinner arrows) */
+.no-spin { -moz-appearance: textfield; appearance: textfield; }
+.no-spin::-webkit-outer-spin-button,
+.no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
