@@ -27,6 +27,7 @@ import * as txnLocks from './scenes/TxnLocksScene.logic.js';
 import * as searchMap from './scenes/SearchMapScene.logic.js';
 import * as searchRun from './scenes/SearchRunScene.logic.js';
 import * as informedGrid from './scenes/InformedGridScene.logic.js';
+import * as bayesDots from './scenes/BayesDotsScene.logic.js';
 
 const SCENES = {
   sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
@@ -34,7 +35,7 @@ const SCENES = {
   er_keys: erKeys, er_build: erBuild, er_map: erMap,
   nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
-  search_map: searchMap, search_run: searchRun, informed_grid: informedGrid,
+  search_map: searchMap, search_run: searchRun, informed_grid: informedGrid, bayes_dots: bayesDots,
 };
 const sceneOf = (file) => JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0].scene;
 const scene = sceneOf('ise4_dbms_sql_scene.json');
@@ -148,6 +149,19 @@ const SOLUTIONS = {
   'inf-10': [{ type: 'setTool', tool: 'wall' }, { type: 'toggleWall', cell: '4,0' }, { type: 'toggleWall', cell: '4,6' }],
   'inf-11': [{ type: 'setH', h: 'over' }],
   'inf-12': [{ type: 'setH', h: 'manhattan' }],
+  // --- AI: Reasoning under Uncertainty ---
+  'bayes-1': [{ type: 'showDisease' }],
+  'bayes-2': [{ type: 'applyTest' }],
+  'bayes-3': [7, 11, 64, 78, 82, 88, 89, 99].map((i) => ({ type: 'tapDot', i })),
+  'bayes-4': [{ type: 'group' }],
+  'bayes-5': [{ type: 'setPrev', value: 15, live: true }, { type: 'setPrev', value: 10, live: true }],
+  'bayes-6': [{ type: 'setPrev', value: 50, live: true }],
+  'bayes-7': [{ type: 'setSens', value: 95, live: true }, { type: 'setSens', value: 100, live: true }],
+  'bayes-8': [{ type: 'setFpr', value: 1, live: true }],
+  'bayes-9': [{ type: 'applyTest' }],
+  'bayes-10': [{ type: 'tapDot', i: 65 }],
+  'bayes-11': [{ type: 'setPop', pop: 1000, prev: 0.1 }],
+  'bayes-12': [{ type: 'retest' }],
 };
 
 const CONTENT_FILES = [
@@ -158,6 +172,7 @@ const CONTENT_FILES = [
   'ise4_dbms_transactions_scene.json',
   'ise4_ai_search_scene.json',
   'ise4_ai_informed_scene.json',
+  'ise4_ai_bayes_scene.json',
 ];
 
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
@@ -279,6 +294,25 @@ test('informed: the goal cannot be dropped on a wall', () => {
   const r = informedGrid.reduce(s, { type: 'moveGoal', cell: '5,5' });
   assert.ok(r.reject);
   assert.equal(r.state.goal, '9,3');
+});
+
+test('bayes: the documented posteriors hold', () => {
+  const at = (cfg) => full(bayesDots, { ...bayesDots.init(cfg), tested: true });
+  assert.equal(at({ prev: 20, sens: 90, fpr: 10 }).posteriorPct, 69.2);
+  assert.equal(at({ prev: 10, sens: 90, fpr: 10 }).posteriorPct, 50);
+  assert.equal(at({ prev: 50, sens: 90, fpr: 10 }).posteriorPct, 90);
+  assert.equal(at({ prev: 10, sens: 100, fpr: 10 }).posteriorPct, 52.6);
+  assert.equal(at({ prev: 1, sens: 99, fpr: 1 }).posteriorPct, 50);
+  const rare = at({ pop: 1000, prev: 0.1, sens: 99, fpr: 1 });
+  assert.deepEqual([rare.tp, rare.fp, rare.posteriorPct], [1, 10, 9]);
+  assert.equal(full(bayesDots, { ...bayesDots.init({ pop: 1000, prev: 0.1, sens: 99, fpr: 1 }), tested: true, retested: true }).posterior2Pct, 90.8);
+});
+
+test('bayes: tapping a true positive is rejected', () => {
+  const s = { ...bayesDots.init(), tested: true };
+  const r = bayesDots.reduce(s, { type: 'tapDot', i: 4 });
+  assert.ok(r.reject);
+  assert.match(r.reject.line, /TRUE positive/);
 });
 
 test('conditions grammar', () => {

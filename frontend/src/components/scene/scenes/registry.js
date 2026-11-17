@@ -44,6 +44,8 @@ import * as searchRun from './SearchRunScene.logic';
 import SearchRunScene from './SearchRunScene';
 import * as informedGrid from './InformedGridScene.logic';
 import InformedGridScene from './InformedGridScene';
+import * as bayesDots from './BayesDotsScene.logic';
+import BayesDotsScene from './BayesDotsScene';
 
 export const SCENES = {
   sql_tables: { ...sqlTables, Component: SqlTablesScene },
@@ -67,4 +69,5 @@ export const SCENES = {
   search_map: { ...searchMap, Component: SearchMapScene },
   search_run: { ...searchRun, Component: SearchRunScene },
   informed_grid: { ...informedGrid, Component: InformedGridScene },
+  bayes_dots: { ...bayesDots, Component: BayesDotsScene },
 };

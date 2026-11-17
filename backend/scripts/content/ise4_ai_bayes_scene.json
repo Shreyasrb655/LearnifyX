@@ -1,0 +1,673 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "topics": [
+    {
+      "name": "Reasoning under Uncertainty",
+      "order": 5,
+      "difficulty": "INTERMEDIATE",
+      "scene": {
+        "version": 1,
+        "chapters": [
+          {
+            "id": "ch-bayes-count",
+            "title": "Counting the crowd",
+            "scene": {
+              "kind": "bayes_dots",
+              "config": {
+                "prev": 20,
+                "sens": 90,
+                "fpr": 10
+              }
+            },
+            "missions": [
+              {
+                "id": "bayes-1",
+                "arc": "discover",
+                "goal": "Show who is sick and read P(sick).",
+                "success": {
+                  "path": "revealSick",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Here are 100 people. Some are sick, but you can't tell by looking. Show who is sick.",
+                  "success": "20 rose dots out of 100. Before any test, P(sick) is 20%. That's the prior: what we believe before evidence.",
+                  "hint": "Tap Show who is sick."
+                },
+                "hint_target": "btn-reveal",
+                "demo": {
+                  "tap": "btn-reveal"
+                },
+                "concept_reveal": "Prior: P(sick) = 20%"
+              },
+              {
+                "id": "bayes-2",
+                "arc": "apply",
+                "goal": "Apply the test to all 100 people.",
+                "success": {
+                  "path": "tested",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "This test catches 90% of sick people but also flags 10% of healthy ones. Apply it to everyone.",
+                  "success": "26 gold rings: 18 sick people caught, but also 8 healthy ones. A good test, not a perfect one.",
+                  "hint": "Tap Apply the test."
+                },
+                "hint_target": "btn-test",
+                "demo": {
+                  "tap": "btn-test"
+                },
+                "concept_reveal": "Evidence: a positive test"
+              },
+              {
+                "id": "bayes-3",
+                "arc": "twist",
+                "goal": "Tap every healthy person who tested positive.",
+                "success": {
+                  "path": "allFPTapped",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Twist: some positives are healthy. Find every grey dot with a gold ring and tap it.",
+                  "success": "Eight false positives. They're only 10% of the healthy people, but there are so many healthy people that 8 still slip in.",
+                  "hint": "Grey dot, gold ring. There is one near the left end of the top row."
+                },
+                "hint_target": "dot-7",
+                "demo": {
+                  "tap": "dot-7"
+                },
+                "concept_reveal": "False positives"
+              },
+              {
+                "id": "bayes-4",
+                "arc": "predict",
+                "goal": "Group the positives and read P(sick | +).",
+                "success": {
+                  "path": "grouped",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Now group everyone who tested positive into one pile and read the share that is sick.",
+                  "success": "18 of 26, about 69%. The test is 90% sensitive, yet a positive means only 69%, because healthy people outnumber sick ones 4 to 1.",
+                  "hint": "Tap Group positives."
+                },
+                "hint_target": "btn-group",
+                "demo": {
+                  "tap": "btn-group"
+                },
+                "predict": {
+                  "prompt": "Of everyone who tests positive, what share is really sick?",
+                  "chips": [
+                    {
+                      "id": "90",
+                      "label": "About 90%"
+                    },
+                    {
+                      "id": "70",
+                      "label": "About 70%"
+                    },
+                    {
+                      "id": "50",
+                      "label": "About 50%"
+                    }
+                  ],
+                  "answer": "70"
+                },
+                "concept_reveal": "P(sick | +) = sick positives / all positives"
+              }
+            ]
+          },
+          {
+            "id": "ch-bayes-prior",
+            "title": "The prior swings the answer",
+            "scene": {
+              "kind": "bayes_dots",
+              "config": {
+                "prev": 20,
+                "sens": 90,
+                "fpr": 10,
+                "tested": true,
+                "grouped": true,
+                "revealSick": true,
+                "sliders": [
+                  "prev",
+                  "sens",
+                  "fpr"
+                ]
+              }
+            },
+            "missions": [
+              {
+                "id": "bayes-5",
+                "arc": "discover",
+                "goal": "Slide prevalence down to 10% and read P(sick | +).",
+                "success": {
+                  "path": "prev",
+                  "op": "eq",
+                  "value": 10
+                },
+                "steve": {
+                  "start": "Same test, but you control how common the disease is. Slide prevalence from 20% down to 10%.",
+                  "success": "Half the prevalence, and a positive drops from 69% to 50%: now as many healthy people test positive as sick ones.",
+                  "hint": "Drag the prevalence knob left to 10."
+                },
+                "hint_target": "prev-thumb",
+                "demo": {
+                  "drag": [
+                    "prev-thumb",
+                    "prev-tick-10"
+                  ]
+                },
+                "concept_reveal": "Lower prior, lower posterior"
+              },
+              {
+                "id": "bayes-6",
+                "arc": "apply",
+                "goal": "Find the prevalence where a positive means 90% sick.",
+                "success": {
+                  "path": "posteriorPct",
+                  "op": "gte",
+                  "value": 90
+                },
+                "steve": {
+                  "start": "Now push prevalence up until a positive result means at least 90% sick.",
+                  "success": "At 50% prevalence, 45 sick positives against 5 healthy ones: 90%. The same test is far more convincing when the disease is common.",
+                  "hint": "Drag prevalence right until the bar reads 90%."
+                },
+                "hint_target": "prev-thumb",
+                "demo": {
+                  "drag": [
+                    "prev-thumb",
+                    "prev-tick-50"
+                  ]
+                },
+                "concept_reveal": "Same test, different meaning"
+              },
+              {
+                "id": "bayes-7",
+                "arc": "twist",
+                "goal": "Raise sensitivity to 100% and watch P(sick | +).",
+                "success": {
+                  "path": "sens",
+                  "op": "eq",
+                  "value": 100
+                },
+                "steve": {
+                  "start": "Back to 10% prevalence. Twist: make the test catch EVERY sick person. Push sensitivity to 100%.",
+                  "success": "From 50% to only 53%! Catching every sick person barely helps: the 9 false alarms from the big healthy crowd are still there.",
+                  "hint": "Drag the sensitivity knob all the way right."
+                },
+                "hint_target": "sens-thumb",
+                "demo": {
+                  "drag": [
+                    "sens-thumb",
+                    "sens-tick-100"
+                  ]
+                },
+                "concept_reveal": "False positives dominate",
+                "on_start": {
+                  "type": "setup",
+                  "prev": 10,
+                  "sens": 90,
+                  "fpr": 10,
+                  "tested": true,
+                  "grouped": true,
+                  "revealSick": true
+                }
+              },
+              {
+                "id": "bayes-8",
+                "arc": "predict",
+                "goal": "Cut the false-positive rate to 1%.",
+                "success": {
+                  "path": "fpr",
+                  "op": "eq",
+                  "value": 1
+                },
+                "steve": {
+                  "start": "Now attack the real problem: drag the false-positive rate down to 1%.",
+                  "success": "About 92%: one false alarm instead of nine. When a disease is uncommon, specificity is what makes a positive believable.",
+                  "hint": "Drag the false-positive knob left to 1."
+                },
+                "hint_target": "fpr-thumb",
+                "demo": {
+                  "drag": [
+                    "fpr-thumb",
+                    "fpr-tick-0"
+                  ]
+                },
+                "predict": {
+                  "prompt": "If false positives drop from 10% to 1%, what does P(sick | +) become?",
+                  "chips": [
+                    {
+                      "id": "55",
+                      "label": "About 55%"
+                    },
+                    {
+                      "id": "90",
+                      "label": "About 90%"
+                    },
+                    {
+                      "id": "99",
+                      "label": "About 99%"
+                    }
+                  ],
+                  "answer": "90"
+                },
+                "concept_reveal": "Specificity drives the posterior"
+              }
+            ]
+          },
+          {
+            "id": "ch-bayes-rare",
+            "title": "Rare disease, accurate test",
+            "scene": {
+              "kind": "bayes_dots",
+              "config": {
+                "prev": 1,
+                "sens": 99,
+                "fpr": 1,
+                "revealSick": true,
+                "allowPop": true,
+                "allowRetest": true
+              }
+            },
+            "missions": [
+              {
+                "id": "bayes-9",
+                "arc": "discover",
+                "goal": "Apply the 99% accurate test to this crowd.",
+                "success": {
+                  "path": "tested",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "A rare disease: 1 person in 100. The test is 99% accurate both ways. Apply it.",
+                  "success": "Two gold rings: the one sick person, and one unlucky healthy one. A 99% accurate test, and a positive is a coin flip: 50%.",
+                  "hint": "Tap Apply the test."
+                },
+                "hint_target": "btn-test",
+                "demo": {
+                  "tap": "btn-test"
+                },
+                "concept_reveal": "Accurate test, rare disease"
+              },
+              {
+                "id": "bayes-10",
+                "arc": "apply",
+                "goal": "Tap the healthy person who tested positive.",
+                "success": {
+                  "path": "allFPTapped",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Find the healthy person the test flagged by mistake and tap them.",
+                  "success": "One healthy positive for every sick one. 1% of 99 healthy people is about one false alarm, exactly as many as the true cases.",
+                  "hint": "A grey dot with a gold ring."
+                },
+                "hint_target": "dot-65",
+                "demo": {
+                  "tap": "dot-65"
+                },
+                "concept_reveal": "Base rate matters"
+              },
+              {
+                "id": "bayes-11",
+                "arc": "twist",
+                "goal": "Switch to 1,000 people where only 0.1% are sick.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "pop",
+                      "op": "eq",
+                      "value": 1000
+                    },
+                    {
+                      "path": "tested",
+                      "op": "truthy"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Twist: make the disease ten times rarer. Switch to 1,000 people with just one sick person. Same 99% test.",
+                  "success": "11 positives, 1 sick: P(sick | +) is just 9%. The test didn't get worse, the disease got rarer. Most positives are false alarms.",
+                  "hint": "Tap the 1,000 people button."
+                },
+                "hint_target": "btn-pop",
+                "demo": {
+                  "tap": "btn-pop"
+                },
+                "concept_reveal": "Rare disease: most positives are false"
+              },
+              {
+                "id": "bayes-12",
+                "arc": "predict",
+                "goal": "Retest everyone who tested positive.",
+                "success": {
+                  "path": "retested",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Doctors don't stop at one test. Retest everyone who came back positive.",
+                  "success": "About 91%. The 9% posterior became the new prior, and a second independent positive lifted it to 91%. Evidence stacks.",
+                  "hint": "Tap Retest the positives."
+                },
+                "hint_target": "btn-retest",
+                "demo": {
+                  "tap": "btn-retest"
+                },
+                "predict": {
+                  "prompt": "Someone tests positive twice with this test. How likely are they sick now?",
+                  "chips": [
+                    {
+                      "id": "9",
+                      "label": "About 9%"
+                    },
+                    {
+                      "id": "50",
+                      "label": "About 50%"
+                    },
+                    {
+                      "id": "90",
+                      "label": "About 90%"
+                    }
+                  ],
+                  "answer": "90"
+                },
+                "concept_reveal": "Posterior becomes the next prior"
+              }
+            ]
+          }
+        ]
+      },
+      "questions": [
+        {
+          "difficulty": "medium",
+          "qtype": "numeric",
+          "prompt": "Visual: 200 people, 10% are sick. The test flags 90% of sick people and 5% of healthy people. How many test positive?",
+          "presentation": {
+            "kind": "count_entry",
+            "sql": "population: 200\nP(sick) = 10%\nP(+ | sick) = 90%\nP(+ | healthy) = 5%",
+            "count_label": "People who test positive:",
+            "tables": [
+              {
+                "name": "crowd",
+                "columns": [
+                  "group",
+                  "people"
+                ],
+                "rows": [
+                  {
+                    "key": "S",
+                    "cells": [
+                      "sick",
+                      20
+                    ]
+                  },
+                  {
+                    "key": "H",
+                    "cells": [
+                      "healthy",
+                      180
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": {
+            "value": 27,
+            "tolerance": 0
+          },
+          "explanation": "90% of 20 sick = 18 true positives; 5% of 180 healthy = 9 false positives; 18 + 9 = 27."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "numeric",
+          "prompt": "Visual: same crowd and test. Drag the bar to P(sick | +), in percent.",
+          "presentation": {
+            "kind": "having_slider",
+            "sql": "P(sick) = 10%, P(+ | sick) = 90%, P(+ | healthy) = 5%",
+            "dots_note": "Each dot marks one of the given probabilities.",
+            "slider": {
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "format": "percent",
+              "label": "P(sick | +)",
+              "ticks": [
+                0,
+                20,
+                40,
+                60,
+                80,
+                100
+              ]
+            },
+            "groups": [
+              {
+                "label": "P(sick)",
+                "values": [
+                  10
+                ]
+              },
+              {
+                "label": "P(+ | sick)",
+                "values": [
+                  90
+                ]
+              },
+              {
+                "label": "P(+ | healthy)",
+                "values": [
+                  5
+                ]
+              }
+            ]
+          },
+          "correct": {
+            "value": 67,
+            "tolerance": 1
+          },
+          "explanation": "P(sick | +) = 18 / (18 + 9) = 18/27 ≈ 66.7%. Bayes: 0.1 × 0.9 / (0.1 × 0.9 + 0.9 × 0.05)."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap the groups that make up the DENOMINATOR of P(sick | +).",
+          "options": [
+            {
+              "key": "TP",
+              "text": "sick, tested +"
+            },
+            {
+              "key": "FP",
+              "text": "healthy, tested +"
+            },
+            {
+              "key": "FN",
+              "text": "sick, tested -"
+            },
+            {
+              "key": "TN",
+              "text": "healthy, tested -"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "sql": "P(sick | +) = (sick and +) / (everyone who tested +)",
+            "tap_table": "outcomes",
+            "tables": [
+              {
+                "name": "outcomes",
+                "columns": [
+                  "group",
+                  "disease",
+                  "test",
+                  "people"
+                ],
+                "rows": [
+                  {
+                    "key": "TP",
+                    "cells": [
+                      "true positive",
+                      "sick",
+                      "+",
+                      18
+                    ]
+                  },
+                  {
+                    "key": "FP",
+                    "cells": [
+                      "false positive",
+                      "healthy",
+                      "+",
+                      8
+                    ]
+                  },
+                  {
+                    "key": "FN",
+                    "cells": [
+                      "false negative",
+                      "sick",
+                      "-",
+                      2
+                    ]
+                  },
+                  {
+                    "key": "TN",
+                    "cells": [
+                      "true negative",
+                      "healthy",
+                      "-",
+                      72
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "TP",
+            "FP"
+          ],
+          "explanation": "The condition is 'tested +', so the denominator is everyone with a positive result: true positives and false positives."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "mcq",
+          "prompt": "Visual: a healthy person whose test comes back positive. Click the region they belong to.",
+          "options": [
+            {
+              "key": "A_ONLY",
+              "text": "Sick, tested negative"
+            },
+            {
+              "key": "BOTH",
+              "text": "Sick and tested positive"
+            },
+            {
+              "key": "B_ONLY",
+              "text": "Healthy but tested positive"
+            },
+            {
+              "key": "NEITHER",
+              "text": "Healthy, tested negative"
+            }
+          ],
+          "presentation": {
+            "kind": "venn_region",
+            "sets": {
+              "a": {
+                "label": "Sick"
+              },
+              "b": {
+                "label": "Tested positive"
+              }
+            }
+          },
+          "correct": "B_ONLY",
+          "explanation": "A false positive is inside 'tested positive' but outside 'sick'."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "ordering",
+          "prompt": "Visual: the same test (90% sensitive, 10% false positives) is used in four towns. Order them by P(sick | +), lowest first.",
+          "options": [
+            {
+              "key": "A",
+              "text": "Prevalence 50%"
+            },
+            {
+              "key": "B",
+              "text": "Prevalence 1%"
+            },
+            {
+              "key": "C",
+              "text": "Prevalence 10%"
+            },
+            {
+              "key": "D",
+              "text": "Prevalence 30%"
+            }
+          ],
+          "presentation": {
+            "kind": "clause_order",
+            "top_label": "Lowest P(sick | +) at the top"
+          },
+          "correct": [
+            "B",
+            "C",
+            "D",
+            "A"
+          ],
+          "explanation": "With the test fixed, the posterior rises with the prior: about 8%, 50%, 79% and 90%."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "numeric",
+          "prompt": "Visual: 100 people, 1 is sick. The test is 99% sensitive with a 1% false-positive rate. Enter P(sick | +) in percent.",
+          "presentation": {
+            "kind": "count_entry",
+            "sql": "P(sick) = 1%\nP(+ | sick) = 99%\nP(+ | healthy) = 1%",
+            "count_label": "P(sick | +) in %:",
+            "tables": [
+              {
+                "name": "crowd",
+                "columns": [
+                  "group",
+                  "people",
+                  "expected positives"
+                ],
+                "rows": [
+                  {
+                    "key": "S",
+                    "cells": [
+                      "sick",
+                      1,
+                      0.99
+                    ]
+                  },
+                  {
+                    "key": "H",
+                    "cells": [
+                      "healthy",
+                      99,
+                      0.99
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": {
+            "value": 50,
+            "tolerance": 1
+          },
+          "explanation": "About 0.99 true positives and 0.99 false positives: 0.99 / 1.98 = 50%. A 99% accurate test, and a positive is a coin flip."
+        }
+      ]
+    }
+  ]
+}
