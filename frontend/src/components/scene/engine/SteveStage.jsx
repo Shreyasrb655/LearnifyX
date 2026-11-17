@@ -24,7 +24,7 @@ function Caption({ caption, speaking, compact = false }) {
         : 'steve-bubble-down px-4 py-3 leading-relaxed'}`}>
       <p className="relative">
         {parts.map((p, i) => (
-          <span key={i} className={`transition-colors duration-200 ${word < 0 ? 'text-scene-ink' : lit(p) ? 'text-scene-ink' : 'text-scene-ink-soft'}`}>{p.w} </span>
+          <span key={i} className={`cap-word transition-colors duration-200 ${word < 0 || lit(p) ? 'text-scene-ink' : 'cap-dim text-scene-ink-soft'}`}>{p.w} </span>
         ))}
       </p>
     </motion.div>
@@ -58,7 +58,7 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
               <span className="text-[10px] font-semibold uppercase tracking-wide text-scene-frontier-ink">{chipsLabel ?? 'Your prediction'}</span>
               {chips.map((c) => (
                 <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
-                  className="px-3 py-1 rounded-full border-2 border-scene-frontier/60 text-xs font-semibold text-scene-ink hover:bg-scene-frontier-fill">
+                  className="scene-tool tone-amber px-3 py-1 rounded-full border-2 border-scene-frontier/60 text-xs font-semibold text-scene-ink hover:bg-scene-frontier-fill">
                   {c.label}
                 </button>
               ))}
@@ -81,12 +81,12 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-10 w-10 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
+              className={`steve-btn h-10 w-10 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
               <Mic className="h-4 w-4" />
             </button>
           )}
           <button type="button" onClick={onAsk} data-testid="ask-steve" aria-label="Ask Steve"
-            className="h-10 w-10 grid place-items-center rounded-full border border-scene-special/40 bg-scene-special-fill text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
+            className="steve-btn h-10 w-10 grid place-items-center rounded-full border border-scene-special/40 bg-scene-special-fill text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
             <MessageCircle className="h-4 w-4" />
           </button>
           <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
@@ -138,14 +138,14 @@ export default function SteveStage({
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
+              className={`steve-btn h-12 w-12 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
               {mic.listening ? <Mic className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
             </button>
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] text-scene-ink-soft" title="This browser can't listen, so use the chips"><MicOff className="h-3.5 w-3.5" /> tap to reply</span>
           )}
           <button type="button" onClick={onAsk} data-testid="ask-steve"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-scene-special/40 bg-scene-special-fill text-sm font-bold text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
+            className="steve-btn chunky-r inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-scene-special/40 bg-scene-special-fill text-sm font-bold text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
             <MessageCircle className="h-4 w-4" /> Ask Steve
           </button>
         </div>
@@ -157,7 +157,7 @@ export default function SteveStage({
           <div className="flex flex-wrap gap-2">
             {chips.map((c) => (
               <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
-                className="px-3.5 py-1.5 rounded-full border-2 border-scene-frontier/60 text-sm font-semibold text-scene-ink hover:bg-scene-frontier-fill">
+                className="scene-tool tone-amber px-3.5 py-1.5 rounded-full border-2 border-scene-frontier/60 text-sm font-semibold text-scene-ink hover:bg-scene-frontier-fill">
                 {c.label}
               </button>
             ))}
