@@ -1,0 +1,978 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "topics": [
+    {
+      "name": "Knowledge Representation and Logic",
+      "order": 4,
+      "difficulty": "INTERMEDIATE",
+      "scene": {
+        "version": 1,
+        "chapters": [
+          {
+            "id": "ch-logic-props",
+            "title": "Statements light up",
+            "scene": {
+              "kind": "logic_world",
+              "config": {
+                "objects": [
+                  {
+                    "id": "a",
+                    "size": "small",
+                    "color": "blue",
+                    "shape": "circle"
+                  },
+                  {
+                    "id": "b",
+                    "size": "big",
+                    "color": "red",
+                    "shape": "circle"
+                  },
+                  {
+                    "id": "c",
+                    "size": "big",
+                    "color": "blue",
+                    "shape": "triangle"
+                  },
+                  {
+                    "id": "d",
+                    "size": "small",
+                    "color": "red",
+                    "shape": "square"
+                  }
+                ],
+                "statements": [
+                  {
+                    "id": "s1",
+                    "src": "Red(a)"
+                  },
+                  {
+                    "id": "s2",
+                    "src": "Square(b) & Blue(b)"
+                  },
+                  {
+                    "id": "s3",
+                    "src": "Big(c) -> Red(c)"
+                  },
+                  {
+                    "id": "s4",
+                    "src": "!(Red(d) | Blue(d))"
+                  }
+                ],
+                "tools": [
+                  "color",
+                  "shape",
+                  "size"
+                ]
+              }
+            },
+            "missions": [
+              {
+                "id": "logic-1",
+                "arc": "discover",
+                "goal": "Make the statement Red(a) true.",
+                "success": {
+                  "path": "truth.s1",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Each statement is about this world, and lights up TRUE or FALSE. Tap object a to change its colour until Red(a) is true.",
+                  "success": "Red(a): TRUE. An atomic sentence is true exactly when the object really has that property in this world.",
+                  "hint": "Tap a until it turns red."
+                },
+                "hint_target": "obj-a",
+                "demo": {
+                  "tap": "obj-a"
+                },
+                "concept_reveal": "Atoms: true in a world"
+              },
+              {
+                "id": "logic-2",
+                "arc": "apply",
+                "goal": "Make Square(b) ∧ Blue(b) true.",
+                "success": {
+                  "path": "truth.s2",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "An AND needs both sides. Use the Shape tool and the Colour tool on b.",
+                  "success": "Both parts true, so the ∧ is true. Change either one back and the whole sentence goes dark.",
+                  "hint": "Shape tool, tap b once; Colour tool, tap b once."
+                },
+                "hint_target": "tool-shape",
+                "demo": {
+                  "tap": "tool-shape"
+                },
+                "concept_reveal": "∧ needs both sides"
+              },
+              {
+                "id": "logic-3",
+                "arc": "twist",
+                "goal": "Make Big(c) → Red(c) true WITHOUT making c red.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "truth.s3",
+                      "op": "truthy"
+                    },
+                    {
+                      "path": "colors.c",
+                      "op": "neq",
+                      "value": "red"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Twist: an IF-THEN. Make it true, but you're not allowed to paint c red.",
+                  "success": "c is small now, so the 'if' part is false, and an implication with a false 'if' is TRUE. It only promises something when its left side holds.",
+                  "hint": "What else about c could change? Try the Size tool."
+                },
+                "hint_target": "tool-size",
+                "demo": {
+                  "tap": "tool-size"
+                },
+                "concept_reveal": "False 'if' makes → true",
+                "wrong": [
+                  {
+                    "when": {
+                      "all": [
+                        {
+                          "path": "truth.s3",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "colors.c",
+                          "op": "eq",
+                          "value": "red"
+                        }
+                      ]
+                    },
+                    "line": "True, but only because c went red. Change it back and find another way: change something about the IF side.",
+                    "highlight": [
+                      "tool-size"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "logic-4",
+                "arc": "predict",
+                "goal": "Make ¬(Red(d) ∨ Blue(d)) true.",
+                "success": {
+                  "path": "truth.s4",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Last one here: make ¬(Red(d) ∨ Blue(d)) true by recolouring d.",
+                  "success": "Green! Not (red or blue) means not red AND not blue. That's De Morgan's law, and the world just proved it.",
+                  "hint": "Colour tool, then tap d."
+                },
+                "hint_target": "obj-d",
+                "demo": {
+                  "tap": "obj-d"
+                },
+                "predict": {
+                  "prompt": "Which colour of d makes ¬(Red(d) ∨ Blue(d)) true?",
+                  "chips": [
+                    {
+                      "id": "red",
+                      "label": "Red"
+                    },
+                    {
+                      "id": "blue",
+                      "label": "Blue"
+                    },
+                    {
+                      "id": "green",
+                      "label": "Green"
+                    }
+                  ],
+                  "answer": "green"
+                },
+                "concept_reveal": "De Morgan: ¬(A ∨ B) = ¬A ∧ ¬B",
+                "on_start": {
+                  "type": "setTool",
+                  "tool": "color"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-logic-quant",
+            "title": "For all, there exists",
+            "scene": {
+              "kind": "logic_world",
+              "config": {
+                "objects": [
+                  {
+                    "id": "a",
+                    "size": "big",
+                    "color": "blue",
+                    "shape": "circle"
+                  },
+                  {
+                    "id": "b",
+                    "size": "small",
+                    "color": "blue",
+                    "shape": "square"
+                  },
+                  {
+                    "id": "c",
+                    "size": "big",
+                    "color": "red",
+                    "shape": "circle"
+                  },
+                  {
+                    "id": "d",
+                    "size": "small",
+                    "color": "blue",
+                    "shape": "square"
+                  },
+                  {
+                    "id": "e",
+                    "size": "big",
+                    "color": "green",
+                    "shape": "circle"
+                  },
+                  {
+                    "id": "f",
+                    "size": "small",
+                    "color": "blue",
+                    "shape": "circle"
+                  }
+                ],
+                "statements": [
+                  {
+                    "id": "q1",
+                    "src": "exists x Triangle(x)"
+                  },
+                  {
+                    "id": "q2",
+                    "src": "forall x Blue(x)"
+                  },
+                  {
+                    "id": "q3",
+                    "src": "!forall x Blue(x)"
+                  }
+                ],
+                "tools": [
+                  "color",
+                  "shape",
+                  "pick"
+                ]
+              }
+            },
+            "missions": [
+              {
+                "id": "logic-5",
+                "arc": "discover",
+                "goal": "Make ∃x Triangle(x) true.",
+                "success": {
+                  "path": "truth.q1",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "Now statements about the WHOLE world. ∃x means 'there exists'. Make some object a triangle.",
+                  "success": "One triangle is enough: it's the witness that makes ∃ true. Look at the ✓ under the statement.",
+                  "hint": "Shape tool is on: tap any square once or a circle twice."
+                },
+                "hint_target": "obj-b",
+                "demo": {
+                  "tap": "obj-b"
+                },
+                "concept_reveal": "∃: one witness is enough",
+                "on_start": {
+                  "type": "setTool",
+                  "tool": "shape"
+                }
+              },
+              {
+                "id": "logic-6",
+                "arc": "apply",
+                "goal": "Make ∀x Blue(x) true.",
+                "success": {
+                  "path": "truth.q2",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "∀x means 'for all'. Make EVERY object blue.",
+                  "success": "Every object ✓, so ∀ is true. For all means no exceptions, not most.",
+                  "hint": "Two objects aren't blue: c and e. Keep tapping them."
+                },
+                "hint_target": "obj-c",
+                "demo": {
+                  "tap": "obj-c"
+                },
+                "concept_reveal": "∀: every object, no exceptions",
+                "on_start": {
+                  "type": "setTool",
+                  "tool": "color"
+                }
+              },
+              {
+                "id": "logic-7",
+                "arc": "twist",
+                "goal": "Make ∀x Blue(x) false by changing just one object.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "truth.q2",
+                      "op": "falsy"
+                    },
+                    {
+                      "path": "nonBlueCount",
+                      "op": "eq",
+                      "value": 1
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Twist: you worked hard for that. Now break it with a single tap.",
+                  "success": "One red object and the whole ∀ collapses. A single counterexample refutes a universal claim.",
+                  "hint": "Tap any one object once."
+                },
+                "hint_target": "obj-a",
+                "demo": {
+                  "tap": "obj-a"
+                },
+                "concept_reveal": "One counterexample breaks ∀"
+              },
+              {
+                "id": "logic-8",
+                "arc": "predict",
+                "goal": "Pick the object that makes ¬∀x Blue(x) true.",
+                "success": {
+                  "path": "pickedIsNotBlue",
+                  "op": "truthy"
+                },
+                "steve": {
+                  "start": "With the Pick tool, point at the object that makes ¬∀x Blue(x) true.",
+                  "success": "That non-blue object is the witness. 'Not all are blue' means 'some object is not blue': ¬∀x Blue(x) is ∃x ¬Blue(x).",
+                  "hint": "Pick the one object that isn't blue."
+                },
+                "hint_target": "stmt-q3",
+                "demo": {
+                  "tap": "stmt-q3"
+                },
+                "predict": {
+                  "prompt": "¬∀x Blue(x) says the same thing as which statement?",
+                  "chips": [
+                    {
+                      "id": "exists-not",
+                      "label": "∃x ¬Blue(x)"
+                    },
+                    {
+                      "id": "forall-not",
+                      "label": "∀x ¬Blue(x)"
+                    }
+                  ],
+                  "answer": "exists-not"
+                },
+                "concept_reveal": "¬∀ is ∃¬",
+                "on_start": {
+                  "type": "setTool",
+                  "tool": "pick"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ch-logic-trap",
+            "title": "The → and ∧ trap",
+            "scene": {
+              "kind": "logic_world",
+              "config": {
+                "objects": [
+                  {
+                    "id": "a",
+                    "size": "big",
+                    "color": "red",
+                    "shape": "square"
+                  },
+                  {
+                    "id": "b",
+                    "size": "small",
+                    "color": "red",
+                    "shape": "square"
+                  },
+                  {
+                    "id": "c",
+                    "size": "big",
+                    "color": "blue",
+                    "shape": "circle"
+                  },
+                  {
+                    "id": "d",
+                    "size": "small",
+                    "color": "blue",
+                    "shape": "circle"
+                  },
+                  {
+                    "id": "e",
+                    "size": "small",
+                    "color": "green",
+                    "shape": "triangle"
+                  }
+                ],
+                "builder": true,
+                "quant": "forall",
+                "conn": "and",
+                "tools": [
+                  "color"
+                ]
+              }
+            },
+            "missions": [
+              {
+                "id": "logic-9",
+                "arc": "discover",
+                "goal": "Translate 'every square is red': choose the right connective.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "quant",
+                      "op": "eq",
+                      "value": "forall"
+                    },
+                    {
+                      "path": "conn",
+                      "op": "eq",
+                      "value": "imp"
+                    },
+                    {
+                      "path": "builtTrue",
+                      "op": "truthy"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Write 'every square is red' in logic. ∀x is set. Which connective goes between Square(x) and Red(x)?",
+                  "success": "∀x (Square(x) → Red(x)): for each object, IF it's a square THEN it's red. Circles pass automatically, squares must be red.",
+                  "hint": "Try the arrow."
+                },
+                "hint_target": "conn-imp",
+                "demo": {
+                  "tap": "conn-imp"
+                },
+                "concept_reveal": "∀ pairs with →"
+              },
+              {
+                "id": "logic-10",
+                "arc": "apply",
+                "goal": "Paint one square blue to make it false.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "conn",
+                      "op": "eq",
+                      "value": "imp"
+                    },
+                    {
+                      "path": "builtTrue",
+                      "op": "falsy"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Now break it honestly: make one square blue.",
+                  "success": "A blue square is a counterexample: Square ✓ but Red ✗, so → fails for it, and ∀ fails.",
+                  "hint": "Tap square a once."
+                },
+                "hint_target": "obj-a",
+                "demo": {
+                  "tap": "obj-a"
+                },
+                "concept_reveal": "Counterexample: a non-red square",
+                "on_start": {
+                  "type": "setTool",
+                  "tool": "color"
+                }
+              },
+              {
+                "id": "logic-11",
+                "arc": "twist",
+                "goal": "Switch → to ∧ and check the statement.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "quant",
+                      "op": "eq",
+                      "value": "forall"
+                    },
+                    {
+                      "path": "conn",
+                      "op": "eq",
+                      "value": "and"
+                    },
+                    {
+                      "path": "builtTrue",
+                      "op": "falsy"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "World restored: every square is red again. Twist: the classic mistake is ∀x (Square(x) ∧ Red(x)). Switch to ∧.",
+                  "success": "FALSE, even though every square IS red. With ∧ it claims every object is a red square, so the circles break it. That's the ∀-with-∧ trap.",
+                  "hint": "Tap ∧."
+                },
+                "hint_target": "conn-and",
+                "demo": {
+                  "tap": "conn-and"
+                },
+                "concept_reveal": "∀ with ∧: the classic trap",
+                "on_start": {
+                  "type": "resetWorld"
+                }
+              },
+              {
+                "id": "logic-12",
+                "arc": "predict",
+                "goal": "Write 'some square is red' with ∃ and make it true.",
+                "success": {
+                  "all": [
+                    {
+                      "path": "quant",
+                      "op": "eq",
+                      "value": "exists"
+                    },
+                    {
+                      "path": "conn",
+                      "op": "eq",
+                      "value": "and"
+                    },
+                    {
+                      "path": "builtTrue",
+                      "op": "truthy"
+                    }
+                  ]
+                },
+                "steve": {
+                  "start": "Last one: write 'some square is red'. Switch to ∃x and choose the connective.",
+                  "success": "∃x (Square(x) ∧ Red(x)): there is an object that is a square AND red. Rule of thumb: ∀ goes with →, ∃ goes with ∧.",
+                  "hint": "Tap ∃x, then make sure ∧ is chosen."
+                },
+                "hint_target": "quant-exists",
+                "demo": {
+                  "tap": "quant-exists"
+                },
+                "predict": {
+                  "prompt": "'Some square is red': which connective belongs with ∃?",
+                  "chips": [
+                    {
+                      "id": "and",
+                      "label": "∧ (and)"
+                    },
+                    {
+                      "id": "imp",
+                      "label": "→ (implies)"
+                    }
+                  ],
+                  "answer": "and"
+                },
+                "concept_reveal": "∃ pairs with ∧",
+                "on_start": {
+                  "type": "setConn",
+                  "conn": "imp"
+                },
+                "wrong": [
+                  {
+                    "when": {
+                      "all": [
+                        {
+                          "path": "quant",
+                          "op": "eq",
+                          "value": "exists"
+                        },
+                        {
+                          "path": "conn",
+                          "op": "eq",
+                          "value": "imp"
+                        }
+                      ]
+                    },
+                    "line": "∃x (Square(x) → Red(x)) is true just because a CIRCLE exists: any non-square makes → true. That doesn't say a square is red.",
+                    "highlight": [
+                      "conn-and"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "questions": [
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap every object that is a counterexample to ∀x (Square(x) → Red(x)).",
+          "options": [
+            {
+              "key": "K1",
+              "text": "a"
+            },
+            {
+              "key": "K2",
+              "text": "b"
+            },
+            {
+              "key": "K3",
+              "text": "c"
+            },
+            {
+              "key": "K4",
+              "text": "d"
+            },
+            {
+              "key": "K5",
+              "text": "e"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "sql": "∀x (Square(x) → Red(x))",
+            "tap_table": "world",
+            "tables": [
+              {
+                "name": "world",
+                "columns": [
+                  "object",
+                  "shape",
+                  "colour"
+                ],
+                "rows": [
+                  {
+                    "key": "K1",
+                    "cells": [
+                      "a",
+                      "square",
+                      "red"
+                    ]
+                  },
+                  {
+                    "key": "K2",
+                    "cells": [
+                      "b",
+                      "square",
+                      "blue"
+                    ]
+                  },
+                  {
+                    "key": "K3",
+                    "cells": [
+                      "c",
+                      "circle",
+                      "red"
+                    ]
+                  },
+                  {
+                    "key": "K4",
+                    "cells": [
+                      "d",
+                      "square",
+                      "green"
+                    ]
+                  },
+                  {
+                    "key": "K5",
+                    "cells": [
+                      "e",
+                      "triangle",
+                      "blue"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "K2",
+            "K4"
+          ],
+          "explanation": "A counterexample must make Square(x) true and Red(x) false: the blue square b and the green square d. Non-squares satisfy → automatically."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "mcq",
+          "prompt": "Visual: the sentence Red(a) ∨ ¬Red(a). Click its region.",
+          "options": [
+            {
+              "key": "A_ONLY",
+              "text": "True in W only"
+            },
+            {
+              "key": "BOTH",
+              "text": "True in W and in every world"
+            },
+            {
+              "key": "B_ONLY",
+              "text": "True in every world but not W"
+            },
+            {
+              "key": "NEITHER",
+              "text": "Neither"
+            }
+          ],
+          "presentation": {
+            "kind": "venn_region",
+            "sets": {
+              "a": {
+                "label": "True in this world W"
+              },
+              "b": {
+                "label": "True in every world (valid)"
+              }
+            }
+          },
+          "correct": "BOTH",
+          "explanation": "Whatever colour a has, one side of the ∨ holds, so it is valid (a tautology); valid sentences are true in W too. The B-only region is empty."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "numeric",
+          "prompt": "Visual: how many objects in this world satisfy Square(x) ∧ ¬Red(x)?",
+          "presentation": {
+            "kind": "count_entry",
+            "sql": "Square(x) ∧ ¬Red(x)",
+            "count_label": "Objects:",
+            "tables": [
+              {
+                "name": "world",
+                "columns": [
+                  "object",
+                  "shape",
+                  "colour"
+                ],
+                "rows": [
+                  {
+                    "key": "O1",
+                    "cells": [
+                      "p",
+                      "square",
+                      "blue"
+                    ]
+                  },
+                  {
+                    "key": "O2",
+                    "cells": [
+                      "q",
+                      "square",
+                      "red"
+                    ]
+                  },
+                  {
+                    "key": "O3",
+                    "cells": [
+                      "r",
+                      "circle",
+                      "blue"
+                    ]
+                  },
+                  {
+                    "key": "O4",
+                    "cells": [
+                      "s",
+                      "square",
+                      "blue"
+                    ]
+                  },
+                  {
+                    "key": "O5",
+                    "cells": [
+                      "t",
+                      "triangle",
+                      "red"
+                    ]
+                  },
+                  {
+                    "key": "O6",
+                    "cells": [
+                      "u",
+                      "square",
+                      "green"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": {
+            "value": 3,
+            "tolerance": 0
+          },
+          "explanation": "Squares that are not red: p (blue), s (blue) and u (green). q is a red square; r and t are not squares."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "ordering",
+          "prompt": "Visual: drag the connectives from the one that binds TIGHTEST to the one that binds loosest.",
+          "options": [
+            {
+              "key": "A",
+              "text": "→  (implies)"
+            },
+            {
+              "key": "B",
+              "text": "∧  (and)"
+            },
+            {
+              "key": "C",
+              "text": "¬  (not)"
+            },
+            {
+              "key": "D",
+              "text": "∨  (or)"
+            }
+          ],
+          "presentation": {
+            "kind": "clause_order",
+            "top_label": "Tightest at the top"
+          },
+          "correct": [
+            "C",
+            "B",
+            "D",
+            "A"
+          ],
+          "explanation": "¬ binds tightest, then ∧, then ∨, then →. So ¬P ∧ Q ∨ R → S reads as (((¬P) ∧ Q) ∨ R) → S."
+        },
+        {
+          "difficulty": "medium",
+          "qtype": "multi",
+          "prompt": "Visual: tap every row of the truth table where P → Q is FALSE.",
+          "options": [
+            {
+              "key": "R1",
+              "text": "P true, Q true"
+            },
+            {
+              "key": "R2",
+              "text": "P true, Q false"
+            },
+            {
+              "key": "R3",
+              "text": "P false, Q true"
+            },
+            {
+              "key": "R4",
+              "text": "P false, Q false"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "tap_table": "truth_table",
+            "tables": [
+              {
+                "name": "truth_table",
+                "columns": [
+                  "P",
+                  "Q"
+                ],
+                "rows": [
+                  {
+                    "key": "R1",
+                    "cells": [
+                      "T",
+                      "T"
+                    ]
+                  },
+                  {
+                    "key": "R2",
+                    "cells": [
+                      "T",
+                      "F"
+                    ]
+                  },
+                  {
+                    "key": "R3",
+                    "cells": [
+                      "F",
+                      "T"
+                    ]
+                  },
+                  {
+                    "key": "R4",
+                    "cells": [
+                      "F",
+                      "F"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "R2"
+          ],
+          "explanation": "An implication only fails when its premise holds and its conclusion doesn't. With a false P it is true either way."
+        },
+        {
+          "difficulty": "hard",
+          "qtype": "multi",
+          "prompt": "Visual: tap the formula that correctly says 'some student passed'.",
+          "options": [
+            {
+              "key": "F1",
+              "text": "∃x (Student(x) ∧ Passed(x))"
+            },
+            {
+              "key": "F2",
+              "text": "∃x (Student(x) → Passed(x))"
+            },
+            {
+              "key": "F3",
+              "text": "∀x (Student(x) ∧ Passed(x))"
+            },
+            {
+              "key": "F4",
+              "text": "∀x (Student(x) → Passed(x))"
+            }
+          ],
+          "presentation": {
+            "kind": "tap_rows",
+            "tap_table": "formulas",
+            "tables": [
+              {
+                "name": "formulas",
+                "columns": [
+                  "formula"
+                ],
+                "rows": [
+                  {
+                    "key": "F1",
+                    "cells": [
+                      "∃x (Student(x) ∧ Passed(x))"
+                    ]
+                  },
+                  {
+                    "key": "F2",
+                    "cells": [
+                      "∃x (Student(x) → Passed(x))"
+                    ]
+                  },
+                  {
+                    "key": "F3",
+                    "cells": [
+                      "∀x (Student(x) ∧ Passed(x))"
+                    ]
+                  },
+                  {
+                    "key": "F4",
+                    "cells": [
+                      "∀x (Student(x) → Passed(x))"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "correct": [
+            "F1"
+          ],
+          "explanation": "∃ goes with ∧. F2 is true as soon as anything is not a student; F3 says everything is a student who passed; F4 says every student passed."
+        }
+      ]
+    }
+  ]
+}

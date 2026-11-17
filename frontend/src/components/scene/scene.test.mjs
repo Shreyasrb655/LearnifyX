@@ -31,6 +31,7 @@ import * as bayesDots from './scenes/BayesDotsScene.logic.js';
 import * as mlBoundary from './scenes/MlBoundaryScene.logic.js';
 import * as agentPeas from './scenes/AgentPeasScene.logic.js';
 import * as agentWorld from './scenes/AgentWorldScene.logic.js';
+import * as logicWorld from './scenes/LogicWorldScene.logic.js';
 
 const SCENES = {
   sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
@@ -39,7 +40,7 @@ const SCENES = {
   nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
   search_map: searchMap, search_run: searchRun, informed_grid: informedGrid, bayes_dots: bayesDots, ml_boundary: mlBoundary,
-  agent_peas: agentPeas, agent_world: agentWorld,
+  agent_peas: agentPeas, agent_world: agentWorld, logic_world: logicWorld,
 };
 const sceneOf = (file) => JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0].scene;
 const scene = sceneOf('ise4_dbms_sql_scene.json');
@@ -192,6 +193,19 @@ const SOLUTIONS = {
   'agent-10': [{ type: 'run', n: 20 }],
   'agent-11': [{ type: 'setAgent', agent: 'reflex' }, { type: 'run', n: 20 }, { type: 'run', n: 20 }],
   'agent-12': [{ type: 'run', n: 20 }, { type: 'run', n: 20 }],
+  // --- AI: Knowledge Representation and Logic ---
+  'logic-1': [{ type: 'tapObject', id: 'a' }, { type: 'tapObject', id: 'a' }],
+  'logic-2': [{ type: 'setTool', tool: 'shape' }, { type: 'tapObject', id: 'b' }, { type: 'setTool', tool: 'color' }, { type: 'tapObject', id: 'b' }],
+  'logic-3': [{ type: 'setTool', tool: 'size' }, { type: 'tapObject', id: 'c' }],
+  'logic-4': [{ type: 'tapObject', id: 'd' }, { type: 'tapObject', id: 'd' }],
+  'logic-5': [{ type: 'tapObject', id: 'b' }],
+  'logic-6': [{ type: 'tapObject', id: 'c' }, { type: 'tapObject', id: 'e' }, { type: 'tapObject', id: 'e' }],
+  'logic-7': [{ type: 'tapObject', id: 'a' }],
+  'logic-8': [{ type: 'tapObject', id: 'a' }],
+  'logic-9': [{ type: 'setConn', conn: 'imp' }],
+  'logic-10': [{ type: 'tapObject', id: 'a' }],
+  'logic-11': [{ type: 'setConn', conn: 'and' }],
+  'logic-12': [{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'and' }],
 };
 
 const CONTENT_FILES = [
@@ -205,6 +219,7 @@ const CONTENT_FILES = [
   'ise4_ai_bayes_scene.json',
   'ise4_ai_ml_scene.json',
   'ise4_ai_agents_scene.json',
+  'ise4_ai_logic_scene.json',
 ];
 
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
@@ -378,6 +393,16 @@ test('agents: a card in the wrong PEAS slot bounces with the reason', () => {
   assert.ok(r.reject);
   assert.match(r.reject.line, /PERFORMANCE/);
   assert.deepEqual(r.state.placed, {});
+});
+
+test('logic: parser precedence and the forall trap', () => {
+  const { parse, show, evalIn } = logicWorld;
+  assert.equal(show(parse('!Red(a) & Blue(a) | Big(a) -> Small(a)')), '((¬Red(a) ∧ Blue(a)) ∨ Big(a)) → Small(a)');
+  const world = [{ id: 'a', shape: 'square', color: 'red', size: 'big' }, { id: 'b', shape: 'circle', color: 'blue', size: 'small' }];
+  assert.equal(evalIn(parse('forall x (Square(x) -> Red(x))'), world), true);
+  assert.equal(evalIn(parse('forall x (Square(x) & Red(x))'), world), false);
+  assert.equal(evalIn(parse('exists x (Square(x) -> Blue(x))'), world), true);
+  assert.equal(evalIn(parse('!forall x Blue(x)'), world), evalIn(parse('exists x !Blue(x)'), world));
 });
 
 test('conditions grammar', () => {

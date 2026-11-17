@@ -52,6 +52,8 @@ import * as agentPeas from './AgentPeasScene.logic';
 import AgentPeasScene from './AgentPeasScene';
 import * as agentWorld from './AgentWorldScene.logic';
 import AgentWorldScene from './AgentWorldScene';
+import * as logicWorld from './LogicWorldScene.logic';
+import LogicWorldScene from './LogicWorldScene';
 
 export const SCENES = {
   sql_tables: { ...sqlTables, Component: SqlTablesScene },
@@ -79,4 +81,5 @@ export const SCENES = {
   ml_boundary: { ...mlBoundary, Component: MlBoundaryScene },
   agent_peas: { ...agentPeas, Component: AgentPeasScene },
   agent_world: { ...agentWorld, Component: AgentWorldScene },
+  logic_world: { ...logicWorld, Component: LogicWorldScene },
 };
