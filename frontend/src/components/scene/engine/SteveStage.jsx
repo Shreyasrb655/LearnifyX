@@ -54,16 +54,16 @@ function useBeats(reaction, key) {
 // WRONG: a soft puff of small warm-amber hearts and sparkles beside Steve (not confetti). Stilled by
 // reduced motion.
 const PUFF = [
-  { x: -18, y: -34, d: 0, s: 1, k: 'heart' },
-  { x: 14, y: -44, d: 0.08, s: 0.8, k: 'spark' },
-  { x: 30, y: -26, d: 0.16, s: 0.9, k: 'heart' },
-  { x: -2, y: -54, d: 0.22, s: 0.7, k: 'spark' },
+  { x: 6, y: -22, d: 0, s: 1.15, k: 'heart' },
+  { x: 22, y: -12, d: 0.08, s: 0.85, k: 'spark' },
+  { x: 18, y: -34, d: 0.16, s: 1, k: 'heart' },
+  { x: 32, y: -26, d: 0.22, s: 0.75, k: 'spark' },
 ];
 function HeartsPuff() {
   const reduce = useReducedMotion();
   if (reduce) return null;
   return (
-    <span className="pointer-events-none absolute right-1 top-3 z-10" aria-hidden data-testid="steve-hearts">
+    <span className="pointer-events-none absolute -right-1 top-1/2 z-10" aria-hidden data-testid="steve-hearts">
       {PUFF.map((p, i) => (
         <motion.svg key={i} viewBox="0 0 24 24" width={14 * p.s} height={14 * p.s} className="absolute"
           initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }} animate={{ x: p.x, y: p.y, opacity: [0, 1, 1, 0], scale: [0.4, 1, 1, 0.9] }}

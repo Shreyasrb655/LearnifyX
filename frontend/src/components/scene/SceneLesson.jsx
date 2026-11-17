@@ -290,7 +290,11 @@ export default function SceneLesson({ topic, lesson, mastery, test }) {
     resetStreak();
     // CORRECT = CELEBRATE: arms-up jump + confetti (Steve), mint glow (scene), +XP pop (mission landed).
     const r = react('correct', { finale: true });
-    if (r.effects.xp) setBurst({ n: Date.now(), xp: XP_PER_MISSION, label: m.concept_reveal ?? null });
+    if (r.effects.xp) {
+      const n = Date.now();
+      setBurst({ n, xp: XP_PER_MISSION, label: m.concept_reveal ?? null });
+      setTimeout(() => setBurst((b) => (b?.n === n ? null : b)), 2000); // the pop is gone after 1.6s
+    }
     setProgress((p) => {
       const fresh = !p.done.includes(m.id);
       const hasConcept = m.concept_reveal && p.concepts.some((c) => c.chapter === ch.id && c.label === m.concept_reveal);
