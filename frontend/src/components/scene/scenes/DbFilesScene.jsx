@@ -11,17 +11,17 @@ const cellCls = 'px-3 py-2 font-mono text-sm';
 
 function FileTable({ state, derived, dispatch }) {
   return (
-    <section className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
-      <header className="px-4 py-2 border-b border-card-border flex items-center gap-2">
-        <FileSpreadsheet className="h-4 w-4 text-text-muted" />
-        <span className="font-mono font-semibold text-text-main">orders_file</span>
-        <span className="text-xs text-text-muted ml-auto">one row per order, everything in one place</span>
+    <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+      <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
+        <FileSpreadsheet className="h-4 w-4 text-scene-ink-soft" />
+        <span className="font-mono font-semibold text-scene-ink">orders_file</span>
+        <span className="text-xs text-scene-ink-soft ml-auto">one row per order, everything in one place</span>
       </header>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-card-border">
-              {FILE_COLUMNS.map((c) => <th key={c} className="px-3 py-1.5 text-left font-mono text-xs text-text-muted">{c}</th>)}
+            <tr className="border-b border-scene-line">
+              {FILE_COLUMNS.map((c) => <th key={c} className="px-3 py-1.5 text-left font-mono text-xs text-scene-ink-soft">{c}</th>)}
               <th className="w-24" />
             </tr>
           </thead>
@@ -29,8 +29,8 @@ function FileTable({ state, derived, dispatch }) {
             {FILE_ROWS.map((r) => {
               if (state.deleted === r.id) {
                 return (
-                  <tr key={r.id} className="border-b border-card-border/60 last:border-0">
-                    <td colSpan={FILE_COLUMNS.length + 1} className="px-3 py-2 text-sm text-red-400/80 italic" data-scene-id="deleted-row">
+                  <tr key={r.id} className="border-b border-scene-line/60 last:border-0">
+                    <td colSpan={FILE_COLUMNS.length + 1} className="px-3 py-2 text-sm text-scene-wrong-ink/80 italic" data-scene-id="deleted-row">
                       row deleted — and {r.student}'s phone number went with it
                     </td>
                   </tr>
@@ -40,14 +40,14 @@ function FileTable({ state, derived, dispatch }) {
               const edited = state.editedRow === r.id;
               const stale = state.editedRow != null && RIYA_ROWS.includes(r.id) && !edited;
               return (
-                <tr key={r.id} className="border-b border-card-border/60 last:border-0">
+                <tr key={r.id} className="border-b border-scene-line/60 last:border-0">
                   <td className={cellCls}>{r.id}</td>
                   <td className={cellCls}>{r.student}</td>
                   <td className="px-1 py-1">
                     <button type="button" data-scene-id={`cell-phone-${r.id}`} onClick={() => dispatch({ type: 'tapPhone', row: r.id })}
                       className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.dupTapped.includes(r.id)
-                        ? 'bg-amber-300/25 text-text-main ring-2 ring-amber-300/60'
-                        : stale ? 'bg-red-500/15 text-red-400' : edited ? 'bg-sage-accent/20 text-text-main' : 'text-text-main hover:bg-card-border/50'}`}>
+                        ? 'bg-scene-frontier/25 text-scene-ink ring-2 ring-scene-frontier/60'
+                        : stale ? 'bg-scene-wrong-strong/15 text-scene-wrong-ink' : edited ? 'bg-scene-accent/20 text-scene-ink' : 'text-scene-ink hover:bg-scene-line/50'}`}>
                       {phone}{stale && <TriangleAlert className="inline h-3.5 w-3.5 ml-1.5 -mt-0.5" />}
                     </button>
                   </td>
@@ -56,12 +56,12 @@ function FileTable({ state, derived, dispatch }) {
                   <td className="px-2 py-1 text-right whitespace-nowrap">
                     <button type="button" data-scene-id={`edit-${r.id}`} title={`Update ${r.student}'s phone in this row`}
                       onClick={() => dispatch({ type: 'editPhone', row: r.id })}
-                      className="p-1.5 rounded-md text-text-muted hover:text-text-main hover:bg-card-border/50" aria-label={`Update phone in ${r.id}`}>
+                      className="p-1.5 rounded-md text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/50" aria-label={`Update phone in ${r.id}`}>
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button type="button" data-scene-id={`delete-${r.id}`} title="Delete this row"
                       onClick={() => dispatch({ type: 'deleteRow', row: r.id })}
-                      className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-card-border/50" aria-label={`Delete ${r.id}`}>
+                      className="p-1.5 rounded-md text-scene-ink-soft hover:text-scene-wrong-ink hover:bg-scene-line/50" aria-label={`Delete ${r.id}`}>
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </td>
@@ -72,7 +72,7 @@ function FileTable({ state, derived, dispatch }) {
         </table>
       </div>
       {state.editedRow && (
-        <p className="px-4 py-2 border-t border-card-border text-sm text-red-400" data-scene-id="inconsistency-note">
+        <p className="px-4 py-2 border-t border-scene-line text-sm text-scene-wrong-ink" data-scene-id="inconsistency-note">
           The file now holds two different numbers for Riya. Which one is right? Nobody knows.
         </p>
       )}
@@ -89,24 +89,24 @@ function DbView({ state, dispatch }) {
   const orders = FILE_ROWS.map((r) => ({ id: r.id, usn: r.student === 'Riya' ? 'S1' : r.student === 'Arjun' ? 'S2' : 'S3', course: r.course, fee: r.fee }));
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <section className="rounded-2xl border border-sage-accent/40 bg-card-bg overflow-hidden">
-        <header className="px-4 py-2 border-b border-card-border flex items-center gap-2">
-          <Database className="h-4 w-4 text-accent-ink" /><span className="font-mono font-semibold text-text-main">students</span>
-          <span className="text-xs text-text-muted ml-auto">each fact once</span>
+      <section className="rounded-2xl border border-scene-accent/40 bg-scene-panel overflow-hidden">
+        <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
+          <Database className="h-4 w-4 text-scene-accent-ink" /><span className="font-mono font-semibold text-scene-ink">students</span>
+          <span className="text-xs text-scene-ink-soft ml-auto">each fact once</span>
         </header>
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-card-border">{['usn', 'name', 'phone', ''].map((c, i) => <th key={i} className="px-3 py-1.5 text-left font-mono text-xs text-text-muted">{c}</th>)}</tr></thead>
+          <thead><tr className="border-b border-scene-line">{['usn', 'name', 'phone', ''].map((c, i) => <th key={i} className="px-3 py-1.5 text-left font-mono text-xs text-scene-ink-soft">{c}</th>)}</tr></thead>
           <tbody>
             {students.map((s) => (
-              <tr key={s.usn} className="border-b border-card-border/60 last:border-0">
+              <tr key={s.usn} className="border-b border-scene-line/60 last:border-0">
                 <td className={cellCls}>{s.usn}</td>
                 <td className={cellCls}>{s.name}</td>
-                <td className={`${cellCls} ${state.dbFixed && s.usn === 'S1' ? 'text-accent-ink font-semibold' : ''}`}>{s.phone}</td>
+                <td className={`${cellCls} ${state.dbFixed && s.usn === 'S1' ? 'text-scene-accent-ink font-semibold' : ''}`}>{s.phone}</td>
                 <td className="px-2 py-1 text-right">
                   {s.usn === 'S1' && (
                     <button type="button" data-scene-id="db-edit-riya" title="Update Riya's phone once"
                       onClick={() => dispatch({ type: 'editPhone', row: s.usn })}
-                      className="p-1.5 rounded-md text-text-muted hover:text-text-main hover:bg-card-border/50" aria-label="Update Riya's phone">
+                      className="p-1.5 rounded-md text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/50" aria-label="Update Riya's phone">
                       <Pencil className="h-4 w-4" />
                     </button>
                   )}
@@ -116,20 +116,20 @@ function DbView({ state, dispatch }) {
           </tbody>
         </table>
         {state.dbFixed && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-4 py-2 border-t border-card-border text-sm text-accent-ink" data-scene-id="db-fixed-note">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-4 py-2 border-t border-scene-line text-sm text-scene-accent-ink" data-scene-id="db-fixed-note">
             One update. Every order now shows the new number, because orders only store her usn.
           </motion.p>
         )}
       </section>
-      <section className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
-        <header className="px-4 py-2 border-b border-card-border"><span className="font-mono font-semibold text-text-main">orders</span></header>
+      <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+        <header className="px-4 py-2 border-b border-scene-line"><span className="font-mono font-semibold text-scene-ink">orders</span></header>
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-card-border">{['order_id', 'usn', 'course', 'fee'].map((c) => <th key={c} className="px-3 py-1.5 text-left font-mono text-xs text-text-muted">{c}</th>)}</tr></thead>
+          <thead><tr className="border-b border-scene-line">{['order_id', 'usn', 'course', 'fee'].map((c) => <th key={c} className="px-3 py-1.5 text-left font-mono text-xs text-scene-ink-soft">{c}</th>)}</tr></thead>
           <tbody>
             {orders.map((o) => (
-              <tr key={o.id} className="border-b border-card-border/60 last:border-0">
+              <tr key={o.id} className="border-b border-scene-line/60 last:border-0">
                 <td className={cellCls}>{o.id}</td>
-                <td className={`${cellCls} text-violet-400`}>{o.usn}</td>
+                <td className={`${cellCls} text-scene-special-ink`}>{o.usn}</td>
                 <td className={cellCls}>{o.course}</td>
                 <td className={cellCls}>{o.fee.toLocaleString('en-US')}</td>
               </tr>
@@ -152,7 +152,7 @@ function DbFilesScene({ state, derived, dispatch }) {
           <Database className="h-4 w-4" /> The database
         </ToolButton>
         {state.view === 'file' && derived.dupCount > 0 && (
-          <span className="text-xs text-text-muted">Riya's number is stored {derived.dupCount > 2 ? 'three times' : 'more than once'} — that's redundancy.</span>
+          <span className="text-xs text-scene-ink-soft">Riya's number is stored {derived.dupCount > 2 ? 'three times' : 'more than once'} — that's redundancy.</span>
         )}
       </div>
       {state.view === 'file' ? <FileTable state={state} derived={derived} dispatch={dispatch} /> : <DbView state={state} dispatch={dispatch} />}

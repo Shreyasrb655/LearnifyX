@@ -8,21 +8,21 @@ import { COURSES, ENROLS, TREE } from './DbModelsScene.logic';
 
 function Tree({ state, dispatch }) {
   return (
-    <div className="rounded-2xl border border-card-border bg-card-bg p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-3">Hierarchical: every record hangs under one parent</p>
+    <div className="rounded-2xl border border-scene-line bg-scene-panel p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-3">Hierarchical: every record hangs under one parent</p>
       <div className="flex flex-wrap gap-6 justify-center">
         {TREE.map((s) => (
           <div key={s.student} className="flex flex-col items-center">
-            <span className="px-3.5 py-1.5 rounded-xl bg-sky-400/15 border border-sky-400/40 text-sm font-bold text-text-main">{s.student}</span>
-            <span className="w-px h-4 bg-card-border" />
+            <span className="px-3.5 py-1.5 rounded-xl bg-scene-active/15 border border-scene-active/40 text-sm font-bold text-scene-ink">{s.student}</span>
+            <span className="w-px h-4 bg-scene-line" />
             <div className="flex gap-2">
               {s.courses.map((c) => {
                 const nodeId = `tree-${s.student}-${c}`;
                 const on = state.dupTapped.includes(nodeId);
                 return (
                   <button key={c} type="button" data-scene-id={nodeId} onClick={() => dispatch({ type: 'tapNode', node: nodeId })}
-                    className={`px-3 py-1.5 rounded-xl border-2 text-sm font-semibold transition-colors ${on ? 'border-amber-300 bg-amber-300/15 text-text-main' : 'border-card-border text-text-main hover:border-sage-accent/60'}`}>
-                    {c}{c === 'DBMS' && on && <span className="ml-1 text-amber-300">copy!</span>}
+                    className={`px-3 py-1.5 rounded-xl border-2 text-sm font-semibold transition-colors ${on ? 'border-scene-frontier bg-scene-frontier/15 text-scene-ink' : 'border-scene-line text-scene-ink hover:border-scene-accent/60'}`}>
+                    {c}{c === 'DBMS' && on && <span className="ml-1 text-scene-frontier-ink">copy!</span>}
                   </button>
                 );
               })}
@@ -49,22 +49,22 @@ function Tables({ state, dispatch }) {
   const tbl = (name, head, rows, tappable, rowButton) => (
     <div role="button" tabIndex={0} data-scene-id={`table-${name}`} onClick={() => dispatch({ type: 'tapTable', name })}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dispatch({ type: 'tapTable', name }); } }}
-      className={`text-left rounded-2xl border-2 bg-card-bg overflow-hidden transition-colors cursor-pointer ${state.relTapped === name ? 'border-sage-accent' : 'border-card-border hover:border-sage-accent/50'}`}>
-      <span className="block px-4 py-2 border-b border-card-border font-mono font-semibold text-text-main">{name}</span>
-      <table className="w-full text-sm"><thead><tr className="border-b border-card-border">{head.map((h) => <th key={h} className="px-3 py-1 text-left font-mono text-xs text-text-muted">{h}</th>)}</tr></thead>
+      className={`text-left rounded-2xl border-2 bg-scene-panel overflow-hidden transition-colors cursor-pointer ${state.relTapped === name ? 'border-scene-accent' : 'border-scene-line hover:border-scene-accent/50'}`}>
+      <span className="block px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">{name}</span>
+      <table className="w-full text-sm"><thead><tr className="border-b border-scene-line">{head.map((h) => <th key={h} className="px-3 py-1 text-left font-mono text-xs text-scene-ink-soft">{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r[0]} className="border-b border-card-border/60 last:border-0">
+            <tr key={r[0]} className="border-b border-scene-line/60 last:border-0">
               {rowButton ? (
                 <td colSpan={head.length} className="p-0">
                   <span role="button" tabIndex={0} data-scene-id={`enrol-${r[0]}`}
                     onClick={(e) => { e.stopPropagation(); dispatch({ type: 'tapPair', id: r[0] }); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); dispatch({ type: 'tapPair', id: r[0] }); } }}
-                    className={`grid grid-cols-2 px-3 py-1.5 font-mono cursor-pointer transition-colors ${state.pairsTapped.includes(r[0]) ? 'bg-amber-300/20 text-text-main' : 'text-text-main hover:bg-app-bg/60'}`}>
+                    className={`grid grid-cols-2 px-3 py-1.5 font-mono cursor-pointer transition-colors ${state.pairsTapped.includes(r[0]) ? 'bg-scene-frontier/20 text-scene-ink' : 'text-scene-ink hover:bg-scene-canvas/60'}`}>
                     <span>{r[1]}</span><span>{r[2]}</span>
                   </span>
                 </td>
-              ) : r.slice(1).map((c, i) => <td key={i} className="px-3 py-1.5 font-mono text-text-main">{c}</td>)}
+              ) : r.slice(1).map((c, i) => <td key={i} className="px-3 py-1.5 font-mono text-scene-ink">{c}</td>)}
             </tr>
           ))}
         </tbody>
@@ -73,7 +73,7 @@ function Tables({ state, dispatch }) {
   );
   return (
     <div className="space-y-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Relational: three tables, each fact once</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">Relational: three tables, each fact once</p>
       <div className="grid gap-3 md:grid-cols-3 items-start">
         {tbl('students', ['usn', 'name'], students.map(([u, n]) => [u, u, n]))}
         {tbl('enrols', ['usn', 'course_id'], ENROLS.map((e) => [e.id, e.usn, e.course_id]), true, true)}

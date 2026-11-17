@@ -3,6 +3,7 @@ import { ArrowLeftRight, TriangleAlert } from 'lucide-react';
 import { plural } from './sqlData';
 import { QueryCard, SceneError, ToolButton } from './sceneUi';
 import { OPS, NAME_POS } from './SqlSetsScene.logic';
+import { sc, tint } from './sceneColors';
 
 // Ch4 Set operations on two queries over the same table:
 //   A = names of employees earning over 50,000      B = names of employees in Research (dept 30)
@@ -10,9 +11,9 @@ import { OPS, NAME_POS } from './SqlSetsScene.logic';
 // isn't symmetric; try a UNION with departments (2 columns) to meet union-compatibility.
 
 function Venn({ lit, op }) {
-  const fillA = 'rgba(56,189,248,0.30)';
-  const fillB = 'rgba(167,139,250,0.30)';
-  const on = 'rgba(74,222,128,0.42)';
+  const fillA = tint('series-1', 30);
+  const fillB = tint('series-2', 30);
+  const on = tint('done', 42);
   return (
     <svg viewBox="0 0 460 250" className="w-full max-w-xl mx-auto" role="img" aria-label="Venn diagram of set A and set B">
       <defs>
@@ -26,13 +27,13 @@ function Venn({ lit, op }) {
       {/* B only */}
       <g data-scene-id="venn-b-only"><circle cx="290" cy="125" r="105" fill={lit.bOnly ? on : fillB} mask="url(#maskNotA)" style={{ transition: 'fill .35s' }} /></g>
       {/* both */}
-      <g data-scene-id="venn-both"><circle cx="290" cy="125" r="105" clipPath="url(#clipA)" fill={lit.both ? on : 'rgba(125,140,220,0.38)'} style={{ transition: 'fill .35s' }} /></g>
-      <circle cx="170" cy="125" r="105" fill="none" stroke="rgb(56,189,248)" strokeWidth="2" />
-      <circle cx="290" cy="125" r="105" fill="none" stroke="rgb(167,139,250)" strokeWidth="2" />
-      <text x="70" y="30" className="fill-current text-text-main" fontSize="14" fontWeight="700">A: salary &gt; 50,000</text>
-      <text x="300" y="30" className="fill-current text-text-main" fontSize="14" fontWeight="700">B: Research</text>
+      <g data-scene-id="venn-both"><circle cx="290" cy="125" r="105" clipPath="url(#clipA)" fill={lit.both ? on : sc('series-mix')} style={{ transition: 'fill .35s' }} /></g>
+      <circle cx="170" cy="125" r="105" fill="none" stroke={sc('series-1')} strokeWidth="2" />
+      <circle cx="290" cy="125" r="105" fill="none" stroke={sc('series-2')} strokeWidth="2" />
+      <text x="70" y="30" className="fill-current text-scene-ink" fontSize="14" fontWeight="700">A: salary &gt; 50,000</text>
+      <text x="300" y="30" className="fill-current text-scene-ink" fontSize="14" fontWeight="700">B: Research</text>
       {Object.entries(NAME_POS).map(([n, p]) => (
-        <motion.text key={n} x={p.x} y={p.y} textAnchor="middle" fontSize="15" fontWeight="600" className="fill-current text-text-main"
+        <motion.text key={n} x={p.x} y={p.y} textAnchor="middle" fontSize="15" fontWeight="600" className="fill-current text-scene-ink"
           animate={{ opacity: op ? 1 : 0.85 }}>{n}</motion.text>
       ))}
     </svg>
@@ -51,7 +52,7 @@ function SqlSetsScene({ state, dispatch, derived }) {
         { id: 'sql-right', text: state.compatTried ? 'SELECT id, dept_name FROM departments' : `${q(right)}   -- ${right}`, error: state.compatTried },
       ]} />
 
-      <div className="rounded-2xl border border-card-border bg-card-bg p-3">
+      <div className="rounded-2xl border border-scene-line bg-scene-panel p-3">
         <Venn lit={derived.lit} op={state.op} />
       </div>
 
@@ -72,14 +73,14 @@ function SqlSetsScene({ state, dispatch, derived }) {
       {state.compatTried ? (
         <SceneError id="compat-error">ERROR: each UNION query must have the same number of columns (1 vs 2), with compatible types.</SceneError>
       ) : (
-        <div data-scene-id="set-result" className="rounded-2xl border border-card-border bg-card-bg px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">
+        <div data-scene-id="set-result" className="rounded-2xl border border-scene-line bg-scene-panel px-4 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">
             Result {opInfo ? `(${left} ${opInfo.sym} ${right})` : ''}: {state.op ? plural(derived.resultCount, 'row') : 'pick an operation'}
           </p>
           <div className="flex flex-wrap gap-2 min-h-8">
             {derived.result.map((n) => (
               <motion.span key={`${state.op}-${state.flipped}-${n}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                className="px-3 py-1 rounded-full bg-sage-accent/15 border border-sage-accent/40 text-sm font-semibold text-text-main">{n}</motion.span>
+                className="px-3 py-1 rounded-full bg-scene-accent/15 border border-scene-accent/40 text-sm font-semibold text-scene-ink">{n}</motion.span>
             ))}
           </div>
         </div>

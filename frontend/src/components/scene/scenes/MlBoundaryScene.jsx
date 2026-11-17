@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Brain, Eye, Minus } from 'lucide-react';
 import { ToolButton, ValueSlider } from './sceneUi';
 import { DATASETS, T_MAX, T_MIN, memorizeSays } from './MlBoundaryScene.logic';
+import { sc, tint } from './sceneColors';
 
 // Introduction to Machine Learning: a spam filter over two features. Drag the boundary (or use the
 // arrow keys on its handle); everything right of the line is called spam. The confusion matrix and
@@ -67,17 +68,17 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
       )}
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-card-border bg-card-bg p-2 text-text-main" data-scene-id="plot">
+        <div className="rounded-2xl border border-scene-line bg-scene-panel p-2 text-scene-ink" data-scene-id="plot">
           <svg ref={svg} viewBox="0 0 660 360" className="w-full select-none touch-none" role="img" aria-label="Emails plotted by suspicious words and links">
             <defs><clipPath id="mlPlot"><rect x={X0} y={Y1} width={X1 - X0} height={Y0 - Y1} /></clipPath></defs>
             <rect x={X0} y={Y1} width={X1 - X0} height={Y0 - Y1} fill="none" stroke="currentColor" strokeOpacity="0.2" />
             <g clipPath="url(#mlPlot)">
               {memo
-                ? cells.map(([i, j]) => <rect key={`${i}-${j}`} x={sx(i * 0.4)} y={sy((j + 1) * 0.4)} width={(X1 - X0) / 25 + 0.5} height={(Y0 - Y1) / 25 + 0.5} fill="rgba(251,113,133,0.16)" />)
-                : <polygon points={spamSide} fill="rgba(251,113,133,0.12)" />}
-              {!memo && <line x1={sx(xAt(-1))} y1={sy(-1)} x2={sx(xAt(11))} y2={sy(11)} stroke="rgb(251,191,36)" strokeWidth="3" />}
+                ? cells.map(([i, j]) => <rect key={`${i}-${j}`} x={sx(i * 0.4)} y={sy((j + 1) * 0.4)} width={(X1 - X0) / 25 + 0.5} height={(Y0 - Y1) / 25 + 0.5} fill={tint('data-pos', 16)} />)
+                : <polygon points={spamSide} fill={tint('data-pos', 12)} />}
+              {!memo && <line x1={sx(xAt(-1))} y1={sy(-1)} x2={sx(xAt(11))} y2={sy(11)} stroke={sc('frontier')} strokeWidth="3" />}
             </g>
-            <text x={X1 - 4} y={Y1 + 16} textAnchor="end" fontSize="12" fontWeight="700" fill="rgb(251,113,133)">called spam</text>
+            <text x={X1 - 4} y={Y1 + 16} textAnchor="end" fontSize="12" fontWeight="700" fill={sc('data-pos')}>called spam</text>
             <text x={X0 + 6} y={Y1 + 16} fontSize="12" fontWeight="700" className="fill-current" opacity="0.6">called normal</text>
             <text x={(X0 + X1) / 2} y="352" textAnchor="middle" fontSize="12" className="fill-current" opacity="0.7">suspicious words →</text>
             <text x="16" y={(Y0 + Y1) / 2} textAnchor="middle" fontSize="12" className="fill-current" opacity="0.7" transform={`rotate(-90 16 ${(Y0 + Y1) / 2})`}>links →</text>
@@ -86,58 +87,58 @@ function MlBoundaryScene({ state, derived, dispatch, config }) {
               const tapped = state.tapped.includes(i);
               return (
                 <g key={i} data-scene-id={`pt-${i}`} onClick={() => dispatch({ type: 'tapPoint', i })} className="cursor-pointer">
-                  {tapped && <circle cx={sx(p[0])} cy={sy(p[1])} r="14" fill="rgba(167,139,250,0.35)" stroke="rgb(167,139,250)" strokeWidth="2.5" />}
-                  <circle cx={sx(p[0])} cy={sy(p[1])} r="8" fill={p[2] ? 'rgb(251,113,133)' : 'rgb(56,189,248)'} stroke="rgba(0,0,0,0.35)" />
+                  {tapped && <circle cx={sx(p[0])} cy={sy(p[1])} r="14" fill={tint('special', 35)} stroke={sc('special')} strokeWidth="2.5" />}
+                  <circle cx={sx(p[0])} cy={sy(p[1])} r="8" fill={p[2] ? sc('data-pos') : sc('data-neg')} stroke={tint('scrim', 35)} />
                 </g>
               );
             })}
             {state.showTest && ds.test?.map((p, i) => (
               <rect key={`t${i}`} data-scene-id={`test-${i}`} x={sx(p[0]) - 7} y={sy(p[1]) - 7} width="14" height="14" transform={`rotate(45 ${sx(p[0])} ${sy(p[1])})`}
-                fill="none" stroke={p[2] ? 'rgb(251,113,133)' : 'rgb(56,189,248)'} strokeWidth="3" />
+                fill="none" stroke={p[2] ? sc('data-pos') : sc('data-neg')} strokeWidth="3" />
             ))}
             {!memo && (
               <g data-scene-id="boundary-handle" role="slider" tabIndex={0} aria-label="Decision boundary" aria-valuemin={T_MIN} aria-valuemax={T_MAX} aria-valuenow={state.t}
                 onPointerDown={onHandleDown} onKeyDown={onHandleKey} className="cursor-ew-resize focus:outline-none">
-                <circle cx={sx(state.t)} cy={sy(5)} r="15" fill="rgb(251,191,36)" stroke="rgba(0,0,0,0.4)" strokeWidth="2" />
-                <text x={sx(state.t)} y={sy(5) + 5} textAnchor="middle" fontSize="14" fontWeight="800" fill="#1f2937" className="pointer-events-none">↔</text>
+                <circle cx={sx(state.t)} cy={sy(5)} r="15" fill={sc('frontier')} stroke={tint('scrim', 40)} strokeWidth="2" />
+                <text x={sx(state.t)} y={sy(5) + 5} textAnchor="middle" fontSize="14" fontWeight="800" fill={sc('on-bright')} className="pointer-events-none">↔</text>
               </g>
             )}
             {[0, 5, 10].map((v) => <g key={v} data-scene-id={`t-mark-${v}`}><line x1={sx(v)} y1={Y0} x2={sx(v)} y2={Y0 + 5} stroke="currentColor" strokeOpacity="0.4" /></g>)}
           </svg>
-          <div className="flex flex-wrap gap-3 px-2 pb-1 text-xs text-text-muted">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> spam</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-400" /> normal email</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full border-2 border-violet-400" /> tapped as an error</span>
-            {state.showTest && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rotate-45 border-2 border-text-muted" /> new email (never trained on)</span>}
+          <div className="flex flex-wrap gap-3 px-2 pb-1 text-xs text-scene-ink-soft">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-wrong" /> spam</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-scene-active" /> normal email</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-full border-2 border-scene-special" /> tapped as an error</span>
+            {state.showTest && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rotate-45 border-2 border-scene-ink-soft" /> new email (never trained on)</span>}
           </div>
         </div>
 
         <div className="space-y-3">
-          <div className="rounded-2xl border border-card-border bg-card-bg p-3" data-scene-id="confusion">
-            <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Confusion matrix{config.allowModel ? ' (training)' : ''}</p>
+          <div className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id="confusion">
+            <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Confusion matrix{config.allowModel ? ' (training)' : ''}</p>
             <div className="grid grid-cols-[auto_1fr_1fr] gap-1 text-center text-sm">
               <span />
-              <span className="text-[11px] text-text-muted">called spam</span>
-              <span className="text-[11px] text-text-muted">called normal</span>
-              <span className="text-[11px] text-text-muted text-right pr-1 self-center">spam</span>
-              <span data-scene-id="cm-tp" className="rounded-lg bg-green-400/15 py-2 font-mono text-text-main"><b className="text-lg">{derived.tp}</b><br /><span className="text-[10px] text-text-muted">TP</span></span>
-              <span data-scene-id="cm-fn" className="rounded-lg bg-red-400/15 py-2 font-mono text-text-main"><b className="text-lg">{derived.fn}</b><br /><span className="text-[10px] text-text-muted">FN</span></span>
-              <span className="text-[11px] text-text-muted text-right pr-1 self-center">normal</span>
-              <span data-scene-id="cm-fp" className="rounded-lg bg-red-400/15 py-2 font-mono text-text-main"><b className="text-lg">{derived.fp}</b><br /><span className="text-[10px] text-text-muted">FP</span></span>
-              <span data-scene-id="cm-tn" className="rounded-lg bg-green-400/15 py-2 font-mono text-text-main"><b className="text-lg">{derived.tn}</b><br /><span className="text-[10px] text-text-muted">TN</span></span>
+              <span className="text-[11px] text-scene-ink-soft">called spam</span>
+              <span className="text-[11px] text-scene-ink-soft">called normal</span>
+              <span className="text-[11px] text-scene-ink-soft text-right pr-1 self-center">spam</span>
+              <span data-scene-id="cm-tp" className="rounded-lg bg-scene-done/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tp}</b><br /><span className="text-[10px] text-scene-ink-soft">TP</span></span>
+              <span data-scene-id="cm-fn" className="rounded-lg bg-scene-wrong/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fn}</b><br /><span className="text-[10px] text-scene-ink-soft">FN</span></span>
+              <span className="text-[11px] text-scene-ink-soft text-right pr-1 self-center">normal</span>
+              <span data-scene-id="cm-fp" className="rounded-lg bg-scene-wrong/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.fp}</b><br /><span className="text-[10px] text-scene-ink-soft">FP</span></span>
+              <span data-scene-id="cm-tn" className="rounded-lg bg-scene-done/15 py-2 font-mono text-scene-ink"><b className="text-lg">{derived.tn}</b><br /><span className="text-[10px] text-scene-ink-soft">TN</span></span>
             </div>
           </div>
-          <div className="rounded-2xl border border-amber-300/40 bg-amber-300/5 p-3 font-mono text-sm text-text-main space-y-1" data-scene-id="metrics">
-            <p>accuracy  = <b data-testid="accuracy">{pct(derived.accuracy)}</b> <span className="text-text-muted text-xs">(TP+TN)/all</span></p>
-            <p>precision = <b>{pct(derived.precision)}</b> <span className="text-text-muted text-xs">TP/(TP+FP)</span></p>
-            <p>recall    = <b>{pct(derived.recall)}</b> <span className="text-text-muted text-xs">TP/(TP+FN)</span></p>
-            {state.showTest && <p className="pt-1 border-t border-card-border" data-scene-id="test-accuracy">new emails = <b className="text-lg">{pct(derived.testAccuracy)}</b></p>}
+          <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 p-3 font-mono text-sm text-scene-ink space-y-1" data-scene-id="metrics">
+            <p>accuracy  = <b data-testid="accuracy">{pct(derived.accuracy)}</b> <span className="text-scene-ink-soft text-xs">(TP+TN)/all</span></p>
+            <p>precision = <b>{pct(derived.precision)}</b> <span className="text-scene-ink-soft text-xs">TP/(TP+FP)</span></p>
+            <p>recall    = <b>{pct(derived.recall)}</b> <span className="text-scene-ink-soft text-xs">TP/(TP+FN)</span></p>
+            {state.showTest && <p className="pt-1 border-t border-scene-line" data-scene-id="test-accuracy">new emails = <b className="text-lg">{pct(derived.testAccuracy)}</b></p>}
           </div>
         </div>
       </div>
 
       {config.allowTilt && (
-        <div className="rounded-2xl border border-card-border bg-card-bg px-6 pt-3 pb-1 max-w-md">
+        <div className="rounded-2xl border border-scene-line bg-scene-panel px-6 pt-3 pb-1 max-w-md">
           <ValueSlider min={-45} max={45} step={5} value={state.tilt} thumbId="tilt-thumb" tickPrefix="tilt-tick-" ticks={[-45, -30, -15, 0, 15, 30, 45]}
             format={(v) => `${v}°`} label="Tilt the boundary (uses links too)" onChange={(v) => dispatch({ type: 'setTilt', value: v, live: true })} />
         </div>

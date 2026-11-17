@@ -2,11 +2,12 @@ import { motion } from 'framer-motion';
 import { Lock, LockOpen, Pencil, RotateCcw, Skull } from 'lucide-react';
 import { SceneError, ToolButton } from './sceneUi';
 import { RESOURCES, TXNS } from './TxnLocksScene.logic';
+import { sc } from './sceneColors';
 
 // Transactions ch3 "Locks and 2PL": records x and y with exclusive locks. A held lock blocks the
 // other transaction, opposite grabs deadlock, and growing after shrinking breaks 2PL.
 
-const TXN_COLOR = { T1: 'rgb(56,189,248)', T2: 'rgb(167,139,250)' };
+const TXN_COLOR = { T1: sc('series-1'), T2: sc('series-2') };
 
 function TxnLocksScene({ state, derived, dispatch }) {
   return (
@@ -15,10 +16,10 @@ function TxnLocksScene({ state, derived, dispatch }) {
         {RESOURCES.map((r) => {
           const holder = state.locks[r];
           return (
-            <div key={r} data-scene-id={`res-${r}`} className={`rounded-2xl border-2 px-4 py-3 text-center transition-colors ${holder ? 'border-amber-300/70 bg-amber-300/5' : 'border-card-border bg-card-bg'}`}>
-              <p className="font-mono text-2xl font-black text-text-main">{r}</p>
+            <div key={r} data-scene-id={`res-${r}`} className={`rounded-2xl border-2 px-4 py-3 text-center transition-colors ${holder ? 'border-scene-frontier/70 bg-scene-frontier/5' : 'border-scene-line bg-scene-panel'}`}>
+              <p className="font-mono text-2xl font-black text-scene-ink">{r}</p>
               <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: holder ? TXN_COLOR[holder] : undefined }}>
-                {holder ? <><Lock className="h-3.5 w-3.5" /> locked by {holder}</> : <span className="text-text-muted inline-flex items-center gap-1.5"><LockOpen className="h-3.5 w-3.5" /> free</span>}
+                {holder ? <><Lock className="h-3.5 w-3.5" /> locked by {holder}</> : <span className="text-scene-ink-soft inline-flex items-center gap-1.5"><LockOpen className="h-3.5 w-3.5" /> free</span>}
               </p>
             </div>
           );
@@ -29,11 +30,11 @@ function TxnLocksScene({ state, derived, dispatch }) {
         {TXNS.map((t) => {
           const waitingOn = state.waiting[t];
           return (
-            <div key={t} className="rounded-2xl border border-card-border bg-card-bg p-3" data-scene-id={`txn-${t}`}>
+            <div key={t} className="rounded-2xl border border-scene-line bg-scene-panel p-3" data-scene-id={`txn-${t}`}>
               <p className="text-xs font-semibold uppercase tracking-wide mb-2 flex items-center gap-2" style={{ color: TXN_COLOR[t] }}>
                 {t}
-                {state.released[t] && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-card-border/60 text-text-muted normal-case">shrinking phase</span>}
-                {waitingOn && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 normal-case">waiting for {waitingOn}</motion.span>}
+                {state.released[t] && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-scene-line/60 text-scene-ink-soft normal-case">shrinking phase</span>}
+                {waitingOn && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] px-1.5 py-0.5 rounded-full bg-scene-wrong-strong/20 text-scene-wrong-ink normal-case">waiting for {waitingOn}</motion.span>}
               </p>
               <div className="flex flex-wrap gap-2">
                 {RESOURCES.map((r) => (
@@ -52,7 +53,7 @@ function TxnLocksScene({ state, derived, dispatch }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <ToolButton id="locks-reset" onClick={() => dispatch({ type: 'reset' })}><RotateCcw className="h-4 w-4" /> Reset locks</ToolButton>
-        {derived.t1Done && <span className="text-sm font-semibold text-accent-ink" data-scene-id="t1-done-note">T1 locked, worked, released: a clean two-phase run.</span>}
+        {derived.t1Done && <span className="text-sm font-semibold text-scene-accent-ink" data-scene-id="t1-done-note">T1 locked, worked, released: a clean two-phase run.</span>}
       </div>
 
       {derived.deadlock && (

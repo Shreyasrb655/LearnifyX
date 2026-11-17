@@ -41,32 +41,32 @@ function SearchRunScene({ state, derived, dispatch, config }) {
         </span>
       </div>
 
-      <div className="rounded-2xl border border-card-border bg-card-bg p-2 sm:p-4 text-text-main" data-scene-id="map">
+      <div className="rounded-2xl border border-scene-line bg-scene-panel p-2 sm:p-4 text-scene-ink" data-scene-id="map">
         <SearchMapSvg toneOf={toneOf} onTap={(node) => dispatch({ type: 'expand', node })} showWeights={weights} pathEdges={pathEdges} tags={tags} />
         <Legend items={[['frontier', 'frontier'], ['explored', 'explored'], ['current', 'just expanded']]} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-amber-300/40 bg-amber-300/5 px-4 py-3" data-scene-id="frontier-panel">
-          <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">Frontier · {FRONTIER_NAME[state.mode]}</p>
+        <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 px-4 py-3" data-scene-id="frontier-panel">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-frontier-ink">Frontier · {FRONTIER_NAME[state.mode]}</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5 min-h-[2rem]">
             {shown.map((f) => (
               <span key={f.id} data-scene-id={`frontier-${f.id}`}
-                className={`rounded-lg border px-2 py-1 font-mono text-sm border-amber-300/50 text-text-main ${f.id === GOAL ? 'text-rose-300' : ''}`}>
-                {f.id}{weights ? <span className="text-text-muted text-xs"> g={f.g}</span> : null}
+                className={`rounded-lg border px-2 py-1 font-mono text-sm border-scene-frontier/50 text-scene-ink ${f.id === GOAL ? 'text-scene-wrong-ink' : ''}`}>
+                {f.id}{weights ? <span className="text-scene-ink-soft text-xs"> g={f.g}</span> : null}
               </span>
             ))}
-            {!shown.length && <span className="text-sm text-text-muted">empty</span>}
+            {!shown.length && <span className="text-sm text-scene-ink-soft">empty</span>}
           </div>
         </div>
-        <div className="rounded-2xl border border-green-400/30 bg-green-400/5 px-4 py-3" data-scene-id="explored-panel">
-          <p className="text-xs font-semibold uppercase tracking-wide text-green-400">Expanded, in order · {derived.expandedCount}</p>
-          <p className="mt-1.5 font-mono text-sm text-text-main break-words">{state.order.join(' → ') || 'nothing yet'}</p>
+        <div className="rounded-2xl border border-scene-done/30 bg-scene-done/5 px-4 py-3" data-scene-id="explored-panel">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-done">Expanded, in order · {derived.expandedCount}</p>
+          <p className="mt-1.5 font-mono text-sm text-scene-ink break-words">{state.order.join(' → ') || 'nothing yet'}</p>
         </div>
       </div>
 
       {state.found && (
-        <div className="rounded-2xl border border-green-400/50 bg-green-400/10 px-4 py-3 text-sm text-text-main" data-scene-id="result">
+        <div className="rounded-2xl border border-scene-done/50 bg-scene-done/10 px-4 py-3 text-sm text-scene-ink" data-scene-id="result">
           <b>{MODE_NAME[state.mode]} reached G.</b> Path <span className="font-mono">{derived.path.join(' → ')}</span>: {derived.pathRoads} roads{weights ? <>, cost <b className="font-mono">{derived.pathCost}</b></> : null}. {derived.expandedCount} expansions.
         </div>
       )}

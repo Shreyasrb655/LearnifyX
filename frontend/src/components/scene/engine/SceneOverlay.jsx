@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Hand, Sparkles } from 'lucide-react';
+import { CONFETTI, tint } from '../scenes/sceneColors';
 
 // Drawn over the whole lesson area (scene + Steve): pulsing rings on highlighted elements
 // ([data-scene-id]), Steve's ghost hand demo, and the mission-complete burst with the "+XP" pop.
@@ -67,8 +68,8 @@ function GhostHand({ rootRef, originId, demo, onDone }) {
     <motion.div data-testid="ghost-hand" className="absolute z-[45] pointer-events-none -ml-3 -mt-1" initial={{ x: origin.cx, y: origin.cy, opacity: 0 }}
       animate={pts} transition={{ duration: reduce ? 0.01 : to ? 2.6 : 1.8, times, ease: 'easeInOut' }} onAnimationComplete={onDone}>
       <div className="relative">
-        <Hand className="h-9 w-9 text-amber-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]" fill="rgba(252,211,77,0.35)" strokeWidth={1.8} />
-        {to && <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-sage-accent/80 animate-ping" />}
+        <Hand className="h-9 w-9 text-scene-frontier-ink" style={{ filter: `drop-shadow(0 2px 6px ${tint('scrim', 50)})` }} fill={tint('frontier', 35)} strokeWidth={1.8} />
+        {to && <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-scene-accent/80 animate-ping" />}
       </div>
     </motion.div>
   );
@@ -79,20 +80,19 @@ function Burst({ burst }) {
     <div className="absolute z-[46] pointer-events-none left-[38%] top-[90px]" data-testid="mission-burst">
       {Array.from({ length: 14 }, (_, i) => {
         const a = (i / 14) * Math.PI * 2;
-        const colors = ['#4ade80', '#38bdf8', '#facc15', '#f472b6', '#a78bfa'];
         return (
-          <motion.span key={i} className="absolute h-2 w-2 rounded-sm" style={{ background: colors[i % colors.length] }}
+          <motion.span key={i} className="absolute h-2 w-2 rounded-sm" style={{ background: CONFETTI[i % CONFETTI.length] }}
             initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }} animate={{ x: Math.cos(a) * 90, y: Math.sin(a) * 60 + 30, opacity: 0, rotate: 200 }}
             transition={{ duration: 1.1, ease: 'easeOut' }} />
         );
       })}
       <motion.div initial={{ y: 0, opacity: 0, scale: 0.6 }} animate={{ y: -46, opacity: [0, 1, 1, 0], scale: 1 }} transition={{ duration: 1.6, times: [0, 0.15, 0.75, 1] }}
-        className="absolute -translate-x-1/2 whitespace-nowrap text-2xl font-black text-amber-300 drop-shadow">
+        className="absolute -translate-x-1/2 whitespace-nowrap text-2xl font-black text-scene-frontier-ink drop-shadow">
         +{burst.xp} XP
       </motion.div>
       {burst.label && (
         <motion.div initial={{ y: 10, opacity: 0 }} animate={{ y: 18, opacity: [0, 1, 1, 0] }} transition={{ duration: 2.2, times: [0, 0.15, 0.8, 1] }}
-          className="absolute -translate-x-1/2 mt-6 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full bg-sage-accent px-3 py-1 text-sm font-bold text-btn-primary-text shadow-lg">
+          className="absolute -translate-x-1/2 mt-6 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full bg-scene-accent px-3 py-1 text-sm font-bold text-scene-on-accent shadow-lg">
           <Sparkles className="h-4 w-4" /> {burst.label}
         </motion.div>
       )}
@@ -110,10 +110,10 @@ export default function SceneOverlay({ rootRef, highlight, demo, onDemoDone, bur
         const r = rects[id];
         if (!r) return null;
         return (
-          <motion.div key={id} data-testid="scene-highlight" data-for={id} className="absolute rounded-xl border-[3px] border-amber-300"
+          <motion.div key={id} data-testid="scene-highlight" data-for={id} className="absolute rounded-xl border-[3px] border-scene-frontier"
             initial={{ opacity: 0, scale: 1.15 }} animate={{ opacity: [0.95, 0.45, 0.95], scale: 1 }}
             transition={{ opacity: { duration: 1.3, repeat: Infinity }, scale: { duration: 0.25 } }}
-            style={{ left: r.x - 6, top: r.y - 6, width: r.w + 12, height: r.h + 12, boxShadow: '0 0 0 4px rgba(252,211,77,0.18), 0 0 24px rgba(252,211,77,0.35)' }} />
+            style={{ left: r.x - 6, top: r.y - 6, width: r.w + 12, height: r.h + 12, boxShadow: `0 0 0 4px ${tint('frontier', 18)}, 0 0 24px ${tint('frontier', 35)}` }} />
         );
       })}
       <AnimatePresence>

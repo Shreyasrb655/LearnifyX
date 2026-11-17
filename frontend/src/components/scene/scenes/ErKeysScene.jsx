@@ -8,16 +8,16 @@ import { KEY_COLUMNS, KEY_ROWS } from './ErKeysScene.logic';
 
 function ErKeysScene({ state, derived, dispatch }) {
   const verdict = !state.keySet.length
-    ? { text: 'Tap column chips to propose a key.', cls: 'text-text-muted' }
+    ? { text: 'Tap column chips to propose a key.', cls: 'text-scene-ink-soft' }
     : !derived.unique
-      ? { text: `{${state.keySet.join(', ')}} is NOT a key: highlighted rows collide.`, cls: 'text-red-400' }
+      ? { text: `{${state.keySet.join(', ')}} is NOT a key: highlighted rows collide.`, cls: 'text-scene-wrong-ink' }
       : derived.minimal
-        ? { text: `{${state.keySet.join(', ')}} is a candidate key: unique and minimal.`, cls: 'text-accent-ink' }
-        : { text: `{${state.keySet.join(', ')}} is a superkey: unique, but not minimal.`, cls: 'text-amber-300' };
+        ? { text: `{${state.keySet.join(', ')}} is a candidate key: unique and minimal.`, cls: 'text-scene-accent-ink' }
+        : { text: `{${state.keySet.join(', ')}} is a superkey: unique, but not minimal.`, cls: 'text-scene-frontier-ink' };
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-card-border bg-card-bg p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Proposed key set</p>
+      <div className="rounded-2xl border border-scene-line bg-scene-panel p-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Proposed key set</p>
         <div className="flex flex-wrap items-center gap-2">
           {KEY_COLUMNS.map((c) => (
             <ToolButton key={c} id={`key-col-${c}`} active={state.keySet.includes(c)} onClick={() => dispatch({ type: 'toggleCol', col: c })}>
@@ -31,15 +31,15 @@ function ErKeysScene({ state, derived, dispatch }) {
         <p className={`mt-2 text-sm font-semibold ${verdict.cls}`} data-scene-id="key-verdict" data-testid="key-verdict">{verdict.text}</p>
       </div>
 
-      <section className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
-        <header className="px-4 py-2 border-b border-card-border font-mono font-semibold text-text-main">students</header>
+      <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+        <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">students</header>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-card-border">
+              <tr className="border-b border-scene-line">
                 {KEY_COLUMNS.map((c) => (
                   <th key={c} data-scene-id={`key-head-${c}`}
-                    className={`px-3 py-1.5 text-left font-mono text-xs transition-colors ${state.keySet.includes(c) ? 'text-accent-ink' : 'text-text-muted'}`}>
+                    className={`px-3 py-1.5 text-left font-mono text-xs transition-colors ${state.keySet.includes(c) ? 'text-scene-accent-ink' : 'text-scene-ink-soft'}`}>
                     {c}{state.keySet.includes(c) && ' 🔑'}
                   </th>
                 ))}
@@ -50,9 +50,9 @@ function ErKeysScene({ state, derived, dispatch }) {
                 const clash = derived.clashes.includes(r.id);
                 return (
                   <tr key={r.id} data-scene-id={`key-row-${r.id}`}
-                    className={`border-b border-card-border/60 last:border-0 transition-colors ${clash ? 'bg-red-500/15' : ''}`}>
+                    className={`border-b border-scene-line/60 last:border-0 transition-colors ${clash ? 'bg-scene-wrong-strong/15' : ''}`}>
                     {KEY_COLUMNS.map((c) => (
-                      <td key={c} className={`px-3 py-2 font-mono ${state.keySet.includes(c) ? (clash ? 'text-red-400 font-bold' : 'text-text-main font-semibold') : 'text-text-main'}`}>
+                      <td key={c} className={`px-3 py-2 font-mono ${state.keySet.includes(c) ? (clash ? 'text-scene-wrong-ink font-bold' : 'text-scene-ink font-semibold') : 'text-scene-ink'}`}>
                         {r[c]}
                       </td>
                     ))}

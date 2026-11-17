@@ -21,10 +21,10 @@ function Caption({ caption, speaking, compact = false }) {
       exit={{ opacity: 0 }} transition={{ duration: 0.18 }} aria-live="polite"
       className={compact
         ? 'relative text-sm leading-snug'
-        : 'relative rounded-2xl rounded-br-md border border-sage-accent/40 bg-card-bg px-4 py-3 text-[15px] leading-relaxed shadow-lg'}>
+        : 'relative rounded-2xl rounded-br-md border border-scene-accent/40 bg-scene-panel px-4 py-3 text-[15px] leading-relaxed shadow-lg'}>
       <p>
         {parts.map((p, i) => (
-          <span key={i} className={`transition-colors duration-150 ${word < 0 ? 'text-text-main' : lit(p) ? 'text-text-main' : 'text-text-muted/70'}`}>{p.w} </span>
+          <span key={i} className={`transition-colors duration-150 ${word < 0 ? 'text-scene-ink' : lit(p) ? 'text-scene-ink' : 'text-scene-ink-soft/70'}`}>{p.w} </span>
         ))}
       </p>
     </motion.div>
@@ -37,14 +37,14 @@ const MOOD_FOR = { happy: 'celebrate', encourage: 'encourage', think: 'think', p
 function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settings, onSettings, mic, chips, chipsLabel, quickChips, onQuick, onAsk }) {
   return (
     <aside data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-speaking={speaking ? 'true' : 'false'}
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-card-border bg-card-bg/95 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="max-w-[1240px] mx-auto flex items-start gap-3">
         <div data-scene-id="steve-stage-avatar" className="relative shrink-0 self-end">
           <StevePose pose={pose} poseKey={poseKey} towards={towards}>
             <SteveCharacter mood={moodName} size={56} />
           </StevePose>
           {speaking && !settings.muted && (
-            <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-sage-accent text-btn-primary-text shadow" title="Steve is speaking">
+            <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-scene-accent text-scene-on-accent shadow" title="Steve is speaking">
               <Volume2 className="h-2.5 w-2.5" />
             </span>
           )}
@@ -55,10 +55,10 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
           </AnimatePresence>
           {chips?.length > 0 && (
             <div data-scene-id="predict-chips" data-testid="predict-chips" className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-300">{chipsLabel ?? 'Your prediction'}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-scene-frontier-ink">{chipsLabel ?? 'Your prediction'}</span>
               {chips.map((c) => (
                 <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
-                  className="px-3 py-1 rounded-full border-2 border-amber-300/60 text-xs font-semibold text-text-main hover:bg-amber-300/15">
+                  className="px-3 py-1 rounded-full border-2 border-scene-frontier/60 text-xs font-semibold text-scene-ink hover:bg-scene-frontier/15">
                   {c.label}
                 </button>
               ))}
@@ -68,11 +68,11 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
             <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="quick-chips">
               {quickChips.map((q) => (
                 <button key={q} type="button" onClick={() => onQuick(q)}
-                  className="px-2.5 py-0.5 rounded-full border border-card-border text-[11px] font-semibold text-text-main capitalize hover:border-sage-accent/60">{q}</button>
+                  className="px-2.5 py-0.5 rounded-full border border-scene-line text-[11px] font-semibold text-scene-ink capitalize hover:border-scene-accent/60">{q}</button>
               ))}
             </div>
           )}
-          {mic.listening && <p className="text-[11px] text-red-400 mt-1">Listening… let go when you're done.</p>}
+          {mic.listening && <p className="text-[11px] text-scene-wrong-ink mt-1">Listening… let go when you're done.</p>}
         </div>
         <div className="flex flex-col items-end gap-1.5 shrink-0">
           {mic.supported && (
@@ -81,17 +81,17 @@ function DockStrip({ pose, poseKey, towards, moodName, caption, speaking, settin
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-9 w-9 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-red-500 border-red-400 text-white animate-pulse' : 'border-sage-accent/50 text-accent-ink hover:bg-sage-accent/10'}`}>
+              className={`h-9 w-9 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong-strong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
               <Mic className="h-4 w-4" />
             </button>
           )}
           <button type="button" onClick={onAsk} data-testid="ask-steve" aria-label="Ask Steve"
-            className="h-9 w-9 grid place-items-center rounded-full border border-sage-accent/40 text-accent-ink hover:bg-sage-accent/10">
+            className="h-9 w-9 grid place-items-center rounded-full border border-scene-accent/40 text-scene-accent-ink hover:bg-scene-accent/10">
             <MessageCircle className="h-4 w-4" />
           </button>
           <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
             aria-pressed={settings.muted} title={settings.muted ? 'Unmute Steve' : 'Mute Steve'}
-            className="h-9 w-9 grid place-items-center rounded-full text-text-muted hover:text-text-main hover:bg-card-border/40">
+            className="h-9 w-9 grid place-items-center rounded-full text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/40">
             {settings.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
         </div>
@@ -126,7 +126,7 @@ export default function SteveStage({
             <SteveCharacter mood={moodName} size={104} />
           </StevePose>
           {speaking && !settings.muted && (
-            <span className="absolute -top-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-sage-accent text-btn-primary-text shadow" title="Steve is speaking">
+            <span className="absolute -top-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-scene-accent text-scene-on-accent shadow" title="Steve is speaking">
               <Volume2 className="h-3.5 w-3.5" />
             </span>
           )}
@@ -138,26 +138,26 @@ export default function SteveStage({
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-red-500 border-red-400 text-white animate-pulse' : 'border-sage-accent/50 text-accent-ink hover:bg-sage-accent/10'}`}>
+              className={`h-12 w-12 rounded-full grid place-items-center border-2 transition-colors ${mic.listening ? 'bg-scene-wrong-strong border-scene-wrong text-scene-on-accent animate-pulse' : 'border-scene-accent/50 text-scene-accent-ink hover:bg-scene-accent/10'}`}>
               {mic.listening ? <Mic className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1 text-[11px] text-text-muted" title="This browser can't listen, so use the chips"><MicOff className="h-3.5 w-3.5" /> tap to reply</span>
+            <span className="inline-flex items-center gap-1 text-[11px] text-scene-ink-soft" title="This browser can't listen, so use the chips"><MicOff className="h-3.5 w-3.5" /> tap to reply</span>
           )}
           <button type="button" onClick={onAsk} data-testid="ask-steve"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-sage-accent/40 text-xs font-semibold text-accent-ink hover:bg-sage-accent/10">
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-scene-accent/40 text-xs font-semibold text-scene-accent-ink hover:bg-scene-accent/10">
             <MessageCircle className="h-3.5 w-3.5" /> Ask Steve
           </button>
         </div>
       </div>
 
       {chips?.length > 0 && (
-        <div data-scene-id="predict-chips" data-testid="predict-chips" className="rounded-2xl border border-amber-300/50 bg-amber-300/5 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-amber-300 mb-2">{chipsLabel ?? 'Your prediction'}</p>
+        <div data-scene-id="predict-chips" data-testid="predict-chips" className="rounded-2xl border border-scene-frontier/50 bg-scene-frontier/5 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-frontier-ink mb-2">{chipsLabel ?? 'Your prediction'}</p>
           <div className="flex flex-wrap gap-2">
             {chips.map((c) => (
               <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
-                className="px-3.5 py-1.5 rounded-full border-2 border-amber-300/60 text-sm font-semibold text-text-main hover:bg-amber-300/15">
+                className="px-3.5 py-1.5 rounded-full border-2 border-scene-frontier/60 text-sm font-semibold text-scene-ink hover:bg-scene-frontier/15">
                 {c.label}
               </button>
             ))}
@@ -169,22 +169,22 @@ export default function SteveStage({
         <div className="flex flex-wrap gap-1.5" data-testid="quick-chips">
           {quickChips.map((q) => (
             <button key={q} type="button" onClick={() => onQuick(q)}
-              className="px-3 py-1 rounded-full border border-card-border text-xs font-semibold text-text-main capitalize hover:border-sage-accent/60">{q}</button>
+              className="px-3 py-1 rounded-full border border-scene-line text-xs font-semibold text-scene-ink capitalize hover:border-scene-accent/60">{q}</button>
           ))}
         </div>
       )}
-      {mic.listening && <p className="text-xs text-red-400">Listening… let go when you're done.</p>}
+      {mic.listening && <p className="text-xs text-scene-wrong-ink">Listening… let go when you're done.</p>}
 
-      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-card-border/60">
+      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-scene-line/60">
         <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
           aria-pressed={settings.muted} title={settings.muted ? 'Unmute Steve' : 'Mute Steve'}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-text-muted hover:text-text-main hover:bg-card-border/40">
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/40">
           {settings.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} {settings.muted ? 'Muted' : 'Voice on'}
         </button>
-        <div role="group" aria-label="How much Steve talks" className="inline-flex rounded-full border border-card-border p-0.5 text-xs font-semibold">
+        <div role="group" aria-label="How much Steve talks" className="inline-flex rounded-full border border-scene-line p-0.5 text-xs font-semibold">
           {['less', 'more'].map((t) => (
             <button key={t} type="button" data-testid={`talk-${t}`} onClick={() => onSettings({ talk: t })} aria-pressed={settings.talk === t}
-              className={`px-2.5 py-0.5 rounded-full ${settings.talk === t ? 'bg-sage-accent text-btn-primary-text' : 'text-text-muted hover:text-text-main'}`}>
+              className={`px-2.5 py-0.5 rounded-full ${settings.talk === t ? 'bg-scene-accent text-scene-on-accent' : 'text-scene-ink-soft hover:text-scene-ink'}`}>
               Talk {t}
             </button>
           ))}

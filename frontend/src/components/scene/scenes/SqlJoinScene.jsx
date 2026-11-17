@@ -14,9 +14,9 @@ function EmpCard({ e, placed, selected, onPointerDown, onClick }) {
     <motion.button type="button" layout layoutId={`join-emp-${e.id}`} data-scene-id={`emp-${e.id}`}
       onPointerDown={onPointerDown} onClick={onClick}
       className={`touch-none select-none text-left rounded-xl border-2 px-3 py-2 min-w-[7.5rem] transition-colors ${
-        selected ? 'border-sage-accent bg-sage-accent/15' : placed ? 'border-sage-accent/40 bg-sage-accent/5' : 'border-card-border bg-card-bg hover:border-sage-accent/50 cursor-grab'}`}>
-      <span className="block font-semibold text-text-main">{e.name}</span>
-      <span className="block font-mono text-xs text-text-muted">dept_id = <span className={e.dept_id == null ? 'text-amber-400' : 'text-text-main'}>{e.dept_id ?? 'NULL'}</span></span>
+        selected ? 'border-scene-accent bg-scene-accent/15' : placed ? 'border-scene-accent/40 bg-scene-accent/5' : 'border-scene-line bg-scene-panel hover:border-scene-accent/50 cursor-grab'}`}>
+      <span className="block font-semibold text-scene-ink">{e.name}</span>
+      <span className="block font-mono text-xs text-scene-ink-soft">dept_id = <span className={e.dept_id == null ? 'text-scene-frontier-ink' : 'text-scene-ink'}>{e.dept_id ?? 'NULL'}</span></span>
     </motion.button>
   );
 }
@@ -81,15 +81,15 @@ function SqlJoinScene({ state, dispatch, derived }) {
       ]} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <section data-scene-id="emp-pool" className="rounded-2xl border border-card-border bg-card-bg p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">employees waiting to be matched</p>
+        <section data-scene-id="emp-pool" className="rounded-2xl border border-scene-line bg-scene-panel p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">employees waiting to be matched</p>
           <div className="flex flex-wrap gap-2 min-h-[3.5rem]">
             {unplaced.map((e) => (
               <EmpCard key={e.id} e={e} selected={selected === e.id} onPointerDown={(ev) => onPointerDown(ev, e)} onClick={() => onEmpClick(e)} />
             ))}
-            {unplaced.length === 0 && <p className="text-sm text-text-muted self-center">Everyone is matched.</p>}
+            {unplaced.length === 0 && <p className="text-sm text-scene-ink-soft self-center">Everyone is matched.</p>}
           </div>
-          {selected != null && <p className="mt-2 text-xs text-accent-ink">Now tap the department for {empById(selected)?.name}.</p>}
+          {selected != null && <p className="mt-2 text-xs text-scene-accent-ink">Now tap the department for {empById(selected)?.name}.</p>}
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2">
@@ -98,14 +98,14 @@ function SqlJoinScene({ state, dispatch, derived }) {
             const empty = state.twist && d.id === EMPTY_DEPT.id;
             return (
               <div key={d.id} data-scene-id={`dept-${d.id}`} data-drop-dept={d.id} onClick={() => onDeptClick(d)}
-                className={`rounded-2xl border-2 border-dashed p-3 min-h-[6.5rem] transition-colors ${selected != null ? 'border-sage-accent/60 cursor-pointer' : 'border-card-border'} ${empty ? 'bg-amber-400/5' : 'bg-card-bg'}`}>
+                className={`rounded-2xl border-2 border-dashed p-3 min-h-[6.5rem] transition-colors ${selected != null ? 'border-scene-accent/60 cursor-pointer' : 'border-scene-line'} ${empty ? 'bg-scene-frontier/5' : 'bg-scene-panel'}`}>
                 <div className="flex items-baseline justify-between mb-2">
-                  <span className="font-semibold text-text-main">{d.name}</span>
-                  <span className="font-mono text-xs text-amber-400 font-semibold">id = {d.id}</span>
+                  <span className="font-semibold text-scene-ink">{d.name}</span>
+                  <span className="font-mono text-xs text-scene-frontier-ink font-semibold">id = {d.id}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {members.map((e) => <EmpCard key={e.id} e={e} placed />)}
-                  {empty && members.length === 0 && <p className="text-xs text-text-muted">No employee has dept_id 40.</p>}
+                  {empty && members.length === 0 && <p className="text-xs text-scene-ink-soft">No employee has dept_id 40.</p>}
                 </div>
               </div>
             );
@@ -120,23 +120,23 @@ function SqlJoinScene({ state, dispatch, derived }) {
         <ToolButton id="run-left" active={state.ran && state.mode === 'left'} onClick={() => dispatch({ type: 'run', mode: 'left' })}>
           <Play className="h-4 w-4" /> Run LEFT JOIN
         </ToolButton>
-        {state.twist && <span className="inline-flex items-center gap-1 text-xs text-amber-400"><UserPlus className="h-4 w-4" /> New: Dev (no department) and Marketing (no employees)</span>}
+        {state.twist && <span className="inline-flex items-center gap-1 text-xs text-scene-frontier-ink"><UserPlus className="h-4 w-4" /> New: Dev (no department) and Marketing (no employees)</span>}
       </div>
 
       <AnimatePresence>
         {state.ran && (
           <motion.section key={`${state.mode}-${state.twist}`} data-scene-id="join-result" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
-            <header className="px-4 py-2 border-b border-card-border flex justify-between">
-              <span className="font-mono font-semibold text-text-main">{state.mode === 'left' ? 'LEFT JOIN' : 'INNER JOIN'} result</span>
-              <span className="text-xs font-semibold text-text-muted">{rows.length} rows</span>
+            className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+            <header className="px-4 py-2 border-b border-scene-line flex justify-between">
+              <span className="font-mono font-semibold text-scene-ink">{state.mode === 'left' ? 'LEFT JOIN' : 'INNER JOIN'} result</span>
+              <span className="text-xs font-semibold text-scene-ink-soft">{rows.length} rows</span>
             </header>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-card-border/50">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-scene-line/50">
               {rows.map((r) => (
                 <motion.div key={r.key} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} data-scene-id={`result-${r.key}`}
-                  className={`px-3 py-2 bg-card-bg text-sm ${r.dept == null ? 'bg-amber-400/10' : ''}`}>
-                  <span className="font-semibold text-text-main">{r.name}</span>
-                  <span className={`block font-mono text-xs ${r.dept == null ? 'text-amber-400' : 'text-text-muted'}`}>{r.dept ?? 'NULL'}</span>
+                  className={`px-3 py-2 bg-scene-panel text-sm ${r.dept == null ? 'bg-scene-frontier/10' : ''}`}>
+                  <span className="font-semibold text-scene-ink">{r.name}</span>
+                  <span className={`block font-mono text-xs ${r.dept == null ? 'text-scene-frontier-ink' : 'text-scene-ink-soft'}`}>{r.dept ?? 'NULL'}</span>
                 </motion.div>
               ))}
             </div>
@@ -145,10 +145,10 @@ function SqlJoinScene({ state, dispatch, derived }) {
       </AnimatePresence>
 
       {ghost && (
-        <div className="fixed z-[80] pointer-events-none -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 border-sage-accent bg-card-bg px-3 py-2 shadow-xl"
+        <div className="fixed z-[80] pointer-events-none -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 border-scene-accent bg-scene-panel px-3 py-2 shadow-xl"
           style={{ left: ghost.x, top: ghost.y }}>
-          <span className="font-semibold text-text-main">{empById(ghost.id)?.name}</span>
-          <span className="block font-mono text-xs text-text-muted">dept_id = {fmt(empById(ghost.id)?.dept_id)}</span>
+          <span className="font-semibold text-scene-ink">{empById(ghost.id)?.name}</span>
+          <span className="block font-mono text-xs text-scene-ink-soft">dept_id = {fmt(empById(ghost.id)?.dept_id)}</span>
         </div>
       )}
     </div>

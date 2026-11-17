@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./components/scene/sceneTheme.css";
 
 @theme {
   /* Brand scale = the landing/auth blue (#3B82F6 at 500, #60A5FA at 400) */

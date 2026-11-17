@@ -1,0 +1,59 @@
+/*
+ * Scene theme: the ONE place colours for the teaching block (scene lessons) and the visual test live.
+ * Scene components use only these tokens, either as Tailwind classes (bg-scene-active, text-scene-ink,
+ * border-scene-line/60 ...) or, inside SVG and inline styles, through scenes/sceneColors.js.
+ *
+ * Roles (meaning is the same in every topic):
+ *   active   = active / current           frontier = frontier / pending / highlight
+ *   done     = done / explored / correct  wrong    = wrong / alarm
+ *   special  = special / concept / tapped sand     = cost / terrain (mud)
+ * Each role has a saturated base (borders, strokes, solid marks), an -ink (text) and a -fill (pastel).
+ */
+@theme static {
+  /* surfaces and text */
+  --color-scene-canvas: var(--color-app-bg);
+  --color-scene-panel: var(--color-card-bg);
+  --color-scene-line: var(--color-card-border);
+  --color-scene-ink: var(--color-text-main);
+  --color-scene-ink-soft: var(--color-text-muted);
+  --color-scene-accent: var(--color-sage-accent);
+  --color-scene-accent-ink: var(--color-accent-ink);
+  --color-scene-on-accent: var(--color-btn-primary-text);
+  --color-scene-on-bright: #1f2937;
+  --color-scene-neutral: #94a3b8;
+  --color-scene-neutral-deep: #64748b;
+  --color-scene-scrim: #000000;
+
+  /* meaning colours */
+  --color-scene-active: #38bdf8;
+  --color-scene-active-ink: #7dd3fc;
+  --color-scene-active-fill: rgb(56 189 248 / 0.15);
+  --color-scene-frontier: #fbbf24;
+  --color-scene-frontier-ink: #fcd34d;
+  --color-scene-frontier-fill: rgb(251 191 36 / 0.12);
+  --color-scene-done: #4ade80;
+  --color-scene-done-ink: #4ade80;
+  --color-scene-done-fill: rgb(74 222 128 / 0.15);
+  --color-scene-wrong: #f87171;
+  --color-scene-wrong-strong: #ef4444;
+  --color-scene-wrong-ink: #f87171;
+  --color-scene-wrong-fill: rgb(248 113 113 / 0.15);
+  --color-scene-special: #a78bfa;
+  --color-scene-special-ink: #c4b5fd;
+  --color-scene-special-fill: rgb(167 139 250 / 0.2);
+  --color-scene-sand: #92400e;
+  --color-scene-sand-line: #b45309;
+  --color-scene-twist: #f472b6;
+
+  /* data colours: the two classes of a dataset (spam vs normal, sick vs healthy), and T1/T2, set A/B */
+  --color-scene-data-pos: #fb7185;
+  --color-scene-data-neg: #38bdf8;
+  --color-scene-series-1: #38bdf8;
+  --color-scene-series-2: #a78bfa;
+  --color-scene-series-mix: rgb(125 140 220 / 0.38);
+
+  /* literal object colours named in the Logic world content (red / blue / green blocks) */
+  --color-scene-obj-red: #f87171;
+  --color-scene-obj-blue: #38bdf8;
+  --color-scene-obj-green: #4ade80;
+}

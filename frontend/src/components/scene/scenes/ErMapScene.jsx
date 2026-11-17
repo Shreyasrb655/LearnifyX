@@ -16,14 +16,14 @@ function ErMapScene({ state, derived, dispatch }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2 items-start">
       {/* the ER side */}
-      <div className="rounded-2xl border border-card-border bg-card-bg p-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">The ER diagram</p>
-        <div className="font-mono text-sm text-text-main leading-7">
-          <p>Dept <span className="text-text-muted">—1 ─── has ─── N—</span> Student</p>
-          <p>Student <span className="text-text-muted">—M ─ enrols ─ N—</span> Course</p>
+      <div className="rounded-2xl border border-scene-line bg-scene-panel p-4 space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">The ER diagram</p>
+        <div className="font-mono text-sm text-scene-ink leading-7">
+          <p>Dept <span className="text-scene-ink-soft">—1 ─── has ─── N—</span> Student</p>
+          <p>Student <span className="text-scene-ink-soft">—M ─ enrols ─ N—</span> Course</p>
         </div>
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Map it</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">Map it</p>
           <div className="flex flex-wrap gap-2">
             {ENTITIES.map((e) => (
               <ToolButton key={e} id={`make-${e}`} active={state.tables.includes(e)} onClick={() => dispatch({ type: 'makeTable', entity: e })}>
@@ -54,7 +54,7 @@ function ErMapScene({ state, derived, dispatch }) {
             <Calculator className="h-4 w-4" /> Count the tables
           </ToolButton>
           {state.counted && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-semibold text-accent-ink" data-scene-id="count-note">
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm font-semibold text-scene-accent-ink" data-scene-id="count-note">
               4 tables: three entities, plus one for the M:N relationship.
             </motion.p>
           )}
@@ -62,23 +62,23 @@ function ErMapScene({ state, derived, dispatch }) {
       </div>
 
       {/* the schema side */}
-      <div className="rounded-2xl border border-card-border bg-app-bg/50 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-3">The relational schema ({derived.tableCount} table{derived.tableCount === 1 ? '' : 's'})</p>
+      <div className="rounded-2xl border border-scene-line bg-scene-canvas/50 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-3">The relational schema ({derived.tableCount} table{derived.tableCount === 1 ? '' : 's'})</p>
         <div className="space-y-2 min-h-40">
           {state.tables.map((e) => (
             <motion.div key={e} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} data-scene-id={`schema-${e}`}
-              className="rounded-xl border border-card-border bg-card-bg px-4 py-2 font-mono text-sm text-text-main">
+              className="rounded-xl border border-scene-line bg-scene-panel px-4 py-2 font-mono text-sm text-scene-ink">
               {e}({COLS[e].join(', ')}
-              {e === 'Student' && derived.fkPlaced ? <span className="text-violet-400">, dept_id → Dept</span> : null})
+              {e === 'Student' && derived.fkPlaced ? <span className="text-scene-special-ink">, dept_id → Dept</span> : null})
             </motion.div>
           ))}
           {state.junction && (
             <motion.div initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} data-scene-id="schema-enrols"
-              className="rounded-xl border border-sage-accent/50 bg-sage-accent/10 px-4 py-2 font-mono text-sm text-text-main">
-              enrols(<span className="text-violet-400">usn → Student</span>, <span className="text-violet-400">course_id → Course</span>)
+              className="rounded-xl border border-scene-accent/50 bg-scene-accent/10 px-4 py-2 font-mono text-sm text-scene-ink">
+              enrols(<span className="text-scene-special-ink">usn → Student</span>, <span className="text-scene-special-ink">course_id → Course</span>)
             </motion.div>
           )}
-          {state.tables.length === 0 && <p className="text-sm text-text-muted/70">Nothing mapped yet.</p>}
+          {state.tables.length === 0 && <p className="text-sm text-scene-ink-soft/70">Nothing mapped yet.</p>}
         </div>
       </div>
     </div>

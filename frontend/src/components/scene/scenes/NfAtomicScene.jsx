@@ -6,8 +6,8 @@ import { KEY_CHOICES, RAW_ROWS, atomicRows } from './NfAtomicScene.logic';
 // Normalization ch1 "1NF": the phones cell holds lists. Flag the lists, split them into rows,
 // pick the new composite key, then add a phone and watch rows (not cells) grow.
 
-const th = 'px-3 py-1.5 text-left font-mono text-xs text-text-muted';
-const td = 'px-3 py-2 font-mono text-sm text-text-main';
+const th = 'px-3 py-1.5 text-left font-mono text-xs text-scene-ink-soft';
+const td = 'px-3 py-2 font-mono text-sm text-scene-ink';
 
 function NfAtomicScene({ state, derived, dispatch }) {
   const keyOn = (c) => state.keySet.includes(c);
@@ -22,7 +22,7 @@ function NfAtomicScene({ state, derived, dispatch }) {
         </ToolButton>
         {state.split && (
           <div className="flex items-center gap-1.5 ml-auto">
-            <span className="text-xs font-semibold text-text-muted">Key:</span>
+            <span className="text-xs font-semibold text-scene-ink-soft">Key:</span>
             {KEY_CHOICES.map((c) => (
               <ToolButton key={c} id={`nf-key-${c}`} active={keyOn(c)} onClick={() => dispatch({ type: 'toggleKeyCol', col: c })} className="!px-2.5 !py-1 text-xs">
                 <KeyRound className="h-3.5 w-3.5" /> {c}
@@ -32,32 +32,32 @@ function NfAtomicScene({ state, derived, dispatch }) {
         )}
       </div>
       {state.split && state.keySet.length > 0 && (
-        <p className={`text-sm font-semibold ${derived.keyOk ? 'text-accent-ink' : 'text-amber-300'}`} data-scene-id="nf-key-verdict">
+        <p className={`text-sm font-semibold ${derived.keyOk ? 'text-scene-accent-ink' : 'text-scene-frontier-ink'}`} data-scene-id="nf-key-verdict">
           {derived.keyOk
             ? '{order_id, phone} is unique on every row: the composite key after the split.'
             : `{${state.keySet.join(', ')}} ${state.keySet.length === 1 && state.keySet[0] === 'order_id' ? 'repeats: A1 has one row per phone.' : 'is not the minimal unique pair here.'}`}
         </p>
       )}
 
-      <section className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
-        <header className="px-4 py-2 border-b border-card-border flex items-center gap-2">
-          <span className="font-mono font-semibold text-text-main">orders</span>
-          <span className="text-xs text-text-muted ml-auto">{state.split ? `1NF · ${derived.rowCount} rows, every cell atomic` : 'NOT 1NF: some cells hold lists'}</span>
+      <section className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+        <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
+          <span className="font-mono font-semibold text-scene-ink">orders</span>
+          <span className="text-xs text-scene-ink-soft ml-auto">{state.split ? `1NF · ${derived.rowCount} rows, every cell atomic` : 'NOT 1NF: some cells hold lists'}</span>
         </header>
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-card-border">
+            <tr className="border-b border-scene-line">
               {['order_id', 'student', state.split ? 'phone' : 'phones', 'course'].map((c) => <th key={c} className={th}>{c}</th>)}
             </tr>
           </thead>
           <tbody>
             {!state.split && RAW_ROWS.map((r) => (
-              <tr key={r.id} className="border-b border-card-border/60 last:border-0">
+              <tr key={r.id} className="border-b border-scene-line/60 last:border-0">
                 <td className={td}>{r.id}</td>
                 <td className={td}>{r.student}</td>
                 <td className="px-1 py-1">
                   <button type="button" data-scene-id={`cell-phones-${r.id}`} onClick={() => dispatch({ type: 'flagCell', row: r.id })}
-                    className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.flagged.includes(r.id) ? 'bg-red-500/20 text-red-400 ring-2 ring-red-400/50' : 'text-text-main hover:bg-card-border/50'}`}>
+                    className={`px-2 py-1 rounded-md font-mono text-sm transition-colors ${state.flagged.includes(r.id) ? 'bg-scene-wrong-strong/20 text-scene-wrong-ink ring-2 ring-scene-wrong/50' : 'text-scene-ink hover:bg-scene-line/50'}`}>
                     {r.phones.join(', ')}{state.flagged.includes(r.id) && ' — a list!'}
                   </button>
                 </td>
@@ -66,10 +66,10 @@ function NfAtomicScene({ state, derived, dispatch }) {
             ))}
             {state.split && atomicRows(state).map((r) => (
               <motion.tr key={r.key} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} data-scene-id={`atomic-${r.key}`}
-                className={`border-b border-card-border/60 last:border-0 ${r.key === 'A1-new' ? 'bg-sage-accent/10' : ''}`}>
-                <td className={`${td} ${keyOn('order_id') ? 'font-bold text-accent-ink' : ''}`}>{r.id}</td>
+                className={`border-b border-scene-line/60 last:border-0 ${r.key === 'A1-new' ? 'bg-scene-accent/10' : ''}`}>
+                <td className={`${td} ${keyOn('order_id') ? 'font-bold text-scene-accent-ink' : ''}`}>{r.id}</td>
                 <td className={td}>{r.student}</td>
-                <td className={`${td} ${keyOn('phone') ? 'font-bold text-accent-ink' : ''}`}>{r.phone}</td>
+                <td className={`${td} ${keyOn('phone') ? 'font-bold text-scene-accent-ink' : ''}`}>{r.phone}</td>
                 <td className={td}>{r.course}</td>
               </motion.tr>
             ))}

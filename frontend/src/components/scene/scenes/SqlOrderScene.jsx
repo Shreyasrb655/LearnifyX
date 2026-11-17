@@ -26,7 +26,7 @@ function SqlOrderScene({ state, dispatch }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
       <section className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Written order (tap a block to build the run order)</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">Written order (tap a block to build the run order)</p>
         {CLAUSES.map((c) => {
           const runIdx = RUN_ORDER.indexOf(c.key);
           const tapped = state.taps.indexOf(c.key);
@@ -37,12 +37,12 @@ function SqlOrderScene({ state, dispatch }) {
               onClick={() => dispatch({ type: 'tapClause', clause: c.key })}
               animate={{ scale: lit ? 1.03 : 1 }}
               className={`w-full flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left font-mono text-[13px] sm:text-sm transition-colors ${
-                lit ? 'border-sage-accent bg-sage-accent/20 text-text-main' : tapped >= 0 ? 'border-sage-accent/50 bg-sage-accent/5 text-text-main' : ran ? 'border-card-border bg-card-bg text-text-main' : 'border-card-border bg-card-bg text-text-muted'}`}>
-              <span className={`shrink-0 h-7 w-7 rounded-full grid place-items-center font-sans text-xs font-bold ${tapped >= 0 || ran ? 'bg-sage-accent text-btn-primary-text' : 'bg-card-border text-text-muted'}`}>
+                lit ? 'border-scene-accent bg-scene-accent/20 text-scene-ink' : tapped >= 0 ? 'border-scene-accent/50 bg-scene-accent/5 text-scene-ink' : ran ? 'border-scene-line bg-scene-panel text-scene-ink' : 'border-scene-line bg-scene-panel text-scene-ink-soft'}`}>
+              <span className={`shrink-0 h-7 w-7 rounded-full grid place-items-center font-sans text-xs font-bold ${tapped >= 0 || ran ? 'bg-scene-accent text-scene-on-accent' : 'bg-scene-line text-scene-ink-soft'}`}>
                 {tapped >= 0 ? tapped + 1 : ran ? runIdx + 1 : '?'}
               </span>
               <span className="flex-1">{c.key === 'ORDER BY' ? orderText : c.text}</span>
-              {tapped >= 0 && <Check className="h-4 w-4 text-accent-ink" />}
+              {tapped >= 0 && <Check className="h-4 w-4 text-scene-accent-ink" />}
             </motion.button>
           );
         })}
@@ -59,21 +59,21 @@ function SqlOrderScene({ state, dispatch }) {
         {state.aliasWhere && <SceneError id="alias-error">ERROR: Unknown column &apos;avg_salary&apos; in &apos;where clause&apos;</SceneError>}
       </section>
 
-      <section data-scene-id="stage-panel" className="rounded-2xl border border-card-border bg-card-bg overflow-hidden">
-        <header className="px-4 py-2 border-b border-card-border">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+      <section data-scene-id="stage-panel" className="rounded-2xl border border-scene-line bg-scene-panel overflow-hidden">
+        <header className="px-4 py-2 border-b border-scene-line">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">
             {panel ? `After ${RUN_ORDER[playing ? stage : 5]}` : 'Rows at each stage'}
           </p>
-          {panel && <p className="text-sm text-text-main">{panel.note}</p>}
+          {panel && <p className="text-sm text-scene-ink">{panel.note}</p>}
         </header>
         <div className="p-3 space-y-1.5 min-h-[12rem]">
-          {!panel && <p className="text-sm text-text-muted">Press play to run the query one clause at a time.</p>}
+          {!panel && <p className="text-sm text-scene-ink-soft">Press play to run the query one clause at a time.</p>}
           <AnimatePresence mode="popLayout">
             {panel?.rows.map((r) => (
               <motion.div key={`${panel.kind}-${r.k}`} layout initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
-                className={`flex justify-between gap-3 rounded-lg px-3 py-1.5 text-sm ${panel.kind === 'result' ? 'bg-sage-accent/10' : 'bg-app-bg'}`}>
-                <span className="font-semibold text-text-main">{r.a}</span>
-                <span className="font-mono text-xs text-text-muted text-right">{r.b}</span>
+                className={`flex justify-between gap-3 rounded-lg px-3 py-1.5 text-sm ${panel.kind === 'result' ? 'bg-scene-accent/10' : 'bg-scene-canvas'}`}>
+                <span className="font-semibold text-scene-ink">{r.a}</span>
+                <span className="font-mono text-xs text-scene-ink-soft text-right">{r.b}</span>
               </motion.div>
             ))}
           </AnimatePresence>

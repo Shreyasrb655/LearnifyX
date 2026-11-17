@@ -62,7 +62,7 @@ function InformedGridScene({ state, derived, dispatch, config }) {
         <ToolButton id="tool-inspect" active={state.tool === 'inspect'} onClick={() => dispatch({ type: 'setTool', tool: 'inspect' })}><MousePointer2 className="h-4 w-4" /> Inspect</ToolButton>
         <ToolButton id="tool-wall" active={state.tool === 'wall'} onClick={() => dispatch({ type: 'setTool', tool: 'wall' })}><BrickWall className="h-4 w-4" /> Walls</ToolButton>
         <ToolButton id="btn-clear-walls" onClick={() => dispatch({ type: 'clearWalls' })} className="!px-3"><Trash2 className="h-4 w-4" /></ToolButton>
-        <span className="mx-1 h-6 w-px bg-card-border" />
+        <span className="mx-1 h-6 w-px bg-scene-line" />
         {['manhattan', 'zero', ...(config.allowOver ? ['over'] : [])].map((h) => (
           <ToolButton key={h} id={`h-${h}`} active={state.algo === 'astar' && state.h === h} tone={h === 'over' ? 'warn' : 'default'} onClick={() => dispatch({ type: 'setH', h })}>{H_LABEL[h]}</ToolButton>
         ))}
@@ -74,7 +74,7 @@ function InformedGridScene({ state, derived, dispatch, config }) {
         )}
       </div>
 
-      <div className="rounded-2xl border border-card-border bg-card-bg p-2 sm:p-3" data-scene-id="grid" onPointerLeave={() => setHover(null)}>
+      <div className="rounded-2xl border border-scene-line bg-scene-panel p-2 sm:p-3" data-scene-id="grid" onPointerLeave={() => setHover(null)}>
         <div className="grid gap-[3px] select-none touch-none mx-auto max-w-[640px]" style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }}>
           {Array.from({ length: H }, (_, y) => Array.from({ length: W }, (__, x) => {
             const c = key(x, y);
@@ -84,20 +84,20 @@ function InformedGridScene({ state, derived, dispatch, config }) {
             const isGoal = c === state.goal;
             const isFlag = c === state.flag && !isGoal;
             const onPath = path.has(c);
-            const cls = wall ? 'bg-slate-500/80 border-slate-400'
-              : onPath ? 'bg-green-400/45 border-green-400'
-                : mud ? 'bg-amber-800/50 border-amber-700/70'
-                  : explored.has(c) ? 'bg-sky-400/15 border-sky-400/30'
-                    : 'bg-app-bg border-card-border';
+            const cls = wall ? 'bg-scene-neutral-deep/80 border-scene-neutral'
+              : onPath ? 'bg-scene-done/45 border-scene-done'
+                : mud ? 'bg-scene-sand/50 border-scene-sand-line/70'
+                  : explored.has(c) ? 'bg-scene-active/15 border-scene-active/30'
+                    : 'bg-scene-canvas border-scene-line';
             return (
               <div key={c} data-cell={c} data-scene-id={isGoal ? 'cell-goal' : isFlag ? 'cell-flag' : `cell-${x}-${y}`}
                 onPointerDown={(e) => onDown(e, c)} onPointerEnter={() => onEnter(c)}
-                className={`relative aspect-square rounded-md border text-[10px] sm:text-xs font-bold grid place-items-center ${cls} ${isGoal ? 'cursor-grab' : state.tool === 'wall' ? 'cursor-crosshair' : 'cursor-pointer'} ${shown === c ? 'ring-2 ring-amber-300' : ''}`}>
-                {isStart && <span className="text-sky-300 text-sm sm:text-base">S</span>}
-                {isGoal && <span className="absolute inset-0.5 rounded bg-rose-400/80 grid place-items-center text-sm sm:text-base text-white shadow">G</span>}
-                {isFlag && <Flag className="h-4 w-4 text-rose-300" />}
-                {mud && !isGoal && !onPath && <span className="text-[9px] text-amber-200/70">{MUD_COST}</span>}
-                {mud && onPath && !isGoal && <span className="text-[9px] text-amber-100">{MUD_COST}</span>}
+                className={`relative aspect-square rounded-md border text-[10px] sm:text-xs font-bold grid place-items-center ${cls} ${isGoal ? 'cursor-grab' : state.tool === 'wall' ? 'cursor-crosshair' : 'cursor-pointer'} ${shown === c ? 'ring-2 ring-scene-frontier' : ''}`}>
+                {isStart && <span className="text-scene-active-ink text-sm sm:text-base">S</span>}
+                {isGoal && <span className="absolute inset-0.5 rounded bg-scene-wrong/80 grid place-items-center text-sm sm:text-base text-scene-on-accent shadow">G</span>}
+                {isFlag && <Flag className="h-4 w-4 text-scene-wrong-ink" />}
+                {mud && !isGoal && !onPath && <span className="text-[9px] text-scene-frontier-ink/70">{MUD_COST}</span>}
+                {mud && onPath && !isGoal && <span className="text-[9px] text-scene-frontier-ink">{MUD_COST}</span>}
               </div>
             );
           }))}
@@ -105,23 +105,23 @@ function InformedGridScene({ state, derived, dispatch, config }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[1.2fr_1fr]">
-        <div className="rounded-2xl border border-amber-300/40 bg-amber-300/5 px-4 py-3" data-scene-id="fgh-panel">
-          <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">Hovered cell {shown ? `(${shown})` : ''}</p>
+        <div className="rounded-2xl border border-scene-frontier/40 bg-scene-frontier/5 px-4 py-3" data-scene-id="fgh-panel">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-frontier-ink">Hovered cell {shown ? `(${shown})` : ''}</p>
           {shown ? (
-            <p className="mt-1 font-mono text-lg text-text-main" data-testid="fgh">
+            <p className="mt-1 font-mono text-lg text-scene-ink" data-testid="fgh">
               {state.algo === 'greedy'
-                ? <>f = h = <b>{hShown}</b>{g !== undefined ? <span className="text-text-muted text-sm"> (g = {g} ignored)</span> : null}</>
+                ? <>f = h = <b>{hShown}</b>{g !== undefined ? <span className="text-scene-ink-soft text-sm"> (g = {g} ignored)</span> : null}</>
                 : <>f = g + h = {g === undefined ? '?' : g} + {hShown} = <b>{f ?? '?'}</b></>}
-              {state.mud.includes(shown) && <span className="ml-2 text-xs text-amber-300">mud: a step here costs {MUD_COST}</span>}
+              {state.mud.includes(shown) && <span className="ml-2 text-xs text-scene-frontier-ink">mud: a step here costs {MUD_COST}</span>}
             </p>
-          ) : <p className="mt-1 text-sm text-text-muted">Hover or tap a cell to read f = g + h.</p>}
-          {shown && g === undefined && !state.walls.includes(shown) && <p className="text-xs text-text-muted">Never reached by this search, so it has no g yet.</p>}
+          ) : <p className="mt-1 text-sm text-scene-ink-soft">Hover or tap a cell to read f = g + h.</p>}
+          {shown && g === undefined && !state.walls.includes(shown) && <p className="text-xs text-scene-ink-soft">Never reached by this search, so it has no g yet.</p>}
         </div>
-        <div className="rounded-2xl border border-green-400/30 bg-green-400/5 px-4 py-3 text-sm text-text-main" data-scene-id="stats">
-          <p className="text-xs font-semibold uppercase tracking-wide text-green-400">{state.algo === 'greedy' ? 'Greedy best-first' : `A* · ${H_LABEL[state.h]}`}</p>
+        <div className="rounded-2xl border border-scene-done/30 bg-scene-done/5 px-4 py-3 text-sm text-scene-ink" data-scene-id="stats">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-done">{state.algo === 'greedy' ? 'Greedy best-first' : `A* · ${H_LABEL[state.h]}`}</p>
           {derived.pathFound
             ? <p className="mt-1">Path cost <b className="font-mono text-lg" data-testid="path-cost">{derived.pathCost}</b> · explored <b className="font-mono text-lg">{derived.exploredCount}</b> cells</p>
-            : <p className="mt-1 text-red-400">No path: the goal is walled off.</p>}
+            : <p className="mt-1 text-scene-wrong-ink">No path: the goal is walled off.</p>}
         </div>
       </div>
     </div>

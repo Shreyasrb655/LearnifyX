@@ -30,12 +30,12 @@ function SqlAggregateScene({ state, dispatch, derived }) {
 
       <LayoutGroup>
         {!grouped ? (
-          <div data-scene-id="row-pool" className="rounded-2xl border border-card-border bg-card-bg p-3 flex flex-wrap gap-2">
+          <div data-scene-id="row-pool" className="rounded-2xl border border-scene-line bg-scene-panel p-3 flex flex-wrap gap-2">
             {EMPLOYEES.map((e) => (
               <motion.div key={e.id} layoutId={`agg-emp-${e.id}`} data-scene-id={`emp-${e.id}`} transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-                className="rounded-xl border border-card-border bg-app-bg px-3 py-1.5">
-                <span className="font-semibold text-text-main text-sm">{e.name}</span>
-                <span className="block font-mono text-xs text-text-muted">{fmt(e.salary)}</span>
+                className="rounded-xl border border-scene-line bg-scene-canvas px-3 py-1.5">
+                <span className="font-semibold text-scene-ink text-sm">{e.name}</span>
+                <span className="block font-mono text-xs text-scene-ink-soft">{fmt(e.salary)}</span>
               </motion.div>
             ))}
           </div>
@@ -45,26 +45,26 @@ function SqlAggregateScene({ state, dispatch, derived }) {
               {derived.groups.map((g) => (
                 <motion.div key={g.id} data-scene-id={`bin-${g.id}`} layout
                   animate={{ opacity: g.passes ? 1 : 0.35, scale: g.passes ? 1 : 0.97 }}
-                  className={`relative rounded-2xl border-2 p-3 min-h-[11rem] flex flex-col ${g.passes ? 'border-sage-accent/50 bg-card-bg' : 'border-dashed border-red-400/50 bg-red-500/5'}`}>
-                  <p className="font-semibold text-text-main">{g.name}</p>
+                  className={`relative rounded-2xl border-2 p-3 min-h-[11rem] flex flex-col ${g.passes ? 'border-scene-accent/50 bg-scene-panel' : 'border-dashed border-scene-wrong/50 bg-scene-wrong-strong/5'}`}>
+                  <p className="font-semibold text-scene-ink">{g.name}</p>
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {g.members.map((e) => (
                       <motion.div key={e.id} layoutId={`agg-emp-${e.id}`} transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-                        className="rounded-lg border border-card-border bg-app-bg px-2 py-1">
-                        <span className="text-xs font-semibold text-text-main">{e.name}</span>
-                        <span className="block font-mono text-[11px] text-text-muted">{fmt(e.salary)}</span>
+                        className="rounded-lg border border-scene-line bg-scene-canvas px-2 py-1">
+                        <span className="text-xs font-semibold text-scene-ink">{e.name}</span>
+                        <span className="block font-mono text-[11px] text-scene-ink-soft">{fmt(e.salary)}</span>
                       </motion.div>
                     ))}
                   </div>
                   {agg === 'avg' && (
                     <div className="mt-auto pt-3">
-                      <div className="h-2 rounded-full bg-card-border overflow-hidden">
-                        <motion.div className="h-full bg-sky-400" initial={{ width: 0 }} animate={{ width: `${((g.avg - H_MIN) / (maxAvg - H_MIN)) * 100}%` }} />
+                      <div className="h-2 rounded-full bg-scene-line overflow-hidden">
+                        <motion.div className="h-full bg-scene-active" initial={{ width: 0 }} animate={{ width: `${((g.avg - H_MIN) / (maxAvg - H_MIN)) * 100}%` }} />
                       </div>
-                      <p data-scene-id={`avg-${g.id}`} className="mt-1 font-mono text-sm text-text-main">AVG = {fmt(g.avg)}</p>
+                      <p data-scene-id={`avg-${g.id}`} className="mt-1 font-mono text-sm text-scene-ink">AVG = {fmt(g.avg)}</p>
                     </div>
                   )}
-                  {!g.passes && <span className="absolute top-2 right-2 text-[10px] font-bold uppercase text-red-400">dropped by HAVING</span>}
+                  {!g.passes && <span className="absolute top-2 right-2 text-[10px] font-bold uppercase text-scene-wrong-ink">dropped by HAVING</span>}
                 </motion.div>
               ))}
             </div>
@@ -72,13 +72,13 @@ function SqlAggregateScene({ state, dispatch, derived }) {
         )}
       </LayoutGroup>
 
-      <div data-scene-id="having-bar" className={`rounded-2xl border border-card-border bg-card-bg px-4 pt-3 pb-2 ${grouped && agg === 'avg' ? '' : 'opacity-60'}`}>
+      <div data-scene-id="having-bar" className={`rounded-2xl border border-scene-line bg-scene-panel px-4 pt-3 pb-2 ${grouped && agg === 'avg' ? '' : 'opacity-60'}`}>
         <ValueSlider min={H_MIN} max={H_MAX} step={H_STEP} value={having} thumbId="having-thumb" tickPrefix="htick-" offLabel="off"
           ticks={[40000, 45000, 50000, 55000, 60000, 65000]} format={(v) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k`}
           label="HAVING AVG(salary) >" onChange={(v) => dispatch({ type: 'setHaving', value: v, live: true })} />
       </div>
       {grouped && agg === 'avg' && (
-        <p className="text-xs text-text-muted">Departments in the result: {derived.keptGroups.join(', ') || 'none'}</p>
+        <p className="text-xs text-scene-ink-soft">Departments in the result: {derived.keptGroups.join(', ') || 'none'}</p>
       )}
     </div>
   );

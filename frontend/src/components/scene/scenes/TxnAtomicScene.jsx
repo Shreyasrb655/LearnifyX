@@ -10,9 +10,9 @@ const fmt = (n) => n.toLocaleString('en-US');
 
 function Account({ name, value, moved }) {
   return (
-    <div data-scene-id={`acct-${name}`} className="rounded-2xl border border-card-border bg-card-bg px-5 py-4 text-center">
-      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Account {name}</p>
-      <motion.p key={value} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className={`mt-1 text-2xl font-black ${moved ? 'text-accent-ink' : 'text-text-main'}`}>
+    <div data-scene-id={`acct-${name}`} className="rounded-2xl border border-scene-line bg-scene-panel px-5 py-4 text-center">
+      <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">Account {name}</p>
+      <motion.p key={value} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className={`mt-1 text-2xl font-black ${moved ? 'text-scene-accent-ink' : 'text-scene-ink'}`}>
         ₹{fmt(value)}
       </motion.p>
     </div>
@@ -29,22 +29,22 @@ function TxnAtomicScene({ state, derived, dispatch }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch">
         <Account name="A" value={derived.a} moved={state.step >= 1} />
         <Account name="B" value={derived.b} moved={state.step >= 2} />
-        <div data-scene-id="total-box" className={`rounded-2xl border-2 px-5 py-4 text-center col-span-2 sm:col-span-1 ${derived.consistent ? 'border-sage-accent/50 bg-sage-accent/5' : 'border-red-400/60 bg-red-500/10'}`}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">A + B</p>
-          <p className={`mt-1 text-2xl font-black ${derived.consistent ? 'text-accent-ink' : 'text-red-400'}`}>₹{fmt(derived.total)}</p>
-          <p className="text-[11px] text-text-muted">{derived.consistent ? `consistent (₹${fmt(TOTAL)})` : `₹${fmt(TOTAL - derived.total)} missing!`}</p>
+        <div data-scene-id="total-box" className={`rounded-2xl border-2 px-5 py-4 text-center col-span-2 sm:col-span-1 ${derived.consistent ? 'border-scene-accent/50 bg-scene-accent/5' : 'border-scene-wrong/60 bg-scene-wrong-strong/10'}`}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">A + B</p>
+          <p className={`mt-1 text-2xl font-black ${derived.consistent ? 'text-scene-accent-ink' : 'text-scene-wrong-ink'}`}>₹{fmt(derived.total)}</p>
+          <p className="text-[11px] text-scene-ink-soft">{derived.consistent ? `consistent (₹${fmt(TOTAL)})` : `₹${fmt(TOTAL - derived.total)} missing!`}</p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-card-border bg-card-bg p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Transfer ₹{fmt(AMOUNT)} from A to B — one transaction, two steps</p>
+      <div className="rounded-2xl border border-scene-line bg-scene-panel p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Transfer ₹{fmt(AMOUNT)} from A to B — one transaction, two steps</p>
         <div className="space-y-1.5 font-mono text-[13px] sm:text-sm">
           {steps.map((s) => (
-            <div key={s.n} className={`px-2 py-1 rounded ${state.step >= s.n ? 'bg-sage-accent/15 text-text-main' : 'text-text-muted/70'}`}>
+            <div key={s.n} className={`px-2 py-1 rounded ${state.step >= s.n ? 'bg-scene-accent/15 text-scene-ink' : 'text-scene-ink-soft/70'}`}>
               {state.step >= s.n ? '✓' : '○'} {s.label}
             </div>
           ))}
-          <div className={`px-2 py-1 rounded ${state.committed ? 'bg-sage-accent/20 text-accent-ink font-bold' : 'text-text-muted/70'}`}>
+          <div className={`px-2 py-1 rounded ${state.committed ? 'bg-scene-accent/20 text-scene-accent-ink font-bold' : 'text-scene-ink-soft/70'}`}>
             {state.committed ? '✓' : '○'} COMMIT
           </div>
         </div>
@@ -72,12 +72,12 @@ function TxnAtomicScene({ state, derived, dispatch }) {
         <SceneError id="crash-note">CRASH mid-transaction. A paid, B never received: the database is inconsistent until this is rolled back.</SceneError>
       )}
       {state.rolledBack && state.step === 0 && (
-        <p className="text-sm font-semibold text-accent-ink" data-scene-id="rollback-note">
+        <p className="text-sm font-semibold text-scene-accent-ink" data-scene-id="rollback-note">
           Rolled back: as if the transfer never began. That's atomicity — all of it, or none of it.
         </p>
       )}
       {state.crashAfterCommit && (
-        <p className="inline-flex items-center gap-2 text-sm font-semibold text-accent-ink" data-scene-id="durable-note">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-scene-accent-ink" data-scene-id="durable-note">
           <ShieldCheck className="h-4 w-4" /> Crash after COMMIT: the balances survive. That's durability.
         </p>
       )}

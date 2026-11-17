@@ -21,12 +21,12 @@ function DbLevelsScene({ state, dispatch }) {
   return (
     <div className="space-y-4">
       {unplaced.length > 0 && (
-        <section className="rounded-2xl border border-card-border bg-card-bg p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Cards to place — tap a card, then tap its level</p>
+        <section className="rounded-2xl border border-scene-line bg-scene-panel p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-2">Cards to place — tap a card, then tap its level</p>
           <div className="flex flex-wrap gap-2">
             {unplaced.map((c) => (
               <button key={c.id} type="button" data-scene-id={c.id} onClick={() => setHeld(held === c.id ? null : c.id)} aria-pressed={held === c.id}
-                className={`px-3.5 py-2 rounded-xl border-2 text-sm font-semibold text-text-main transition-colors ${held === c.id ? 'border-amber-300 bg-amber-300/10' : 'border-card-border hover:border-sage-accent/60'}`}>
+                className={`px-3.5 py-2 rounded-xl border-2 text-sm font-semibold text-scene-ink transition-colors ${held === c.id ? 'border-scene-frontier bg-scene-frontier/10' : 'border-scene-line hover:border-scene-accent/60'}`}>
                 {c.label}
               </button>
             ))}
@@ -43,26 +43,26 @@ function DbLevelsScene({ state, dispatch }) {
           return (
             <motion.button key={l.id} type="button" layout data-scene-id={`level-${l.id}`}
               onClick={() => (held ? place(l.id) : dispatch({ type: 'tapLevel', level: l.id }))}
-              className={`w-full text-left rounded-2xl border-2 p-4 transition-colors ${checked ? 'border-amber-300 bg-amber-300/10' : held ? 'border-sage-accent/60 bg-sage-accent/5' : 'border-card-border bg-card-bg hover:border-sage-accent/40'}`}
+              className={`w-full text-left rounded-2xl border-2 p-4 transition-colors ${checked ? 'border-scene-frontier bg-scene-frontier/10' : held ? 'border-scene-accent/60 bg-scene-accent/5' : 'border-scene-line bg-scene-panel hover:border-scene-accent/40'}`}
               style={{ marginLeft: `${i * 1.25}rem`, marginRight: `${(2 - i) * 1.25}rem` }}>
               <div className="flex items-center gap-2">
-                <Icon className="h-4 w-4 text-accent-ink" />
-                <span className="font-bold text-text-main">{l.name} level</span>
-                <span className="text-xs text-text-muted">· {l.sub}</span>
-                {changed && <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="ml-auto text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-violet-400/20 text-violet-300">changed</motion.span>}
+                <Icon className="h-4 w-4 text-scene-accent-ink" />
+                <span className="font-bold text-scene-ink">{l.name} level</span>
+                <span className="text-xs text-scene-ink-soft">· {l.sub}</span>
+                {changed && <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="ml-auto text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-scene-special/20 text-scene-special-ink">changed</motion.span>}
               </div>
               <div className="mt-2 flex flex-wrap gap-2 min-h-7">
                 {cards.map((c) => (
                   <motion.span key={c.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} data-scene-id={`placed-${c.id}`}
-                    className="px-3 py-1 rounded-full bg-sage-accent/15 border border-sage-accent/40 text-sm font-semibold text-text-main">{c.label}</motion.span>
+                    className="px-3 py-1 rounded-full bg-scene-accent/15 border border-scene-accent/40 text-sm font-semibold text-scene-ink">{c.label}</motion.span>
                 ))}
                 {l.id === 'internal' && state.indexAdded && (
-                  <span className="px-3 py-1 rounded-full bg-violet-400/15 border border-violet-400/40 text-sm font-semibold text-text-main">NEW: hash index on dept</span>
+                  <span className="px-3 py-1 rounded-full bg-scene-special/15 border border-scene-special/40 text-sm font-semibold text-scene-ink">NEW: hash index on dept</span>
                 )}
                 {l.id === 'conceptual' && state.attrAdded && (
-                  <span className="px-3 py-1 rounded-full bg-violet-400/15 border border-violet-400/40 text-sm font-semibold text-text-main">NEW: email attribute</span>
+                  <span className="px-3 py-1 rounded-full bg-scene-special/15 border border-scene-special/40 text-sm font-semibold text-scene-ink">NEW: email attribute</span>
                 )}
-                {cards.length === 0 && <span className="text-xs text-text-muted/70 self-center">drop zone</span>}
+                {cards.length === 0 && <span className="text-xs text-scene-ink-soft/70 self-center">drop zone</span>}
               </div>
             </motion.button>
           );
@@ -77,7 +77,7 @@ function DbLevelsScene({ state, dispatch }) {
           <Play className="h-4 w-4" /> Run the toppers view
         </ToolButton>
         {state.viewKept && (
-          <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} data-scene-id="view-ok" className="text-sm font-semibold text-accent-ink">
+          <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} data-scene-id="view-ok" className="text-sm font-semibold text-scene-accent-ink">
             View unchanged: name and GPA, exactly as before.
           </motion.span>
         )}
