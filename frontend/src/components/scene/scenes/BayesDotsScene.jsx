@@ -108,6 +108,12 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
         </div>
         {asking ? (
           <AnswerCard state={state} w={w} dispatch={dispatch} />
+        ) : config.hideResult ? (
+          // A drill reads the answer off the crowd: the result card doesn't give it away.
+          <div className="scene-card edge-result px-4 py-3" data-scene-id="posterior">
+            <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">P({w.sick} | {w.positive})</p>
+            <p className="mt-1 flex items-end gap-2"><b className="topic-num">?</b><span className="pb-1 text-sm text-scene-ink-soft">Read it off the crowd: group the {w.positives} and count.</span></p>
+          </div>
         ) : (
         <div className="scene-card edge-result px-4 py-3" data-scene-id="posterior">
           <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">P({w.sick} | {w.positive})</p>

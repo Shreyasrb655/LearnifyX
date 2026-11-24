@@ -105,10 +105,13 @@ function DockStrip({ pose, poseKey, towards, moodName, result, puff, caption, sp
             </span>
           )}
         </div>
-        <div className="min-w-0 flex-1 max-h-40 overflow-y-auto pb-1">
-          <AnimatePresence mode="wait">
-            <Caption key={caption?.id ?? 'none'} caption={caption} speaking={speaking} compact />
-          </AnimatePresence>
+        <div className="min-w-0 flex-1 pb-1">
+          {/* Phase 11: only a long caption scrolls; the chips below it always stay in view. */}
+          <div className="max-h-28 overflow-y-auto">
+            <AnimatePresence mode="wait">
+              <Caption key={caption?.id ?? 'none'} caption={caption} speaking={speaking} compact />
+            </AnimatePresence>
+          </div>
           {chips?.length > 0 && (
             <div data-scene-id="predict-chips" data-testid="predict-chips" className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-scene-frontier-ink">{chipsLabel ?? 'Your prediction'}</span>

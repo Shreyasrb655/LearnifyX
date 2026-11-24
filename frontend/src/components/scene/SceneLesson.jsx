@@ -292,7 +292,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         setHighlight([]);
         return;
       }
-      const lead = inDetour && live.current.view.mission === 0 ? 'Hold on, a quick fix first. ' : '';
+      const lead = inDetour && live.current.view.mission === 0 ? 'Hold on. ' : '';
       if (m.on_start) {
         const r = live.current.module.reduce(sceneRef.current, m.on_start);
         sceneRef.current = r.state;
@@ -540,14 +540,16 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       setBurst({ n, xp: XP_PER_MISSION, label: m.concept_reveal ?? null });
       setTimeout(() => setBurst((b) => (b?.n === n ? null : b)), 2000);
     }
+    // A worked example collects its concept; a recap summary collects every concept it went over.
+    const labels = k === 'summary' ? m.slides.map((x) => x.label) : m.concept_reveal ? [m.concept_reveal] : [];
     setProgress((p) => {
       const fresh = !p.done.includes(m.id);
-      const hasConcept = m.concept_reveal && p.concepts.some((c) => c.chapter === ch.id && c.label === m.concept_reveal);
+      const add = labels.filter((label) => !p.concepts.some((c) => c.chapter === ch.id && c.label === label)).map((label) => ({ chapter: ch.id, label }));
       return {
         ...p,
         done: fresh ? [...p.done, m.id] : p.done,
         xp: p.xp + (fresh && scored ? XP_PER_MISSION : 0),
-        concepts: m.concept_reveal && !hasConcept ? [...p.concepts, { chapter: ch.id, label: m.concept_reveal }] : p.concepts,
+        concepts: add.length ? [...p.concepts, ...add] : p.concepts,
       };
     });
     await sleep(reduceMotion ? 50 : scored ? 700 : 250);
@@ -601,7 +603,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     }
     if (r.help === 'hint' || r.help === 'offer-demo') {
       setHighlight(hintTarget.length ? hintTarget : hl ?? []);
-      sayAs(r, `${cheer} ${m.steve.hint ?? correction}`);
+      // Worked examples (hint after 1): the first miss keeps its specific correction and adds the hint.
+      if (plan?.hintAfter === 1 && wrongStreak.current === 1 && line && m.steve.hint) sayAs(r, `${line} ${m.steve.hint}`);
+      else sayAs(r, `${cheer} ${m.steve.hint ?? correction}`);
       return;
     }
     setHighlight(hl?.length ? hl : hintTarget);
@@ -642,6 +646,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   }, [full, wrongMove, goodMove, completeMission, say, fireMisconception]);
 
   const liveReject = useRef(null);
+  const liveAction = useRef(null);
   const liveOk = useRef(false);
   const lastLockNudge = useRef(0);
   useEffect(() => () => clearTimeout(liveTimer.current), []);
@@ -680,6 +685,22 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       setHighlight([]);
       setDemo(null);
     }
+    // Phase 11 (plans only): a tap right after a drag (set the answer bar, then Check) first settles
+    // the drag, so the two moves are judged once each, in order, never the drag again afterwards.
+    if (plan && !action.live && liveBase.current && v.phase === 'mission') {
+      clearTimeout(liveTimer.current);
+      const base = liveBase.current;
+      liveBase.current = null;
+      const t0 = runToken.current;
+      settle(liveAction.current ?? action, base, sceneRef.current, liveReject.current, liveOk.current);
+      // The drag landed the mission (completeMission bumps runToken synchronously): no second judging.
+      if (runToken.current !== t0) {
+        const r = mod.reduce(sceneRef.current, action);
+        sceneRef.current = r.state;
+        setSceneState(r.state);
+        return;
+      }
+    }
     const prev = sceneRef.current;
     const { state: next, reject, ok } = mod.reduce(prev, action);
     sceneRef.current = next;
@@ -688,6 +709,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     if (v.phase !== 'mission') return;
     if (action.live) {
       if (!liveBase.current) liveBase.current = prev;
+      liveAction.current = action;
       liveReject.current = reject ?? null;
       liveOk.current = Boolean(ok);
       clearTimeout(liveTimer.current);
@@ -699,7 +721,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       return;
     }
     settle(action, prev, next, reject, Boolean(ok));
-  }, [markActivity, say, settle]);
+  }, [markActivity, say, settle, plan]);
 
   // ---------- hints, idle nudges, ghost-hand demo ----------
   const giveHint = useCallback(() => {

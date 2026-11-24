@@ -2632,7 +2632,8 @@
                     "fpr": 10,
                     "revealSick": true,
                     "allowPop": true,
-                    "allowRetest": true
+                    "allowRetest": true,
+                    "hideResult": true
                   }
                 },
                 "missions": [

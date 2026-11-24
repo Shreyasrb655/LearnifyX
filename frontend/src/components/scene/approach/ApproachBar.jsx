@@ -46,7 +46,7 @@ export default function ApproachBar({ personal, current }) {
           {busy ? 'Switching…' : 'Change approach'} <ChevronDown className="h-4 w-4" />
         </button>
         {open && (
-          <div role="menu" data-testid="approach-menu" className="absolute right-0 z-50 mt-1 w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-scene-line bg-scene-panel p-1 shadow-xl">
+          <div role="menu" data-testid="approach-menu" className="absolute left-0 sm:left-auto sm:right-0 z-50 mt-1 w-[min(20rem,calc(100vw-4rem))] rounded-xl border border-scene-line bg-scene-panel p-1 shadow-xl">
             {available.map((a) => {
               const m = APPROACH_META[a.approach];
               const I = APPROACH_ICON[a.approach];
