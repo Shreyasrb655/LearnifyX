@@ -368,3 +368,8 @@
 /* Phase 11: story panel art takes the topic's deep gradient (white icon on it), plain accent outside vibrant. */
 .story-art { background-color: var(--color-scene-accent); }
 .scene-vibrant .story-art { background-image: var(--topic-grad-deep); }
+
+/* Phase 11 drill: only the scene state the question needs. Scene controls marked data-scene-tools are
+   hidden, and the scene is read-only (answers are the drill's chips). */
+.drill-mode [data-scene-tools] { display: none !important; }
+.drill-mode { pointer-events: none; }

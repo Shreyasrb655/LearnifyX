@@ -73,6 +73,22 @@ export function median(xs) {
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
 
+// One mastery number, always labelled: "knowledge estimate" is the KT estimate (0-100), "test score"
+// is the topic-test mastery (the badge in the lesson header). Never a bare "mastery (27)".
+export function knowledgePhrase(k, topicName) {
+  if (k.source === 'kt') return `your knowledge estimate for ${topicName} is ${r0(k.score)} (${BAND_LABEL[k.band]})`;
+  if (k.source === 'topic_test') return `your test score in ${topicName} is ${r0(k.score)}% (${BAND_LABEL[k.band]})`;
+  return `you're new to ${topicName}`;
+}
+
+/** A pace ratio in words: "about a fifth of the usual time", "about twice the usual time". */
+export function timeShare(ratio) {
+  const words = [[0.2, 'a fifth of'], [0.25, 'a quarter of'], [1 / 3, 'a third of'], [0.5, 'half'], [2, 'twice'], [3, 'three times']];
+  const hit = words.find(([v]) => Math.abs(ratio - v) / v <= 0.15);
+  if (hit) return `about ${hit[1]} the usual time`;
+  return `about ${Math.round(ratio * 100)}% of the usual time`;
+}
+
 const bandOf = (score) => (score >= KT_STRONG_FROM ? 'strong' : score >= KT_WEAK_BELOW ? 'developing' : 'weak');
 
 /**
@@ -83,12 +99,12 @@ export function knowledgeFrom({ kt, mastery, topicName }) {
   if (kt && kt.level && kt.level !== 'unassessed' && Number.isFinite(Number(kt.knowledge))) {
     const score = r1(kt.knowledge);
     const band = kt.level;
-    return { band, score, source: 'kt', reason: `Knowledge tracing puts your mastery in ${topicName} at ${BAND_LABEL[band]} (${r0(score)})` };
+    return { band, score, source: 'kt', reason: `Knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from knowledge tracing` };
   }
   if (mastery && mastery.state && mastery.state !== 'unassessed') {
     const score = r1(mastery.mastery_score ?? 0);
     const band = mastery.state;
-    return { band, score, source: 'topic_test', reason: `Your topic-test mastery in ${topicName} is ${BAND_LABEL[band]} (${r0(score)})${kt === null ? '; knowledge tracing was unavailable' : ''}` };
+    return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r0(score)}% (${BAND_LABEL[band]})${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
   }
   return { band: 'unknown', score: null, source: 'none', reason: `No answers in ${topicName} yet, so your mastery isn't measured` };
 }
@@ -123,7 +139,7 @@ export function paceFrom({ own, cohort, scope = 'topic', topicName }) {
     : defaults ? 'the class median (default where too few students)' : 'the class median';
   return {
     pace, ratio, medianMs, wrongPerMission, missions: sample.length, scope,
-    reason: `Your median mission ${where} takes ${Math.round(medianMs / 1000)} s, ${ratio}x ${base}: ${pace}`,
+    reason: `Your median mission ${where} takes ${Math.round(medianMs / 1000)} s, ${timeShare(ratio)} (compared with ${base}): ${pace}`,
   };
 }
 
@@ -200,15 +216,15 @@ export function ruleFor(profile, { revision = false } = {}) {
   const k = profile.knowledge;
   const e = profile.engagement;
   const p = profile.pace;
-  if (k.band === 'weak') return { approach: 'worked_example', rule: 'weak', why: `your mastery in ${profile.topicName} is Weak${k.score != null ? ` (${r0(k.score)})` : ''}` };
+  if (k.band === 'weak') return { approach: 'worked_example', rule: 'weak', why: knowledgePhrase(k, profile.topicName) };
   if (e.disengaged) return { approach: 'story', rule: 'disengaged', why: e.reason.charAt(0).toLowerCase() + e.reason.slice(1) };
   const rushing = p.pace === 'fast' && (p.wrongPerMission ?? 0) >= RUSH_WRONG_PER_MISSION;
-  if (rushing) return { approach: 'recap_drill', rule: 'rushing', why: `you finish missions fast (${p.ratio}x the class) but make ${p.wrongPerMission} wrong moves a mission` };
+  if (rushing) return { approach: 'recap_drill', rule: 'rushing', why: `you finish missions in ${timeShare(p.ratio)} but make ${p.wrongPerMission} wrong moves a mission` };
   if (revision) return { approach: 'recap_drill', rule: 'revision', why: 'you are in exam-revision mode' };
-  if (k.band === 'strong') return { approach: 'problem_first', rule: 'strong', why: `your mastery in ${profile.topicName} is Strong (${r0(k.score)})` };
+  if (k.band === 'strong') return { approach: 'problem_first', rule: 'strong', why: knowledgePhrase(k, profile.topicName) };
   return {
     approach: 'discovery', rule: 'default',
-    why: k.band === 'developing' ? `your mastery in ${profile.topicName} is Developing (${r0(k.score)}), so you explore the scene yourself` : `you're new to ${profile.topicName}, so you explore the scene yourself`,
+    why: `${knowledgePhrase(k, profile.topicName)}, so you explore the scene yourself`,
   };
 }
 

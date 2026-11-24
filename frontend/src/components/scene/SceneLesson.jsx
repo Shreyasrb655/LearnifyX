@@ -20,7 +20,7 @@ import { isVibrant, topicVars } from './topicTheme';
 import { CONFETTI } from './scenes/sceneColors';
 import { CHEER_UPS, judgeMove, nextCheerUp, reactionFor } from './engine/reactions';
 import { chipMisconception, clearMisconception, nextMissionIndex, openTheory, PLAYER_KINDS, stepKind, trackMisconception } from './approach/approachPlan';
-import { DrillCard, MiniLessonBanner, RecapSummary, StoryFrame, StoryPanels, WorkedPlayer } from './approach/Players';
+import { DrillCard, MiniLessonBanner, RecapSummary, StoryFrame, StoryPanels, StoryStrip, WorkedPlayer } from './approach/Players';
 import ApproachBar from './approach/ApproachBar';
 
 // The scene lesson: a topic is a list of chapters; each chapter is one interactive scene and 3-5
@@ -907,6 +907,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const dotMissions = detour ? chapter.missions : chapter.missions.filter((m) => m.gate !== 'theory' || tctx.theoryOpen);
   const here = Math.max(0, dotMissions.indexOf(mission));
   const missionDone = (i) => (phase !== 'mission' ? i <= here : i < here);
+  // "Mission N" counts missions only (a story's panels or a worked example aren't numbered).
+  const missionNo = dotMissions.filter((m) => stepKind(m) === 'mission').indexOf(mission) + 1;
   const isPlayer = PLAYER_KINDS.has(kind);
   const canTeach = Boolean(plan) && kind === 'mission' && mission.challenge && !mission.extra && !detour && !tctx.theoryOpen
     && chapter.missions.some((m) => m.gate === 'theory');
@@ -978,7 +980,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
               {/* B3: the +XP pop rises from the counter itself, so it never covers the scene's buttons. */}
               <AnimatePresence>{burst && <XpPop key={burst.n} xp={burst.xp} />}</AnimatePresence>
             </span>
-            <MasteryBadge state={mastery.state} score={mastery.mastery_score} tone="scene" />
+            {/* Phase 11: labelled, because the approach reason quotes the knowledge estimate (KT). */}
+            <MasteryBadge state={mastery.state} score={mastery.mastery_score} tone="scene" prefix={personal ? 'Test score' : null} />
             <Link to="?view=steps" title="Switch to the step-by-step cards" className={`hidden sm:inline-flex items-center gap-1 text-xs ${vibrant ? 'text-white font-semibold hover:underline' : 'text-scene-ink-soft hover:text-scene-ink'}`}>
               <LayoutList className="h-4 w-4" /> Cards
             </Link>
@@ -995,7 +998,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
               : (phase === 'mission' || phase === 'celebrate') && detour
               ? <><span className="text-scene-accent-ink mr-1.5">Quick fix:</span>{mission.goal}</>
               : phase === 'mission' || phase === 'celebrate'
-              ? <><span className="text-scene-accent-ink mr-1.5">Mission {here + 1}:</span>{mission.goal}</>
+              ? <><span className="text-scene-accent-ink mr-1.5">Mission {missionNo || here + 1}:</span>{mission.goal}</>
               : phase === 'chapter_end' ? <><span className="text-scene-accent-ink mr-1.5">Chapter complete.</span>Ready for the next one?</>
                 : <><span className="text-scene-accent-ink mr-1.5">Topic complete.</span>Time for the visual test.</>}
           </motion.p>
@@ -1021,7 +1024,10 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
           )}
 
           {detour && phase !== 'topic_end' && <MiniLessonBanner mc={detour.mc} index={view.mission} count={chapter.missions.length} />}
-          {kind === 'mission' && mission.frame && !detour && phase !== 'topic_end' && phase !== 'chapter_end' && <StoryFrame text={mission.frame} />}
+          {/* Story chapters keep the story in view on every mission (character, situation, goal). */}
+          {kind === 'mission' && !detour && phase !== 'topic_end' && phase !== 'chapter_end' && (chapter.story
+            ? <StoryStrip story={chapter.story} frame={mission.frame} goal={mission.goal} />
+            : mission.frame && <StoryFrame text={mission.frame} />)}
           {phase === 'mission' && kind === 'worked' && (
             <WorkedPlayer key={`${chapter.id}:${mission.id}`} step={mission} apply={applyAuto} say={say} setHighlight={setHighlight} onDone={finishStep} />
           )}
@@ -1039,7 +1045,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
             <TopicRecap vibrant={vibrant} topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={(i) => enterChapter(i, { fresh: true })} />
           ) : (
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={chapter.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}>
+              <motion.div key={chapter.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}
+                className={phase === 'mission' && kind === 'drill' ? 'drill-mode' : undefined} data-drill={phase === 'mission' && kind === 'drill' ? 'true' : undefined}>
                 <SceneComponent state={sceneState} derived={derived} dispatch={dispatch} config={chapter.scene.config ?? {}} />
               </motion.div>
             </AnimatePresence>

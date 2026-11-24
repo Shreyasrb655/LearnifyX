@@ -1943,6 +1943,11 @@
               {
                 "id": "st-bayes-1",
                 "title": "Priya's test result",
+                "story": {
+                  "character": "Priya",
+                  "icon": "stethoscope",
+                  "situation": "Tested positive at a routine check-up. 1 in 5 people like her have the infection."
+                },
                 "scene": {
                   "kind": "bayes_dots",
                   "config": {
@@ -2118,6 +2123,11 @@
               {
                 "id": "st-bayes-2",
                 "title": "Flu season at the clinic",
+                "story": {
+                  "character": "Dr. Rao",
+                  "icon": "doctor",
+                  "situation": "Same flu test all year: 40% of patients have flu in winter, only 5% in summer."
+                },
                 "scene": {
                   "kind": "bayes_dots",
                   "config": {
@@ -2318,6 +2328,11 @@
               {
                 "id": "st-bayes-3",
                 "title": "The spam filter",
+                "story": {
+                  "character": "Sam",
+                  "icon": "mail",
+                  "situation": "1 scam in 1,000 emails a day. The 99% filter just quarantined one."
+                },
                 "scene": {
                   "kind": "bayes_dots",
                   "config": {

@@ -51,7 +51,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
   const asking = config.answer && !state.answered;
   return (
     <div className="space-y-3">
-      <div className="scene-card edge-controls px-3 py-3 flex flex-wrap items-center gap-2" data-scene-id="toolbar">
+      <div className="scene-card edge-controls px-3 py-3 flex flex-wrap items-center gap-2" data-scene-id="toolbar" data-scene-tools="">
         <ToolButton id="btn-reveal" color="coral" active={state.revealSick} onClick={() => dispatch({ type: 'showDisease' })}><Eye className="h-4 w-4" /> Show who is {w.sick}</ToolButton>
         <ToolButton id="btn-test" color="amber" active={state.tested} onClick={() => dispatch({ type: 'applyTest' })}><FlaskConical className="h-4 w-4" /> Apply the {w.test}</ToolButton>
         <ToolButton id="btn-group" color="violet" active={state.grouped} onClick={() => dispatch({ type: 'group' })}><Layers className="h-4 w-4" /> {state.grouped ? 'Back to the crowd' : `Group ${w.positives}`}</ToolButton>
@@ -139,7 +139,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
       </div>
 
       {config.pickGiven && (
-        <div className="scene-card edge-controls px-3 py-3 flex flex-wrap items-center gap-2" data-scene-id="piles">
+        <div className="scene-card edge-controls px-3 py-3 flex flex-wrap items-center gap-2" data-scene-id="piles" data-scene-tools="">
           <span className="inline-flex items-center gap-1 text-sm font-bold text-scene-ink"><Divide className="h-4 w-4" /> P({w.sick} | {w.positive}) divides by:</span>
           {PILES.map((p) => (
             <ToolButton key={p.pile} id={`pile-${p.pile}`} color="violet" active={state.picked === p.pile} onClick={() => dispatch({ type: 'pickGiven', pile: p.pile })}>{p.label(w)}</ToolButton>
@@ -148,7 +148,7 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
       )}
 
       {sliders.length > 0 && (
-        <div className="scene-card edge-controls px-6 pt-3 pb-1 grid gap-x-10 gap-y-3 md:grid-cols-3" data-scene-id="sliders">
+        <div className="scene-card edge-controls px-6 pt-3 pb-1 grid gap-x-10 gap-y-3 md:grid-cols-3" data-scene-id="sliders" data-scene-tools="">
           {sliders.map((k) => {
             const sl = SLIDERS[k];
             return (

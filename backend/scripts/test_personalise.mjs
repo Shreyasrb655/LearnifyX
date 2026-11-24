@@ -24,11 +24,11 @@ function profile({ kt = null, mastery = null, own = [], abandoned = 0, last = da
 
 test('knowledge: KT band first, then the topic-test band, else unknown', () => {
   assert.equal(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, mastery: null, topicName: 'X' }).band, 'weak');
-  assert.match(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, topicName: 'Bayes' }).reason, /Weak \(42\)/);
+  assert.match(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, topicName: 'Bayes' }).reason, /Knowledge estimate for Bayes: 42 \(Weak\)/);
   const tt = knowledgeFrom({ kt: null, mastery: { state: 'strong', mastery_score: 88 }, topicName: 'X' });
   assert.equal(tt.band, 'strong');
   assert.equal(tt.source, 'topic_test');
-  assert.match(tt.reason, /knowledge tracing was unavailable/);
+  assert.match(tt.reason, /^Test score in X: 88% \(Strong\); knowledge tracing was unavailable/);
   assert.equal(knowledgeFrom({ kt: { level: 'unassessed', knowledge: 55 }, mastery: null, topicName: 'X' }).band, 'unknown');
 });
 
@@ -67,7 +67,7 @@ test('rule 1: weak -> worked_example, with the mastery in the reason', () => {
   const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' } }));
   assert.equal(c.approach, 'worked_example');
   assert.equal(c.rule, 'weak');
-  assert.equal(c.reason, 'Worked examples: your mastery in Reasoning under Uncertainty is Weak (42)');
+  assert.equal(c.reason, 'Worked examples: your knowledge estimate for Reasoning under Uncertainty is 42 (Weak)');
 });
 
 test('rule 2: 7+ idle days or 2+ abandoned -> story (weak still wins)', () => {
@@ -81,6 +81,7 @@ test('rule 3: fast + 1.5 wrong moves a mission, or revision mode -> recap_drill'
   const rushing = profile({ own: missions(5, 15000, 2) });
   assert.equal(selectApproach(rushing).rule, 'rushing');
   assert.equal(selectApproach(rushing).approach, 'recap_drill');
+  assert.match(selectApproach(rushing).reason, /in about a third of the usual time but make 2 wrong moves a mission/);
   // fast but careful is not rushing
   assert.equal(selectApproach(profile({ own: missions(5, 15000, 0) })).approach, 'discovery');
   assert.equal(selectApproach(profile(), { revision: true }).rule, 'revision');
@@ -123,7 +124,7 @@ test('effectiveness loop: no gain on 2 topics -> next-best approach', () => {
 test('"most progress with this approach last time" only when it is the best measured', () => {
   const eff = effectivenessFrom({ episodes: [{ approach: 'worked_example', topicId: 46, topicName: 'Search', baseline: 30, after: 60 }] });
   const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' }, effectiveness: eff }));
-  assert.equal(c.reason, 'Worked examples: your mastery in Reasoning under Uncertainty is Weak (42) and you made the most progress with this approach last time');
+  assert.equal(c.reason, 'Worked examples: your knowledge estimate for Reasoning under Uncertainty is 42 (Weak) and you made the most progress with this approach last time');
 });
 
 test('episodes: a test counts for the approach in use when it was taken', () => {
@@ -143,4 +144,12 @@ test('every rule names a known approach', () => {
   for (const p of [profile(), profile({ kt: { knowledge: 10, level: 'weak' } }), profile({ abandoned: 5 })]) {
     assert.ok(APPROACHES.includes(ruleFor(p).approach));
   }
+});
+
+test('pace in words, never a bare ratio', async () => {
+  const { timeShare } = await import('../src/services/personalise/profileRules.js');
+  assert.equal(timeShare(0.2), 'about a fifth of the usual time');
+  assert.equal(timeShare(0.52), 'about half the usual time');
+  assert.equal(timeShare(1.9), 'about twice the usual time');
+  assert.equal(timeShare(0.7), 'about 70% of the usual time');
 });

@@ -373,6 +373,11 @@ export function validateApproaches(a, where, errors, scene) {
     const has = (k) => steps.some((s) => (s?.kind ?? 'mission') === k);
     if (name === 'worked_example' && !ap.chapters.every((c) => c.missions?.[0]?.kind === 'worked')) errors.push(`${aw}: every chapter opens with a worked example`);
     if (name === 'story' && !ap.chapters.every((c) => c.missions?.[0]?.kind === 'panels')) errors.push(`${aw}: every chapter opens with story panels`);
+    if (name === 'story') ap.chapters.forEach((c, i) => {
+      const st = c.story;
+      if (!isObj(st) || !isStr(st.character) || !PANEL_ICONS.includes(st.icon) || !isStr(st.situation) || st.situation.length > 140)
+        errors.push(`${aw} chapter[${i}]: needs story { character, icon, situation (at most 140 characters) } for the story strip`);
+    });
     if (name === 'recap_drill' && !(has('summary') && has('drill'))) errors.push(`${aw}: needs a summary and a drill`);
     if (name === 'problem_first') {
       ap.chapters.forEach((c, i) => {

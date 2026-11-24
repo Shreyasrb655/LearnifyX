@@ -11,6 +11,10 @@ const APPROACH_ICON = { worked_example: GraduationCap, discovery: Compass, probl
 export default function ApproachBar({ personal, current }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  // Narrow screens: the reason shows 2 lines, with "Why?" to read the rest.
+  const reasonRef = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  const [clamped, setClamped] = useState(false);
   const { choice, recommended, available = [], onSwitch, revision, onRevision, busy } = personal;
   const meta = APPROACH_META[current] ?? APPROACH_META.discovery;
   const Icon = APPROACH_ICON[current] ?? Compass;
@@ -31,22 +35,45 @@ export default function ApproachBar({ personal, current }) {
   const reason = choice?.reason ?? '';
   const why = reason.startsWith(`${meta.label}:`) ? reason.slice(meta.label.length + 1).trim() : reason;
 
+  useEffect(() => {
+    const el = reasonRef.current;
+    if (!el) return undefined;
+    const measure = () => setClamped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [why, expanded]);
+
   return (
     <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-scene-line/70 px-3 py-2.5 sm:px-5" data-testid="approach-bar" data-approach={current} data-source={choice?.source ?? 'none'}>
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-scene-accent px-3 py-1 text-sm font-extrabold text-scene-on-accent" data-testid="approach-chip">
         <Icon className="h-4 w-4" /> {meta.label}
       </span>
-      <p className="min-w-0 flex-1 basis-56 text-sm leading-snug text-scene-ink" data-testid="approach-reason">
-        <span className="font-semibold">{why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.` : meta.blurb}</span>
-        <span className="text-scene-ink-soft"> Steve is your {meta.role}.</span>
-      </p>
+      <div className="min-w-0 flex-1 basis-56">
+        <p ref={reasonRef} id="approach-reason" className={`text-sm leading-snug text-scene-ink ${expanded ? '' : 'max-sm:line-clamp-2'}`} data-testid="approach-reason">
+          <span className="font-semibold">{why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.` : meta.blurb}</span>
+          <span className="text-scene-ink-soft"> Steve is your {meta.role}.</span>
+        </p>
+        {(clamped || expanded) && (
+          <button type="button" onClick={() => setExpanded((x) => !x)} aria-expanded={expanded} aria-controls="approach-reason" data-testid="approach-why"
+            className="sm:hidden mt-0.5 text-xs font-bold text-scene-accent-ink underline underline-offset-2">
+            {expanded ? 'Show less' : 'Why?'}
+          </button>
+        )}
+      </div>
       <div className="relative shrink-0" ref={ref}>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" data-testid="approach-switch" disabled={busy}
           className="scene-tool tone-topic inline-flex items-center gap-1 rounded-full border-2 border-scene-line px-3 py-1 text-sm font-semibold text-scene-ink disabled:opacity-50">
           {busy ? 'Switching…' : 'Change approach'} <ChevronDown className="h-4 w-4" />
         </button>
         {open && (
-          <div role="menu" data-testid="approach-menu" className="absolute left-0 sm:left-auto sm:right-0 z-50 mt-1 w-[min(20rem,calc(100vw-4rem))] rounded-xl border border-scene-line bg-scene-panel p-1 shadow-xl">
+          // Below sm the menu is a sheet fixed near the top, above Steve's docked bar (z-50), with all
+          // five options in view; from sm up it drops down from the button.
+          <>
+          <button type="button" aria-label="Close the approach menu" onClick={() => setOpen(false)} className="sm:hidden fixed inset-0 z-[69] bg-scene-scrim/40" />
+          <div role="menu" data-testid="approach-menu"
+            className="fixed inset-x-3 top-16 z-[70] max-h-[calc(100dvh-5rem)] overflow-y-auto sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:z-50 sm:mt-1 sm:w-80 sm:max-h-none sm:overflow-visible rounded-xl border border-scene-line bg-scene-panel p-1 shadow-xl">
             {available.map((a) => {
               const m = APPROACH_META[a.approach];
               const I = APPROACH_ICON[a.approach];
@@ -73,6 +100,7 @@ export default function ApproachBar({ personal, current }) {
               Exam revision mode
             </label>
           </div>
+          </>
         )}
       </div>
     </div>

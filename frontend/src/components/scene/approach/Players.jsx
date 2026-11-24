@@ -236,9 +236,20 @@ export function RecapSummary({ step, apply, say, onDone }) {
 }
 
 // ---------------- drill ----------------
+/** Finish an answered turn: a right answer leaves the queue, a miss loops back to the end. */
+function settleTurn(s) {
+  const queue = s.pending === 'right' ? s.queue.slice(1) : [...s.queue.slice(1), s.queue[0]];
+  return { ...s, queue, pending: null, turn: (s.turn ?? 0) + 1 };
+}
 /** saved / onSave: { queue, streak, best, right, misses } kept by the engine, so a detour can come back to it. */
 export function DrillCard({ step, apply, say, onDone, onMiss, onAnswer, saved, onSave }) {
-  const [st, setSt] = useState(() => saved ?? { queue: step.questions.map((q) => q.id), streak: 0, best: 0, right: 0, misses: 0 });
+  // The score and streak change the moment a chip is tapped; the queue moves on once Steve has
+  // explained (a right answer leaves, a miss goes to the back). `pending` holds that second half,
+  // so a mini-lesson that cuts in mid-line can't count an answer twice.
+  const [st, setSt] = useState(() => {
+    const s0 = saved ?? { queue: step.questions.map((q) => q.id), streak: 0, best: 0, right: 0, misses: 0, turn: 0, pending: null };
+    return s0.pending ? settleTurn(s0) : { turn: 0, ...s0 };
+  });
   const [picked, setPicked] = useState(null);
   const save = useRef(onSave);
   useEffect(() => { save.current = onSave; });
@@ -252,22 +263,20 @@ export function DrillCard({ step, apply, say, onDone, onMiss, onAnswer, saved, o
     setPicked(null);
     say(q.prompt, { pose: 'think' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q?.id, st.queue.length, st.misses]);
+  }, [q?.id, st.turn]);
 
   const pick = async (chip) => {
     if (picked || !q) return;
     const right = chip.id === q.answer;
     setPicked({ id: chip.id, right });
     onAnswer?.(right);
-    if (right) {
-      await say(`Right! ${q.explain}`, { tone: 'success', pose: 'celebrate' });
-      setSt((s) => ({ ...s, queue: s.queue.slice(1), streak: s.streak + 1, best: Math.max(s.best, s.streak + 1), right: s.right + 1 }));
-    } else {
-      if (chip.mc) onMiss?.(chip.mc);
-      await say(`Not quite. ${q.explain} This one comes back later.`, { tone: 'nudge', pose: 'encourage' });
-      // Missed questions loop back to the end of the queue.
-      setSt((s) => ({ ...s, queue: [...s.queue.slice(1), s.queue[0]], streak: 0, misses: s.misses + 1 }));
-    }
+    setSt((s) => (right
+      ? { ...s, streak: s.streak + 1, best: Math.max(s.best, s.streak + 1), right: s.right + 1, pending: 'right' }
+      : { ...s, streak: 0, misses: s.misses + 1, pending: 'wrong' }));
+    if (!right && chip.mc) onMiss?.(chip.mc);
+    await say(right ? `Right! ${q.explain}` : `Not quite. ${q.explain} This one comes back later.`,
+      right ? { tone: 'success', pose: 'celebrate' } : { tone: 'nudge', pose: 'encourage' });
+    setSt((s) => (s.pending ? settleTurn(s) : s));
   };
 
   const total = step.questions.length;
@@ -314,6 +323,22 @@ export function DrillCard({ step, apply, say, onDone, onMiss, onAnswer, saved, o
 }
 
 // ---------------- strips ----------------
+/** Story missions: who the story is about, their situation, and what we're doing for them now. */
+export function StoryStrip({ story, frame, goal }) {
+  const Icon = PANEL_ICON[story.icon] ?? BookOpen;
+  return (
+    <div className="mb-3 flex items-start gap-3 rounded-2xl border border-scene-special/30 bg-scene-special-fill px-3 py-2.5" data-testid="story-strip">
+      <span className="story-art inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-scene" aria-hidden>
+        <Icon className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 text-sm leading-snug">
+        <p className="text-scene-special-ink"><b className="font-extrabold">{story.character}</b> · {story.situation}</p>
+        <p className="mt-0.5 font-semibold text-scene-ink">{frame ? `${frame} ` : ''}<span className="text-scene-special-ink">Now:</span> {goal}</p>
+      </div>
+    </div>
+  );
+}
+
 export function StoryFrame({ text }) {
   if (!text) return null;
   return (
