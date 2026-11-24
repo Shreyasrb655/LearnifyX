@@ -215,9 +215,10 @@ export async function startLesson(userId, topicId, { revision = false, kt } = {}
   const rec = selectApproach(profile, { revision, available: topic.available });
   const last = await lastChoice(userId, topicId);
   let choice;
-  if (last?.source === 'student' && topic.available.includes(last.approach)) {
+  // Turning on exam-revision mode is a fresh request: the rules run again over any sticky choice.
+  if (!revision && last?.source === 'student' && topic.available.includes(last.approach)) {
     choice = describe(last.approach, { source: 'student', rule: 'student', reason: last.reason });
-  } else if (last && topic.available.includes(last.approach) && last.band === profile.knowledge.band && Number(last.tests_since) === 0
+  } else if (!revision && last && topic.available.includes(last.approach) && last.band === profile.knowledge.band && Number(last.tests_since) === 0
     && (last.approach !== rec.approach || last.rule !== rec.rule)) {
     choice = describe(last.approach, { source: last.source, rule: last.rule, reason: last.reason, kept: true });
   } else {

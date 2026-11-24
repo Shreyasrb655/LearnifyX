@@ -364,3 +364,7 @@
 .no-spin { -moz-appearance: textfield; appearance: textfield; }
 .no-spin::-webkit-outer-spin-button,
 .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Phase 11: story panel art takes the topic's deep gradient (white icon on it), plain accent outside vibrant. */
+.story-art { background-color: var(--color-scene-accent); }
+.scene-vibrant .story-art { background-image: var(--topic-grad-deep); }

@@ -8,7 +8,7 @@ import { useSteve, useSteveTopic } from '../../components/steve/steveContext';
 import LessonWidget from '../../components/lessonWidgets/LessonWidget';
 import { MasteryBadge } from '../../components/assessment/MasteryBadge';
 import LessonFlow from '../../components/lessonFlow/LessonFlow';
-import SceneLesson from '../../components/scene/SceneLesson';
+import PersonalisedScene from '../../components/scene/approach/PersonalisedScene';
 import { usableChapters } from '../../components/scene/engine/usableChapters';
 import TopicDetailPage from './TopicDetailPage';
 
@@ -90,7 +90,9 @@ export default function TopicLearnPage() {
   const isDraft = lesson.source === 'ai_generated';
 
   if (sceneOpens) {
-    return <SceneLesson key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />;
+    // Phase 11: the approach (worked examples, discovery, problem first, story, recap and drill) is
+    // picked per student; topics without approach content run discovery, the scene as before.
+    return <PersonalisedScene key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />;
   }
 
   // Lessons with flow steps open step by step; ?view=classic (and lessons without steps) keep the full page.
