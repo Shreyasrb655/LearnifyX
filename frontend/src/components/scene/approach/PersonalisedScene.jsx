@@ -16,7 +16,7 @@ const readRevision = (userId) => {
 };
 
 export default function PersonalisedScene({ topic, lesson, mastery, test }) {
-  const userId = useAuth().userId;
+  const userId = useAuth().user?.id;
   const canRun = useMemo(() => availableApproaches(lesson), [lesson]);
   const [revision, setRevision] = useState(() => readRevision(userId));
   const [state, setState] = useState({ status: 'loading', data: null });
