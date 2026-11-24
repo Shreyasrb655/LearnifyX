@@ -993,21 +993,21 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
           </div>
         </div>
         {personal && <ApproachBar personal={personal} current={approach} />}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.p key={`${mission.id}-${phase}`} data-testid="mission-line" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }} className={`text-[15px] font-semibold text-scene-ink ${vibrant ? 'px-3 sm:px-5 py-2.5 sm:text-base' : 'mt-1.5'}`}>
+        {/* Phase 11: a CSS fade-in instead of an exit-then-enter swap, so the line is never blank
+            between two missions (the swap could stall and leave an empty strip, e.g. entering a mini-lesson). */}
+        <p key={`${mission.id}-${phase}`} data-testid="mission-line"
+            className={`mission-line-in text-[15px] font-semibold text-scene-ink ${vibrant ? 'px-3 sm:px-5 py-2.5 sm:text-base' : 'mt-1.5'}`}>
             {phase === 'why' && mission.why
               ? <><span className="text-scene-accent-ink mr-1.5">Why?</span>{mission.why.prompt}</>
               : (phase === 'mission' || phase === 'celebrate') && isPlayer
               ? <><span className="text-scene-accent-ink mr-1.5">{STEP_LABEL[kind]}</span>{mission.title}</>
               : (phase === 'mission' || phase === 'celebrate') && detour
-              ? <><span className="text-scene-accent-ink mr-1.5">Quick fix:</span>{mission.goal}</>
+              ? <><span className="text-scene-accent-ink mr-1.5">{chapter.title} ·</span>{mission.goal}</>
               : phase === 'mission' || phase === 'celebrate'
               ? <><span className="text-scene-accent-ink mr-1.5">Mission {missionNo || here + 1}:</span>{mission.goal}</>
               : phase === 'chapter_end' ? <><span className="text-scene-accent-ink mr-1.5">Chapter complete.</span>Ready for the next one?</>
                 : <><span className="text-scene-accent-ink mr-1.5">Topic complete.</span>Time for the visual test.</>}
-          </motion.p>
-        </AnimatePresence>
+        </p>
       </header>
 
       <div ref={rootRef} className="relative mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">

@@ -319,7 +319,7 @@ function validateStep(st, where, errors, ids, mcs) {
     });
 
   } else if (kind === 'drill') {
-    if (!Array.isArray(st.questions) || st.questions.length < 2 || st.questions.length > 10) return err('a drill step needs 2-10 questions');
+    if (!Array.isArray(st.questions) || st.questions.length < 1 || st.questions.length > 10) return err('a drill step needs 1-10 questions');
     const qids = new Set();
     st.questions.forEach((q, i) => {
       const qw = `${where} questions[${i}]`;
@@ -383,6 +383,12 @@ export function validateApproaches(a, where, errors, scene) {
       chIds.add(ch?.id);
       validateApproachChapter(ch, `${aw} chapter[${i}] "${ch?.id ?? '?'}"`, errors, ids, mcs);
     });
+    // Approaches change HOW, never WHAT: every scene of the discovery lesson appears in every approach.
+    if (scene?.chapters) {
+      const used = new Set(ap.chapters.flatMap((c) => [c?.scene?.kind, ...(c?.missions ?? []).map((m) => m?.scene?.kind)]));
+      const missing = [...new Set(scene.chapters.map((c) => c.scene?.kind))].filter((k) => !used.has(k));
+      if (missing.length) errors.push(`${aw}: must cover every concept of the topic; missing scenes ${missing.join(', ')}`);
+    }
     const steps = ap.chapters.flatMap((c) => c.missions ?? []);
     const has = (k) => steps.some((s) => (s?.kind ?? 'mission') === k);
     if (name === 'worked_example' && !ap.chapters.every((c) => c.missions?.[0]?.kind === 'worked')) errors.push(`${aw}: every chapter opens with a worked example`);

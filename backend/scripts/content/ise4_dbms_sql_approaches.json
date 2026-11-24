@@ -191,6 +191,159 @@
             "hint_after": 1,
             "chapters": [
               {
+                "id": "we-sql-tables",
+                "title": "Rows, columns and keys",
+                "scene": {
+                  "kind": "sql_tables"
+                },
+                "missions": [
+                  {
+                    "id": "we-sql-tables-show",
+                    "kind": "worked",
+                    "title": "Watch me: tuple, attribute, keys",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "emp-row-2",
+                        "action": {
+                          "type": "tapRow",
+                          "id": 2
+                        },
+                        "line": "One row is one tuple: Ravi's whole record."
+                      },
+                      {
+                        "target": "emp-col-salary",
+                        "action": {
+                          "type": "tapCol",
+                          "col": "salary"
+                        },
+                        "line": "One column is one attribute: everybody's salary."
+                      },
+                      {
+                        "target": "emp-key-id",
+                        "action": {
+                          "type": "pickKey",
+                          "col": "id"
+                        },
+                        "line": "id is different for every employee, so it is the primary key."
+                      },
+                      {
+                        "target": "emp-fk-3",
+                        "action": {
+                          "type": "follow",
+                          "id": 3
+                        },
+                        "line": "Meena's dept_id 20 points into departments: a foreign key."
+                      }
+                    ],
+                    "concept_reveal": "Tuple, attribute, primary key, foreign key",
+                    "expect": {
+                      "path": "followed",
+                      "value": 3
+                    }
+                  },
+                  {
+                    "id": "we-sql-tables-try",
+                    "arc": "apply",
+                    "goal": "Your turn: tap John's row, then the name column.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "row",
+                          "op": "eq",
+                          "value": 4
+                        },
+                        {
+                          "path": "col",
+                          "op": "eq",
+                          "value": "name"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn: one tuple and one attribute. Tap John's row, then the name column.",
+                      "success": "John's row is a tuple; name is an attribute of every row.",
+                      "hint": "John is employee 4. The name header is the second column."
+                    },
+                    "hint_target": "emp-row-4",
+                    "demo": {
+                      "tap": "emp-row-4"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "col",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "col",
+                              "op": "neq",
+                              "value": "name"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That column is a different attribute. Tap name.",
+                        "highlight": [
+                          "emp-col-name"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "we-sql-tables-vary",
+                    "arc": "twist",
+                    "goal": "Follow Karan's dept_id into departments.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "followed",
+                      "op": "eq",
+                      "value": 6
+                    },
+                    "steve": {
+                      "start": "A small change: follow Karan's foreign key the way I followed Meena's.",
+                      "success": "Karan's dept_id 30 lands on Research.",
+                      "hint": "Karan is employee 6: tap his dept_id."
+                    },
+                    "hint_target": "emp-fk-6",
+                    "demo": {
+                      "tap": "emp-fk-6"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "followed",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "followed",
+                              "op": "neq",
+                              "value": 6
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That is someone else's dept_id. Karan is employee 6.",
+                        "highlight": [
+                          "emp-fk-6"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
                 "id": "we-sql-filter",
                 "title": "Picking rows and columns",
                 "scene": {
@@ -490,6 +643,152 @@
                 ]
               },
               {
+                "id": "we-sql-sets",
+                "title": "Combining results",
+                "scene": {
+                  "kind": "sql_sets"
+                },
+                "missions": [
+                  {
+                    "id": "we-sql-sets-show",
+                    "kind": "worked",
+                    "title": "Watch me: UNION, INTERSECT, EXCEPT",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "op-union",
+                        "action": {
+                          "type": "setOp",
+                          "op": "union"
+                        },
+                        "line": "Set A is the high earners, set B is Research. UNION: anyone in either: Meena, John, Karan and Priya."
+                      },
+                      {
+                        "target": "op-intersect",
+                        "action": {
+                          "type": "setOp",
+                          "op": "intersect"
+                        },
+                        "line": "INTERSECT: only people in both. Just Karan."
+                      },
+                      {
+                        "target": "op-except",
+                        "action": {
+                          "type": "setOp",
+                          "op": "except"
+                        },
+                        "line": "A EXCEPT B: high earners not in Research. Meena and John."
+                      },
+                      {
+                        "target": "flip-btn",
+                        "action": {
+                          "type": "flip"
+                        },
+                        "line": "Swap the sides and EXCEPT gives Priya instead: EXCEPT isn't symmetric."
+                      }
+                    ],
+                    "concept_reveal": "UNION, INTERSECT, EXCEPT",
+                    "expect": {
+                      "path": "flipped",
+                      "value": true
+                    }
+                  },
+                  {
+                    "id": "we-sql-sets-try",
+                    "arc": "apply",
+                    "goal": "Your turn: show only the people in both sets.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "op",
+                      "op": "eq",
+                      "value": "intersect"
+                    },
+                    "steve": {
+                      "start": "Your turn: which operation keeps only people in both sets?",
+                      "success": "INTERSECT: Karan, a high earner in Research.",
+                      "hint": "In both sets: INTERSECT."
+                    },
+                    "hint_target": "op-intersect",
+                    "demo": {
+                      "tap": "op-intersect"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "op",
+                          "op": "in",
+                          "value": [
+                            "union",
+                            "except"
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That keeps more than the overlap. We want people in both.",
+                        "highlight": [
+                          "op-intersect"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "we-sql-sets-vary",
+                    "arc": "twist",
+                    "goal": "Show Research staff who are not high earners.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "op",
+                          "op": "eq",
+                          "value": "except"
+                        },
+                        {
+                          "path": "flipped",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A twist: Research people who are NOT high earners. Mind which side comes first.",
+                      "success": "B EXCEPT A: Priya.",
+                      "hint": "Swap the sides first, then EXCEPT."
+                    },
+                    "hint_target": "flip-btn",
+                    "demo": {
+                      "tap": "flip-btn"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "op",
+                              "op": "eq",
+                              "value": "except"
+                            },
+                            {
+                              "path": "flipped",
+                              "op": "falsy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That's A EXCEPT B: high earners not in Research. Swap the sides.",
+                        "highlight": [
+                          "flip-btn"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
                 "id": "we-sql-agg",
                 "title": "WHERE or HAVING?",
                 "scene": {
@@ -774,6 +1073,267 @@
           "problem_first": {
             "role": "challenger",
             "chapters": [
+              {
+                "id": "pf-sql-tables",
+                "title": "Challenge: what makes a key?",
+                "scene": {
+                  "kind": "sql_tables"
+                },
+                "missions": [
+                  {
+                    "id": "pf-sql-tables-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: mark the column that can identify every employee.",
+                    "success": {
+                      "path": "key",
+                      "op": "eq",
+                      "value": "id"
+                    },
+                    "predict": {
+                      "prompt": "No two names repeat today. Could name be the primary key?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Pick the primary key. Careful: more than one column looks unique today.",
+                      "success": "id: assigned to be unique forever.",
+                      "hint": "Which column is unique by design, not by luck?"
+                    },
+                    "hint_target": "emp-col-id",
+                    "demo": {
+                      "tap": "emp-key-id"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "key",
+                          "op": "eq",
+                          "value": "name"
+                        },
+                        "edge": true,
+                        "line": "Names are unique today, but a second Asha could join tomorrow.",
+                        "highlight": [
+                          "emp-key-id"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "path": "key",
+                          "op": "in",
+                          "value": [
+                            "dept_id",
+                            "salary"
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Several employees share that value already.",
+                        "highlight": [
+                          "emp-key-id"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why id and not name, when no names repeat today?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Two people could share a name later; ids are unique by design"
+                        },
+                        {
+                          "id": "b",
+                          "label": "id is shorter"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A key must stay unique for every row the table will ever hold."
+                    }
+                  },
+                  {
+                    "id": "pf-sql-tables-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: tap any employee row.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "tappedCount",
+                      "op": "gte",
+                      "value": 1
+                    },
+                    "predict": {
+                      "prompt": "One row of employees is...",
+                      "chips": [
+                        {
+                          "id": "emp",
+                          "label": "One employee"
+                        },
+                        {
+                          "id": "col",
+                          "label": "One attribute"
+                        }
+                      ],
+                      "answer": "emp"
+                    },
+                    "steve": {
+                      "start": "Theory: tap any row.",
+                      "success": "A row is one tuple: one employee's record.",
+                      "hint": "Tap a row."
+                    },
+                    "hint_target": "emp-row-1",
+                    "demo": {
+                      "tap": "emp-row-1"
+                    },
+                    "concept_reveal": "Row = tuple"
+                  },
+                  {
+                    "id": "pf-sql-tables-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: tap the salary column header.",
+                    "success": {
+                      "path": "col",
+                      "op": "eq",
+                      "value": "salary"
+                    },
+                    "predict": {
+                      "prompt": "A column holds...",
+                      "chips": [
+                        {
+                          "id": "attr",
+                          "label": "One attribute of every row"
+                        },
+                        {
+                          "id": "emp",
+                          "label": "One employee"
+                        }
+                      ],
+                      "answer": "attr"
+                    },
+                    "steve": {
+                      "start": "Now tap the salary column.",
+                      "success": "A column is one attribute, for every row.",
+                      "hint": "Tap the salary header."
+                    },
+                    "hint_target": "emp-col-salary",
+                    "demo": {
+                      "tap": "emp-col-salary"
+                    },
+                    "concept_reveal": "Column = attribute",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "col",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "col",
+                              "op": "neq",
+                              "value": "salary"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Tap salary.",
+                        "highlight": [
+                          "emp-col-salary"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-sql-tables-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: follow Meena's dept_id into departments.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "followed",
+                      "op": "eq",
+                      "value": 3
+                    },
+                    "predict": {
+                      "prompt": "Which department does Meena work in?",
+                      "chips": [
+                        {
+                          "id": "sales",
+                          "label": "Sales"
+                        },
+                        {
+                          "id": "eng",
+                          "label": "Engineering"
+                        },
+                        {
+                          "id": "res",
+                          "label": "Research"
+                        }
+                      ],
+                      "answer": "eng"
+                    },
+                    "steve": {
+                      "start": "Find Meena's department without reading any names: follow the key.",
+                      "success": "dept_id 20 is Engineering.",
+                      "hint": "Meena is employee 3."
+                    },
+                    "hint_target": "emp-fk-3",
+                    "demo": {
+                      "tap": "emp-fk-3"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "followed",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "followed",
+                              "op": "neq",
+                              "value": 3
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That is someone else. Meena is employee 3.",
+                        "highlight": [
+                          "emp-fk-3"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why is dept_id called a foreign key?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "It holds the key of a row in another table"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It is unique in employees"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "dept_id isn't unique here; it points at departments.id, the key of another table."
+                    }
+                  }
+                ]
+              },
               {
                 "id": "pf-sql-filter",
                 "title": "Challenge: the secret list",
@@ -1344,6 +1904,252 @@
                 ]
               },
               {
+                "id": "pf-sql-sets",
+                "title": "Challenge: one set minus another",
+                "scene": {
+                  "kind": "sql_sets"
+                },
+                "missions": [
+                  {
+                    "id": "pf-sql-sets-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: high earners who are not in Research.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "op",
+                          "op": "eq",
+                          "value": "except"
+                        },
+                        {
+                          "path": "flipped",
+                          "op": "falsy"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "How many names will that be?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "steve": {
+                      "start": "Set A: high earners. Set B: Research. Give me the high earners who are not in Research.",
+                      "success": "Meena and John.",
+                      "hint": "In A, not in B."
+                    },
+                    "hint_target": "op-except",
+                    "demo": {
+                      "tap": "op-except"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "op",
+                              "op": "eq",
+                              "value": "except"
+                            },
+                            {
+                              "path": "flipped",
+                              "op": "truthy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Sides swapped: that's Research people who aren't high earners.",
+                        "highlight": [
+                          "flip-btn"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "path": "op",
+                          "op": "in",
+                          "value": [
+                            "union",
+                            "intersect"
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That keeps people we want out.",
+                        "highlight": [
+                          "op-except"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why does swapping the sides change EXCEPT?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "A EXCEPT B keeps A's names; B EXCEPT A keeps B's"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It doesn't"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "EXCEPT starts from the left set and removes what is in the right one."
+                    }
+                  },
+                  {
+                    "id": "pf-sql-sets-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: press UNION.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "op",
+                      "op": "eq",
+                      "value": "union"
+                    },
+                    "predict": {
+                      "prompt": "UNION keeps names that are in...",
+                      "chips": [
+                        {
+                          "id": "either",
+                          "label": "Either set"
+                        },
+                        {
+                          "id": "both",
+                          "label": "Both sets"
+                        }
+                      ],
+                      "answer": "either"
+                    },
+                    "steve": {
+                      "start": "Theory: UNION first.",
+                      "success": "Anyone in either set, once each.",
+                      "hint": "Tap UNION."
+                    },
+                    "hint_target": "op-union",
+                    "demo": {
+                      "tap": "op-union"
+                    },
+                    "concept_reveal": "∪ UNION: in either set"
+                  },
+                  {
+                    "id": "pf-sql-sets-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: show only people in both sets.",
+                    "success": {
+                      "path": "op",
+                      "op": "eq",
+                      "value": "intersect"
+                    },
+                    "predict": {
+                      "prompt": "Who is in both sets?",
+                      "chips": [
+                        {
+                          "id": "karan",
+                          "label": "Karan"
+                        },
+                        {
+                          "id": "priya",
+                          "label": "Priya"
+                        }
+                      ],
+                      "answer": "karan"
+                    },
+                    "steve": {
+                      "start": "Now only the overlap.",
+                      "success": "INTERSECT: Karan.",
+                      "hint": "Tap INTERSECT."
+                    },
+                    "hint_target": "op-intersect",
+                    "demo": {
+                      "tap": "op-intersect"
+                    },
+                    "concept_reveal": "∩ INTERSECT: in both sets",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "op",
+                          "op": "eq",
+                          "value": "except"
+                        },
+                        "edge": true,
+                        "line": "EXCEPT removes the overlap. We want only the overlap.",
+                        "highlight": [
+                          "op-intersect"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-sql-sets-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: try a UNION of names with the departments table.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "compatTried",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "names has 1 column, departments has 2. Will SQL allow the UNION?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Try to UNION the names with the whole departments table.",
+                      "success": "Refused: the two sides must have the same columns.",
+                      "hint": "Tap the UNION with departments button."
+                    },
+                    "hint_target": "compat-btn",
+                    "demo": {
+                      "tap": "compat-btn"
+                    },
+                    "why": {
+                      "prompt": "Why is that UNION refused?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Both sides need the same number and type of columns"
+                        },
+                        {
+                          "id": "b",
+                          "label": "UNION only works on one table"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Set operations need union-compatible results: same columns, same types."
+                    }
+                  }
+                ]
+              },
+              {
                 "id": "pf-sql-agg",
                 "title": "Challenge: the bonus rule",
                 "scene": {
@@ -1772,6 +2578,178 @@
             "role": "storyteller",
             "chapters": [
               {
+                "id": "st-sql-tables",
+                "title": "The intern's first query",
+                "scene": {
+                  "kind": "sql_tables"
+                },
+                "story": {
+                  "character": "Ravi (intern)",
+                  "icon": "database",
+                  "situation": "First day: his manager asks him to find his own record and which department it points to."
+                },
+                "missions": [
+                  {
+                    "id": "st-sql-tables-panels",
+                    "kind": "panels",
+                    "title": "The intern's first query",
+                    "panels": [
+                      {
+                        "icon": "database",
+                        "title": "Day one",
+                        "text": "Ravi starts as an intern. His manager opens the employees table on his screen."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Find yourself",
+                        "text": "\"Find your own record, then tell me how the database knows which department you're in.\""
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Rows and keys",
+                        "text": "Let's help Ravi read the table like a database does."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-tables-a",
+                    "arc": "discover",
+                    "goal": "Tap Ravi's own row in employees.",
+                    "success": {
+                      "path": "row",
+                      "op": "eq",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Ravi is employee 2. Tap his row.",
+                      "success": "His row is one tuple: id, name, dept_id and salary together.",
+                      "hint": "The second row."
+                    },
+                    "hint_target": "emp-row-2",
+                    "demo": {
+                      "tap": "emp-row-2"
+                    },
+                    "concept_reveal": "Row = tuple",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "row",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "row",
+                              "op": "neq",
+                              "value": 2
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That's a colleague's row. Ravi is employee 2.",
+                        "highlight": [
+                          "emp-row-2"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-tables-b",
+                    "arc": "apply",
+                    "goal": "Mark the column that names every employee uniquely.",
+                    "success": {
+                      "path": "key",
+                      "op": "eq",
+                      "value": "id"
+                    },
+                    "steve": {
+                      "start": "His manager asks: which column could never repeat? Mark the primary key.",
+                      "success": "id: unique by design.",
+                      "hint": "Not the name: two Ravis could work here."
+                    },
+                    "hint_target": "emp-col-id",
+                    "demo": {
+                      "tap": "emp-key-id"
+                    },
+                    "concept_reveal": "Primary key",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "key",
+                          "op": "in",
+                          "value": [
+                            "name",
+                            "dept_id",
+                            "salary"
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That value can repeat. The manager wants a column that never does.",
+                        "highlight": [
+                          "emp-key-id"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-tables-c",
+                    "arc": "predict",
+                    "goal": "Follow Ravi's dept_id to find his department.",
+                    "success": {
+                      "path": "followed",
+                      "op": "eq",
+                      "value": 2
+                    },
+                    "predict": {
+                      "prompt": "Ravi's dept_id is 10. Which department is that?",
+                      "chips": [
+                        {
+                          "id": "sales",
+                          "label": "Sales"
+                        },
+                        {
+                          "id": "eng",
+                          "label": "Engineering"
+                        }
+                      ],
+                      "answer": "sales"
+                    },
+                    "steve": {
+                      "start": "Now the last question: follow Ravi's dept_id into departments.",
+                      "success": "Sales. dept_id is a foreign key: Ravi can answer his manager.",
+                      "hint": "Tap the dept_id in Ravi's row."
+                    },
+                    "hint_target": "emp-fk-2",
+                    "demo": {
+                      "tap": "emp-fk-2"
+                    },
+                    "concept_reveal": "Foreign key links tables",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "followed",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "followed",
+                              "op": "neq",
+                              "value": 2
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That is someone else's dept_id.",
+                        "highlight": [
+                          "emp-fk-2"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
                 "id": "st-sql-filter",
                 "title": "The payroll email",
                 "scene": {
@@ -2116,6 +3094,164 @@
                         "line": "No label for Dev: INNER JOIN dropped him.",
                         "highlight": [
                           "run-left"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "st-sql-sets",
+                "title": "Two invitation lists",
+                "scene": {
+                  "kind": "sql_sets"
+                },
+                "story": {
+                  "character": "Priya (events)",
+                  "icon": "mail",
+                  "situation": "Has a list of high earners and a list of Research staff. Who gets which invitation?"
+                },
+                "missions": [
+                  {
+                    "id": "st-sql-sets-panels",
+                    "kind": "panels",
+                    "title": "Two invitation lists",
+                    "panels": [
+                      {
+                        "icon": "mail",
+                        "title": "Two lists",
+                        "text": "Priya in events has two lists: high earners (A) and Research staff (B)."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Three invitations",
+                        "text": "A party for everyone on either list, a VIP table for people on both, and a travel memo for high earners outside Research."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Who gets what?",
+                        "text": "Let's build each guest list."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-sets-a",
+                    "arc": "discover",
+                    "goal": "Combine both lists for the party invitation.",
+                    "success": {
+                      "path": "op",
+                      "op": "eq",
+                      "value": "union"
+                    },
+                    "steve": {
+                      "start": "The party is for anyone on either list. Combine them.",
+                      "success": "UNION: four guests, Karan only once.",
+                      "hint": "Tap UNION."
+                    },
+                    "hint_target": "op-union",
+                    "demo": {
+                      "tap": "op-union"
+                    },
+                    "concept_reveal": "∪ UNION: in either set"
+                  },
+                  {
+                    "id": "st-sql-sets-b",
+                    "arc": "apply",
+                    "goal": "Find who is on both lists for the VIP table.",
+                    "success": {
+                      "path": "op",
+                      "op": "eq",
+                      "value": "intersect"
+                    },
+                    "steve": {
+                      "start": "The VIP table is for people on both lists.",
+                      "success": "INTERSECT: Karan gets the VIP seat.",
+                      "hint": "Tap INTERSECT."
+                    },
+                    "hint_target": "op-intersect",
+                    "demo": {
+                      "tap": "op-intersect"
+                    },
+                    "concept_reveal": "∩ INTERSECT: in both sets",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "op",
+                          "op": "eq",
+                          "value": "except"
+                        },
+                        "edge": true,
+                        "line": "That removes the VIPs. We want only people on both lists.",
+                        "highlight": [
+                          "op-intersect"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-sets-c",
+                    "arc": "predict",
+                    "goal": "Find high earners outside Research for the travel memo.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "op",
+                          "op": "eq",
+                          "value": "except"
+                        },
+                        {
+                          "path": "flipped",
+                          "op": "falsy"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "How many people get the travel memo?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "4",
+                          "label": "4"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "steve": {
+                      "start": "Last one: high earners who are not in Research.",
+                      "success": "A EXCEPT B: Meena and John. Priya sends all three invitations.",
+                      "hint": "Tap EXCEPT, with A on the left."
+                    },
+                    "hint_target": "op-except",
+                    "demo": {
+                      "tap": "op-except"
+                    },
+                    "concept_reveal": "− EXCEPT: in A, not in B",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "op",
+                              "op": "eq",
+                              "value": "except"
+                            },
+                            {
+                              "path": "flipped",
+                              "op": "truthy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Swapped: that's Research staff who aren't high earners.",
+                        "highlight": [
+                          "flip-btn"
                         ]
                       }
                     ]
@@ -2671,9 +3807,52 @@
                 "id": "rd-sql-drill",
                 "title": "Drill",
                 "scene": {
-                  "kind": "sql_filter"
+                  "kind": "sql_tables"
                 },
                 "missions": [
+                  {
+                    "id": "rd-sql-drill-tables",
+                    "kind": "drill",
+                    "title": "Quick-fire SQL",
+                    "scene": {
+                      "kind": "sql_tables"
+                    },
+                    "questions": [
+                      {
+                        "id": "k1",
+                        "prompt": "Which column is the primary key?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "pickKey",
+                            "col": "id"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "id",
+                            "label": "id"
+                          },
+                          {
+                            "id": "name",
+                            "label": "name"
+                          },
+                          {
+                            "id": "dept",
+                            "label": "dept_id"
+                          }
+                        ],
+                        "answer": "id",
+                        "explain": "id is unique for every employee by design.",
+                        "check": {
+                          "path": "key",
+                          "value": "id"
+                        }
+                      }
+                    ]
+                  },
                   {
                     "id": "rd-sql-drill-filter",
                     "kind": "drill",
@@ -2747,39 +3926,6 @@
                           "path": "keptCount",
                           "near": 3
                         }
-                      },
-                      {
-                        "id": "f3",
-                        "prompt": "Who is left above 60,000?",
-                        "setup": [
-                          {
-                            "type": "@init"
-                          },
-                          {
-                            "type": "setThreshold",
-                            "value": 60000
-                          }
-                        ],
-                        "chips": [
-                          {
-                            "id": "mk",
-                            "label": "Meena and Karan"
-                          },
-                          {
-                            "id": "k",
-                            "label": "Only Karan"
-                          },
-                          {
-                            "id": "jm",
-                            "label": "John and Meena"
-                          }
-                        ],
-                        "answer": "mk",
-                        "explain": "Meena 62,000 and Karan 72,000.",
-                        "check": {
-                          "path": "keptCount",
-                          "near": 2
-                        }
                       }
                     ]
                   },
@@ -2829,38 +3975,6 @@
                         }
                       },
                       {
-                        "id": "j2",
-                        "prompt": "Dev has no department. Is he in the INNER JOIN?",
-                        "setup": [
-                          {
-                            "type": "@init"
-                          },
-                          {
-                            "type": "addTwist"
-                          },
-                          {
-                            "type": "run",
-                            "mode": "inner"
-                          }
-                        ],
-                        "chips": [
-                          {
-                            "id": "yes",
-                            "label": "Yes"
-                          },
-                          {
-                            "id": "no",
-                            "label": "No"
-                          }
-                        ],
-                        "answer": "no",
-                        "explain": "INNER JOIN drops rows with no match.",
-                        "check": {
-                          "path": "resultCount",
-                          "near": 6
-                        }
-                      },
-                      {
                         "id": "j3",
                         "prompt": "This JOIN has no ON. Why 18 rows?",
                         "setup": [
@@ -2897,6 +4011,41 @@
                     ]
                   },
                   {
+                    "id": "rd-sql-drill-sets",
+                    "kind": "drill",
+                    "title": "Quick-fire SQL",
+                    "scene": {
+                      "kind": "sql_sets"
+                    },
+                    "questions": [
+                      {
+                        "id": "s1",
+                        "prompt": "High earners not in Research: which operation?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "except",
+                            "label": "A EXCEPT B"
+                          },
+                          {
+                            "id": "intersect",
+                            "label": "A INTERSECT B"
+                          },
+                          {
+                            "id": "bexcept",
+                            "label": "B EXCEPT A"
+                          }
+                        ],
+                        "answer": "except",
+                        "explain": "EXCEPT keeps the left set minus the right one."
+                      }
+                    ]
+                  },
+                  {
                     "id": "rd-sql-drill-agg",
                     "kind": "drill",
                     "title": "Quick-fire SQL",
@@ -2904,38 +4053,6 @@
                       "kind": "sql_aggregate"
                     },
                     "questions": [
-                      {
-                        "id": "a1",
-                        "prompt": "Which department has the highest average salary?",
-                        "setup": [
-                          {
-                            "type": "@init"
-                          },
-                          {
-                            "type": "group"
-                          },
-                          {
-                            "type": "setAgg",
-                            "agg": "avg"
-                          }
-                        ],
-                        "chips": [
-                          {
-                            "id": "sales",
-                            "label": "Sales"
-                          },
-                          {
-                            "id": "eng",
-                            "label": "Engineering"
-                          },
-                          {
-                            "id": "res",
-                            "label": "Research"
-                          }
-                        ],
-                        "answer": "res",
-                        "explain": "Research averages 59,500."
-                      },
                       {
                         "id": "a2",
                         "prompt": "To keep departments with AVG over 50,000, which clause?",
@@ -3004,6 +4121,41 @@
                           "path": "keptCount",
                           "near": 2
                         }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-drill-order",
+                    "kind": "drill",
+                    "title": "Quick-fire SQL",
+                    "scene": {
+                      "kind": "sql_order"
+                    },
+                    "questions": [
+                      {
+                        "id": "o1",
+                        "prompt": "Which clause runs first?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "select",
+                            "label": "SELECT"
+                          },
+                          {
+                            "id": "from",
+                            "label": "FROM"
+                          },
+                          {
+                            "id": "where",
+                            "label": "WHERE"
+                          }
+                        ],
+                        "answer": "from",
+                        "explain": "FROM builds the rows; SELECT runs near the end."
                       }
                     ]
                   }

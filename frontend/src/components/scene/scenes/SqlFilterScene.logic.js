@@ -61,4 +61,15 @@ function narrate(action, prev, next) {
 // The bar and the folded columns are the query being built, not a selection: nothing to clear.
 const clearSelection = (s) => s;
 
+/**
+ * The relational-algebra form of exactly the query shown: σ only when there is a WHERE, π only when
+ * some columns are folded away; no filter and every column is just the relation.
+ */
+export function relAlgebra({ visibleCols, filtering, threshold }) {
+  let e = 'employees';
+  if (filtering) e = `σ salary > ${threshold} ( ${e} )`;
+  if (visibleCols.length < EMP_COLUMNS.length) e = `π ${visibleCols.join(', ')} ( ${e} )`;
+  return e;
+}
+
 export { init, clearSelection, reduce, derive, narrate, MIN, MAX, STEP };

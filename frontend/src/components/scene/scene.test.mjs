@@ -421,6 +421,18 @@ for (const file of CONTENT_FILES) {
   }
 }
 
+test('the relational algebra always matches the SQL shown', () => {
+  const ra = (actions) => {
+    const s = actions.reduce((x, a) => sqlFilter.reduce(x, a).state, sqlFilter.init());
+    return sqlFilter.relAlgebra({ ...s, ...sqlFilter.derive(s) });
+  };
+  assert.equal(ra([]), 'employees');
+  assert.equal(ra([{ type: 'setThreshold', value: 50000 }]), 'σ salary > 50000 ( employees )');
+  assert.equal(ra([{ type: 'fold', col: 'id' }]), 'π name, dept_id, salary ( employees )');
+  assert.equal(ra([{ type: 'setThreshold', value: 50000 }, { type: 'fold', col: 'id' }, { type: 'fold', col: 'dept_id' }]), 'π name, salary ( σ salary > 50000 ( employees ) )');
+  assert.equal(ra([{ type: 'setThreshold', value: 50000 }, { type: 'setThreshold', value: 40000 }]), 'employees');
+});
+
 test('filter narration names the vanished department', () => {
   const s0 = sqlFilter.init();
   const s1 = sqlFilter.reduce(s0, { type: 'setThreshold', value: 46000 }).state;

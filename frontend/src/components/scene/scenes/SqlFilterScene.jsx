@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronsLeftRight, EyeOff } from 'lucide-react';
 import { DEPARTMENTS, EMPLOYEES, EMP_COLUMNS, deptName, fmt } from './sqlData';
 import { QueryCard, ValueSlider } from './sceneUi';
-import { MIN, MAX, STEP } from './SqlFilterScene.logic';
+import { MIN, MAX, STEP, relAlgebra } from './SqlFilterScene.logic';
 
 // Ch2 Selection & projection. Drag the salary bar: rows below it slide out (selection, sigma, WHERE).
 // Fold column headers: that column leaves the result but every row stays (projection, pi, SELECT list).
@@ -11,7 +11,8 @@ function SqlFilterScene({ state, dispatch, derived }) {
   const { threshold, folded } = state;
   const { visibleCols, keptCount, filtering } = derived;
   const selectList = visibleCols.length === EMP_COLUMNS.length ? '*' : visibleCols.join(', ');
-  const ra = `π ${visibleCols.length === EMP_COLUMNS.length ? 'all' : visibleCols.join(', ')} ( σ salary > ${threshold} ( employees ) )`;
+  // Always the algebra of the SQL on the left (no σ without a WHERE, no π when every column shows).
+  const ra = relAlgebra({ visibleCols, filtering, threshold });
 
   return (
     <div className="space-y-4">

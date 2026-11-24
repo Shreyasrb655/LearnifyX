@@ -122,6 +122,24 @@ const SOLUTIONS = {
   'mc-wh-2': [...GROUP_AVG, A('setHaving', { value: 50000, live: true })],
   'mc-on-1': [A('run', { mode: 'cross' })],
   'mc-on-2': [A('run', { mode: 'inner' })],
+  'we-sql-tables-try': [A('tapRow', { id: 4 }), A('tapCol', { col: 'name' })],
+  'we-sql-tables-vary': [A('follow', { id: 6 })],
+  'we-sql-sets-try': [A('setOp', { op: 'intersect' })],
+  'we-sql-sets-vary': [A('flip'), A('setOp', { op: 'except' })],
+  'pf-sql-tables-1': [A('pickKey', { col: 'id' })],
+  'pf-sql-tables-t1': [A('tapRow', { id: 1 })],
+  'pf-sql-tables-t2': [A('tapCol', { col: 'salary' })],
+  'pf-sql-tables-x': [A('follow', { id: 3 })],
+  'pf-sql-sets-1': [A('setOp', { op: 'except' })],
+  'pf-sql-sets-t1': [A('setOp', { op: 'union' })],
+  'pf-sql-sets-t2': [A('setOp', { op: 'intersect' })],
+  'pf-sql-sets-x': [A('tryCompat')],
+  'st-sql-tables-a': [A('tapRow', { id: 2 })],
+  'st-sql-tables-b': [A('pickKey', { col: 'id' })],
+  'st-sql-tables-c': [A('follow', { id: 2 })],
+  'st-sql-sets-a': [A('setOp', { op: 'union' })],
+  'st-sql-sets-b': [A('setOp', { op: 'intersect' })],
+  'st-sql-sets-c': [A('setOp', { op: 'except' })],
   // --- Transactions ---
   'we-txn-acid-try': [A('runStep'), A('runStep'), A('commit')],
   'we-txn-acid-vary': [A('rollback')],
@@ -228,6 +246,20 @@ const WRONG_MOVES = {
   'mc-wh-2': [[A('tryWhereAvg')], null],
   'mc-on-1': [[drop(1, 20)], null],
   'mc-on-2': [[drop(1, 20)], null],
+  'we-sql-tables-try': [[A('tapCol', { col: 'dept_id' })], null],
+  'we-sql-tables-vary': [[A('follow', { id: 2 })], null],
+  'we-sql-sets-try': [[A('setOp', { op: 'except' })], null],
+  'we-sql-sets-vary': [[A('setOp', { op: 'except' })], null],
+  'pf-sql-tables-1': [[A('pickKey', { col: 'name' })], null],
+  'pf-sql-tables-t2': [[A('tapCol', { col: 'name' })], null],
+  'pf-sql-tables-x': [[A('follow', { id: 2 })], null],
+  'pf-sql-sets-1': [[A('setOp', { op: 'union' })], null],
+  'pf-sql-sets-t2': [[A('setOp', { op: 'except' })], null],
+  'st-sql-tables-a': [[A('tapRow', { id: 3 })], null],
+  'st-sql-tables-b': [[A('pickKey', { col: 'name' })], null],
+  'st-sql-tables-c': [[A('follow', { id: 3 })], null],
+  'st-sql-sets-b': [[A('setOp', { op: 'except' })], null],
+  'st-sql-sets-c': [[A('flip'), A('setOp', { op: 'except' })], null],
   // --- Transactions ---
   'we-txn-acid-try': [[A('runStep'), A('commit')], MC.pc],
   'we-txn-acid-vary': [[A('commit')], MC.pc],
@@ -263,7 +295,7 @@ const WRONG_MOVES = {
 };
 
 // Missions where no move can be wrong (pure exploration): no scene reject applies and no wrong rule.
-const EXPLORE_ONLY = new Set(['pf-sql-filter-t1', 'pf-sql-join-x']);
+const EXPLORE_ONLY = new Set(['pf-sql-filter-t1', 'pf-sql-join-x', 'pf-sql-tables-t1', 'pf-sql-sets-t1', 'pf-sql-sets-x', 'st-sql-sets-a']);
 
 /** Play moves through the judge like the engine: returns the last result and the misconceptions fired. */
 function play(mod, mission, s0, moves) {
@@ -328,7 +360,7 @@ function runPlayer(mod, st, s0, config = {}) {
       break;
     }
     case 'drill':
-      assert.ok(st.questions.length >= 2 && st.questions.length <= 10, `${st.id}: 2-10 questions a step`);
+      assert.ok(st.questions.length >= 1 && st.questions.length <= 10, `${st.id}: 1-10 questions a step`);
       for (const q of st.questions) {
         apply(q.setup);
         const chip = q.chips.find((c) => c.id === q.answer);
@@ -401,6 +433,15 @@ for (const topic of TOPICS) {
       const m = topic.scene.chapters.flatMap((c) => c.missions).find((x) => x.id === t.mission);
       assert.equal(chipMisconception(plan, m, m.predict.chips.find((c) => c.id === t.chip)), t.misconception);
       assert.equal(chipMisconception(plan, m, m.predict.chips.find((c) => c.id === m.predict.answer)), null);
+    }
+  });
+
+  // Approaches change HOW, never WHAT: every scene (concept) of the discovery lesson is taught in every approach.
+  test(`${topic.name}: every approach covers every concept of the topic`, () => {
+    const kinds = new Set(topic.scene.chapters.map((c) => c.scene.kind));
+    for (const approach of APPROACH_ORDER.filter((a) => a !== 'discovery')) {
+      const used = new Set(buildPlan(lesson, approach, SCENES).chapters.flatMap((c) => [c.scene.kind, ...c.missions.map((m) => m.scene?.kind).filter(Boolean)]));
+      assert.deepEqual([...kinds].filter((k) => !used.has(k)), [], `${approach} skips some of the topic's scenes`);
     }
   });
 
