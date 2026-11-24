@@ -13,6 +13,13 @@ const init = (config = {}) => ({
   grouped: config.grouped ?? false,
   tapped: [],
   retested: false,
+  // Phase 11 (config.answer / config.pickGiven): the student's own answer bar and denominator pick.
+  // `checked` and `picked` only hold for the move that made them, so a wrong check is judged once.
+  guess: config.guess ?? null,
+  checked: false,
+  checks: 0,
+  answered: false,
+  picked: null,
 });
 
 /** A fixed shuffle of 0..n-1 so the sick (and the positives) are scattered the same way every time. */
@@ -53,8 +60,51 @@ export const posterior = (prev, sens, fpr) => {
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-function reduce(state, action) {
+/** What the answer bar is aiming at: the second-test posterior once the positives were retested. */
+const targetPct = (s) => {
+  const p1 = posterior(s.prev, s.sens, s.fpr);
+  return 100 * (s.retested ? posterior(p1 * 100, s.sens, s.fpr) : p1);
+};
+export const GUESS_TOLERANCE = 3;
+/**
+ * Which value an answer matches (checked in this order, within GUESS_TOLERANCE points):
+ *   posterior    right: P(sick | +)
+ *   sensitivity  P(+ | sick): the inverse-conditional misconception (when sensitivity and
+ *                specificity are the same number and the disease is rare, under 5%, it counts as
+ *                base_rate instead: "the test is 99% accurate")
+ *   base_rate    the test's accuracy alone (specificity, or the posterior as if half were sick):
+ *                ignoring how common the disease is
+ *   prior        P(sick): ignoring the evidence
+ *   other
+ */
+export function guessKind(s, g = s.guess) {
+  if (g == null) return null;
+  const near = (x) => Math.abs(g - x) <= GUESS_TOLERANCE;
+  if (near(targetPct(s))) return 'posterior';
+  // Sensitivity and specificity are the same number (a "99% accurate" test): for a rare disease
+  // (under 5%) that answer is base-rate neglect; otherwise it reads P(+ | sick) as P(sick | +).
+  if (near(s.sens) && near(100 - s.fpr) && s.prev < 5) return 'base_rate';
+  if (near(s.sens)) return 'sensitivity';
+  if (near(100 - s.fpr) || near((100 * s.sens) / (s.sens + s.fpr || 1))) return 'base_rate';
+  if (near(s.prev)) return 'prior';
+  return 'other';
+}
+
+function reduce(state0, action) {
+  // The answer check and the pile pick are momentary: any later move clears them.
+  const state = state0.checked || state0.picked ? { ...state0, checked: false, picked: null } : state0;
   switch (action.type) {
+    case 'setGuess':
+      return { state: { ...state, guess: clamp(Math.round(Number(action.value)), 0, 100) } };
+    case 'checkGuess': {
+      if (!state.tested) return { state, reject: { line: 'Apply the test first, so there is something to count.', highlight: ['btn-test'] } };
+      if (state.guess == null) return { state, reject: { line: 'Drag the answer bar to your number first.', highlight: ['guess-thumb'] } };
+      const right = guessKind(state) === 'posterior';
+      return { state: { ...state, checked: true, checks: state.checks + 1, answered: state.answered || right } };
+    }
+    case 'pickGiven':
+      if (!['positives', 'sick', 'everyone'].includes(action.pile)) return { state };
+      return { state: { ...state, picked: action.pile } };
     case 'showDisease':
       return { state: { ...state, revealSick: true } };
     case 'applyTest':
@@ -87,7 +137,7 @@ function reduce(state, action) {
       if (!state.tested) return { state, reject: { line: 'Test the crowd once before retesting the positives.', highlight: ['btn-test'] } };
       return { state: { ...state, retested: true } };
     case 'setup':
-      return { state: { ...init({ ...state, ...action, revealSick: action.revealSick ?? state.revealSick, tested: action.tested ?? false, grouped: action.grouped ?? false }) } };
+      return { state: { ...init({ ...state, ...action, revealSick: action.revealSick ?? state.revealSick, tested: action.tested ?? false, grouped: action.grouped ?? false, guess: action.guess ?? null }), retested: action.retested ?? false } };
     default:
       return { state };
   }
@@ -112,6 +162,10 @@ function derive(s) {
     tappedFP: s.tapped.filter((i) => fpSet.has(i)).length,
     allFPTapped: s.tested && c.fp > 0 && s.tapped.filter((i) => fpSet.has(i)).length === c.fp,
     groupOf: c.g,
+    // Phase 11 answer bar: guessKind only while a check is being judged; guessRight on a right check.
+    targetPct: Math.round(targetPct(s) * 10) / 10,
+    guessKind: s.checked ? guessKind(s) : null,
+    guessRight: s.checked && guessKind(s) === 'posterior',
   };
 }
 
@@ -129,6 +183,7 @@ function narrate(action, prev, next) {
       return next.posteriorPct == null ? null : `P(sick | +) is now ${pct(next.posteriorPct)}.`;
     case 'setPop': return `${next.pop.toLocaleString('en-US')} people. ${next.sickCount} sick.`;
     case 'retest': return `After a second positive: ${pct(next.posterior2Pct)}.`;
+    case 'pickGiven': return next.picked === 'positives' ? 'Everyone who tested positive: that is what we divide by.' : null;
     default: return null;
   }
 }

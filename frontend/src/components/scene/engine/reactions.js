@@ -15,11 +15,16 @@ export const RESULTS = Object.freeze(['correct', 'wrong', 'neutral']);
  * Judge one settled move in a mission (the engine and the node tests both call this).
  *   mission: { success, wrong? }; next: the scene's state + derived values after the move;
  *   reject / ok: what the scene's reducer returned for the move.
- * Returns { result, success, why } where why is the reject or the matched wrong-condition ({ line, highlight }).
+ *   prev (optional): the state before the move, for edge-only wrong-conditions.
+ * Returns { result, success, why } where why is the reject or the matched wrong-condition
+ * ({ line, highlight, mc? }: mc tags a misconception, Phase 11).
  */
-export function judgeMove(mission, next, { reject = null, ok = false } = {}) {
+export function judgeMove(mission, next, { reject = null, ok = false, prev = null } = {}) {
   const success = evaluate(mission.success, next);
-  const hit = !success && !reject ? (mission.wrong ?? []).find((x) => evaluate(x.when, next)) ?? null : null;
+  // Phase 11: a wrong-condition with edge: true only counts on the move that makes it true (a slider
+  // left past a limit is judged once, not on every later nudge). Needs prev; without it, as before.
+  const holds = (x) => evaluate(x.when, next) && !(x.edge && prev && evaluate(x.when, prev));
+  const hit = !success && !reject ? (mission.wrong ?? []).find(holds) ?? null : null;
   const result = classifyMove({ success, reject, wrongHit: Boolean(hit), ok });
   return { result, success, why: reject ?? hit };
 }

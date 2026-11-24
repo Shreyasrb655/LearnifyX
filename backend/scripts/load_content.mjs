@@ -33,12 +33,17 @@
 // Scene lesson: a topic may carry `scene` (topic.scene, a sibling of `lesson`): chapters of missions,
 // written to lessons.scene. Rules in lib/sceneValidation.mjs. The lesson may come from this file or
 // already exist in the DB (a scene-only file never touches the lesson's text). Absent = left as-is.
+// Approaches (Phase 11): a topic may carry `approaches` (topic.approaches): the worked_example /
+// problem_first / story / recap_drill content and the topic's misconceptions, written to
+// lessons.approaches. Rules in lib/sceneValidation.mjs (validateApproaches). The discovery approach is the
+// scene itself (its triggers are checked against the topic's scene in the same file, or the DB's).
+// Needs the lesson (from this file or the DB). Absent = left as-is.
 // Visual test questions: a topic-pool question may carry `presentation` (see lib/sceneValidation.mjs);
 // it goes into the topic's visual test pool instead of the standard topic test. Never in the evaluation.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pool from '../src/config/database.js';
-import { validatePresentation, validateScene } from './lib/sceneValidation.mjs';
+import { validateApproaches, validatePresentation, validateScene } from './lib/sceneValidation.mjs';
 
 const TOPIC_DIFFICULTIES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
 const Q_DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -215,6 +220,11 @@ function validateSubject(s, where) {
       if (evaluation) errors.push(`${tw}: an evaluation pool must not carry a scene`);
       else validateScene(t.scene, tw, errors);
     }
+    if (t.approaches !== undefined) {
+      if (evaluation) errors.push(`${tw}: an evaluation pool must not carry approaches`);
+      // Triggers are checked against the scene in this file; without one, validateApproaches checks them at load time.
+      else validateApproaches(t.approaches, tw, errors, t.scene ?? null);
+    }
     if (t.questions !== undefined && !Array.isArray(t.questions)) errors.push(`${tw}: questions must be an array`);
     (t.questions ?? []).forEach((q, qi) => {
       const qw = `${tw} question[${qi}]`;
@@ -357,6 +367,26 @@ async function loadSubject(conn, s, { dry, source }, counts, log) {
       }
     }
 
+    // --- approaches (needs the lesson; triggers are re-checked against the DB's scene) ---
+    if (t.approaches && !evaluation) {
+      const [[row]] = topicId ? await conn.execute('SELECT id, scene, approaches FROM lessons WHERE topic_id = ?', [topicId]) : [[undefined]];
+      if (!row) throw new Error(`Topic "${t.name}" has approaches but no lesson to attach them to. Nothing loaded.`);
+      if (!t.scene) {
+        const errs = [];
+        validateApproaches(t.approaches, `topic "${t.name}"`, errs, parseJson(row.scene));
+        if (errs.length) throw new Error(`Approaches don't match the lesson's scene:\n  ${errs.join('\n  ')}\nNothing loaded.`);
+      }
+      const names = Object.keys(t.approaches.approaches);
+      if (JSON.stringify(parseJson(row.approaches)) !== JSON.stringify(t.approaches)) {
+        counts.approaches.updated++;
+        log(`    lesson #${row.id} approaches: ${row.approaches == null ? 'SET' : 'UPDATE'} (${names.join(', ')}; ${Object.keys(t.approaches.misconceptions).length} misconceptions)`);
+        if (!dry) await conn.execute('UPDATE lessons SET approaches = ? WHERE id = ?', [JSON.stringify(t.approaches), row.id]);
+      } else {
+        counts.approaches.unchanged++;
+        log(`    lesson #${row.id} approaches: unchanged`);
+      }
+    }
+
     // --- questions ---
     const [existing] = topicId
       ? await conn.execute('SELECT prompt FROM assessment_questions WHERE topic_id = ? AND is_evaluation = ?', [topicId, evaluation ? 1 : 0])
@@ -430,6 +460,7 @@ try {
       questions: { inserted: 0, skipped: 0 },
       steps: { updated: 0, unchanged: 0 },
       scenes: { updated: 0, unchanged: 0 },
+      approaches: { updated: 0, unchanged: 0 },
     };
     for (const s of subjects) {
       const conn = await pool.getConnection();
@@ -450,6 +481,7 @@ try {
     console.log(`  lessons   created ${counts.lessons.created}, updated ${counts.lessons.updated}, unchanged ${counts.lessons.unchanged}`);
     console.log(`  steps     set/updated ${counts.steps.updated}, unchanged ${counts.steps.unchanged}`);
     console.log(`  scenes    set/updated ${counts.scenes.updated}, unchanged ${counts.scenes.unchanged}`);
+  console.log(`  approaches set/updated ${counts.approaches.updated}, unchanged ${counts.approaches.unchanged}`);
     console.log(`  questions inserted ${counts.questions.inserted}, skipped ${counts.questions.skipped}`);
   }
 } catch (e) {

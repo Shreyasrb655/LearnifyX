@@ -102,6 +102,7 @@ function validateMission(m, where, errors, ids) {
       err('predict.chips must be 2-4 {id, label}');
     else if (new Set(p.chips.map((c) => c.id)).size !== p.chips.length) err('predict chip ids must be unique');
     else if (!p.chips.some((c) => c.id === p.answer)) err('predict.answer must be one of the chip ids');
+    else if (p.chips.some((c) => c.mc !== undefined && (!isStr(c.mc) || c.id === p.answer))) err('predict chip mc must be a misconception id, and never on the answer');
   }
   if (m.concept_reveal !== undefined && !(isStr(m.concept_reveal) && m.concept_reveal.length <= 60)) err('concept_reveal must be a label of at most 60 characters');
   if (m.wrong !== undefined) {
@@ -110,6 +111,8 @@ function validateMission(m, where, errors, ids) {
       if (!isObj(w) || !isStr(w.line)) return err(`wrong[${i}] needs a line`);
       validateCondition(w.when, `${where} wrong[${i}].when`, errors);
       if (w.highlight !== undefined && !(Array.isArray(w.highlight) && w.highlight.every(isStr))) err(`wrong[${i}].highlight must be element ids`);
+      if (w.mc !== undefined && !isStr(w.mc)) err(`wrong[${i}].mc must be a misconception id`);
+      if (w.edge !== undefined && typeof w.edge !== 'boolean') err(`wrong[${i}].edge must be true or false`);
       return undefined;
     });
   }
@@ -221,5 +224,166 @@ export function validatePresentation(q, where, errors) {
       break;
     default:
   }
+  return undefined;
+}
+
+// ---------------- Phase 11: approaches (lessons.approaches) ----------------
+//   { version: 1,
+//     misconceptions: { <id>: { label, explain, lesson: { title, scene: {kind, config?}, missions: [1-2 missions] } } },
+//     triggers?: [{ mission: <discovery mission id>, chip: <its wrong predict chip id>, misconception: <id> }],
+//     approaches: { worked_example?|problem_first?|story?|recap_drill?: { role?, hint_after?, chapters: [chapter] } } }
+//   An approach chapter is { id, title, scene, missions: [1-6 steps] }; a step is a mission (as above,
+//   plus frame?, gate?: 'theory', challenge?, extra?, why?: { prompt, chips, answer, explain }) or one of:
+//     worked  { id, kind, title, setup?: action, script: [2-8 { line, target?, action? }], concept_reveal?, expect? }
+//     panels  { id, kind, title, panels: [2-3 { icon, title, text, setup? }] }
+//     summary { id, kind, title, slides: [5-10 { label, line, setup?, ms }] } (90-150 s in all)
+//     drill   { id, kind, title, questions: [8-10 { id, prompt, setup?, chips: [2-4 {id, label, mc?}], answer, explain, check? }] }
+//   mc (on a wrong rule or a chip) tags a misconception; every id used must be defined, 2-3 per topic.
+//   Discovery is the scene itself, unchanged: `triggers` map its existing wrong prediction chips to misconceptions.
+
+export const APPROACH_KINDS = ['worked_example', 'problem_first', 'story', 'recap_drill'];
+export const STEP_KINDS = ['mission', 'worked', 'panels', 'summary', 'drill'];
+export const PANEL_ICONS = ['stethoscope', 'flask', 'question', 'snow', 'sun', 'doctor', 'mail', 'shield', 'bank', 'map', 'database', 'cart', 'users', 'book'];
+
+function validateChips(chips, answer, where, errors, mcs) {
+  if (!Array.isArray(chips) || chips.length < 2 || chips.length > 4 || !chips.every((c) => isStr(c?.id) && isStr(c?.label))) return errors.push(`${where}: chips must be 2-4 {id, label}`);
+  if (new Set(chips.map((c) => c.id)).size !== chips.length) errors.push(`${where}: chip ids must be unique`);
+  if (!chips.some((c) => c.id === answer)) errors.push(`${where}: answer must be one of the chip ids`);
+  chips.forEach((c) => {
+    if (c.mc === undefined) return;
+    if (c.id === answer) errors.push(`${where}: the answer chip must not carry a misconception`);
+    if (!mcs.has(c.mc)) errors.push(`${where}: unknown misconception "${c.mc}"`);
+  });
+  return undefined;
+}
+
+const isAction = (a) => isObj(a) && isStr(a.type);
+
+function validateStep(st, where, errors, ids, mcs) {
+  const err = (msg) => errors.push(`${where}: ${msg}`);
+  const kind = st?.kind ?? 'mission';
+  if (!STEP_KINDS.includes(kind)) return err(`kind must be one of ${STEP_KINDS.join('|')}`);
+  if (kind === 'mission') {
+    validateMission(st, where, errors, ids);
+    (st.wrong ?? []).forEach((w, i) => { if (w?.mc && !mcs.has(w.mc)) err(`wrong[${i}]: unknown misconception "${w.mc}"`); });
+    (st.predict?.chips ?? []).forEach((c) => { if (c?.mc && !mcs.has(c.mc)) err(`predict: unknown misconception "${c.mc}"`); });
+    if (st.frame !== undefined && !(isStr(st.frame) && st.frame.length <= 120)) err('frame must be a line of at most 120 characters');
+    if (st.gate !== undefined && st.gate !== 'theory') err("gate must be 'theory'");
+    if (st.why !== undefined) {
+      if (!isObj(st.why) || !isStr(st.why.prompt) || !isStr(st.why.explain)) err('why needs a prompt and an explain line');
+      else validateChips(st.why.chips, st.why.answer, `${where} why`, errors, mcs);
+    }
+    return undefined;
+  }
+  if (!isStr(st.id)) err('id is required');
+  else if (ids.has(st.id)) err(`duplicate step id "${st.id}"`);
+  else ids.add(st.id);
+  if (!isStr(st.title)) err('title is required');
+  if (st.setup !== undefined && !isAction(st.setup)) err('setup must be a scene action');
+  if (kind === 'worked') {
+    if (!Array.isArray(st.script) || st.script.length < 2 || st.script.length > 8) return err('script needs 2-8 beats');
+    st.script.forEach((b, i) => {
+      if (!isStr(b?.line) || b.line.length > 220) err(`script[${i}].line is required (at most 220 characters)`);
+      if (b?.action !== undefined && !isAction(b.action)) err(`script[${i}].action must be a scene action`);
+      if (b?.target !== undefined && !isStr(b.target)) err(`script[${i}].target must be an element id`);
+    });
+    if (st.concept_reveal !== undefined && !(isStr(st.concept_reveal) && st.concept_reveal.length <= 60)) err('concept_reveal must be at most 60 characters');
+  } else if (kind === 'panels') {
+    if (!Array.isArray(st.panels) || st.panels.length < 2 || st.panels.length > 3) return err('panels needs 2-3 panels');
+    st.panels.forEach((p, i) => {
+      if (!isStr(p?.title) || !isStr(p?.text) || p.text.length > 220) err(`panels[${i}] needs a title and text (at most 220 characters)`);
+      if (!PANEL_ICONS.includes(p?.icon)) err(`panels[${i}].icon must be one of ${PANEL_ICONS.join('|')}`);
+      if (p?.setup !== undefined && !isAction(p.setup)) err(`panels[${i}].setup must be a scene action`);
+    });
+  } else if (kind === 'summary') {
+    if (!Array.isArray(st.slides) || st.slides.length < 5 || st.slides.length > 10) return err('summary needs 5-10 slides');
+    st.slides.forEach((s, i) => {
+      if (!isStr(s?.label) || s.label.length > 60) err(`slides[${i}].label is required (at most 60 characters)`);
+      if (!isStr(s?.line) || s.line.length > 220) err(`slides[${i}].line is required (at most 220 characters)`);
+      if (!isNum(s?.ms) || s.ms < 5000) err(`slides[${i}].ms must be at least 5000`);
+      if (s?.setup !== undefined && !isAction(s.setup)) err(`slides[${i}].setup must be a scene action`);
+    });
+    const total = st.slides.reduce((n, s) => n + (s?.ms ?? 0), 0);
+    if (total < 90000 || total > 150000) err(`a summary runs about 2 minutes: 90-150 s in all (has ${Math.round(total / 1000)} s)`);
+  } else if (kind === 'drill') {
+    if (!Array.isArray(st.questions) || st.questions.length < 8 || st.questions.length > 10) return err('a drill needs 8-10 questions');
+    const qids = new Set();
+    st.questions.forEach((q, i) => {
+      const qw = `${where} questions[${i}]`;
+      if (!isStr(q?.id) || qids.has(q.id)) errors.push(`${qw}: needs a unique id`);
+      else qids.add(q.id);
+      if (!isStr(q?.prompt) || !isStr(q?.explain)) errors.push(`${qw}: needs a prompt and an explain line`);
+      if (q?.setup !== undefined && !isAction(q.setup)) errors.push(`${qw}: setup must be a scene action`);
+      validateChips(q?.chips, q?.answer, qw, errors, mcs);
+    });
+  }
+  return undefined;
+}
+
+function validateApproachChapter(ch, where, errors, ids, mcs, { min = 1, max = 6 } = {}) {
+  if (!isObj(ch)) return errors.push(`${where}: must be an object`);
+  if (!isStr(ch.id)) errors.push(`${where}: id is required`);
+  if (!isStr(ch.title)) errors.push(`${where}: title is required`);
+  if (!isObj(ch.scene) || !SCENE_KINDS.includes(ch.scene.kind)) errors.push(`${where}: scene.kind must be one of ${SCENE_KINDS.join('|')}`);
+  else if (ch.scene.config !== undefined && !isObj(ch.scene.config)) errors.push(`${where}: scene.config must be an object`);
+  if (!Array.isArray(ch.missions) || ch.missions.length < min || ch.missions.length > max) return errors.push(`${where}: needs ${min}-${max} steps`);
+  ch.missions.forEach((m, i) => validateStep(m, `${where} step[${i}] "${m?.id ?? '?'}"`, errors, ids, mcs));
+  return undefined;
+}
+
+/** scene: the topic's discovery scene (for trigger checks and mission-id clashes), or null to skip those. */
+export function validateApproaches(a, where, errors, scene) {
+  const err = (msg) => errors.push(`${where} approaches: ${msg}`);
+  if (!isObj(a)) return err('must be an object');
+  if (a.version !== 1) err('version must be 1');
+  const mcs = new Set(Object.keys(isObj(a.misconceptions) ? a.misconceptions : {}));
+  if (mcs.size < 2 || mcs.size > 3) err(`define 2-3 misconceptions (has ${mcs.size})`);
+  const ids = new Set((scene?.chapters ?? []).flatMap((c) => (c.missions ?? []).map((m) => m.id)));
+  Object.entries(a.misconceptions ?? {}).forEach(([id, m]) => {
+    const mw = `${where} misconception "${id}"`;
+    if (!isObj(m) || !isStr(m.label) || m.label.length > 80 || !isStr(m.explain)) return errors.push(`${mw}: needs a label (at most 80 characters) and explain`);
+    if (!isObj(m.lesson) || !isStr(m.lesson.title)) return errors.push(`${mw}: needs a lesson { title, scene, missions }`);
+    validateApproachChapter({ id: `mc:${id}`, ...m.lesson }, `${mw} lesson`, errors, ids, mcs, { min: 1, max: 2 });
+    if ((m.lesson.missions ?? []).some((s) => (s?.kind ?? 'mission') !== 'mission')) errors.push(`${mw}: a mini-lesson is 1-2 missions`);
+    return undefined;
+  });
+  if (a.triggers !== undefined && !Array.isArray(a.triggers)) err('triggers must be an array');
+  else if (a.triggers !== undefined && scene) {
+    a.triggers.forEach((t, i) => {
+      const m = (scene.chapters ?? []).flatMap((c) => c.missions ?? []).find((x) => x.id === t?.mission);
+      if (!m) return err(`triggers[${i}]: "${t?.mission}" is not a discovery mission`);
+      if (!m.predict?.chips?.some((c) => c.id === t.chip) || m.predict.answer === t.chip) err(`triggers[${i}]: chip "${t.chip}" must be a wrong prediction chip of ${t.mission}`);
+      if (!mcs.has(t.misconception)) err(`triggers[${i}]: unknown misconception "${t.misconception}"`);
+      return undefined;
+    });
+  }
+  if (!isObj(a.approaches) || !Object.keys(a.approaches).length) return err('approaches must name at least one approach');
+  Object.entries(a.approaches).forEach(([name, ap]) => {
+    const aw = `${where} approach ${name}`;
+    if (!APPROACH_KINDS.includes(name)) return errors.push(`${aw}: must be one of ${APPROACH_KINDS.join('|')} (discovery is the scene itself)`);
+    if (!isObj(ap) || !Array.isArray(ap.chapters) || !ap.chapters.length) return errors.push(`${aw}: needs chapters`);
+    if (ap.hint_after !== undefined && ![1, 2].includes(ap.hint_after)) errors.push(`${aw}: hint_after must be 1 or 2`);
+    const chIds = new Set();
+    ap.chapters.forEach((ch, i) => {
+      if (chIds.has(ch?.id)) errors.push(`${aw} chapter[${i}]: duplicate chapter id`);
+      chIds.add(ch?.id);
+      validateApproachChapter(ch, `${aw} chapter[${i}] "${ch?.id ?? '?'}"`, errors, ids, mcs);
+    });
+    const steps = ap.chapters.flatMap((c) => c.missions ?? []);
+    const has = (k) => steps.some((s) => (s?.kind ?? 'mission') === k);
+    if (name === 'worked_example' && !ap.chapters.every((c) => c.missions?.[0]?.kind === 'worked')) errors.push(`${aw}: every chapter opens with a worked example`);
+    if (name === 'story' && !ap.chapters.every((c) => c.missions?.[0]?.kind === 'panels')) errors.push(`${aw}: every chapter opens with story panels`);
+    if (name === 'recap_drill' && !(has('summary') && has('drill'))) errors.push(`${aw}: needs a summary and a drill`);
+    if (name === 'problem_first') {
+      ap.chapters.forEach((c, i) => {
+        const ms = c.missions ?? [];
+        if (!ms[0]?.challenge) errors.push(`${aw} chapter[${i}]: opens with a challenge mission`);
+        if (!ms.some((m) => m?.gate === 'theory')) errors.push(`${aw} chapter[${i}]: needs theory missions (gate: 'theory')`);
+        if (!ms.some((m) => m?.extra)) errors.push(`${aw} chapter[${i}]: needs an extra challenge`);
+        ms.filter((m) => (m?.kind ?? 'mission') === 'mission').forEach((m) => { if (!m.predict) errors.push(`${aw} ${m.id}: problem-first predicts before every mission`); });
+      });
+    }
+    return undefined;
+  });
   return undefined;
 }

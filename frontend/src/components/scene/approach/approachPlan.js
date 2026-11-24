@@ -1,0 +1,104 @@
+// Phase 11: turns a lesson + an approach into the plan the scene engine runs. No React, so the node
+// harness (approach.test.mjs) plays exactly what the browser plays.
+//
+// discovery     = lesson.scene.chapters, unchanged.
+// the other four = lesson.approaches.approaches[<name>].chapters. A chapter is still one scene; its
+//   "missions" are steps: an ordinary mission, or a worked example / story panels / summary / drill.
+// Misconceptions (lesson.approaches.misconceptions) carry a 1-2 mission mini-lesson; the engine detours
+// into it when the same misconception fires twice, then returns to where the student was.
+
+export const APPROACH_ORDER = ['worked_example', 'discovery', 'problem_first', 'story', 'recap_drill'];
+
+export const APPROACH_META = {
+  worked_example: { label: 'Worked examples', role: 'coach', blurb: 'Steve solves one first, then you try two like it.' },
+  discovery: { label: 'Discovery', role: 'guide', blurb: 'Explore the scene and find the ideas yourself.' },
+  problem_first: { label: 'Problem first', role: 'challenger', blurb: 'Start with a hard problem; theory only if you need it.' },
+  story: { label: 'Story', role: 'storyteller', blurb: 'Solve a real-world case, one chapter at a time.' },
+  recap_drill: { label: 'Recap and drill', role: 'quizmaster', blurb: 'A two-minute recap, then quick-fire questions.' },
+};
+
+/** The kind of a step (missions have no kind). */
+export const stepKind = (m) => m?.kind ?? 'mission';
+/** Steps the engine runs as players (Steve drives, the student watches or answers chips). */
+export const PLAYER_KINDS = new Set(['worked', 'panels', 'summary', 'drill']);
+
+/** Which approaches a lesson can run (discovery whenever it has a scene). */
+export function availableApproaches(lesson) {
+  const extra = lesson?.approaches?.approaches ?? {};
+  return APPROACH_ORDER.filter((a) => (a === 'discovery' ? Boolean(lesson?.scene?.chapters?.length) : Boolean(extra[a]?.chapters?.length)));
+}
+
+/**
+ * The plan for one approach. kinds: the scene kinds this build can draw (a Set or an object); chapters
+ * of other kinds are dropped, like usableChapters does for discovery.
+ */
+export function buildPlan(lesson, approach, kinds) {
+  const has = (k) => (kinds instanceof Set ? kinds.has(k) : Boolean(kinds?.[k]));
+  const usable = (chs) => (chs ?? []).filter((c) => has(c?.scene?.kind) && c.missions?.length);
+  const content = lesson?.approaches ?? {};
+  const ap = approach === 'discovery' ? null : content.approaches?.[approach];
+  const name = ap || approach === 'discovery' ? approach : 'discovery';
+  const chapters = name === 'discovery' ? usable(lesson?.scene?.chapters) : usable(ap.chapters);
+  const triggers = {};
+  if (name === 'discovery') for (const t of content.triggers ?? []) triggers[`${t.mission}:${t.chip}`] = t.misconception;
+  const misconceptions = {};
+  for (const [id, m] of Object.entries(content.misconceptions ?? {})) {
+    if (m?.lesson && has(m.lesson.scene?.kind)) misconceptions[id] = { id, label: m.label, explain: m.explain, chapter: { id: `mc:${id}`, title: m.lesson.title, scene: m.lesson.scene, missions: m.lesson.missions } };
+  }
+  return {
+    approach: name,
+    ...APPROACH_META[name],
+    hintAfter: ap?.hint_after ?? 2,
+    chapters,
+    misconceptions,
+    triggers,
+    // Each approach keeps its own resume point; discovery keeps the original key.
+    progressKey: name === 'discovery' ? '' : `.${name}`,
+  };
+}
+
+/** The misconception a predict chip fires: the chip's own mc, else a discovery trigger. */
+export function chipMisconception(plan, mission, chip) {
+  if (!chip || chip.id === mission?.predict?.answer) return null;
+  return chip.mc ?? plan.triggers[`${mission.id}:${chip.id}`] ?? null;
+}
+
+// ---------- problem-first flow ----------
+// A chapter is [challenge, theory..., extra challenge]. Theory missions are skipped unless the student
+// fails the challenge twice or asks; then they run, and the flow returns to the challenge.
+
+/** ctx: { theoryOpen, theoryDone, returnTo } for this chapter (the engine keeps one per chapter). */
+export function nextMissionIndex(chapter, i, ctx = {}) {
+  const ms = chapter.missions;
+  const cur = ms[i];
+  if (cur?.gate === 'theory' && ctx.returnTo != null && !ms.slice(i + 1).some((m) => m.gate === 'theory')) {
+    return { index: ctx.returnTo, ctx: { ...ctx, theoryDone: true, returnTo: null } };
+  }
+  for (let j = i + 1; j < ms.length; j += 1) {
+    if (ms[j].gate === 'theory' && !(ctx.theoryOpen && !ctx.theoryDone)) continue;
+    return { index: j, ctx };
+  }
+  return { index: -1, ctx };
+}
+
+/** Open the theory missions of a chapter from mission i (a failed or skipped challenge). null = none to open. */
+export function openTheory(chapter, i, ctx = {}) {
+  if (ctx.theoryOpen && !ctx.theoryDone) return null;
+  if (ctx.theoryDone) return null;
+  const first = chapter.missions.findIndex((m) => m.gate === 'theory');
+  if (first < 0) return null;
+  return { index: first, ctx: { ...ctx, theoryOpen: true, returnTo: i } };
+}
+
+/** How many missions of a chapter the student will meet on the shortest path (for the mission dots). */
+export const visibleMissions = (chapter, ctx = {}) => chapter.missions.filter((m) => m.gate !== 'theory' || (ctx.theoryOpen && !ctx.theoryDone) || ctx.theoryDone);
+
+// ---------- misconceptions ----------
+export const REMEDIATE_AFTER = 2;
+
+/** Local count of fires since the last mini-lesson (used when the server can't be reached). */
+export function trackMisconception(counts, id) {
+  const n = (counts[id] ?? 0) + 1;
+  return { counts: { ...counts, [id]: n }, count: n, remediate: n >= REMEDIATE_AFTER };
+}
+export const clearMisconception = (counts, id) => ({ ...counts, [id]: 0 });

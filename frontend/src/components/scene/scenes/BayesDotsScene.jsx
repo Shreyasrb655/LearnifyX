@@ -1,4 +1,4 @@
-import { Eye, FlaskConical, Layers, RefreshCcw, Users } from 'lucide-react';
+import { CheckCircle2, Divide, Eye, FlaskConical, Layers, RefreshCcw, Users } from 'lucide-react';
 import { ToolButton, ValueSlider } from './sceneUi';
 import { sc, tint } from './sceneColors';
 
@@ -12,6 +12,14 @@ const SLIDERS = {
   fpr: { label: 'False-positive rate: P(+ | healthy)', min: 0, max: 30, step: 1, ticks: [0, 10, 20, 30], action: 'setFpr' },
 };
 const fmtPct = (v) => `${v}%`;
+// Phase 11: a story can rename the crowd (config.words), e.g. emails / scam / flagged for a spam
+// filter. The defaults are the original wording, so discovery chapters render exactly as before.
+const WORDS = { people: 'people', sick: 'sick', healthy: 'healthy', test: 'test', positive: 'tested +', positives: 'positives' };
+const PILES = [
+  { pile: 'positives', label: (w) => `everyone ${w.positive}` },
+  { pile: 'sick', label: (w) => `everyone ${w.sick}` },
+  { pile: 'everyone', label: (w) => `all the ${w.people}` },
+];
 
 function layout(state, groupOf) {
   const big = state.pop > 100;
@@ -37,30 +45,34 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
   const { pos, r, h } = layout(state, derived.groupOf);
   const clickable = state.pop <= 100;
   const sliders = config.sliders ?? [];
+  const w = { ...WORDS, ...(config.words ?? {}) };
+  const custom = Boolean(config.words);
+  // config.answer: the posterior card becomes the student's answer bar until they get it right.
+  const asking = config.answer && !state.answered;
   return (
     <div className="space-y-3">
       <div className="scene-card edge-controls px-3 py-3 flex flex-wrap items-center gap-2" data-scene-id="toolbar">
-        <ToolButton id="btn-reveal" color="coral" active={state.revealSick} onClick={() => dispatch({ type: 'showDisease' })}><Eye className="h-4 w-4" /> Show who is sick</ToolButton>
-        <ToolButton id="btn-test" color="amber" active={state.tested} onClick={() => dispatch({ type: 'applyTest' })}><FlaskConical className="h-4 w-4" /> Apply the test</ToolButton>
-        <ToolButton id="btn-group" color="violet" active={state.grouped} onClick={() => dispatch({ type: 'group' })}><Layers className="h-4 w-4" /> {state.grouped ? 'Back to the crowd' : 'Group positives'}</ToolButton>
+        <ToolButton id="btn-reveal" color="coral" active={state.revealSick} onClick={() => dispatch({ type: 'showDisease' })}><Eye className="h-4 w-4" /> Show who is {w.sick}</ToolButton>
+        <ToolButton id="btn-test" color="amber" active={state.tested} onClick={() => dispatch({ type: 'applyTest' })}><FlaskConical className="h-4 w-4" /> Apply the {w.test}</ToolButton>
+        <ToolButton id="btn-group" color="violet" active={state.grouped} onClick={() => dispatch({ type: 'group' })}><Layers className="h-4 w-4" /> {state.grouped ? 'Back to the crowd' : `Group ${w.positives}`}</ToolButton>
         {config.allowPop && (
           <ToolButton id="btn-pop" color="sky" active={state.pop === 1000} onClick={() => dispatch({ type: 'setPop', pop: state.pop === 1000 ? 100 : 1000, prev: state.pop === 1000 ? 1 : 0.1 })}>
             <Users className="h-4 w-4" /> {state.pop === 1000 ? '100 people, 1% sick' : '1,000 people, 0.1% sick'}
           </ToolButton>
         )}
         {config.allowRetest && (
-          <ToolButton id="btn-retest" color="sky" active={state.retested} onClick={() => dispatch({ type: 'retest' })}><RefreshCcw className="h-4 w-4" /> Retest the positives</ToolButton>
+          <ToolButton id="btn-retest" color="sky" active={state.retested} onClick={() => dispatch({ type: 'retest' })}><RefreshCcw className="h-4 w-4" /> Retest the {w.positives}</ToolButton>
         )}
       </div>
 
       <div className="scene-card p-2 sm:p-3 text-scene-ink" data-scene-id="crowd">
-        <svg viewBox={`0 0 640 ${h}`} className="w-full" role="img" aria-label={`${state.pop} people`}>
+        <svg viewBox={`0 0 640 ${h}`} className="w-full" role="img" aria-label={`${state.pop} ${w.people}`}>
           {state.grouped && (
             <g className="pointer-events-none">
               <rect x="12" y="8" width="230" height={h - 12} rx="14" fill={tint('frontier', 12)} stroke={sc('frontier')} strokeWidth="2.5" />
-              <text x="24" y="29" fontSize="14" fontWeight="800" fill={sc('frontier-ink')}>Tested positive · {derived.positives}</text>
+              <text x="24" y="29" fontSize="14" fontWeight="800" fill={sc('frontier-ink')}>{custom ? `${w.positive} · ` : 'Tested positive · '}{derived.positives}</text>
               <rect x="252" y="8" width="380" height={h - 12} rx="14" fill={tint('neutral', 8)} stroke={sc('neutral')} strokeWidth="2" strokeDasharray="6 5" />
-              <text x="264" y="29" fontSize="14" fontWeight="800" fill={sc('ink-soft')}>Tested negative · {state.pop - derived.positives}</text>
+              <text x="264" y="29" fontSize="14" fontWeight="800" fill={sc('ink-soft')}>{custom ? 'the rest · ' : 'Tested negative · '}{state.pop - derived.positives}</text>
             </g>
           )}
           {pos.map((p, i) => {
@@ -80,9 +92,9 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
           })}
         </svg>
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pb-1 text-sm font-semibold text-scene-ink">
-          <span className="inline-flex items-center gap-1.5"><span className={`h-3.5 w-3.5 rounded-full ${state.revealSick ? 'bg-scene-data-pos' : 'bg-scene-neutral'}`} /> sick{state.revealSick ? '' : ' (hidden)'}</span>
-          <span className="inline-flex items-center gap-1.5"><span className={`h-3.5 w-3.5 rounded-full ${state.revealSick ? 'bg-scene-data-neg' : 'bg-scene-neutral'}`} /> healthy</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-full border-[3px] border-scene-frontier" /> tested positive</span>
+          <span className="inline-flex items-center gap-1.5"><span className={`h-3.5 w-3.5 rounded-full ${state.revealSick ? 'bg-scene-data-pos' : 'bg-scene-neutral'}`} /> {w.sick}{state.revealSick ? '' : ' (hidden)'}</span>
+          <span className="inline-flex items-center gap-1.5"><span className={`h-3.5 w-3.5 rounded-full ${state.revealSick ? 'bg-scene-data-neg' : 'bg-scene-neutral'}`} /> {w.healthy}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-full border-[3px] border-scene-frontier" /> {custom ? w.positive : 'tested positive'}</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-full bg-scene-special" /> tapped</span>
         </div>
       </div>
@@ -90,12 +102,15 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
       <div className="grid gap-3 md:grid-cols-[1.1fr_1fr]">
         <div className="scene-card edge-formula px-4 py-3 space-y-1.5 font-mono text-sm sm:text-[15px] text-scene-ink" data-scene-id="numbers">
           <p className="font-sans text-xs font-bold uppercase tracking-wide text-scene-frontier-ink">The numbers</p>
-          <p>P(sick) = <b>{state.prev}%</b> <span className="text-scene-ink-soft">· {derived.sickCount} of {state.pop.toLocaleString('en-US')}</span></p>
-          <p>P(+ | sick) = <b>{state.sens}%</b> <span className="text-scene-ink-soft">· P(+ | healthy) = {state.fpr}%</span></p>
-          {state.tested && <p className="text-scene-ink-soft">positives: <b className="text-scene-wrong-ink">{derived.tp} sick</b> + <b className="text-scene-active-ink">{derived.fp} healthy</b></p>}
+          <p>P({w.sick}) = <b>{state.prev}%</b> <span className="text-scene-ink-soft">· {derived.sickCount} of {state.pop.toLocaleString('en-US')}</span></p>
+          <p>P(+ | {w.sick}) = <b>{state.sens}%</b> <span className="text-scene-ink-soft">· P(+ | {w.healthy}) = {state.fpr}%</span></p>
+          {state.tested && <p className="text-scene-ink-soft">{w.positives}: <b className="text-scene-wrong-ink">{derived.tp} {w.sick}</b> + <b className="text-scene-active-ink">{derived.fp} {w.healthy}</b></p>}
         </div>
+        {asking ? (
+          <AnswerCard state={state} w={w} dispatch={dispatch} />
+        ) : (
         <div className="scene-card edge-result px-4 py-3" data-scene-id="posterior">
-          <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">P(sick | tested +)</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">P({w.sick} | {w.positive})</p>
           {state.tested ? (
             <>
               <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
@@ -112,9 +127,19 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
                 </p>
               )}
             </>
-          ) : <p className="mt-1 text-sm text-scene-ink-soft">Apply the test to find out.</p>}
+          ) : <p className="mt-1 text-sm text-scene-ink-soft">Apply the {w.test} to find out.</p>}
         </div>
+        )}
       </div>
+
+      {config.pickGiven && (
+        <div className="scene-card edge-controls px-3 py-3 flex flex-wrap items-center gap-2" data-scene-id="piles">
+          <span className="inline-flex items-center gap-1 text-sm font-bold text-scene-ink"><Divide className="h-4 w-4" /> P({w.sick} | {w.positive}) divides by:</span>
+          {PILES.map((p) => (
+            <ToolButton key={p.pile} id={`pile-${p.pile}`} color="violet" active={state.picked === p.pile} onClick={() => dispatch({ type: 'pickGiven', pile: p.pile })}>{p.label(w)}</ToolButton>
+          ))}
+        </div>
+      )}
 
       {sliders.length > 0 && (
         <div className="scene-card edge-controls px-6 pt-3 pb-1 grid gap-x-10 gap-y-3 md:grid-cols-3" data-scene-id="sliders">
@@ -127,6 +152,23 @@ function BayesDotsScene({ state, derived, dispatch, config }) {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The student's answer: a 0-100% bar and a Check button (Phase 11 answer missions). */
+function AnswerCard({ state, w, dispatch }) {
+  return (
+    <div className="scene-card edge-result px-4 pt-3 pb-2" data-scene-id="answer">
+      <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">Your answer: P({w.sick} | {w.positive})</p>
+      <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-2">
+        <b className="topic-num" data-testid="guess">{state.guess == null ? '?' : `${state.guess}%`}</b>
+        <ToolButton id="btn-check" color="topic" onClick={() => dispatch({ type: 'checkGuess' })} className="mb-1"><CheckCircle2 className="h-4 w-4" /> Check</ToolButton>
+      </div>
+      <div className="px-2">
+        <ValueSlider min={0} max={100} step={1} value={state.guess} thumbId="guess-thumb" tickPrefix="guess-tick-" ticks={[0, 25, 50, 75, 100]}
+          format={fmtPct} label="Drag to your answer" offLabel="not set" onChange={(v) => dispatch({ type: 'setGuess', value: v, live: true })} />
+      </div>
     </div>
   );
 }
