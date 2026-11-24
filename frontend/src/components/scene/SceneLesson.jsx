@@ -218,15 +218,16 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   }, []);
 
   // fresh: start the chapter over (Replay on the recap). Otherwise resume its snapshot if there is one.
-  const enterChapter = useCallback((i, { fresh = false } = {}) => {
+  // mission: start at a given step (practice: a problem-first chapter's extra challenge).
+  const enterChapter = useCallback((i, { fresh = false, mission: at = null } = {}) => {
     runToken.current += 1;
     cancelSpeech();
     clearTimeout(liveTimer.current);
     liveBase.current = null;
     snapshotChapter();
     const ch = chapters[i];
-    const snap = fresh ? null : chapterSnaps.current[i];
-    const sp = specOf(ch, snap?.mission ?? 0);
+    const snap = fresh || at != null ? null : chapterSnaps.current[i];
+    const sp = specOf(ch, at ?? snap?.mission ?? 0);
     const s = snap ? snap.state : SCENES[sp.kind].init(sp.config ?? {});
     sceneRef.current = s;
     setSceneState(s);
@@ -239,7 +240,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     const last = i + 1 >= chapters.length;
     setView(snap?.done
       ? { chapter: i, mission: ch.missions.length - 1, phase: last ? 'topic_end' : 'chapter_end' }
-      : { chapter: i, mission: snap?.mission ?? 0, phase: 'mission' });
+      : { chapter: i, mission: at ?? snap?.mission ?? 0, phase: 'mission' });
     // Never lowers how far the student got: the saved resume point only moves forward.
     setProgress((p) => ({ ...p, chapter: Math.max(p.chapter ?? 0, i), maxChapter: Math.max(p.maxChapter ?? 0, i) }));
     setChapterMenu(false);
@@ -1056,7 +1057,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
           )}
 
           {phase === 'topic_end' ? (
-            <TopicRecap vibrant={vibrant} topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={(i) => enterChapter(i, { fresh: true })} />
+            <TopicRecap vibrant={vibrant} topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={(i) => enterChapter(i, { fresh: true })}
+              practice={practiceFor(approach, chapters)} onPractice={(i, o) => enterChapter(i, o)} />
           ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={`${chapter.id}:${spec.kind}`} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}
@@ -1171,7 +1173,47 @@ function RecapConfetti() {
   );
 }
 
-function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test, onReplay }) {
+/**
+ * Phase 11 E: practice before the visual test, by approach (discovery and story: none).
+ *   recap_drill: the topic's drill; problem_first: each chapter's extra challenge;
+ *   worked_example: a guided review, replaying each chapter's worked example.
+ * Also says in which order the visual test will come (the server orders it the same way).
+ */
+function practiceFor(approach, chapters) {
+  if (approach === 'recap_drill') {
+    const i = chapters.findIndex((c) => c.missions.some((m) => m.kind === 'drill'));
+    return i < 0 ? null : { title: 'Practise with the drill', note: null, items: [{ id: 'drill', label: 'Run the drill again', go: [i, { fresh: true }] }] };
+  }
+  if (approach === 'problem_first') {
+    return { title: 'Practise with the extra challenges', note: 'Your visual test starts with the hardest questions.',
+      items: chapters.map((c, i) => ({ c, i, at: c.missions.findIndex((m) => m.extra) })).filter((x) => x.at >= 0)
+        .map(({ c, i, at }) => ({ id: c.id, label: c.missions[at].goal, go: [i, { mission: at }] })) };
+  }
+  if (approach === 'worked_example') {
+    return { title: 'Guided review: replay the worked examples', note: 'Your visual test starts with the easiest questions.',
+      items: chapters.map((c, i) => ({ id: c.id, label: c.missions.find((m) => m.kind === 'worked')?.title ?? c.title, go: [i, { fresh: true }] })) };
+  }
+  return null;
+}
+
+function PracticeCard({ practice, onPractice }) {
+  return (
+    <div className="relative mt-6 rounded-2xl border-2 border-scene-frontier bg-scene-frontier-fill p-4" data-testid="practice">
+      <p className="text-sm font-extrabold text-scene-frontier-ink">Before the test · {practice.title}</p>
+      {practice.note && <p className="mt-0.5 text-xs font-semibold text-scene-ink" data-testid="test-order-note">{practice.note}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {practice.items.map((x) => (
+          <button key={x.id} type="button" onClick={() => onPractice(...x.go)} data-testid={`practice-${x.id}`}
+            className="scene-tool tone-amber inline-flex items-center gap-1.5 rounded-full border-2 border-scene-frontier/60 px-3.5 py-1.5 text-left text-sm font-semibold text-scene-ink">
+            <RotateCcw className="h-4 w-4 shrink-0" /> {x.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test, onReplay, practice = null, onPractice }) {
   return (
     <div data-testid="topic-end" className={`relative ${vibrant ? 'scene-card edge-result p-5 sm:p-8' : 'p-1 sm:p-3'}`}>
       <RecapConfetti />
@@ -1208,6 +1250,8 @@ function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test,
           );
         })}
       </div>
+
+      {practice && practice.items.length > 0 && <PracticeCard practice={practice} onPractice={onPractice} />}
 
       <div className="relative mt-7 flex flex-col sm:flex-row flex-wrap gap-3">
         {visualCount > 0 && (

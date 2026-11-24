@@ -295,3 +295,12 @@ export async function studentOverview(userId) {
     choices,
   };
 }
+
+/** The approach a student is on for a topic (their latest choice), or discovery if none yet. */
+export async function currentApproach(userId, topicId) {
+  const [[c]] = await pool.execute(
+    'SELECT approach FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+    [userId, topicId],
+  );
+  return c?.approach ?? 'discovery';
+}

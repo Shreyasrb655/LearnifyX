@@ -1,6 +1,8 @@
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { assessmentService } from '../services/assessmentService.js';
+import { currentApproach } from '../services/personalise/personaliseService.js';
+import { orderQuestions, testOrderFor } from '../services/personalise/profileRules.js';
 
 export const startEvaluation = catchAsync(async (req, res) => {
   const data = await assessmentService.startEvaluation(req.user.id);
@@ -10,7 +12,16 @@ export const startEvaluation = catchAsync(async (req, res) => {
 
 export const startTopicTest = catchAsync(async (req, res) => {
   // pool: 'standard' (default, the text test) or 'visual' (the topic's scene questions).
-  const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId, req.body?.pool ?? 'standard');
+  const pool = req.body?.pool ?? 'standard';
+  const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId, pool);
+  // Phase 11 E: the visual test keeps its pool and grader; only the order follows the student's
+  // approach (worked examples easy to hard, problem first hard to easy). Answers are keyed by
+  // question_id, so the order never affects grading. Any lookup failure keeps the served order.
+  if (pool === 'visual' && Array.isArray(data?.questions)) {
+    const order = await currentApproach(req.user.id, Number(req.params.topicId)).then(testOrderFor).catch(() => 'as_served');
+    data.questions = orderQuestions(data.questions, order);
+    data.question_order = order;
+  }
   const send = data.resumed ? ApiResponse.success : ApiResponse.created;
   send(res, data, data.resumed ? 'Topic test resumed' : 'Topic test started');
 });

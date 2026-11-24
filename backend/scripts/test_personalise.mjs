@@ -171,3 +171,14 @@ test('admin summary: current approach, who chose it, switches, score change, his
   assert.deepEqual(rows[0].history.map((h) => `${h.from}->${h.to}`), ['story->discovery', 'worked_example->story', 'null->worked_example']);
   assert.equal(approachSummary([c('story', 'rules', '2026-11-01T10:00:00Z')], {})[0].change, null);
 });
+
+test('visual test order by approach: same questions, only the order changes', async () => {
+  const { orderQuestions, testOrderFor } = await import('../src/services/personalise/profileRules.js');
+  const qs = [['a', 'medium'], ['b', 'hard'], ['c', 'easy'], ['d', 'medium'], ['e', 'easy']].map(([question_id, difficulty]) => ({ question_id, difficulty }));
+  assert.equal(testOrderFor('worked_example'), 'easy_to_hard');
+  assert.equal(testOrderFor('problem_first'), 'hard_to_easy');
+  for (const a of ['discovery', 'story', 'recap_drill']) assert.equal(testOrderFor(a), 'as_served');
+  assert.deepEqual(orderQuestions(qs, 'easy_to_hard').map((q) => q.question_id), ['c', 'e', 'a', 'd', 'b']);
+  assert.deepEqual(orderQuestions(qs, 'hard_to_easy').map((q) => q.question_id), ['b', 'a', 'd', 'c', 'e']);
+  assert.strictEqual(orderQuestions(qs, 'as_served'), qs);
+});

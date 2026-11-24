@@ -349,3 +349,16 @@ export function approachSummary(choices, mastery = {}) {
   });
   return rows.sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
 }
+
+// Phase 11 E: the visual test's question ORDER by approach (same pool, same grader).
+// worked_example: easy to hard; problem_first: hard to easy; every other approach: as served.
+const RANK = { easy: 0, medium: 1, hard: 2 };
+export function testOrderFor(approach) {
+  return approach === 'worked_example' ? 'easy_to_hard' : approach === 'problem_first' ? 'hard_to_easy' : 'as_served';
+}
+/** Reorder questions (stable within a difficulty); returns a new array, never drops or adds one. */
+export function orderQuestions(questions, order) {
+  if (order === 'as_served') return questions;
+  const dir = order === 'hard_to_easy' ? -1 : 1;
+  return questions.map((q, i) => ({ q, i })).sort((a, b) => dir * ((RANK[a.q.difficulty] ?? 1) - (RANK[b.q.difficulty] ?? 1)) || a.i - b.i).map((x) => x.q);
+}
