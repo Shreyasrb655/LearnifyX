@@ -15,6 +15,7 @@ import assessmentRoutes from './assessmentRoutes.js';
 import rewardRoutes from './rewardRoutes.js';
 import mlRoutes from './mlRoutes.js';
 import monitorRoutes from './monitorRoutes.js';
+import personaliseRoutes from './personaliseRoutes.js';
 
 const router = Router();
 
@@ -36,5 +37,6 @@ router.use('/koji', steveRoutes);
 router.use('/assessments', assessmentRoutes);
 router.use('/rewards', rewardRoutes);
 router.use('/ml', mlRoutes);
+router.use('/personalise', personaliseRoutes);
 
 export default router;

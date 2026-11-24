@@ -1,0 +1,146 @@
+// Run with: node --test scripts/test_personalise.mjs
+// Phase 11 rules, pure (no DB): profile pieces, the approach rules in order, and the effectiveness loop.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  APPROACHES, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, ruleFor, selectApproach,
+} from '../src/services/personalise/profileRules.js';
+
+const NOW = new Date('2026-11-24T10:00:00Z');
+const daysAgo = (n) => new Date(NOW.getTime() - n * 86400000);
+const missions = (n, ms, wrong = 0) => Array.from({ length: n }, (_, i) => ({ mission_id: `m${i}`, duration_ms: ms, wrong_moves: wrong }));
+
+function profile({ kt = null, mastery = null, own = [], abandoned = 0, last = daysAgo(1), effectiveness = {} } = {}) {
+  const topicName = 'Reasoning under Uncertainty';
+  return {
+    topicName,
+    knowledge: knowledgeFrom({ kt, mastery, topicName }),
+    pace: paceFrom({ own, cohort: {}, topicName }),
+    engagement: engagementFrom({ lastActivity: last, abandoned, activityDays: [], now: NOW, today: '2026-11-24' }),
+    misconceptions: [],
+    effectiveness: { ...effectivenessFrom({}), ...effectiveness },
+  };
+}
+
+test('knowledge: KT band first, then the topic-test band, else unknown', () => {
+  assert.equal(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, mastery: null, topicName: 'X' }).band, 'weak');
+  assert.match(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, topicName: 'Bayes' }).reason, /Weak \(42\)/);
+  const tt = knowledgeFrom({ kt: null, mastery: { state: 'strong', mastery_score: 88 }, topicName: 'X' });
+  assert.equal(tt.band, 'strong');
+  assert.equal(tt.source, 'topic_test');
+  assert.match(tt.reason, /knowledge tracing was unavailable/);
+  assert.equal(knowledgeFrom({ kt: { level: 'unassessed', knowledge: 55 }, mastery: null, topicName: 'X' }).band, 'unknown');
+});
+
+test('pace: ratio to the cohort median (default 45 s when the cohort is small)', () => {
+  assert.equal(paceFrom({ own: missions(2, 10000), cohort: {} }).pace, 'unknown');
+  assert.equal(paceFrom({ own: missions(4, 20000), cohort: {} }).pace, 'fast');
+  assert.equal(paceFrom({ own: missions(4, 45000), cohort: {} }).pace, 'normal');
+  assert.equal(paceFrom({ own: missions(4, 90000), cohort: {} }).pace, 'slow');
+  const cohort = { m0: [10000, 10000, 10000, 10000, 10000] };
+  const p = paceFrom({ own: [{ mission_id: 'm0', duration_ms: 20000 }, ...missions(3, 45000).map((m, i) => ({ ...m, mission_id: `x${i}` }))], cohort });
+  assert.equal(p.ratio, 1);
+});
+
+test('engagement: idle days, abandoned missions, streak', () => {
+  const e = engagementFrom({ lastActivity: daysAgo(9), abandoned: 0, now: NOW, today: '2026-11-24' });
+  assert.equal(e.daysIdle, 9);
+  assert.equal(e.disengaged, true);
+  assert.equal(engagementFrom({ lastActivity: daysAgo(0), abandoned: 2, now: NOW, today: '2026-11-24' }).disengaged, true);
+  const s = engagementFrom({ lastActivity: daysAgo(0), abandoned: 0, activityDays: ['2026-11-24', '2026-11-23', '2026-11-22', '2026-11-20'], now: NOW, today: '2026-11-24' });
+  assert.equal(s.streak, 3);
+  assert.equal(s.disengaged, false);
+  assert.equal(engagementFrom({ lastActivity: null, abandoned: 0, now: NOW }).reason, 'First visit: no activity yet');
+});
+
+test('misconceptions: counted per id, active after 2 fires since the last mini-lesson', () => {
+  const ev = (id, event) => ({ misconception_id: id, event });
+  const m = misconceptionsFrom([ev('a', 'fired'), ev('a', 'fired'), ev('b', 'fired'), ev('a', 'remediated'), ev('a', 'fired')], { a: { label: 'Inverse' } });
+  assert.equal(m[0].id, 'a');
+  assert.equal(m[0].fired, 3);
+  assert.equal(m[0].active, false);
+  assert.equal(m[0].label, 'Inverse');
+  assert.equal(misconceptionsFrom([ev('b', 'fired'), ev('b', 'fired')])[0].active, true);
+});
+
+test('rule 1: weak -> worked_example, with the mastery in the reason', () => {
+  const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' } }));
+  assert.equal(c.approach, 'worked_example');
+  assert.equal(c.rule, 'weak');
+  assert.equal(c.reason, 'Worked examples: your mastery in Reasoning under Uncertainty is Weak (42)');
+});
+
+test('rule 2: 7+ idle days or 2+ abandoned -> story (weak still wins)', () => {
+  assert.equal(selectApproach(profile({ last: daysAgo(8) })).approach, 'story');
+  assert.equal(selectApproach(profile({ abandoned: 2 })).approach, 'story');
+  assert.match(selectApproach(profile({ abandoned: 3 })).reason, /^Story: 3 missions left unfinished/);
+  assert.equal(selectApproach(profile({ kt: { knowledge: 30, level: 'weak' }, last: daysAgo(8) })).approach, 'worked_example');
+});
+
+test('rule 3: fast + 1.5 wrong moves a mission, or revision mode -> recap_drill', () => {
+  const rushing = profile({ own: missions(5, 15000, 2) });
+  assert.equal(selectApproach(rushing).rule, 'rushing');
+  assert.equal(selectApproach(rushing).approach, 'recap_drill');
+  // fast but careful is not rushing
+  assert.equal(selectApproach(profile({ own: missions(5, 15000, 0) })).approach, 'discovery');
+  assert.equal(selectApproach(profile(), { revision: true }).rule, 'revision');
+});
+
+test('rule 4: strong -> problem_first; rule 5: otherwise discovery', () => {
+  assert.equal(selectApproach(profile({ kt: { knowledge: 86, level: 'strong' } })).approach, 'problem_first');
+  assert.equal(selectApproach(profile({ kt: { knowledge: 70, level: 'developing' } })).approach, 'discovery');
+  assert.equal(selectApproach(profile()).approach, 'discovery');
+});
+
+test('an approach without content for the topic falls back to discovery and says so', () => {
+  const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' } }), { available: ['discovery'] });
+  assert.equal(c.approach, 'discovery');
+  assert.match(c.reason, /isn't written for this topic yet/);
+});
+
+test('effectiveness loop: no gain on 2 topics -> next-best approach', () => {
+  const episodes = [
+    { approach: 'worked_example', topicId: 46, topicName: 'Search', baseline: 50, after: 48 },
+    { approach: 'worked_example', topicId: 48, topicName: 'Logic', baseline: 40, after: 40 },
+    { approach: 'story', topicId: 45, topicName: 'Agents', baseline: 30, after: 70 },
+  ];
+  const eff = effectivenessFrom({ episodes });
+  assert.deepEqual(eff.worked_example.noGainTopics, ['Search', 'Logic']);
+  const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' }, effectiveness: eff }));
+  assert.equal(c.ruleApproach, 'worked_example');
+  assert.equal(c.source, 'effectiveness');
+  // story has the best measured gain, so it beats the fixed fallback (discovery)
+  assert.equal(c.approach, 'story');
+  assert.match(c.reason, /Worked examples didn't raise your test score in Search and Logic, so trying Story instead/);
+  // one no-gain topic is not enough
+  const one = effectivenessFrom({ episodes: episodes.slice(1) });
+  assert.equal(selectApproach(profile({ kt: { knowledge: 42, level: 'weak' }, effectiveness: one })).approach, 'worked_example');
+  // no measured gains anywhere: fixed fallback order
+  const none = effectivenessFrom({ episodes: episodes.slice(0, 2) });
+  assert.equal(selectApproach(profile({ kt: { knowledge: 42, level: 'weak' }, effectiveness: none })).approach, 'discovery');
+});
+
+test('"most progress with this approach last time" only when it is the best measured', () => {
+  const eff = effectivenessFrom({ episodes: [{ approach: 'worked_example', topicId: 46, topicName: 'Search', baseline: 30, after: 60 }] });
+  const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' }, effectiveness: eff }));
+  assert.equal(c.reason, 'Worked examples: your mastery in Reasoning under Uncertainty is Weak (42) and you made the most progress with this approach last time');
+});
+
+test('episodes: a test counts for the approach in use when it was taken', () => {
+  const choices = [
+    { topic_id: 46, topic_name: 'Search', approach: 'story', mastery_at_choice: null, profile_score: 50, created_at: '2026-11-01T10:00:00Z' },
+    { topic_id: 46, topic_name: 'Search', approach: 'discovery', mastery_at_choice: 45, profile_score: 50, created_at: '2026-11-05T10:00:00Z' },
+  ];
+  const tests = [
+    { topic_id: 46, score_pct: 45, completed_at: '2026-11-03T10:00:00Z' },
+    { topic_id: 46, score_pct: 80, completed_at: '2026-11-06T10:00:00Z' },
+  ];
+  const eps = episodesFrom(choices, tests);
+  assert.deepEqual(eps.map((e) => [e.approach, e.baseline, e.after]), [['story', 50, 45], ['discovery', 45, 80]]);
+});
+
+test('every rule names a known approach', () => {
+  for (const p of [profile(), profile({ kt: { knowledge: 10, level: 'weak' } }), profile({ abandoned: 5 })]) {
+    assert.ok(APPROACHES.includes(ruleFor(p).approach));
+  }
+});

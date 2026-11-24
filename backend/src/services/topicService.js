@@ -113,7 +113,7 @@ class TopicService {
     if (!topic) throw new ApiError(404, 'Topic not found');
 
     const [[lesson]] = await pool.execute(
-      `SELECT title, summary, body_md, sections, worked_examples, key_points, steps, scene, source, version, updated_at
+      `SELECT title, summary, body_md, sections, worked_examples, key_points, steps, scene, approaches, source, version, updated_at
        FROM lessons WHERE topic_id = ? AND is_published = 1`,
       [id]
     );
@@ -145,6 +145,8 @@ class TopicService {
         steps: lesson.steps == null ? null : typeof lesson.steps === 'string' ? JSON.parse(lesson.steps) : lesson.steps,
         // Scene lesson (chapters + missions); null keeps the step flow / classic page.
         scene: lesson.scene == null ? null : typeof lesson.scene === 'string' ? JSON.parse(lesson.scene) : lesson.scene,
+        // Phase 11 approach content + misconceptions; null = discovery only.
+        approaches: lesson.approaches == null ? null : typeof lesson.approaches === 'string' ? JSON.parse(lesson.approaches) : lesson.approaches,
       },
       mastery: mastery
         ? {
