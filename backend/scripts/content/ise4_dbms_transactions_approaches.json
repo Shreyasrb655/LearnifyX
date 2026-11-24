@@ -1934,7 +1934,7 @@
                     "questions": [
                       {
                         "id": "t1",
-                        "prompt": "After step 1 only, what is the total?",
+                        "prompt": "After step 1 only, is the bank consistent?",
                         "setup": [
                           {
                             "type": "@init"
@@ -1945,19 +1945,19 @@
                         ],
                         "chips": [
                           {
-                            "id": "5500",
-                            "label": "5,500"
+                            "id": "yes",
+                            "label": "Yes"
                           },
                           {
-                            "id": "7000",
-                            "label": "7,000"
+                            "id": "no",
+                            "label": "No"
                           }
                         ],
-                        "answer": "5500",
-                        "explain": "A gave 1,500 but B hasn't received it yet.",
+                        "answer": "no",
+                        "explain": "A gave 1,500 but B has not received it: the total is 5,500, not 7,000.",
                         "check": {
-                          "path": "total",
-                          "near": 5500
+                          "path": "consistent",
+                          "value": false
                         }
                       },
                       {
@@ -2037,7 +2037,7 @@
                     "questions": [
                       {
                         "id": "i1",
-                        "prompt": "What is the final x after this schedule?",
+                        "prompt": "Both added 500 to 1,000 in this order. Was an update lost?",
                         "setup": [
                           {
                             "type": "@init"
@@ -2061,20 +2061,20 @@
                         ],
                         "chips": [
                           {
-                            "id": "1500",
-                            "label": "1,500"
+                            "id": "yes",
+                            "label": "Yes"
                           },
                           {
-                            "id": "2000",
-                            "label": "2,000",
+                            "id": "no",
+                            "label": "No, interleaving is safe",
                             "mc": "txn.interleave_safe"
                           }
                         ],
-                        "answer": "1500",
-                        "explain": "Both read 1,000, so one +500 was lost.",
+                        "answer": "yes",
+                        "explain": "Both read 1,000, so x ends at 1,500: one +500 was lost.",
                         "check": {
-                          "path": "finalX",
-                          "near": 1500
+                          "path": "lostUpdate",
+                          "value": true
                         }
                       },
                       {

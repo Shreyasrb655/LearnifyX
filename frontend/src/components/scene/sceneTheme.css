@@ -373,5 +373,8 @@
    hidden, and the scene is read-only (answers are the drill's chips). */
 .drill-mode [data-scene-tools],
 .drill-mode .edge-controls,
-.drill-mode .scene-tool { display: none !important; }
+.drill-mode .scene-tool,
+/* ...and the scene's own explanation notes, so the drill doesn't answer itself */
+.drill-mode [data-scene-id$="-note"],
+.drill-mode [data-scene-id$="-error"] { display: none !important; }
 .drill-mode { pointer-events: none; }

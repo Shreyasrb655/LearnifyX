@@ -2796,7 +2796,7 @@
                     "questions": [
                       {
                         "id": "j1",
-                        "prompt": "How many rows does this INNER JOIN return?",
+                        "prompt": "Why does this INNER JOIN have exactly 6 rows?",
                         "setup": [
                           {
                             "type": "@init"
@@ -2808,21 +2808,21 @@
                         ],
                         "chips": [
                           {
-                            "id": "3",
-                            "label": "3"
+                            "id": "one",
+                            "label": "Each employee matches one department"
                           },
                           {
-                            "id": "6",
-                            "label": "6"
+                            "id": "six",
+                            "label": "There are 6 departments"
                           },
                           {
-                            "id": "18",
-                            "label": "18",
+                            "id": "all",
+                            "label": "It pairs everyone with everyone",
                             "mc": "sql.join_no_on"
                           }
                         ],
-                        "answer": "6",
-                        "explain": "One row per employee: ON matches each to one department.",
+                        "answer": "one",
+                        "explain": "ON matches each employee to the one department with their dept_id.",
                         "check": {
                           "path": "resultCount",
                           "near": 6

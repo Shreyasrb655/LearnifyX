@@ -175,7 +175,7 @@ export function StoryPanels({ step, apply, say, onDone }) {
 // ---------------- recap summary ----------------
 export function RecapSummary({ step, apply, say, onDone, span = null }) {
   const [i, setI] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
+  const [elapsed, setElapsed] = useState(span?.before ?? 0);
   // span: this step's place in a recap that runs over several scenes (one timer for all of it).
   const before = span?.before ?? 0;
   const total = span?.total ?? step.slides.reduce((n, s) => n + s.ms, 0);
