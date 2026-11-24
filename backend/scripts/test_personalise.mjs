@@ -153,3 +153,21 @@ test('pace in words, never a bare ratio', async () => {
   assert.equal(timeShare(1.9), 'about twice the usual time');
   assert.equal(timeShare(0.7), 'about 70% of the usual time');
 });
+
+test('admin summary: current approach, who chose it, switches, score change, history', async () => {
+  const { approachSummary } = await import('../src/services/personalise/profileRules.js');
+  const c = (approach, source, at, m = null) => ({ topic_id: 49, topic_name: 'Bayes', approach, source, reason: `${approach} reason`, mastery_at_choice: m, created_at: at });
+  const rows = approachSummary([
+    c('worked_example', 'rules', '2026-11-01T10:00:00Z', 30),
+    c('worked_example', 'rules', '2026-11-02T10:00:00Z', 30),
+    c('story', 'student', '2026-11-03T10:00:00Z', 40),
+    c('discovery', 'effectiveness', '2026-11-04T10:00:00Z', 45),
+  ], { 49: { state: 'developing', mastery_score: 70 } });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].approach, 'discovery');
+  assert.equal(rows[0].source, 'effectiveness');
+  assert.equal(rows[0].switches, 2);
+  assert.equal(rows[0].change, 25);
+  assert.deepEqual(rows[0].history.map((h) => `${h.from}->${h.to}`), ['story->discovery', 'worked_example->story', 'null->worked_example']);
+  assert.equal(approachSummary([c('story', 'rules', '2026-11-01T10:00:00Z')], {})[0].change, null);
+});

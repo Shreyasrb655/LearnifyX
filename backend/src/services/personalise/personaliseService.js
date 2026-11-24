@@ -3,7 +3,7 @@ import { mlRequest } from '../mlService.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
-  knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach,
+  knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
 } from './profileRules.js';
 
 // Phase 11 personalisation: gathers a student's signals for one topic, builds the learner profile
@@ -283,7 +283,10 @@ export async function studentOverview(userId) {
      FROM approach_choices c JOIN topics t ON t.id = c.topic_id WHERE c.user_id = ? ORDER BY c.created_at DESC, c.id DESC LIMIT 200`,
     [userId],
   );
+  const [mastery] = await pool.execute('SELECT topic_id, state, mastery_score FROM topic_mastery WHERE user_id = ?', [userId]);
+  const topics = approachSummary([...choices].reverse(), Object.fromEntries(mastery.map((m) => [m.topic_id, m])));
   return {
+    topics,
     profiles: profiles.map((p) => ({
       topic_id: p.topic_id, topic_name: p.topic_name, knowledge: p.knowledge, knowledge_score: p.knowledge_score == null ? null : Number(p.knowledge_score),
       knowledge_source: p.knowledge_source, pace: p.pace, pace_ratio: p.pace_ratio == null ? null : Number(p.pace_ratio),

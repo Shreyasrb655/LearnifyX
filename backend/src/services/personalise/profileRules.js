@@ -307,3 +307,45 @@ export function episodesFrom(choices, tests) {
   }
   return eps;
 }
+
+/**
+ * Admin view: per topic, the approach in use, who chose it, how often it switched and the
+ * test-score change since the current approach started.
+ *   choices: [{ topic_id, topic_name, approach, source, reason, mastery_at_choice, created_at }] oldest first
+ *   mastery: { [topic_id]: { state, mastery_score } } (topic-test mastery now)
+ * Returns rows sorted by the latest choice, each { topicId, topicName, approach, source, reason,
+ * switches, since, startScore, nowScore, change, history: [{ at, from, to, source, reason }] (newest first) }.
+ */
+export function approachSummary(choices, mastery = {}) {
+  const byTopic = new Map();
+  for (const c of choices) {
+    const t = byTopic.get(c.topic_id) ?? { topicId: c.topic_id, topicName: c.topic_name, list: [] };
+    t.list.push(c);
+    byTopic.set(c.topic_id, t);
+  }
+  const num = (v) => (v == null ? null : Number(v));
+  const rows = [...byTopic.values()].map(({ topicId, topicName, list }) => {
+    const history = [];
+    let runStart = 0;
+    list.forEach((c, i) => {
+      const prev = list[i - 1];
+      if (!prev || prev.approach !== c.approach) {
+        history.push({ at: c.created_at, from: prev?.approach ?? null, to: c.approach, source: c.source, reason: c.reason });
+        runStart = i;
+      }
+    });
+    const cur = list[list.length - 1];
+    const start = list[runStart];
+    const m = mastery[topicId];
+    const nowScore = m && m.state !== 'unassessed' ? num(m.mastery_score) : null;
+    const startScore = num(start.mastery_at_choice);
+    return {
+      topicId, topicName, approach: cur.approach, source: cur.source, reason: cur.reason,
+      switches: history.length - 1, since: start.created_at, startScore, nowScore,
+      change: nowScore != null ? Math.round((nowScore - (startScore ?? 0)) * 10) / 10 : null,
+      history: history.reverse(),
+      lastAt: cur.created_at,
+    };
+  });
+  return rows.sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
+}
