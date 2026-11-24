@@ -16,9 +16,9 @@ const readRevision = (userId) => {
 };
 
 export default function PersonalisedScene({ topic, lesson, mastery, test }) {
-  const { user } = useAuth();
+  const userId = useAuth().userId;
   const canRun = useMemo(() => availableApproaches(lesson), [lesson]);
-  const [revision, setRevision] = useState(() => readRevision(user?.id));
+  const [revision, setRevision] = useState(() => readRevision(userId));
   const [state, setState] = useState({ status: 'loading', data: null });
   const [busy, setBusy] = useState(false);
 
@@ -34,7 +34,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
       data: { approach: 'discovery', choice: { approach: 'discovery', source: 'offline', reason: 'Discovery: personalisation is unavailable right now, so you explore the scene yourself' }, recommended: null, available: canRun.map((a) => ({ approach: a })) },
     })), [topic.id, applyData, canRun]);
 
-  useEffect(() => { start(readRevision(user?.id)); }, [start, user?.id]);
+  useEffect(() => { start(readRevision(userId)); }, [start, userId]);
 
   const onSwitch = useCallback(async (approach) => {
     setBusy(true);
@@ -49,14 +49,14 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
 
   const onRevision = useCallback(async (on) => {
     setRevision(on);
-    try { localStorage.setItem(revisionKey(user?.id), on ? '1' : '0'); } catch { /* not remembered */ }
+    try { localStorage.setItem(revisionKey(userId), on ? '1' : '0'); } catch { /* not remembered */ }
     setBusy(true);
     // Revision mode is a rule input: the server re-runs the rules with it (over any earlier choice).
     try {
       applyData(await personaliseService.start(topic.id, { revision: on }));
     } catch { /* keep the current approach */ }
     setBusy(false);
-  }, [user?.id, topic.id, applyData]);
+  }, [userId, topic.id, applyData]);
 
   const data = state.data;
   const approach = data?.approach ?? 'discovery';
