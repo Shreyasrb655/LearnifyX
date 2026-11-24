@@ -6,7 +6,8 @@ import { shortDate } from './knowledgeUtils';
 
 const OVERALL = '#8B5CF6'; // brand violet
 const SELECTED = '#3B82F6'; // brand blue
-const OTHER = '#94A3B8';
+// A practice or test session: a topic's answers (and study) less than this far apart are one event.
+const SESSION_GAP_MS = 30 * 60 * 1000;
 
 // Colors the chart reads, set per surface by the wrapper (navy tokens on student pages, slate in admin).
 const TONE = {
@@ -26,30 +27,80 @@ const CHIP = {
   },
 };
 
-function ChartTooltip({ active, payload, label, topicName }) {
+const fmtWhen = (ms, exact) => new Date(ms).toLocaleString('en-US', exact
+  ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+  : { month: 'short', day: 'numeric', hour: 'numeric' });
+
+/** Short name for the line-end label: "SQL and Relational Algebra" -> "SQL". */
+function shortTopic(name = '') {
+  let s = name.replace(/^(Introduction to|The)\s+/i, '').split(' and ')[0].trim();
+  if (s.length > 16) s = s.split(' ')[0];
+  return s;
+}
+
+/** Group a topic's answers and study sessions into sessions: one dot each, at the session's last event. */
+function sessionsOf(events = []) {
+  const out = [];
+  for (const e of events) {
+    const at = new Date(e.at).getTime();
+    let cur = out[out.length - 1];
+    if (cur && at - cur.at <= SESSION_GAP_MS) {
+      cur.at = at;
+      cur.knowledge = e.knowledge;
+    } else {
+      cur = { at, knowledge: e.knowledge, answers: 0, correct: 0, studied: false };
+      out.push(cur);
+    }
+    if (e.kind === 'answer') {
+      cur.answers += 1;
+      cur.correct += e.correct ? 1 : 0;
+    } else cur.studied = true;
+  }
+  return out.map((s) => {
+    const answered = s.answers ? `Answered ${s.answers} question${s.answers === 1 ? '' : 's'}, ${s.correct} right` : '';
+    const label = s.studied ? (answered ? `${answered}, then studied` : 'Studied this topic') : answered;
+    return { ...s, label };
+  });
+}
+
+function ChartTooltip({ active, payload, topicName }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
   return (
     <div className="rounded-lg px-3 py-2 text-xs shadow-lg border border-[color:var(--kc-grid)] bg-[color:var(--kc-tip)] text-[color:var(--kc-tip-text)]">
-      <p className="font-semibold mb-1">
-        {new Date(label).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric' })}
-      </p>
-      {row.overall !== null && row.overall !== undefined && (
-        <p style={{ color: OVERALL }}>Overall level: {Math.round(row.overall)}</p>
-      )}
+      <p className="font-semibold mb-1">{fmtWhen(row.x, Boolean(row.event))}</p>
+      {row.event && <p className="mb-1">{row.event}</p>}
       {row.selected !== null && row.selected !== undefined && (
-        <p style={{ color: SELECTED }}>{topicName}: {Math.round(row.selected)}</p>
+        <p style={{ color: SELECTED }}>{topicName}: {Math.floor(row.selected)}</p>
+      )}
+      {row.overall !== null && row.overall !== undefined && (
+        <p style={{ color: OVERALL }}>Overall level: {Math.floor(row.overall)}</p>
       )}
     </div>
   );
 }
 
-/**
- * Knowledge over time. The violet dashed line is the student's overall level (the student-wide part
- * of the model, which moves every topic together); the blue line is the selected topic, which adds its
- * own level and the lift from recent practice (that lift partly fades). Other topics are faint.
- */
-export default function KnowledgeChart({ trajectory, initialTopicId = null, tone = 'student', subject = 'Your', weakBelow = 62 }) {
+/** Dot on the selected line where a test, practice or study session happened. */
+function EventDot({ cx, cy, payload, index }) {
+  if (!payload?.event || cx == null || cy == null) return <g key={`d${index}`} />;
+  return (
+    <circle key={`d${index}`} className="kc-event" cx={cx} cy={cy} r={4.5} fill={SELECTED} stroke="var(--kc-tip)" strokeWidth={2} />
+  );
+}
+
+/** Line `label` that draws "Name 51" beside the line's last point only. */
+const endLabel = (lastIndex, dy, name, color) => function EndLabel({ x, y, index, value }) {
+  if (index !== lastIndex || value === null || value === undefined) return null;
+  return (
+    <text className="kc-end" x={x + 6} y={y + dy} dy={4} fill={color} fontSize={11} fontWeight={600}>
+      {name} {Math.floor(value)}
+    </text>
+  );
+};
+
+const PLOT_PX = 250; // about the plot height inside the h-72 chart, for pushing the end labels apart
+
+export default function KnowledgeChart({ trajectory, initialTopicId = null, tone = 'student', weakBelow = 62 }) {
   const topics = useMemo(
     () => (trajectory?.topics ?? []).filter((t) => t.values.some((v) => v !== null)),
     [trajectory]
@@ -60,13 +111,58 @@ export default function KnowledgeChart({ trajectory, initialTopicId = null, tone
 
   const rows = useMemo(() => {
     if (!trajectory) return [];
-    return trajectory.times.map((iso, i) => {
-      const row = { x: new Date(iso).getTime(), overall: trajectory.overall?.[i] ?? null };
-      for (const t of topics) row[`t${t.topic_id}`] = t.values[i];
-      row.selected = selected ? selected.values[i] : null;
-      return row;
-    });
-  }, [trajectory, topics, selected]);
+    const base = trajectory.times.map((iso, i) => ({
+      x: new Date(iso).getTime(),
+      overall: trajectory.overall?.[i] ?? null,
+      selected: selected ? selected.values[i] : null,
+    }));
+    if (!selected || !base.length) return base;
+    // One row per session, at its time, with the topic's level right after it, so the dot sits on the
+    // line. The overall level there is read off the samples either side.
+    const last = base[base.length - 1].x;
+    const extra = sessionsOf(selected.events)
+      .filter((e) => e.at >= base[0].x && e.at <= last)
+      .map((e) => {
+        const j = base.findIndex((r) => r.x >= e.at);
+        const p = base[Math.max(0, j - 1)];
+        const q = base[j];
+        let overall = q.overall ?? p.overall;
+        if (p.overall != null && q.overall != null && q.x > p.x) {
+          overall = p.overall + ((e.at - p.x) / (q.x - p.x)) * (q.overall - p.overall);
+        }
+        return { x: e.at, overall, selected: e.knowledge, event: e.label };
+      });
+    return [...base, ...extra].sort((p, q) => p.x - q.x);
+  }, [trajectory, selected]);
+
+  // y-axis: from 10 under the lowest value shown (rounded down to a ten) up to 100.
+  const yMin = useMemo(() => {
+    const vals = rows.flatMap((r) => [r.selected, r.overall]).filter((v) => v !== null && v !== undefined);
+    if (!vals.length) return 0;
+    return Math.max(0, Math.floor((Math.min(...vals) - 10) / 10) * 10);
+  }, [rows]);
+  const yTicks = useMemo(() => {
+    const step = 100 - yMin > 60 ? 20 : 10;
+    const out = [];
+    for (let v = 100; v >= yMin; v -= step) out.unshift(v);
+    return out;
+  }, [yMin]);
+
+  // Value labels at the right end of each line, pushed apart when they would overlap.
+  const ends = useMemo(() => {
+    const lastOf = (key) => {
+      for (let i = rows.length - 1; i >= 0; i -= 1) if (rows[i][key] !== null && rows[i][key] !== undefined) return i;
+      return -1;
+    };
+    const sel = lastOf('selected');
+    const ovr = lastOf('overall');
+    let selDy = 0;
+    if (sel >= 0 && ovr >= 0) {
+      const gap = (rows[sel].selected - rows[ovr].overall) * (PLOT_PX / (100 - yMin)); // > 0: topic line higher
+      if (Math.abs(gap) < 14) selDy = (gap >= 0 ? -1 : 1) * (14 - Math.abs(gap)) / 2;
+    }
+    return { sel, ovr, selDy, ovrDy: -selDy };
+  }, [rows, yMin]);
 
   // One tick a week (or every few days on a short history), at midnight.
   const ticks = useMemo(() => {
@@ -91,7 +187,10 @@ export default function KnowledgeChart({ trajectory, initialTopicId = null, tone
       </p>
     );
   }
-  const owner = subject === 'Your' ? 'your' : `${subject.toLowerCase()}'s`;
+  const selShort = shortTopic(selected?.topic_name);
+  const endText = (name, i, key) => (i >= 0 ? `${name} ${Math.floor(rows[i][key])}` : '');
+  const longest = Math.max(endText(selShort, ends.sel, 'selected').length, endText('Overall', ends.ovr, 'overall').length);
+  const endMargin = Math.max(12, Math.ceil(longest * 6.6) + 12);
 
   return (
     <div className={TONE[tone]}>
@@ -110,43 +209,43 @@ export default function KnowledgeChart({ trajectory, initialTopicId = null, tone
       </div>
       <div className="h-72 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
+          <LineChart data={rows} margin={{ top: 10, right: endMargin, left: -18, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--kc-grid)" />
-            <ReferenceArea y1={0} y2={weakBelow} fill="#EF4444" fillOpacity={0.05} ifOverflow="hidden" />
+            <ReferenceArea y1={yMin} y2={weakBelow} fill="#EF4444" fillOpacity={0.05} ifOverflow="hidden" />
             <XAxis
               dataKey="x" type="number" scale="time" domain={['dataMin', 'dataMax']}
               tickFormatter={shortDate} ticks={ticks} axisLine={false} tickLine={false}
               tick={{ fill: 'var(--kc-text)', fontSize: 12 }} dy={8}
             />
             <YAxis
-              domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} axisLine={false} tickLine={false}
+              domain={[yMin, 100]} ticks={yTicks} allowDataOverflow axisLine={false} tickLine={false}
               tick={{ fill: 'var(--kc-text)', fontSize: 12 }}
             />
             <Tooltip content={<ChartTooltip topicName={selected?.topic_name} />} />
-            {topics.filter((t) => t.topic_id !== selected?.topic_id).map((t) => (
-              <Line
-                key={t.topic_id} dataKey={`t${t.topic_id}`} stroke={OTHER} strokeOpacity={0.35} strokeWidth={1}
-                dot={false} isAnimationActive={false} connectNulls={false}
-              />
-            ))}
-            <Line dataKey="selected" stroke={SELECTED} strokeWidth={2.5} dot={false} isAnimationActive={false} />
-            <Line dataKey="overall" stroke={OVERALL} strokeWidth={2.5} strokeDasharray="7 4" dot={false} isAnimationActive={false} />
+            <Line
+              dataKey="overall" stroke={OVERALL} strokeWidth={2.5} strokeDasharray="7 4" dot={false}
+              activeDot={{ r: 4, fill: OVERALL, stroke: 'var(--kc-tip)', strokeWidth: 2 }}
+              isAnimationActive={false} connectNulls
+              label={endLabel(ends.ovr, ends.ovrDy, 'Overall', OVERALL)}
+            />
+            <Line
+              dataKey="selected" stroke={SELECTED} strokeWidth={2.5} dot={EventDot}
+              activeDot={{ r: 5, fill: SELECTED, stroke: 'var(--kc-tip)', strokeWidth: 2 }}
+              isAnimationActive={false} connectNulls
+              label={endLabel(ends.sel, ends.selDy, selShort, SELECTED)}
+            />
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <div className={`mt-4 grid gap-2 sm:grid-cols-2 text-xs leading-relaxed ${chip.note}`}>
-        <p className="flex gap-2">
-          <span className="mt-1.5 h-0.5 w-5 shrink-0 border-t-2 border-dashed" style={{ borderColor: OVERALL }} />
-          <span>
-            <strong style={{ color: OVERALL }}>{subject === 'Your' ? 'Your' : `${subject}'s`} overall level.</strong>{' '}
-            Every answer, on any topic, moves it, and it carries all of {owner} topics up or down together.
-          </span>
+      <div className={`mt-4 grid gap-1.5 text-xs leading-relaxed ${chip.note}`}>
+        <p className="flex items-start gap-2">
+          <span className="mt-2 h-0.5 w-5 shrink-0 border-t-2 border-dashed" style={{ borderColor: OVERALL }} />
+          <span><strong style={{ color: OVERALL }}>Overall level:</strong> moves with every answer, across all topics</span>
         </p>
-        <p className="flex gap-2">
-          <span className="mt-1.5 h-0.5 w-5 shrink-0" style={{ backgroundColor: SELECTED }} />
+        <p className="flex items-start gap-2">
+          <span className="mt-2 h-0.5 w-5 shrink-0" style={{ backgroundColor: SELECTED }} />
           <span>
-            <strong style={{ color: SELECTED }}>{selected?.topic_name}.</strong> Its own level on top of that. Practising
-            it gives a lift, part of which fades over the next day or so. The shaded band is below {weakBelow}, the weak range.
+            <strong style={{ color: SELECTED }}>{selected?.topic_name}:</strong> this topic&apos;s own level. Practice lifts it; part of the lift fades.
           </span>
         </p>
       </div>

@@ -120,10 +120,12 @@ export default function ProgressPage() {
 
       <section className={card}>
         <h2 className="text-lg font-semibold text-text-main">Your knowledge over time</h2>
-        <p className="text-sm text-text-muted mb-4">Pick a topic to highlight it.</p>
+        <p className="text-sm text-text-muted mb-4">
+          Pick a topic to highlight it. The shaded band is the weak range, below {bands.weak_below}.
+        </p>
         <KnowledgeChart
           trajectory={trajectory}
-          initialTopicId={(state.to_strengthen.find((t) => t.answers >= 5) ?? state.to_strengthen[0])?.topic_id ?? null}
+          initialTopicId={state.topics.find((t) => t.level !== 'unassessed')?.topic_id ?? null /* weakest first */}
           weakBelow={bands.weak_below}
         />
       </section>

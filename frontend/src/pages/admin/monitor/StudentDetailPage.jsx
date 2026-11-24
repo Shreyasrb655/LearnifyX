@@ -176,7 +176,6 @@ export default function StudentDetailPage() {
           <KnowledgeChart
             trajectory={trajectory}
             tone="admin"
-            subject="This student"
             initialTopicId={(kt?.to_strengthen.find((t) => t.answers >= 5) ?? kt?.to_strengthen[0])?.topic_id ?? null}
             weakBelow={bands?.weak_below ?? 62}
           />
