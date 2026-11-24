@@ -38,6 +38,12 @@ function resultRows(s) {
   const emps = employeesOf(s);
   const depts = departmentsOf(s);
   const rows = [];
+  // Phase 11 (config.allowNoOn): a JOIN with no ON condition pairs every employee with every
+  // department (a cross product), so each employee shows up once per department.
+  if (s.mode === 'cross') {
+    for (const e of emps) for (const d of depts) rows.push({ key: `${e.id}-${d.id}`, name: e.name, dept: d.name, dept_id: d.id, wrong: e.dept_id !== d.id });
+    return rows;
+  }
   for (const e of emps) {
     const d = depts.find((x) => x.id === e.dept_id);
     if (d) rows.push({ key: `${e.id}`, name: e.name, dept: d.name, dept_id: e.dept_id });
@@ -49,7 +55,7 @@ function resultRows(s) {
 function derive(s) {
   const placedCount = Object.keys(s.placed).length;
   const rows = resultRows(s);
-  return { placedCount, resultCount: rows.length, resultRows: rows };
+  return { placedCount, resultCount: rows.length, resultRows: rows, falsePairs: rows.filter((r) => r.wrong).length };
 }
 
 function narrate(action, prev, next) {
@@ -64,6 +70,7 @@ function narrate(action, prev, next) {
         ? `INNER JOIN: ${plural(next.resultCount, 'row')}. Dev has no match and Marketing has no one, so both are left out.`
         : `INNER JOIN: ${plural(next.resultCount, 'row')}, every employee paired with a department.`;
     }
+    if (action.mode === 'cross') return `No ON: ${plural(next.resultCount, 'row')}. Every employee is paired with every department, so ${next.falsePairs} pairs are fake.`;
     return `LEFT JOIN: ${plural(next.resultCount, 'row')}. Dev is back, with NULL where the department would be. Marketing still isn't there.`;
   }
   if (action.type === 'addTwist') return null;

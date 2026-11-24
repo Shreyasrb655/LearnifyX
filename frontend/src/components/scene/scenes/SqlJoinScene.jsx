@@ -21,7 +21,7 @@ function EmpCard({ e, placed, selected, onPointerDown, onClick }) {
   );
 }
 
-function SqlJoinScene({ state, dispatch, derived }) {
+function SqlJoinScene({ state, dispatch, derived, config }) {
   const [selected, setSelected] = useState(null);
   const [ghost, setGhost] = useState(null); // { id, x, y }
   const drag = useRef(null);
@@ -120,6 +120,11 @@ function SqlJoinScene({ state, dispatch, derived }) {
         <ToolButton id="run-left" active={state.ran && state.mode === 'left'} onClick={() => dispatch({ type: 'run', mode: 'left' })}>
           <Play className="h-4 w-4" /> Run LEFT JOIN
         </ToolButton>
+        {config?.allowNoOn && (
+          <ToolButton id="run-cross" tone="warn" active={state.ran && state.mode === 'cross'} onClick={() => dispatch({ type: 'run', mode: 'cross' })}>
+            <Play className="h-4 w-4" /> Run JOIN without ON
+          </ToolButton>
+        )}
         {state.twist && <span className="inline-flex items-center gap-1 text-xs text-scene-frontier-ink"><UserPlus className="h-4 w-4" /> New: Dev (no department) and Marketing (no employees)</span>}
       </div>
 
@@ -128,15 +133,15 @@ function SqlJoinScene({ state, dispatch, derived }) {
           <motion.section key={`${state.mode}-${state.twist}`} data-scene-id="join-result" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
             className="scene-card edge-result overflow-hidden">
             <header className="px-4 py-2 border-b border-scene-line flex items-center justify-between">
-              <span className="font-mono font-semibold text-scene-ink">{state.mode === 'left' ? 'LEFT JOIN' : 'INNER JOIN'} result</span>
+              <span className="font-mono font-semibold text-scene-ink">{state.mode === 'left' ? 'LEFT JOIN' : state.mode === 'cross' ? 'JOIN without ON' : 'INNER JOIN'} result</span>
               <span className="flex items-end gap-2"><b className="topic-num" data-testid="rows-returned">{rows.length}</b><span className="pb-1 text-xs font-semibold text-scene-ink-soft">rows</span></span>
             </header>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-scene-line/50">
               {rows.map((r) => (
                 <motion.div key={r.key} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} data-scene-id={`result-${r.key}`}
-                  className={`px-3 py-2 bg-scene-panel text-sm ${r.dept == null ? 'bg-scene-frontier/10' : ''}`}>
+                  className={`px-3 py-2 bg-scene-panel text-sm ${r.dept == null ? 'bg-scene-frontier/10' : ''} ${r.wrong ? 'bg-scene-wrong-fill' : ''}`} data-false-pair={r.wrong ? 'true' : undefined}>
                   <span className="font-semibold text-scene-ink">{r.name}</span>
-                  <span className={`block font-mono text-xs ${r.dept == null ? 'text-scene-frontier-ink' : 'text-scene-ink-soft'}`}>{r.dept ?? 'NULL'}</span>
+                  <span className={`block font-mono text-xs ${r.dept == null ? 'text-scene-frontier-ink' : r.wrong ? 'text-scene-wrong-ink' : 'text-scene-ink-soft'}`}>{r.dept ?? 'NULL'}{r.wrong ? ' (no match)' : ''}</span>
                 </motion.div>
               ))}
             </div>

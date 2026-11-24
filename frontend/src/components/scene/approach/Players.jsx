@@ -173,11 +173,14 @@ export function StoryPanels({ step, apply, say, onDone }) {
 }
 
 // ---------------- recap summary ----------------
-export function RecapSummary({ step, apply, say, onDone }) {
+export function RecapSummary({ step, apply, say, onDone, span = null }) {
   const [i, setI] = useState(0);
   const [elapsed, setElapsed] = useState(0);
-  const total = step.slides.reduce((n, s) => n + s.ms, 0);
-  const startOf = (k) => step.slides.slice(0, k).reduce((n, s) => n + s.ms, 0);
+  // span: this step's place in a recap that runs over several scenes (one timer for all of it).
+  const before = span?.before ?? 0;
+  const total = span?.total ?? step.slides.reduce((n, s) => n + s.ms, 0);
+  const lastPart = !span || span.part === span.parts - 1;
+  const startOf = (k) => before + step.slides.slice(0, k).reduce((n, s) => n + s.ms, 0);
   const token = useRef(0);
   const finished = i >= step.slides.length;
 
@@ -202,6 +205,13 @@ export function RecapSummary({ step, apply, say, onDone }) {
   }, [i]);
 
   const slide = step.slides[Math.min(i, step.slides.length - 1)];
+  const shown = finished ? before + step.slides.reduce((n, s) => n + s.ms, 0) : elapsed;
+  // A recap over several scenes flows on by itself; only the last part waits for "Start the drill".
+  useEffect(() => {
+    if (!finished || lastPart) return undefined;
+    const t = setTimeout(onDone, 900);
+    return () => clearTimeout(t);
+  }, [finished, lastPart, onDone]);
   const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
   return (
     <div className="scene-card edge-formula mb-3 px-4 py-3" data-testid="recap-summary" data-slide={i}>
@@ -209,16 +219,16 @@ export function RecapSummary({ step, apply, say, onDone }) {
         <span className="inline-flex items-center gap-1.5 rounded-full bg-scene-accent/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-scene-accent-ink">
           <Timer className="h-3.5 w-3.5" /> {step.title}
         </span>
-        <span className="font-mono text-xs font-semibold text-scene-ink-soft">{mmss(finished ? total : elapsed)} / {mmss(total)}</span>
+        <span className="font-mono text-xs font-semibold text-scene-ink-soft">{mmss(shown)} / {mmss(total)}</span>
       </div>
       <AnimatePresence mode="wait" initial={false}>
         <motion.p key={finished ? 'end' : i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
           className="mt-2 flex items-center gap-2 text-xl font-extrabold text-scene-ink sm:text-2xl" data-testid="recap-label">
-          <Sparkles className="h-5 w-5 shrink-0 text-scene-accent-ink" /> {finished ? 'Recap done: drill time!' : slide.label}
+          <Sparkles className="h-5 w-5 shrink-0 text-scene-accent-ink" /> {finished ? (lastPart ? 'Recap done: drill time!' : 'Next: the next part of the recap') : slide.label}
         </motion.p>
       </AnimatePresence>
       <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-scene-line" aria-hidden>
-        <div className="slider-fill h-full rounded-full bg-scene-accent transition-[width] duration-200" style={{ width: `${((finished ? total : elapsed) / total) * 100}%` }} />
+        <div className="slider-fill h-full rounded-full bg-scene-accent transition-[width] duration-200" style={{ width: `${(shown / total) * 100}%` }} />
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Concepts in the recap">
         {step.slides.map((s, k) => (
@@ -227,7 +237,7 @@ export function RecapSummary({ step, apply, say, onDone }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {finished
-          ? <Primary onClick={onDone} testid="summary-done">Start the drill <ArrowRight className="h-4 w-4" /></Primary>
+          ? <Primary onClick={onDone} testid="summary-done">{lastPart ? 'Start the drill' : 'Next part'} <ArrowRight className="h-4 w-4" /></Primary>
           : <Ghost onClick={() => setI(i + 1)} testid="summary-next"><SkipForward className="h-4 w-4" /> Next</Ghost>}
         {!finished && <Ghost onClick={() => setI(step.slides.length)} testid="summary-skip">Skip to the drill</Ghost>}
       </div>
@@ -242,12 +252,12 @@ function settleTurn(s) {
   return { ...s, queue, pending: null, turn: (s.turn ?? 0) + 1 };
 }
 /** saved / onSave: { queue, streak, best, right, misses } kept by the engine, so a detour can come back to it. */
-export function DrillCard({ step, apply, say, onDone, onMiss, onAnswer, saved, onSave }) {
+export function DrillCard({ step, apply, say, onDone, onMiss, onAnswer, saved, onSave, span = null, carry = null }) {
   // The score and streak change the moment a chip is tapped; the queue moves on once Steve has
   // explained (a right answer leaves, a miss goes to the back). `pending` holds that second half,
   // so a mini-lesson that cuts in mid-line can't count an answer twice.
   const [st, setSt] = useState(() => {
-    const s0 = saved ?? { queue: step.questions.map((q) => q.id), streak: 0, best: 0, right: 0, misses: 0, turn: 0, pending: null };
+    const s0 = saved ?? { queue: step.questions.map((q) => q.id), streak: carry?.streak ?? 0, best: carry?.best ?? 0, right: 0, misses: 0, turn: 0, pending: null };
     return s0.pending ? settleTurn(s0) : { turn: 0, ...s0 };
   });
   const [picked, setPicked] = useState(null);
@@ -279,26 +289,29 @@ export function DrillCard({ step, apply, say, onDone, onMiss, onAnswer, saved, o
     setSt((s) => (s.pending ? settleTurn(s) : s));
   };
 
-  const total = step.questions.length;
+  // A drill can run over several scenes (one step each): the counter covers all of it.
+  const total = span?.total ?? step.questions.length;
+  const rightSoFar = (carry?.right ?? 0) + st.right;
+  const lastPart = !span || span.part === span.parts - 1;
   return (
     <div className="scene-card edge-result mb-3 px-4 py-3" data-testid="drill-card" data-question={q?.id ?? 'done'}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-scene-accent/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-scene-accent-ink">
           <Wrench className="h-3.5 w-3.5" /> {step.title}
         </span>
-        <span className="text-xs font-semibold text-scene-ink-soft" data-testid="drill-progress">{st.right} of {total} right</span>
+        <span className="text-xs font-semibold text-scene-ink-soft" data-testid="drill-progress">{rightSoFar} of {total} right</span>
         <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-black ${st.streak > 0 ? 'bg-scene-frontier text-scene-on-bright' : 'bg-scene-line text-scene-ink-soft'}`} data-testid="drill-streak" title="Streak">
           <Flame className="h-4 w-4" /> {st.streak}
         </span>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-scene-line" aria-hidden>
-        <div className="slider-fill h-full rounded-full bg-scene-done transition-[width] duration-300" style={{ width: `${(st.right / total) * 100}%` }} />
+        <div className="slider-fill h-full rounded-full bg-scene-done transition-[width] duration-300" style={{ width: `${(rightSoFar / total) * 100}%` }} />
       </div>
       {done ? (
         <div className="mt-3" data-testid="drill-done">
-          <p className="text-lg font-extrabold text-scene-ink">Drill complete: {total} of {total}, best streak {st.best}.</p>
+          <p className="text-lg font-extrabold text-scene-ink">{lastPart ? `Drill complete: ${total} of ${total}, best streak ${st.best}.` : `${rightSoFar} of ${total} done. On to the next scene!`}</p>
           <p className="text-sm text-scene-ink-soft">{st.misses ? `${st.misses} miss${st.misses === 1 ? '' : 'es'} looped back and you got them all.` : 'No misses at all!'}</p>
-          <Primary onClick={onDone} testid="drill-finish" className="mt-3">Finish <ArrowRight className="h-4 w-4" /></Primary>
+          <Primary onClick={onDone} testid="drill-finish" className="mt-3">{lastPart ? 'Finish' : 'Next part'} <ArrowRight className="h-4 w-4" /></Primary>
         </div>
       ) : (
         <>

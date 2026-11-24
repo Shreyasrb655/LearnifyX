@@ -19,7 +19,7 @@ import { cancelSpeech } from './voice/voice';
 import { isVibrant, topicVars } from './topicTheme';
 import { CONFETTI } from './scenes/sceneColors';
 import { CHEER_UPS, judgeMove, nextCheerUp, reactionFor } from './engine/reactions';
-import { chipMisconception, clearMisconception, nextMissionIndex, openTheory, PLAYER_KINDS, stepKind, trackMisconception } from './approach/approachPlan';
+import { applyActions, chipMisconception, clearMisconception, nextMissionIndex, openTheory, PLAYER_KINDS, specOf, stepKind, trackMisconception } from './approach/approachPlan';
 import { DrillCard, MiniLessonBanner, RecapSummary, StoryFrame, StoryPanels, StoryStrip, WorkedPlayer } from './approach/Players';
 import ApproachBar from './approach/ApproachBar';
 
@@ -98,9 +98,11 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const chapter = detour ? detour.chapter : chapters[view.chapter];
   const mission = chapter.missions[Math.min(view.mission, chapter.missions.length - 1)];
   const kind = stepKind(mission);
-  const module = SCENES[chapter.scene.kind];
+  // A step may bring its own scene (a recap or drill that moves across scenes); else the chapter's.
+  const spec = mission.scene ?? chapter.scene;
+  const module = SCENES[spec.kind];
 
-  const [sceneState, setSceneState] = useState(() => module.init(chapter.scene.config ?? {}));
+  const [sceneState, setSceneState] = useState(() => module.init(spec.config ?? {}));
   const derived = useMemo(() => module.derive(sceneState), [module, sceneState]);
   const [predict, setPredict] = useState({ pending: false, guess: null });
   const [highlight, setHighlight] = useState([]);
@@ -155,9 +157,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const chapterSnaps = useRef({});
 
   // Latest values for async handlers and timers.
-  const live = useRef({ view, chapter, mission, module, predict, kind, speaking: false });
+  const live = useRef({ view, chapter, mission, module, spec, predict, kind, speaking: false });
   useLayoutEffect(() => {
-    live.current = { view, chapter, mission, module, predict, kind, speaking: voice.speaking };
+    live.current = { view, chapter, mission, module, spec, predict, kind, speaking: voice.speaking };
   });
   // Phase 11 bookkeeping: problem-first theory state per chapter, the current mission's clock (for the
   // profile's pace / effectiveness), misconception counts and a pending mini-lesson, drill memory.
@@ -224,7 +226,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     snapshotChapter();
     const ch = chapters[i];
     const snap = fresh ? null : chapterSnaps.current[i];
-    const s = snap ? snap.state : SCENES[ch.scene.kind].init(ch.scene.config ?? {});
+    const sp = specOf(ch, snap?.mission ?? 0);
+    const s = snap ? snap.state : SCENES[sp.kind].init(sp.config ?? {});
     sceneRef.current = s;
     setSceneState(s);
     setPredict({ pending: false, guess: null });
@@ -294,9 +297,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       }
       const lead = inDetour && live.current.view.mission === 0 ? 'Hold on. ' : '';
       if (m.on_start) {
-        const r = live.current.module.reduce(sceneRef.current, m.on_start);
-        sceneRef.current = r.state;
-        setSceneState(r.state);
+        const next = applyActions(live.current.module, sceneRef.current, m.on_start, live.current.spec.config);
+        sceneRef.current = next;
+        setSceneState(next);
       }
       if (m.predict) {
         setPredict({ pending: true, guess: null });
@@ -348,10 +351,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
 
   /** Run a scene action for a player step (Steve's moves): no judging, no narration. */
   const applyAuto = useCallback((action) => {
-    const mod = live.current.module;
-    const r = mod.reduce(sceneRef.current, action);
-    sceneRef.current = r.state;
-    setSceneState(r.state);
+    const next = applyActions(live.current.module, sceneRef.current, action, live.current.spec.config);
+    sceneRef.current = next;
+    setSceneState(next);
   }, []);
 
   const choosePrediction = useCallback((chipId) => {
@@ -436,7 +438,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       // Back at a challenge after its theory: the challenge's scene starts fresh.
       clearTimeout(liveTimer.current);
       liveBase.current = null;
-      const next = nx.index <= v.mission ? SCENES[ch.scene.kind].init(ch.scene.config ?? {}) : clearedFor(live.current.module, sceneRef.current);
+      const sp = specOf(ch, nx.index);
+      const fresh = nx.index <= v.mission || sp !== specOf(ch, v.mission);
+      const next = fresh ? SCENES[sp.kind].init(sp.config ?? {}) : clearedFor(live.current.module, sceneRef.current);
       if (next !== sceneRef.current) {
         sceneRef.current = next;
         setSceneState(next);
@@ -633,7 +637,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       return;
     }
     if (result === 'wrong') {
-      if (why?.mc) fireMisconception(why.mc, m);
+      const mc = why?.mc ?? (reject ? m.reject_mc?.[action.type] : null);
+      if (mc) fireMisconception(mc, m);
       wrongMove(why.line, why.highlight);
       return;
     }
@@ -1032,10 +1037,11 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
             <WorkedPlayer key={`${chapter.id}:${mission.id}`} step={mission} apply={applyAuto} say={say} setHighlight={setHighlight} onDone={finishStep} />
           )}
           {phase === 'mission' && kind === 'summary' && (
-            <RecapSummary key={`${chapter.id}:${mission.id}`} step={mission} apply={applyAuto} say={say} onDone={finishStep} />
+            <RecapSummary key={`${chapter.id}:${mission.id}`} step={mission} apply={applyAuto} say={say} onDone={finishStep} span={stepSpan(chapter, mission, 'summary')} />
           )}
           {phase === 'mission' && kind === 'drill' && (
             <DrillCard key={`${chapter.id}:${mission.id}`} step={mission} apply={applyAuto} say={say} onDone={finishStep}
+              span={stepSpan(chapter, mission, 'drill')} carry={drillCarry(chapter, mission, drillSaved)}
               saved={drillSaved[mission.id]} onSave={(st) => setDrillSaved((d) => ({ ...d, [mission.id]: st }))}
               onMiss={(id) => fireMisconception(id, mission)}
               onAnswer={(right) => { if (clock.current) { clock.current.touched = true; if (!right) clock.current.wrong += 1; } }} />
@@ -1045,9 +1051,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
             <TopicRecap vibrant={vibrant} topic={topic} chapters={chapters} concepts={conceptsSoFar} xp={progress.xp} visualCount={visualCount} test={test} onReplay={(i) => enterChapter(i, { fresh: true })} />
           ) : (
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={chapter.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}
+              <motion.div key={`${chapter.id}:${spec.kind}`} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}
                 className={phase === 'mission' && kind === 'drill' ? 'drill-mode' : undefined} data-drill={phase === 'mission' && kind === 'drill' ? 'true' : undefined}>
-                <SceneComponent state={sceneState} derived={derived} dispatch={dispatch} config={chapter.scene.config ?? {}} />
+                <SceneComponent state={sceneState} derived={derived} dispatch={dispatch} config={spec.config ?? {}} />
               </motion.div>
             </AnimatePresence>
           )}
@@ -1102,6 +1108,23 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     </div>
     </MotionConfig>
   );
+}
+
+/**
+ * Where a summary or drill step sits among the chapter's steps of the same kind (a recap that walks
+ * through several scenes): { before, total, part, parts } in ms (summary) or questions (drill).
+ */
+function stepSpan(chapter, mission, kind) {
+  const same = chapter.missions.filter((m) => stepKind(m) === kind);
+  const size = (m) => (kind === 'summary' ? m.slides.reduce((n, x) => n + x.ms, 0) : m.questions.length);
+  const i = same.indexOf(mission);
+  return { before: same.slice(0, i).reduce((n, m) => n + size(m), 0), total: same.reduce((n, m) => n + size(m), 0), part: i, parts: same.length };
+}
+/** A drill step picks up the streak and score of the drill steps before it in the chapter. */
+function drillCarry(chapter, mission, saved) {
+  const prev = chapter.missions.slice(0, chapter.missions.indexOf(mission)).filter((m) => stepKind(m) === 'drill');
+  const last = prev.length ? saved[prev[prev.length - 1].id] : null;
+  return { streak: last?.streak ?? 0, best: last?.best ?? 0, right: prev.reduce((n, m) => n + (saved[m.id]?.right ?? 0), 0) };
 }
 
 function XpPop({ xp }) {

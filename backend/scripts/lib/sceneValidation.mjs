@@ -117,7 +117,9 @@ function validateMission(m, where, errors, ids) {
     });
   }
   if (m.narrate !== undefined && !(isObj(m.narrate) && Object.values(m.narrate).every(isStr))) err('narrate must map action types to lines');
-  if (m.on_start !== undefined && !(isObj(m.on_start) && isStr(m.on_start.type))) err('on_start must be a scene action {type, ...}');
+  const oneAction = (a) => isObj(a) && isStr(a.type);
+  if (m.on_start !== undefined && !(oneAction(m.on_start) || (Array.isArray(m.on_start) && m.on_start.length > 0 && m.on_start.every(oneAction))))
+    err('on_start must be a scene action {type, ...} or a list of them');
   return undefined;
 }
 
@@ -236,8 +238,13 @@ export function validatePresentation(q, where, errors) {
 //   plus frame?, gate?: 'theory', challenge?, extra?, why?: { prompt, chips, answer, explain }) or one of:
 //     worked  { id, kind, title, setup?: action, script: [2-8 { line, target?, action? }], concept_reveal?, expect? }
 //     panels  { id, kind, title, panels: [2-3 { icon, title, text, setup? }] }
-//     summary { id, kind, title, slides: [5-10 { label, line, setup?, ms }] } (90-150 s in all)
-//     drill   { id, kind, title, questions: [8-10 { id, prompt, setup?, chips: [2-4 {id, label, mc?}], answer, explain, check? }] }
+//     summary { id, kind, title, slides: [1-10 { label, line, setup?, ms }] } (an approach's summaries: 90-150 s in all)
+//     drill   { id, kind, title, questions: [2-10 { id, prompt, setup?, chips: [2-4 {id, label, mc?}], answer, explain, check? }] }
+//             (an approach's drills: 8-10 questions in all)
+//   Any step may carry scene: { kind, config? } to run on another scene than its chapter's (a recap
+//   or drill that walks through several scenes). setup / on_start / a script action may be one
+//   action or a list; { type: '@init', config? } starts the scene fresh. A mission may carry
+//   reject_mc: { <action type>: <misconception> } so a move the scene itself rejects is tagged too.
 //   mc (on a wrong rule or a chip) tags a misconception; every id used must be defined, 2-3 per topic.
 //   Discovery is the scene itself, unchanged: `triggers` map its existing wrong prediction chips to misconceptions.
 
@@ -257,14 +264,21 @@ function validateChips(chips, answer, where, errors, mcs) {
   return undefined;
 }
 
-const isAction = (a) => isObj(a) && isStr(a.type);
+// A scene action, or a list of them; { type: '@init', config? } starts the scene fresh (Phase 11).
+const isAction = (a) => (Array.isArray(a) ? a.length > 0 && a.every((x) => isObj(x) && isStr(x.type)) : isObj(a) && isStr(a.type));
 
 function validateStep(st, where, errors, ids, mcs) {
   const err = (msg) => errors.push(`${where}: ${msg}`);
   const kind = st?.kind ?? 'mission';
   if (!STEP_KINDS.includes(kind)) return err(`kind must be one of ${STEP_KINDS.join('|')}`);
+  if (st?.scene !== undefined && !(isObj(st.scene) && SCENE_KINDS.includes(st.scene.kind) && (st.scene.config === undefined || isObj(st.scene.config))))
+    err(`scene must be { kind: ${SCENE_KINDS.join('|')}, config? }`);
   if (kind === 'mission') {
     validateMission(st, where, errors, ids);
+    if (st.reject_mc !== undefined) {
+      if (!isObj(st.reject_mc)) err('reject_mc must map a rejected action type to a misconception');
+      else Object.values(st.reject_mc).forEach((x) => { if (!mcs.has(x)) err(`reject_mc: unknown misconception "${x}"`); });
+    }
     (st.wrong ?? []).forEach((w, i) => { if (w?.mc && !mcs.has(w.mc)) err(`wrong[${i}]: unknown misconception "${w.mc}"`); });
     (st.predict?.chips ?? []).forEach((c) => { if (c?.mc && !mcs.has(c.mc)) err(`predict: unknown misconception "${c.mc}"`); });
     if (st.frame !== undefined && !(isStr(st.frame) && st.frame.length <= 120)) err('frame must be a line of at most 120 characters');
@@ -296,17 +310,16 @@ function validateStep(st, where, errors, ids, mcs) {
       if (p?.setup !== undefined && !isAction(p.setup)) err(`panels[${i}].setup must be a scene action`);
     });
   } else if (kind === 'summary') {
-    if (!Array.isArray(st.slides) || st.slides.length < 5 || st.slides.length > 10) return err('summary needs 5-10 slides');
+    if (!Array.isArray(st.slides) || st.slides.length < 1 || st.slides.length > 10) return err('summary needs 1-10 slides');
     st.slides.forEach((s, i) => {
       if (!isStr(s?.label) || s.label.length > 60) err(`slides[${i}].label is required (at most 60 characters)`);
       if (!isStr(s?.line) || s.line.length > 220) err(`slides[${i}].line is required (at most 220 characters)`);
       if (!isNum(s?.ms) || s.ms < 5000) err(`slides[${i}].ms must be at least 5000`);
       if (s?.setup !== undefined && !isAction(s.setup)) err(`slides[${i}].setup must be a scene action`);
     });
-    const total = st.slides.reduce((n, s) => n + (s?.ms ?? 0), 0);
-    if (total < 90000 || total > 150000) err(`a summary runs about 2 minutes: 90-150 s in all (has ${Math.round(total / 1000)} s)`);
+
   } else if (kind === 'drill') {
-    if (!Array.isArray(st.questions) || st.questions.length < 8 || st.questions.length > 10) return err('a drill needs 8-10 questions');
+    if (!Array.isArray(st.questions) || st.questions.length < 2 || st.questions.length > 10) return err('a drill step needs 2-10 questions');
     const qids = new Set();
     st.questions.forEach((q, i) => {
       const qw = `${where} questions[${i}]`;
@@ -315,6 +328,7 @@ function validateStep(st, where, errors, ids, mcs) {
       if (!isStr(q?.prompt) || !isStr(q?.explain)) errors.push(`${qw}: needs a prompt and an explain line`);
       if (q?.setup !== undefined && !isAction(q.setup)) errors.push(`${qw}: setup must be a scene action`);
       validateChips(q?.chips, q?.answer, qw, errors, mcs);
+      if (q?.check !== undefined && !(isObj(q.check) && isStr(q.check.path) && (isNum(q.check.near) || 'value' in q.check))) errors.push(`${qw}: check must be { path, near } or { path, value }`);
     });
   }
   return undefined;
@@ -378,7 +392,15 @@ export function validateApproaches(a, where, errors, scene) {
       if (!isObj(st) || !isStr(st.character) || !PANEL_ICONS.includes(st.icon) || !isStr(st.situation) || st.situation.length > 140)
         errors.push(`${aw} chapter[${i}]: needs story { character, icon, situation (at most 140 characters) } for the story strip`);
     });
-    if (name === 'recap_drill' && !(has('summary') && has('drill'))) errors.push(`${aw}: needs a summary and a drill`);
+    if (name === 'recap_drill') {
+      if (!(has('summary') && has('drill'))) errors.push(`${aw}: needs a summary and a drill`);
+      // The summary may run over several scenes (one step each) but is about two minutes in all;
+      // the drill likewise has 8-10 questions in all.
+      const ms = steps.filter((x) => x?.kind === 'summary').reduce((n, x) => n + (x.slides ?? []).reduce((k, y) => k + (y?.ms ?? 0), 0), 0);
+      if (ms < 90000 || ms > 150000) errors.push(`${aw}: the recap runs about 2 minutes: 90-150 s in all (has ${Math.round(ms / 1000)} s)`);
+      const qs = steps.filter((x) => x?.kind === 'drill').reduce((n, x) => n + (x.questions?.length ?? 0), 0);
+      if (qs < 8 || qs > 10) errors.push(`${aw}: the drill has 8-10 questions in all (has ${qs})`);
+    }
     if (name === 'problem_first') {
       ap.chapters.forEach((c, i) => {
         const ms = c.missions ?? [];

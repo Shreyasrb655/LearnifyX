@@ -1,0 +1,3018 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "topics": [
+    {
+      "name": "SQL and Relational Algebra",
+      "order": 3,
+      "difficulty": "INTERMEDIATE",
+      "approaches": {
+        "version": 1,
+        "misconceptions": {
+          "sql.where_having": {
+            "label": "Filtering groups with WHERE instead of HAVING",
+            "explain": "WHERE tests single rows before any groups exist. A condition on AVG, SUM or COUNT needs HAVING, which runs after GROUP BY.",
+            "lesson": {
+              "title": "Mini-lesson: rows or groups?",
+              "scene": {
+                "kind": "sql_aggregate"
+              },
+              "missions": [
+                {
+                  "id": "mc-wh-1",
+                  "arc": "discover",
+                  "goal": "Put the AVG in WHERE and read the error.",
+                  "success": {
+                    "path": "whereAvgTried",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Put the AVG condition in WHERE and read what the database says.",
+                    "success": "WHERE runs on single rows, before groups. There is no AVG for it to test.",
+                    "hint": "Tap Put AVG in WHERE."
+                  },
+                  "hint_target": "where-avg-btn",
+                  "demo": {
+                    "tap": "where-avg-btn"
+                  }
+                },
+                {
+                  "id": "mc-wh-2",
+                  "arc": "apply",
+                  "goal": "Now filter the groups the right way: over 50,000.",
+                  "on_start": {
+                    "type": "@init"
+                  },
+                  "success": {
+                    "all": [
+                      {
+                        "path": "keptCount",
+                        "op": "eq",
+                        "value": 2
+                      },
+                      {
+                        "path": "having",
+                        "op": "truthy"
+                      }
+                    ]
+                  },
+                  "steve": {
+                    "start": "Now do it right: group, average, then the HAVING bar to 50,000.",
+                    "success": "HAVING tests each group's average. Back to your lesson!",
+                    "hint": "GROUP BY, AVG, then HAVING."
+                  },
+                  "hint_target": "group-btn",
+                  "demo": {
+                    "tap": "group-btn"
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "path": "whereAvgTried",
+                        "op": "truthy"
+                      },
+                      "edge": true,
+                      "line": "Not WHERE: use the HAVING bar.",
+                      "highlight": [
+                        "having-thumb"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "sql.join_no_on": {
+            "label": "Joining without ON (every row pairs with every row)",
+            "explain": "Without ON, a JOIN pairs every employee with every department: 6 × 3 = 18 rows, 12 of them fake. ON keeps only matching pairs.",
+            "lesson": {
+              "title": "Mini-lesson: what ON does",
+              "scene": {
+                "kind": "sql_join",
+                "config": {
+                  "allowNoOn": true
+                }
+              },
+              "missions": [
+                {
+                  "id": "mc-on-1",
+                  "arc": "discover",
+                  "goal": "Run the JOIN without ON and count the rows.",
+                  "on_start": {
+                    "type": "@init"
+                  },
+                  "success": {
+                    "all": [
+                      {
+                        "path": "ran",
+                        "op": "truthy"
+                      },
+                      {
+                        "path": "mode",
+                        "op": "eq",
+                        "value": "cross"
+                      }
+                    ]
+                  },
+                  "steve": {
+                    "start": "Quick fix. Run the JOIN with no ON and count what comes back.",
+                    "success": "18 rows: each employee once per department. The red ones are fake pairs.",
+                    "hint": "Tap Run JOIN without ON."
+                  },
+                  "hint_target": "run-cross",
+                  "demo": {
+                    "tap": "run-cross"
+                  }
+                },
+                {
+                  "id": "mc-on-2",
+                  "arc": "apply",
+                  "goal": "Now run it with ON: one row per employee.",
+                  "success": {
+                    "all": [
+                      {
+                        "path": "ran",
+                        "op": "truthy"
+                      },
+                      {
+                        "path": "mode",
+                        "op": "eq",
+                        "value": "inner"
+                      }
+                    ]
+                  },
+                  "steve": {
+                    "start": "Now with the ON condition: one row per employee.",
+                    "success": "6 rows, every pair real. Back to your lesson!",
+                    "hint": "Tap Run INNER JOIN."
+                  },
+                  "hint_target": "run-inner",
+                  "demo": {
+                    "tap": "run-inner"
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "all": [
+                          {
+                            "path": "ran",
+                            "op": "truthy"
+                          },
+                          {
+                            "path": "mode",
+                            "op": "eq",
+                            "value": "cross"
+                          }
+                        ]
+                      },
+                      "edge": true,
+                      "line": "Still no ON: run the INNER JOIN.",
+                      "highlight": [
+                        "run-inner"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "triggers": [
+          {
+            "mission": "agg-4",
+            "chip": "yes",
+            "misconception": "sql.where_having"
+          }
+        ],
+        "approaches": {
+          "worked_example": {
+            "role": "coach",
+            "hint_after": 1,
+            "chapters": [
+              {
+                "id": "we-sql-filter",
+                "title": "Picking rows and columns",
+                "scene": {
+                  "kind": "sql_filter"
+                },
+                "missions": [
+                  {
+                    "id": "we-sql-filter-show",
+                    "kind": "worked",
+                    "title": "Watch me: WHERE, then SELECT",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "filter-thumb",
+                        "action": {
+                          "type": "setThreshold",
+                          "value": 50000
+                        },
+                        "line": "WHERE salary > 50000. I drag the bar to 50,000 and every row at or below it disappears."
+                      },
+                      {
+                        "target": "table-employees",
+                        "line": "Three rows are left: Meena, John and Karan. WHERE works on rows."
+                      },
+                      {
+                        "target": "fold-id",
+                        "action": {
+                          "type": "fold",
+                          "col": "id"
+                        },
+                        "line": "Now SELECT name, salary. I fold away the id column..."
+                      },
+                      {
+                        "target": "fold-dept_id",
+                        "action": {
+                          "type": "fold",
+                          "col": "dept_id"
+                        },
+                        "line": "...and dept_id. SELECT works on columns. Your turn next."
+                      }
+                    ],
+                    "concept_reveal": "WHERE picks rows, SELECT picks columns",
+                    "expect": {
+                      "path": "keptCount",
+                      "value": 3
+                    }
+                  },
+                  {
+                    "id": "we-sql-filter-try",
+                    "arc": "apply",
+                    "goal": "Your turn: keep only salaries over 60,000.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keptCount",
+                          "op": "eq",
+                          "value": 2
+                        },
+                        {
+                          "path": "threshold",
+                          "op": "gte",
+                          "value": 60000
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn, same move as mine: drag the bar so only salaries over 60,000 stay.",
+                      "success": "Meena and Karan: two rows. Same WHERE, a higher bar.",
+                      "hint": "Drag the bar to the 60k tick."
+                    },
+                    "hint_target": "filter-thumb",
+                    "demo": {
+                      "drag": [
+                        "filter-thumb",
+                        "tick-60000"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "keptCount",
+                          "op": "lt",
+                          "value": 2
+                        },
+                        "edge": true,
+                        "line": "Too far: Meena earns 62,000 and she should stay.",
+                        "highlight": [
+                          "tick-60000"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "we-sql-filter-vary",
+                    "arc": "twist",
+                    "goal": "Show only names, for salaries over 45,000.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keptCount",
+                          "op": "eq",
+                          "value": 5
+                        },
+                        {
+                          "path": "visibleCols",
+                          "op": "set_eq",
+                          "value": [
+                            "name"
+                          ]
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A small change: salaries over 45,000, and show just the name column.",
+                      "success": "Five names. WHERE still tests salary even though you folded it away.",
+                      "hint": "Bar to 45k, then fold id, dept_id and salary."
+                    },
+                    "hint_target": "filter-thumb",
+                    "demo": {
+                      "drag": [
+                        "filter-thumb",
+                        "tick-45000"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "folded",
+                          "op": "includes",
+                          "value": "name"
+                        },
+                        "line": "Keep name: it is the one column we want to see.",
+                        "highlight": [
+                          "fold-name"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "we-sql-join",
+                "title": "Joining on matching keys",
+                "scene": {
+                  "kind": "sql_join",
+                  "config": {
+                    "allowNoOn": true
+                  }
+                },
+                "missions": [
+                  {
+                    "id": "we-sql-join-show",
+                    "kind": "worked",
+                    "title": "Watch me: JOIN ... ON",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "emp-1",
+                        "action": {
+                          "type": "drop",
+                          "emp": 1,
+                          "dept": 10
+                        },
+                        "line": "Asha has dept_id 10, so she pairs with Sales, id 10. That pairing rule is ON e.dept_id = d.id."
+                      },
+                      {
+                        "target": "emp-3",
+                        "action": {
+                          "type": "drop",
+                          "emp": 3,
+                          "dept": 20
+                        },
+                        "line": "Meena has dept_id 20: Engineering. Only matching keys pair up."
+                      },
+                      {
+                        "target": "run-inner",
+                        "action": {
+                          "type": "run",
+                          "mode": "inner"
+                        },
+                        "line": "Run the INNER JOIN: 6 rows, one per employee, because ON matches each to exactly one department."
+                      },
+                      {
+                        "target": "run-cross",
+                        "action": {
+                          "type": "run",
+                          "mode": "cross"
+                        },
+                        "line": "Now without ON: 18 rows! Every employee is paired with every department. That is why ON matters."
+                      }
+                    ],
+                    "concept_reveal": "ON keeps only matching pairs",
+                    "expect": {
+                      "path": "resultCount",
+                      "value": 18
+                    }
+                  },
+                  {
+                    "id": "we-sql-join-try",
+                    "arc": "apply",
+                    "goal": "Your turn: match Ravi, John and Karan to their departments.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "placed.2",
+                          "op": "eq",
+                          "value": 10
+                        },
+                        {
+                          "path": "placed.4",
+                          "op": "eq",
+                          "value": 20
+                        },
+                        {
+                          "path": "placed.6",
+                          "op": "eq",
+                          "value": 30
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn: drag Ravi, John and Karan onto the department whose id matches their dept_id.",
+                      "success": "Ravi to Sales, John to Engineering, Karan to Research. Every pair matches on the key.",
+                      "hint": "Read each dept_id, then find the department with that id."
+                    },
+                    "hint_target": "emp-2",
+                    "demo": {
+                      "drag": [
+                        "emp-2",
+                        "dept-10"
+                      ]
+                    }
+                  },
+                  {
+                    "id": "we-sql-join-vary",
+                    "arc": "twist",
+                    "goal": "Run the join that gives one row per employee.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "ran",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "inner"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Now pick the right button: which join gives exactly one row for each employee?",
+                      "success": "INNER JOIN with ON: 6 rows, one per employee.",
+                      "hint": "The join that matches on the key: Run INNER JOIN."
+                    },
+                    "hint_target": "run-inner",
+                    "demo": {
+                      "tap": "run-inner"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "ran",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "mode",
+                              "op": "eq",
+                              "value": "cross"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "18 rows! Without ON, every employee is paired with every department. Keep the ON condition.",
+                        "mc": "sql.join_no_on",
+                        "highlight": [
+                          "run-inner"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "we-sql-agg",
+                "title": "WHERE or HAVING?",
+                "scene": {
+                  "kind": "sql_aggregate"
+                },
+                "missions": [
+                  {
+                    "id": "we-sql-agg-show",
+                    "kind": "worked",
+                    "title": "Watch me: GROUP BY, AVG, HAVING",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "group-btn",
+                        "action": {
+                          "type": "group"
+                        },
+                        "line": "GROUP BY dept: the six rows drop into three bins."
+                      },
+                      {
+                        "target": "agg-avg",
+                        "action": {
+                          "type": "setAgg",
+                          "agg": "avg"
+                        },
+                        "line": "AVG(salary) per bin: Sales 44,000, Engineering 56,500, Research 59,500."
+                      },
+                      {
+                        "target": "having-thumb",
+                        "action": {
+                          "type": "setHaving",
+                          "value": 50000
+                        },
+                        "line": "HAVING AVG > 50,000 filters whole groups: Sales drops out."
+                      },
+                      {
+                        "target": "where-avg-btn",
+                        "action": {
+                          "type": "tryWhereAvg"
+                        },
+                        "line": "And WHERE can't do this: it runs on single rows, before any groups exist. HAVING is for groups."
+                      }
+                    ],
+                    "concept_reveal": "HAVING filters groups, WHERE filters rows",
+                    "expect": {
+                      "path": "keptCount",
+                      "value": 2
+                    }
+                  },
+                  {
+                    "id": "we-sql-agg-try",
+                    "arc": "apply",
+                    "goal": "Your turn: keep departments averaging over 45,000.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keptCount",
+                          "op": "eq",
+                          "value": 2
+                        },
+                        {
+                          "path": "having",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn: group, average, then use the HAVING bar to keep departments averaging over 45,000.",
+                      "success": "Engineering and Research. Sales averages 44,000, so HAVING drops it.",
+                      "hint": "GROUP BY first, then AVG, then the HAVING bar to 45k."
+                    },
+                    "hint_target": "group-btn",
+                    "demo": {
+                      "tap": "group-btn"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "whereAvgTried",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "WHERE runs on single rows before any groups exist, so it can't test AVG. Use the HAVING bar.",
+                        "mc": "sql.where_having",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "keptCount",
+                              "op": "lt",
+                              "value": 2
+                            },
+                            {
+                              "path": "having",
+                              "op": "truthy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Too high: Engineering averages 56,500 and should stay.",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "we-sql-agg-vary",
+                    "arc": "twist",
+                    "goal": "Now keep only the department with the highest average.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "keptCount",
+                      "op": "eq",
+                      "value": 1
+                    },
+                    "steve": {
+                      "start": "Slight twist: keep only the single best-paid department by average.",
+                      "success": "Research, averaging 59,500. HAVING again, a higher bar.",
+                      "hint": "Set the bar between 56,500 and 59,500."
+                    },
+                    "hint_target": "having-thumb",
+                    "demo": {
+                      "drag": [
+                        "having-thumb",
+                        "htick-60000"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "whereAvgTried",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "WHERE runs on single rows before any groups exist, so it can't test AVG. Use the HAVING bar.",
+                        "mc": "sql.where_having",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "keptCount",
+                              "op": "eq",
+                              "value": 0
+                            },
+                            {
+                              "path": "having",
+                              "op": "truthy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Nobody is left: Research averages 59,500, so stay under that.",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "we-sql-order",
+                "title": "The order SQL runs in",
+                "scene": {
+                  "kind": "sql_order"
+                },
+                "missions": [
+                  {
+                    "id": "we-sql-order-show",
+                    "kind": "worked",
+                    "title": "Watch me: the clauses run",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "play-btn",
+                        "action": {
+                          "type": "play"
+                        },
+                        "line": "Press play. FROM runs first: it builds the joined rows."
+                      },
+                      {
+                        "target": "stage-panel",
+                        "line": "Next WHERE drops rows under 45,000, then GROUP BY makes bins and HAVING drops Sales."
+                      },
+                      {
+                        "target": "stage-panel",
+                        "line": "Only then does SELECT pick the columns and name avg_salary. ORDER BY sorts last."
+                      }
+                    ],
+                    "concept_reveal": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY",
+                    "expect": {
+                      "path": "playing",
+                      "value": true
+                    }
+                  },
+                  {
+                    "id": "we-sql-order-try",
+                    "arc": "apply",
+                    "goal": "Your turn: tap the clauses in the order they run.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "tapsDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn: tap the six clauses in the order the database runs them, just as you watched.",
+                      "success": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. The order you write is not the order it runs.",
+                      "hint": "Rows first: FROM."
+                    },
+                    "hint_target": "clause-FROM",
+                    "demo": {
+                      "tap": "clause-FROM"
+                    }
+                  },
+                  {
+                    "id": "we-sql-order-vary",
+                    "arc": "twist",
+                    "goal": "Sort highest average first, using the alias avg_salary.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "desc"
+                        },
+                        {
+                          "path": "aliasOrder",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A twist: sort highest average first, and use the name avg_salary to do it.",
+                      "success": "ORDER BY runs after SELECT, so it can use the alias avg_salary.",
+                      "hint": "Tap DESC, then Use avg_salary in ORDER BY."
+                    },
+                    "hint_target": "sort-desc",
+                    "demo": {
+                      "tap": "sort-desc"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "aliasWhere",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "WHERE runs before SELECT names avg_salary, so it can't see it. ORDER BY can.",
+                        "highlight": [
+                          "alias-order"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "problem_first": {
+            "role": "challenger",
+            "chapters": [
+              {
+                "id": "pf-sql-filter",
+                "title": "Challenge: the secret list",
+                "scene": {
+                  "kind": "sql_filter"
+                },
+                "missions": [
+                  {
+                    "id": "pf-sql-filter-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: names only, of people earning over 50,000.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keptCount",
+                          "op": "eq",
+                          "value": 3
+                        },
+                        {
+                          "path": "visibleCols",
+                          "op": "set_eq",
+                          "value": [
+                            "name"
+                          ]
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "Before you start: how many names will come back?",
+                      "chips": [
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "4",
+                          "label": "4"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "steve": {
+                      "start": "Names only, nothing else, and only people earning over 50,000. Go.",
+                      "success": "Three names, no salaries showing. The filter still worked on a hidden column.",
+                      "hint": "The bar does WHERE; folding columns does SELECT."
+                    },
+                    "hint_target": "filter-thumb",
+                    "demo": {
+                      "drag": [
+                        "filter-thumb",
+                        "tick-50000"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "folded",
+                          "op": "includes",
+                          "value": "name"
+                        },
+                        "line": "The list needs names: keep that column.",
+                        "highlight": [
+                          "fold-name"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "path": "keptCount",
+                          "op": "lt",
+                          "value": 3
+                        },
+                        "edge": true,
+                        "line": "Too many rows gone: John earns 51,000.",
+                        "highlight": [
+                          "tick-50000"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why can WHERE still test salary after you folded salary away?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "WHERE runs first, on the full rows"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It can't: the filter quietly breaks"
+                        },
+                        {
+                          "id": "c",
+                          "label": "SELECT runs before WHERE"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "WHERE runs before SELECT, on whole rows. Folding a column only hides it from the result."
+                    }
+                  },
+                  {
+                    "id": "pf-sql-filter-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: drag the bar until a row disappears.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "keptCount",
+                      "op": "lt",
+                      "value": 6
+                    },
+                    "predict": {
+                      "prompt": "Who will disappear first?",
+                      "chips": [
+                        {
+                          "id": "asha",
+                          "label": "Asha, 42,000"
+                        },
+                        {
+                          "id": "karan",
+                          "label": "Karan, 72,000"
+                        }
+                      ],
+                      "answer": "asha"
+                    },
+                    "steve": {
+                      "start": "Theory: the bar is WHERE salary > bar. Drag it right until someone disappears.",
+                      "success": "Rows below the bar vanish: WHERE picks rows.",
+                      "hint": "Drag the bar right."
+                    },
+                    "hint_target": "filter-thumb",
+                    "demo": {
+                      "drag": [
+                        "filter-thumb",
+                        "tick-50000"
+                      ]
+                    },
+                    "concept_reveal": "σ selection = WHERE (rows)"
+                  },
+                  {
+                    "id": "pf-sql-filter-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: fold away id and dept_id.",
+                    "success": {
+                      "path": "visibleCols",
+                      "op": "set_eq",
+                      "value": [
+                        "name",
+                        "salary"
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "Will folding columns change how many rows there are?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Now fold away id and dept_id. Watch the row count.",
+                      "success": "Same rows, fewer columns: SELECT picks columns.",
+                      "hint": "Tap the fold buttons on id and dept_id."
+                    },
+                    "hint_target": "fold-id",
+                    "demo": {
+                      "tap": "fold-id"
+                    },
+                    "concept_reveal": "π projection = SELECT (columns)",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "folded",
+                          "op": "includes",
+                          "value": "name"
+                        },
+                        "line": "Keep name: fold id and dept_id.",
+                        "highlight": [
+                          "fold-id"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-sql-filter-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: set the bar so exactly 4 people remain.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "keptCount",
+                      "op": "eq",
+                      "value": 4
+                    },
+                    "predict": {
+                      "prompt": "Which bar keeps exactly 4?",
+                      "chips": [
+                        {
+                          "id": "45",
+                          "label": "45,000"
+                        },
+                        {
+                          "id": "46",
+                          "label": "46,000"
+                        },
+                        {
+                          "id": "50",
+                          "label": "50,000"
+                        }
+                      ],
+                      "answer": "46"
+                    },
+                    "steve": {
+                      "start": "Exactly four people. Find the bar.",
+                      "success": "46,000: Priya at 47,000 stays, Ravi at 46,000 goes. Greater than is strict.",
+                      "hint": "Who is the fourth highest earner? Put the bar just under them."
+                    },
+                    "hint_target": "filter-thumb",
+                    "demo": {
+                      "drag": [
+                        "filter-thumb",
+                        "tick-45000"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "keptCount",
+                          "op": "lt",
+                          "value": 4
+                        },
+                        "edge": true,
+                        "line": "Too few: lower the bar.",
+                        "highlight": [
+                          "filter-thumb"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why does a bar at 47,000 drop Priya, who earns 47,000?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "salary > 47000 is strict: 47,000 isn't greater"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The bar rounds down"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "> means strictly greater. Priya needs a bar below 47,000."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-sql-join",
+                "title": "Challenge: everyone on the list",
+                "scene": {
+                  "kind": "sql_join",
+                  "config": {
+                    "allowNoOn": true
+                  }
+                },
+                "missions": [
+                  {
+                    "id": "pf-sql-join-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: list every employee once, Dev included.",
+                    "on_start": {
+                      "type": "addTwist"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "ran",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "left"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "Dev has no department. How many rows must the result have?",
+                      "chips": [
+                        {
+                          "id": "6",
+                          "label": "6"
+                        },
+                        {
+                          "id": "7",
+                          "label": "7"
+                        },
+                        {
+                          "id": "21",
+                          "label": "21",
+                          "mc": "sql.join_no_on"
+                        }
+                      ],
+                      "answer": "7"
+                    },
+                    "steve": {
+                      "start": "Dev joined with no department. List every employee exactly once, Dev included.",
+                      "success": "LEFT JOIN: 7 rows, Dev with NULL for a department.",
+                      "hint": "Which join keeps rows that have no match?"
+                    },
+                    "hint_target": "run-left",
+                    "demo": {
+                      "tap": "run-left"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "ran",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "mode",
+                              "op": "eq",
+                              "value": "cross"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Without ON every employee pairs with every department: far too many rows.",
+                        "mc": "sql.join_no_on",
+                        "highlight": [
+                          "run-inner"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "ran",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "mode",
+                              "op": "eq",
+                              "value": "inner"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Dev vanished: INNER JOIN drops rows with no match.",
+                        "highlight": [
+                          "run-left"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why does LEFT JOIN keep Dev?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "It keeps every left row, with NULL where nothing matches"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It pairs Dev with every department",
+                          "mc": "sql.join_no_on"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "LEFT JOIN keeps all employees; Dev gets NULL because no department matches."
+                    }
+                  },
+                  {
+                    "id": "pf-sql-join-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: drag Asha onto her matching department.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "placed.1",
+                      "op": "eq",
+                      "value": 10
+                    },
+                    "predict": {
+                      "prompt": "Asha's dept_id is 10. Which department matches?",
+                      "chips": [
+                        {
+                          "id": "sales",
+                          "label": "Sales (id 10)"
+                        },
+                        {
+                          "id": "eng",
+                          "label": "Engineering (id 20)"
+                        }
+                      ],
+                      "answer": "sales"
+                    },
+                    "steve": {
+                      "start": "Theory: a join pairs rows whose keys match. Drag Asha onto her department.",
+                      "success": "dept_id 10 = id 10: that pair is one joined row.",
+                      "hint": "Match the numbers: 10 and 10."
+                    },
+                    "hint_target": "emp-1",
+                    "demo": {
+                      "drag": [
+                        "emp-1",
+                        "dept-10"
+                      ]
+                    },
+                    "concept_reveal": "JOIN pairs rows on matching keys"
+                  },
+                  {
+                    "id": "pf-sql-join-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: add Dev, then run the INNER JOIN.",
+                    "on_start": {
+                      "type": "addTwist"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "ran",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "inner"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "Will Dev appear in an INNER JOIN?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Run the INNER JOIN and look for Dev.",
+                      "success": "No Dev: INNER JOIN keeps only matched pairs.",
+                      "hint": "Tap Run INNER JOIN."
+                    },
+                    "hint_target": "run-inner",
+                    "demo": {
+                      "tap": "run-inner"
+                    },
+                    "concept_reveal": "INNER JOIN drops unmatched rows",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "ran",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "mode",
+                              "op": "eq",
+                              "value": "cross"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "18 rows! Without ON, every employee is paired with every department. Keep the ON condition.",
+                        "mc": "sql.join_no_on",
+                        "highlight": [
+                          "run-inner"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-sql-join-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: run a JOIN with no ON and count the rows.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "ran",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "cross"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "6 employees, 3 departments, no ON. How many rows?",
+                      "chips": [
+                        {
+                          "id": "6",
+                          "label": "6",
+                          "mc": "sql.join_no_on"
+                        },
+                        {
+                          "id": "9",
+                          "label": "9"
+                        },
+                        {
+                          "id": "18",
+                          "label": "18"
+                        }
+                      ],
+                      "answer": "18"
+                    },
+                    "steve": {
+                      "start": "Now break it on purpose: run the JOIN without ON. How many rows come back?",
+                      "success": "18 rows, 12 of them fake pairs. That is what a missing ON does.",
+                      "hint": "Tap Run JOIN without ON."
+                    },
+                    "hint_target": "run-cross",
+                    "demo": {
+                      "tap": "run-cross"
+                    },
+                    "why": {
+                      "prompt": "Why 18 rows?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "No ON: every employee pairs with every department, 6 × 3"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The tables have duplicate rows",
+                          "mc": "sql.join_no_on"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Without a join condition, the database makes every possible pair: 6 × 3 = 18."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-sql-agg",
+                "title": "Challenge: the bonus rule",
+                "scene": {
+                  "kind": "sql_aggregate"
+                },
+                "missions": [
+                  {
+                    "id": "pf-sql-agg-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: list departments whose average salary is over 50,000.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keptCount",
+                          "op": "eq",
+                          "value": 2
+                        },
+                        {
+                          "path": "having",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "How many departments average over 50,000?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "steve": {
+                      "start": "Departments averaging over 50,000. Build it with the buttons and the bar.",
+                      "success": "Engineering and Research. A filter on groups.",
+                      "hint": "Groups need GROUP BY, then AVG, then a filter on the groups."
+                    },
+                    "hint_target": "group-btn",
+                    "demo": {
+                      "tap": "group-btn"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "whereAvgTried",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "WHERE runs on single rows before any groups exist, so it can't test AVG. Use the HAVING bar.",
+                        "mc": "sql.where_having",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why HAVING and not WHERE?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "WHERE tests rows before groups exist; HAVING tests groups"
+                        },
+                        {
+                          "id": "b",
+                          "label": "They are the same; HAVING is just newer",
+                          "mc": "sql.where_having"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "WHERE runs before GROUP BY on single rows. A condition on AVG needs the groups, so it goes in HAVING."
+                    }
+                  },
+                  {
+                    "id": "pf-sql-agg-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: group the rows by department.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "grouped",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "How many groups will there be?",
+                      "chips": [
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "steve": {
+                      "start": "Theory: press GROUP BY dept.",
+                      "success": "Three bins, one per department.",
+                      "hint": "Tap GROUP BY dept."
+                    },
+                    "hint_target": "group-btn",
+                    "demo": {
+                      "tap": "group-btn"
+                    },
+                    "concept_reveal": "GROUP BY: one group per value"
+                  },
+                  {
+                    "id": "pf-sql-agg-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: try putting the AVG in WHERE.",
+                    "success": {
+                      "path": "whereAvgTried",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Will WHERE AVG(salary) > 50000 run?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "sql.where_having"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Now try the AVG in WHERE and read what the database says.",
+                      "success": "Error: WHERE runs on rows before any groups exist, so there is no AVG yet.",
+                      "hint": "Tap Put AVG in WHERE."
+                    },
+                    "hint_target": "where-avg-btn",
+                    "demo": {
+                      "tap": "where-avg-btn"
+                    },
+                    "concept_reveal": "WHERE = rows, HAVING = groups"
+                  },
+                  {
+                    "id": "pf-sql-agg-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: keep only the best-paid department by average.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "keptCount",
+                      "op": "eq",
+                      "value": 1
+                    },
+                    "predict": {
+                      "prompt": "Which department will survive?",
+                      "chips": [
+                        {
+                          "id": "sales",
+                          "label": "Sales"
+                        },
+                        {
+                          "id": "eng",
+                          "label": "Engineering"
+                        },
+                        {
+                          "id": "res",
+                          "label": "Research"
+                        }
+                      ],
+                      "answer": "res"
+                    },
+                    "steve": {
+                      "start": "One department only: the best-paid on average.",
+                      "success": "Research, at 59,500.",
+                      "hint": "The bar must sit between 56,500 and 59,500."
+                    },
+                    "hint_target": "having-thumb",
+                    "demo": {
+                      "drag": [
+                        "having-thumb",
+                        "htick-60000"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "whereAvgTried",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "WHERE runs on single rows before any groups exist, so it can't test AVG. Use the HAVING bar.",
+                        "mc": "sql.where_having",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "keptCount",
+                              "op": "eq",
+                              "value": 0
+                            },
+                            {
+                              "path": "having",
+                              "op": "truthy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Everyone is gone: lower the bar.",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why did Research survive?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Its average, 59,500, is the only one above the bar"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It has the most employees"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "HAVING compares each group's AVG with the bar; only Research clears it."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-sql-order",
+                "title": "Challenge: how SQL really runs",
+                "scene": {
+                  "kind": "sql_order"
+                },
+                "missions": [
+                  {
+                    "id": "pf-sql-order-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: tap the six clauses in the order SQL runs them.",
+                    "success": {
+                      "path": "tapsDone",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Which clause runs first?",
+                      "chips": [
+                        {
+                          "id": "select",
+                          "label": "SELECT"
+                        },
+                        {
+                          "id": "from",
+                          "label": "FROM"
+                        },
+                        {
+                          "id": "where",
+                          "label": "WHERE"
+                        }
+                      ],
+                      "answer": "from"
+                    },
+                    "steve": {
+                      "start": "No hints: tap the six clauses in the order the database runs them.",
+                      "success": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY.",
+                      "hint": "You need rows before you can filter them."
+                    },
+                    "hint_target": "clause-FROM",
+                    "demo": {
+                      "tap": "clause-FROM"
+                    },
+                    "why": {
+                      "prompt": "So why can't WHERE use the alias avg_salary?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "WHERE runs before SELECT creates the alias"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Aliases only work in GROUP BY"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "SELECT names avg_salary at step 5; WHERE ran at step 2."
+                    }
+                  },
+                  {
+                    "id": "pf-sql-order-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: press play and watch the clauses run.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "path": "played",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Which clause runs last?",
+                      "chips": [
+                        {
+                          "id": "select",
+                          "label": "SELECT"
+                        },
+                        {
+                          "id": "order",
+                          "label": "ORDER BY"
+                        }
+                      ],
+                      "answer": "order"
+                    },
+                    "steve": {
+                      "start": "Theory: press play and watch each clause light up in turn.",
+                      "success": "FROM first, ORDER BY last, SELECT near the end.",
+                      "hint": "Tap Play."
+                    },
+                    "hint_target": "play-btn",
+                    "demo": {
+                      "tap": "play-btn"
+                    },
+                    "concept_reveal": "SQL runs FROM first"
+                  },
+                  {
+                    "id": "pf-sql-order-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: sort highest average first using avg_salary.",
+                    "on_start": {
+                      "type": "@init"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "desc"
+                        },
+                        {
+                          "path": "aliasOrder",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "Can ORDER BY use the alias avg_salary?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "steve": {
+                      "start": "Sort highest average first, and use the alias to do it. Only one place allows that.",
+                      "success": "ORDER BY avg_salary DESC: it runs after SELECT, so the alias exists.",
+                      "hint": "DESC, then the alias in ORDER BY."
+                    },
+                    "hint_target": "sort-desc",
+                    "demo": {
+                      "tap": "sort-desc"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "aliasWhere",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "WHERE can't see avg_salary: it runs before SELECT.",
+                        "highlight": [
+                          "alias-order"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why can ORDER BY use the alias but WHERE can't?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "ORDER BY runs after SELECT; WHERE runs before"
+                        },
+                        {
+                          "id": "b",
+                          "label": "ORDER BY ignores errors"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "The alias is born in SELECT. Only clauses after it can use it."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "story": {
+            "role": "storyteller",
+            "chapters": [
+              {
+                "id": "st-sql-filter",
+                "title": "The payroll email",
+                "scene": {
+                  "kind": "sql_filter"
+                },
+                "story": {
+                  "character": "Nisha (HR)",
+                  "icon": "users",
+                  "situation": "Must email everyone earning over 50,000, but the email tool must see names only."
+                },
+                "missions": [
+                  {
+                    "id": "st-sql-filter-panels",
+                    "kind": "panels",
+                    "title": "The payroll email",
+                    "panels": [
+                      {
+                        "icon": "users",
+                        "title": "A new tax form",
+                        "text": "Nisha in HR has to email everyone earning over 50,000 about a new tax form."
+                      },
+                      {
+                        "icon": "mail",
+                        "title": "Names only",
+                        "text": "The email tool only needs names. Salaries must never leave the HR system."
+                      },
+                      {
+                        "icon": "database",
+                        "title": "The employees table",
+                        "text": "All she has is the employees table. Let's build her list."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-filter-a",
+                    "arc": "discover",
+                    "goal": "Keep only employees earning over 50,000.",
+                    "success": {
+                      "path": "threshold",
+                      "op": "eq",
+                      "value": 50000
+                    },
+                    "steve": {
+                      "start": "First Nisha needs the right people: drag the bar to exactly 50,000.",
+                      "success": "Meena, John and Karan: Nisha's three.",
+                      "hint": "Bar to the 50k tick."
+                    },
+                    "hint_target": "filter-thumb",
+                    "demo": {
+                      "drag": [
+                        "filter-thumb",
+                        "tick-50000"
+                      ]
+                    },
+                    "concept_reveal": "WHERE picks rows",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "threshold",
+                          "op": "gt",
+                          "value": 50000
+                        },
+                        "edge": true,
+                        "line": "Too high: John earns 51,000 and needs the email.",
+                        "highlight": [
+                          "tick-50000"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-filter-b",
+                    "arc": "apply",
+                    "goal": "Fold away id and dept_id from Nisha's list.",
+                    "success": {
+                      "path": "visibleCols",
+                      "op": "set_eq",
+                      "value": [
+                        "name",
+                        "salary"
+                      ]
+                    },
+                    "steve": {
+                      "start": "The email tool doesn't need ids. Fold away id and dept_id.",
+                      "success": "Two columns left. Almost safe to send.",
+                      "hint": "Fold id, then dept_id."
+                    },
+                    "hint_target": "fold-id",
+                    "demo": {
+                      "tap": "fold-id"
+                    },
+                    "concept_reveal": "SELECT picks columns",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "folded",
+                          "op": "includes",
+                          "value": "name"
+                        },
+                        "line": "Nisha needs the names!",
+                        "highlight": [
+                          "fold-id"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-filter-c",
+                    "arc": "predict",
+                    "goal": "Hide salary too, keeping the over-50,000 filter.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "folded",
+                          "op": "includes",
+                          "value": "salary"
+                        },
+                        {
+                          "path": "keptCount",
+                          "op": "eq",
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "If salary is hidden, will the list still be only people over 50,000?",
+                      "chips": [
+                        {
+                          "id": "holds",
+                          "label": "Yes, still the same 3"
+                        },
+                        {
+                          "id": "breaks",
+                          "label": "No, everyone comes back"
+                        }
+                      ],
+                      "answer": "holds"
+                    },
+                    "steve": {
+                      "start": "Last step before sending: fold away salary too.",
+                      "success": "Three names, no salaries, still only people over 50,000. Nisha sends her email.",
+                      "hint": "Fold salary."
+                    },
+                    "hint_target": "fold-salary",
+                    "demo": {
+                      "tap": "fold-salary"
+                    },
+                    "concept_reveal": "WHERE can use hidden columns",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "folded",
+                          "op": "includes",
+                          "value": "name"
+                        },
+                        "line": "Keep the names: that's the list.",
+                        "highlight": [
+                          "fold-salary"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "st-sql-join",
+                "title": "Desk labels for the new hire",
+                "scene": {
+                  "kind": "sql_join",
+                  "config": {
+                    "allowNoOn": true
+                  }
+                },
+                "story": {
+                  "character": "Dev (new hire)",
+                  "icon": "users",
+                  "situation": "Joined on Monday with no department yet. The desk-label printout comes from a JOIN."
+                },
+                "missions": [
+                  {
+                    "id": "st-sql-join-panels",
+                    "kind": "panels",
+                    "title": "Desk labels for the new hire",
+                    "panels": [
+                      {
+                        "icon": "users",
+                        "title": "Monday",
+                        "text": "Dev joined on Monday. HR added him to employees, but not to a department yet."
+                      },
+                      {
+                        "icon": "database",
+                        "title": "The printout",
+                        "text": "The office manager prints desk labels with a JOIN of employees and departments."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "No label?",
+                        "text": "Will Dev get a desk label? Let's run the join and see."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-join-a",
+                    "arc": "discover",
+                    "goal": "Match Asha and Meena to their departments.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "placed.1",
+                          "op": "eq",
+                          "value": 10
+                        },
+                        {
+                          "path": "placed.3",
+                          "op": "eq",
+                          "value": 20
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Labels pair a person with their department. Drag Asha and Meena onto the departments their dept_id points to.",
+                      "success": "Sales for Asha, Engineering for Meena: keys match, labels print.",
+                      "hint": "dept_id 10 is Sales, 20 is Engineering."
+                    },
+                    "hint_target": "emp-1",
+                    "demo": {
+                      "drag": [
+                        "emp-1",
+                        "dept-10"
+                      ]
+                    },
+                    "concept_reveal": "JOIN pairs rows on matching keys"
+                  },
+                  {
+                    "id": "st-sql-join-b",
+                    "arc": "twist",
+                    "goal": "Dev arrives. Try to place him in a department.",
+                    "on_start": {
+                      "type": "addTwist"
+                    },
+                    "success": {
+                      "path": "devTried",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Here is Dev, with no department. Try to drag him somewhere.",
+                      "success": "NULL matches nothing, so Dev has no pair.",
+                      "hint": "Drag Dev onto any department."
+                    },
+                    "hint_target": "emp-7",
+                    "demo": {
+                      "drag": [
+                        "emp-7",
+                        "dept-40"
+                      ]
+                    },
+                    "concept_reveal": "NULL matches nothing"
+                  },
+                  {
+                    "id": "st-sql-join-c",
+                    "arc": "predict",
+                    "goal": "Print a label for everyone, Dev included.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "ran",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "left"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "How many labels should print?",
+                      "chips": [
+                        {
+                          "id": "6",
+                          "label": "6"
+                        },
+                        {
+                          "id": "7",
+                          "label": "7"
+                        },
+                        {
+                          "id": "28",
+                          "label": "28",
+                          "mc": "sql.join_no_on"
+                        }
+                      ],
+                      "answer": "7"
+                    },
+                    "steve": {
+                      "start": "The manager wants a label for every employee, even Dev. Pick the join.",
+                      "success": "LEFT JOIN: 7 labels, Dev's says NULL until HR assigns him. Problem solved.",
+                      "hint": "The join that keeps every employee."
+                    },
+                    "hint_target": "run-left",
+                    "demo": {
+                      "tap": "run-left"
+                    },
+                    "concept_reveal": "LEFT JOIN keeps every left row",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "ran",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "mode",
+                              "op": "eq",
+                              "value": "cross"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "28 labels! Without ON every employee gets a label for every department.",
+                        "mc": "sql.join_no_on",
+                        "highlight": [
+                          "run-inner"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "ran",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "mode",
+                              "op": "eq",
+                              "value": "inner"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "No label for Dev: INNER JOIN dropped him.",
+                        "highlight": [
+                          "run-left"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "st-sql-agg",
+                "title": "The team bonus",
+                "scene": {
+                  "kind": "sql_aggregate"
+                },
+                "story": {
+                  "character": "Ms. Iyer (finance)",
+                  "icon": "bank",
+                  "situation": "Bonus for departments averaging over 50,000. Her WHERE AVG(salary) query failed."
+                },
+                "missions": [
+                  {
+                    "id": "st-sql-agg-panels",
+                    "kind": "panels",
+                    "title": "The team bonus",
+                    "panels": [
+                      {
+                        "icon": "bank",
+                        "title": "The bonus rule",
+                        "text": "Finance pays a team bonus to every department whose average salary is over 50,000."
+                      },
+                      {
+                        "icon": "database",
+                        "title": "An error",
+                        "text": "Ms. Iyer wrote WHERE AVG(salary) > 50000 and the database refused to run it."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Who qualifies?",
+                        "text": "Let's find the departments that qualify, the way the database wants."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-agg-a",
+                    "arc": "discover",
+                    "goal": "Group the staff by department.",
+                    "success": {
+                      "path": "grouped",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A bonus per department means groups. Press GROUP BY dept.",
+                      "success": "Three departments, three bins.",
+                      "hint": "Tap GROUP BY dept."
+                    },
+                    "hint_target": "group-btn",
+                    "demo": {
+                      "tap": "group-btn"
+                    },
+                    "concept_reveal": "GROUP BY: one group per value"
+                  },
+                  {
+                    "id": "st-sql-agg-b",
+                    "arc": "apply",
+                    "goal": "Show each department's average salary.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "grouped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "agg",
+                          "op": "eq",
+                          "value": "avg"
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "Which department has the highest average?",
+                      "chips": [
+                        {
+                          "id": "sales",
+                          "label": "Sales"
+                        },
+                        {
+                          "id": "eng",
+                          "label": "Engineering"
+                        },
+                        {
+                          "id": "res",
+                          "label": "Research"
+                        }
+                      ],
+                      "answer": "res"
+                    },
+                    "steve": {
+                      "start": "Turn on AVG(salary) to see each department's average.",
+                      "success": "Sales 44,000, Engineering 56,500, Research 59,500.",
+                      "hint": "Tap AVG(salary)."
+                    },
+                    "hint_target": "agg-avg",
+                    "demo": {
+                      "tap": "agg-avg"
+                    },
+                    "concept_reveal": "Aggregate: one value per group"
+                  },
+                  {
+                    "id": "st-sql-agg-c",
+                    "arc": "predict",
+                    "goal": "Keep only departments averaging over 50,000.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keptCount",
+                          "op": "eq",
+                          "value": 2
+                        },
+                        {
+                          "path": "having",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Now the bonus rule itself: keep departments averaging over 50,000.",
+                      "success": "Engineering and Research get the bonus. Ms. Iyer needed HAVING, not WHERE.",
+                      "hint": "The HAVING bar, at 50k."
+                    },
+                    "hint_target": "having-thumb",
+                    "demo": {
+                      "drag": [
+                        "having-thumb",
+                        "htick-50000"
+                      ]
+                    },
+                    "concept_reveal": "HAVING filters groups",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "whereAvgTried",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "That's Ms. Iyer's error: WHERE can't see AVG. Use the HAVING bar.",
+                        "mc": "sql.where_having",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "keptCount",
+                              "op": "lt",
+                              "value": 2
+                            },
+                            {
+                              "path": "having",
+                              "op": "truthy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Engineering averages 56,500: it qualifies.",
+                        "highlight": [
+                          "having-thumb"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "st-sql-order",
+                "title": "The report that crashed",
+                "scene": {
+                  "kind": "sql_order"
+                },
+                "story": {
+                  "character": "Arjun (analyst)",
+                  "icon": "database",
+                  "situation": "His report filters WHERE avg_salary > 50000, and the database refuses to run it."
+                },
+                "missions": [
+                  {
+                    "id": "st-sql-order-panels",
+                    "kind": "panels",
+                    "title": "The report that crashed",
+                    "panels": [
+                      {
+                        "icon": "database",
+                        "title": "Arjun's report",
+                        "text": "Arjun's report lists departments by avg_salary, best paid first."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "The crash",
+                        "text": "He added WHERE avg_salary > 50000 and the database said the column doesn't exist."
+                      },
+                      {
+                        "icon": "book",
+                        "title": "The real order",
+                        "text": "The answer is the order SQL really runs in. Let's show him."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-order-a",
+                    "arc": "discover",
+                    "goal": "Tap the clauses in the order the database runs them.",
+                    "success": {
+                      "path": "tapsDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Show Arjun how the database reads his query: tap the clauses in the order they run.",
+                      "success": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY.",
+                      "hint": "Rows come first: FROM."
+                    },
+                    "hint_target": "clause-FROM",
+                    "demo": {
+                      "tap": "clause-FROM"
+                    },
+                    "concept_reveal": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY"
+                  },
+                  {
+                    "id": "st-sql-order-b",
+                    "arc": "apply",
+                    "goal": "Sort Arjun's report highest average first.",
+                    "success": {
+                      "path": "sortDir",
+                      "op": "eq",
+                      "value": "desc"
+                    },
+                    "steve": {
+                      "start": "Arjun wants the best-paid department at the top. Set the sort.",
+                      "success": "DESC: highest first. ORDER BY runs last.",
+                      "hint": "Tap DESC."
+                    },
+                    "hint_target": "sort-desc",
+                    "demo": {
+                      "tap": "sort-desc"
+                    },
+                    "concept_reveal": "ORDER BY runs last",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "asc"
+                        },
+                        "line": "ASC puts the lowest first. Arjun wants highest first.",
+                        "highlight": [
+                          "sort-desc"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-sql-order-c",
+                    "arc": "predict",
+                    "goal": "Show Arjun where the alias avg_salary does work.",
+                    "success": {
+                      "path": "aliasOrder",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Where can Arjun use avg_salary?",
+                      "chips": [
+                        {
+                          "id": "order",
+                          "label": "In ORDER BY"
+                        },
+                        {
+                          "id": "where",
+                          "label": "In WHERE"
+                        }
+                      ],
+                      "answer": "order"
+                    },
+                    "steve": {
+                      "start": "Last thing: show Arjun the clause that can use avg_salary.",
+                      "success": "ORDER BY avg_salary works: it runs after SELECT. Arjun moves his filter into HAVING. Report fixed.",
+                      "hint": "Tap Use avg_salary in ORDER BY."
+                    },
+                    "hint_target": "alias-order",
+                    "demo": {
+                      "tap": "alias-order"
+                    },
+                    "concept_reveal": "WHERE can't see SELECT aliases",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "aliasWhere",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "That's Arjun's crash: WHERE runs before SELECT names avg_salary.",
+                        "highlight": [
+                          "alias-order"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "recap_drill": {
+            "role": "quizmaster",
+            "chapters": [
+              {
+                "id": "rd-sql-recap",
+                "title": "Two-minute recap",
+                "scene": {
+                  "kind": "sql_tables"
+                },
+                "missions": [
+                  {
+                    "id": "rd-sql-sum-tables",
+                    "kind": "summary",
+                    "title": "SQL in two minutes",
+                    "scene": {
+                      "kind": "sql_tables"
+                    },
+                    "slides": [
+                      {
+                        "label": "Row = tuple, column = attribute",
+                        "line": "A table is rows and columns: each row is one employee, each column one attribute.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapRow",
+                            "id": 1
+                          },
+                          {
+                            "type": "tapCol",
+                            "col": "salary"
+                          }
+                        ],
+                        "ms": 12000
+                      },
+                      {
+                        "label": "Primary key and foreign key",
+                        "line": "id names each employee uniquely; dept_id points into departments: a foreign key.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "pickKey",
+                            "col": "id"
+                          },
+                          {
+                            "type": "follow",
+                            "id": 3
+                          }
+                        ],
+                        "ms": 12000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-sum-filter",
+                    "kind": "summary",
+                    "title": "SQL in two minutes",
+                    "scene": {
+                      "kind": "sql_filter"
+                    },
+                    "slides": [
+                      {
+                        "label": "WHERE picks rows",
+                        "line": "WHERE salary > 50000 keeps three rows.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "setThreshold",
+                            "value": 50000
+                          }
+                        ],
+                        "ms": 12000
+                      },
+                      {
+                        "label": "SELECT picks columns",
+                        "line": "SELECT name, salary folds the other columns away. WHERE can still test them.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "setThreshold",
+                            "value": 50000
+                          },
+                          {
+                            "type": "fold",
+                            "col": "id"
+                          },
+                          {
+                            "type": "fold",
+                            "col": "dept_id"
+                          }
+                        ],
+                        "ms": 12000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-sum-join",
+                    "kind": "summary",
+                    "title": "SQL in two minutes",
+                    "scene": {
+                      "kind": "sql_join",
+                      "config": {
+                        "allowNoOn": true
+                      }
+                    },
+                    "slides": [
+                      {
+                        "label": "JOIN ... ON matches keys",
+                        "line": "INNER JOIN with ON pairs each employee with the one matching department: 6 rows.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "mode": "inner"
+                          }
+                        ],
+                        "ms": 12000
+                      },
+                      {
+                        "label": "LEFT JOIN keeps unmatched rows",
+                        "line": "LEFT JOIN keeps Dev, who has no department, with NULL.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "addTwist"
+                          },
+                          {
+                            "type": "run",
+                            "mode": "left"
+                          }
+                        ],
+                        "ms": 12000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-sum-sets",
+                    "kind": "summary",
+                    "title": "SQL in two minutes",
+                    "scene": {
+                      "kind": "sql_sets"
+                    },
+                    "slides": [
+                      {
+                        "label": "UNION, INTERSECT, EXCEPT",
+                        "line": "Set operations combine two compatible results: in either, in both, or in one but not the other.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "setOp",
+                            "op": "intersect"
+                          }
+                        ],
+                        "ms": 12000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-sum-agg",
+                    "kind": "summary",
+                    "title": "SQL in two minutes",
+                    "scene": {
+                      "kind": "sql_aggregate"
+                    },
+                    "slides": [
+                      {
+                        "label": "GROUP BY and AVG",
+                        "line": "GROUP BY makes one bin per department; AVG gives one number per bin.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "group"
+                          },
+                          {
+                            "type": "setAgg",
+                            "agg": "avg"
+                          }
+                        ],
+                        "ms": 12000
+                      },
+                      {
+                        "label": "HAVING filters groups",
+                        "line": "HAVING AVG > 50,000 drops Sales. WHERE can't do it: it runs on rows.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "group"
+                          },
+                          {
+                            "type": "setAgg",
+                            "agg": "avg"
+                          },
+                          {
+                            "type": "setHaving",
+                            "value": 50000
+                          }
+                        ],
+                        "ms": 12000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-sum-order",
+                    "kind": "summary",
+                    "title": "SQL in two minutes",
+                    "scene": {
+                      "kind": "sql_order"
+                    },
+                    "slides": [
+                      {
+                        "label": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY",
+                        "line": "The order SQL runs in: SELECT comes late, ORDER BY last.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "play"
+                          }
+                        ],
+                        "ms": 12000
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "rd-sql-drill",
+                "title": "Drill",
+                "scene": {
+                  "kind": "sql_filter"
+                },
+                "missions": [
+                  {
+                    "id": "rd-sql-drill-filter",
+                    "kind": "drill",
+                    "title": "Quick-fire SQL",
+                    "scene": {
+                      "kind": "sql_filter"
+                    },
+                    "questions": [
+                      {
+                        "id": "f1",
+                        "prompt": "How many rows does WHERE salary > 50000 return?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "setThreshold",
+                            "value": 50000
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "2",
+                            "label": "2"
+                          },
+                          {
+                            "id": "3",
+                            "label": "3"
+                          },
+                          {
+                            "id": "4",
+                            "label": "4"
+                          }
+                        ],
+                        "answer": "3",
+                        "explain": "Meena, John and Karan earn over 50,000.",
+                        "check": {
+                          "path": "keptCount",
+                          "near": 3
+                        }
+                      },
+                      {
+                        "id": "f2",
+                        "prompt": "Salary is folded away. Does the 50,000 filter still apply?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "setThreshold",
+                            "value": 50000
+                          },
+                          {
+                            "type": "fold",
+                            "col": "salary"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "yes",
+                        "explain": "WHERE runs on full rows before SELECT hides columns.",
+                        "check": {
+                          "path": "keptCount",
+                          "near": 3
+                        }
+                      },
+                      {
+                        "id": "f3",
+                        "prompt": "Who is left above 60,000?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "setThreshold",
+                            "value": 60000
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "mk",
+                            "label": "Meena and Karan"
+                          },
+                          {
+                            "id": "k",
+                            "label": "Only Karan"
+                          },
+                          {
+                            "id": "jm",
+                            "label": "John and Meena"
+                          }
+                        ],
+                        "answer": "mk",
+                        "explain": "Meena 62,000 and Karan 72,000.",
+                        "check": {
+                          "path": "keptCount",
+                          "near": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-drill-join",
+                    "kind": "drill",
+                    "title": "Quick-fire SQL",
+                    "scene": {
+                      "kind": "sql_join",
+                      "config": {
+                        "allowNoOn": true
+                      }
+                    },
+                    "questions": [
+                      {
+                        "id": "j1",
+                        "prompt": "How many rows does this INNER JOIN return?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "mode": "inner"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "3",
+                            "label": "3"
+                          },
+                          {
+                            "id": "6",
+                            "label": "6"
+                          },
+                          {
+                            "id": "18",
+                            "label": "18",
+                            "mc": "sql.join_no_on"
+                          }
+                        ],
+                        "answer": "6",
+                        "explain": "One row per employee: ON matches each to one department.",
+                        "check": {
+                          "path": "resultCount",
+                          "near": 6
+                        }
+                      },
+                      {
+                        "id": "j2",
+                        "prompt": "Dev has no department. Is he in the INNER JOIN?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "addTwist"
+                          },
+                          {
+                            "type": "run",
+                            "mode": "inner"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "INNER JOIN drops rows with no match.",
+                        "check": {
+                          "path": "resultCount",
+                          "near": 6
+                        }
+                      },
+                      {
+                        "id": "j3",
+                        "prompt": "This JOIN has no ON. Why 18 rows?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "mode": "cross"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "pairs",
+                            "label": "Every employee × every department"
+                          },
+                          {
+                            "id": "dups",
+                            "label": "The table has duplicates",
+                            "mc": "sql.join_no_on"
+                          },
+                          {
+                            "id": "left",
+                            "label": "It's a LEFT JOIN"
+                          }
+                        ],
+                        "answer": "pairs",
+                        "explain": "6 employees × 3 departments = 18 pairs; 12 are fake.",
+                        "check": {
+                          "path": "resultCount",
+                          "near": 18
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-sql-drill-agg",
+                    "kind": "drill",
+                    "title": "Quick-fire SQL",
+                    "scene": {
+                      "kind": "sql_aggregate"
+                    },
+                    "questions": [
+                      {
+                        "id": "a1",
+                        "prompt": "Which department has the highest average salary?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "group"
+                          },
+                          {
+                            "type": "setAgg",
+                            "agg": "avg"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "sales",
+                            "label": "Sales"
+                          },
+                          {
+                            "id": "eng",
+                            "label": "Engineering"
+                          },
+                          {
+                            "id": "res",
+                            "label": "Research"
+                          }
+                        ],
+                        "answer": "res",
+                        "explain": "Research averages 59,500."
+                      },
+                      {
+                        "id": "a2",
+                        "prompt": "To keep departments with AVG over 50,000, which clause?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "group"
+                          },
+                          {
+                            "type": "setAgg",
+                            "agg": "avg"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "where",
+                            "label": "WHERE",
+                            "mc": "sql.where_having"
+                          },
+                          {
+                            "id": "having",
+                            "label": "HAVING"
+                          }
+                        ],
+                        "answer": "having",
+                        "explain": "A condition on a group's AVG goes in HAVING."
+                      },
+                      {
+                        "id": "a3",
+                        "prompt": "How many departments pass HAVING AVG > 50,000?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "group"
+                          },
+                          {
+                            "type": "setAgg",
+                            "agg": "avg"
+                          },
+                          {
+                            "type": "setHaving",
+                            "value": 50000
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "1",
+                            "label": "1"
+                          },
+                          {
+                            "id": "2",
+                            "label": "2"
+                          },
+                          {
+                            "id": "3",
+                            "label": "3"
+                          }
+                        ],
+                        "answer": "2",
+                        "explain": "Engineering and Research; Sales averages 44,000.",
+                        "check": {
+                          "path": "keptCount",
+                          "near": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

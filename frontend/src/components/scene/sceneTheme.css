@@ -371,5 +371,7 @@
 
 /* Phase 11 drill: only the scene state the question needs. Scene controls marked data-scene-tools are
    hidden, and the scene is read-only (answers are the drill's chips). */
-.drill-mode [data-scene-tools] { display: none !important; }
+.drill-mode [data-scene-tools],
+.drill-mode .edge-controls,
+.drill-mode .scene-tool { display: none !important; }
 .drill-mode { pointer-events: none; }

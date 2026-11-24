@@ -22,6 +22,23 @@ export const stepKind = (m) => m?.kind ?? 'mission';
 /** Steps the engine runs as players (Steve drives, the student watches or answers chips). */
 export const PLAYER_KINDS = new Set(['worked', 'panels', 'summary', 'drill']);
 
+/** The scene a step runs on: its own (a recap or drill that moves between scenes), else its chapter's. */
+export const specOf = (chapter, i) => chapter.missions[i]?.scene ?? chapter.scene;
+
+/**
+ * Apply scene actions in order (one action or an array). { type: '@init', config? } starts the scene
+ * fresh from the step's config (+ overrides): how a drill question or recap slide sets up its state
+ * on scenes that have no 'setup' action of their own.
+ */
+export function applyActions(mod, state, actions, config = {}) {
+  let s = state;
+  for (const a of Array.isArray(actions) ? actions : [actions]) {
+    if (!a) continue;
+    s = a.type === '@init' ? mod.init({ ...config, ...(a.config ?? {}) }) : mod.reduce(s, a).state;
+  }
+  return s;
+}
+
 /** Which approaches a lesson can run (discovery whenever it has a scene). */
 export function availableApproaches(lesson) {
   const extra = lesson?.approaches?.approaches ?? {};
@@ -34,7 +51,7 @@ export function availableApproaches(lesson) {
  */
 export function buildPlan(lesson, approach, kinds) {
   const has = (k) => (kinds instanceof Set ? kinds.has(k) : Boolean(kinds?.[k]));
-  const usable = (chs) => (chs ?? []).filter((c) => has(c?.scene?.kind) && c.missions?.length);
+  const usable = (chs) => (chs ?? []).filter((c) => has(c?.scene?.kind) && c.missions?.length && c.missions.every((m) => !m.scene || has(m.scene.kind)));
   const content = lesson?.approaches ?? {};
   const ap = approach === 'discovery' ? null : content.approaches?.[approach];
   const name = ap || approach === 'discovery' ? approach : 'discovery';

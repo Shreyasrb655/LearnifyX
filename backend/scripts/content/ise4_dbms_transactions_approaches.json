@@ -1,0 +1,2301 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "topics": [
+    {
+      "name": "Transactions and Concurrency Control",
+      "order": 5,
+      "difficulty": "ADVANCED",
+      "approaches": {
+        "version": 1,
+        "misconceptions": {
+          "txn.partial_commit": {
+            "label": "Thinking half a transaction can be kept",
+            "explain": "A transaction is all or nothing. If it can't finish, the steps already done are undone, and COMMIT only comes after every step.",
+            "lesson": {
+              "title": "Mini-lesson: all or nothing",
+              "scene": {
+                "kind": "txn_atomic"
+              },
+              "missions": [
+                {
+                  "id": "mc-pc-1",
+                  "arc": "discover",
+                  "goal": "Run step 1, then crash the server.",
+                  "on_start": {
+                    "type": "newTransfer"
+                  },
+                  "success": {
+                    "all": [
+                      {
+                        "path": "crashed",
+                        "op": "truthy"
+                      },
+                      {
+                        "path": "step",
+                        "op": "eq",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  "steve": {
+                    "start": "Quick fix. Run step 1, then crash, and look at the total.",
+                    "success": "5,500: the bank is short. Keeping step 1 would make that permanent.",
+                    "hint": "One step, then Crash."
+                  },
+                  "hint_target": "btn-step",
+                  "demo": {
+                    "tap": "btn-step"
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "all": [
+                          {
+                            "path": "crashed",
+                            "op": "truthy"
+                          },
+                          {
+                            "path": "step",
+                            "op": "eq",
+                            "value": 2
+                          }
+                        ]
+                      },
+                      "line": "Crash after step 1 only.",
+                      "highlight": [
+                        "btn-crash"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-pc-2",
+                  "arc": "apply",
+                  "goal": "Undo it: everything or nothing.",
+                  "success": {
+                    "path": "rolledBack",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Now undo the half-done transfer.",
+                    "success": "Back to 7,000. A transaction never stays half-done. Back to your lesson!",
+                    "hint": "ROLLBACK."
+                  },
+                  "hint_target": "btn-rollback",
+                  "demo": {
+                    "tap": "btn-rollback"
+                  }
+                }
+              ]
+            }
+          },
+          "txn.interleave_safe": {
+            "label": "Thinking interleaved transactions are always safe",
+            "explain": "Two correct transactions can still go wrong together: if both read x before either writes, the second write overwrites the first.",
+            "lesson": {
+              "title": "Mini-lesson: why order matters",
+              "scene": {
+                "kind": "txn_interleave"
+              },
+              "missions": [
+                {
+                  "id": "mc-is-1",
+                  "arc": "discover",
+                  "goal": "Let both read 1,000 before either writes.",
+                  "on_start": {
+                    "type": "reset"
+                  },
+                  "success": {
+                    "path": "lostUpdate",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Let both transactions read x before either writes.",
+                    "success": "1,500: one +500 vanished. Interleaving can lose updates.",
+                    "hint": "R1, R2, then W1, W2."
+                  },
+                  "hint_target": "op-R1",
+                  "demo": {
+                    "tap": "op-R1"
+                  }
+                },
+                {
+                  "id": "mc-is-2",
+                  "arc": "apply",
+                  "goal": "Now order them so both updates count.",
+                  "on_start": {
+                    "type": "reset"
+                  },
+                  "success": {
+                    "path": "bothSafe",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Now order the four steps so x reaches 2,000.",
+                    "success": "2,000: one finishes before the other reads. Back to your lesson!",
+                    "hint": "R1, W1, R2, W2."
+                  },
+                  "hint_target": "op-R1",
+                  "demo": {
+                    "tap": "op-R1"
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "path": "lostUpdate",
+                        "op": "truthy"
+                      },
+                      "edge": true,
+                      "line": "Lost again: let one finish before the other reads.",
+                      "highlight": [
+                        "schedule-strip"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "triggers": [
+          {
+            "mission": "inter-4",
+            "chip": "1500",
+            "misconception": "txn.interleave_safe"
+          }
+        ],
+        "approaches": {
+          "worked_example": {
+            "role": "coach",
+            "hint_after": 1,
+            "chapters": [
+              {
+                "id": "we-txn-acid",
+                "title": "All or nothing",
+                "scene": {
+                  "kind": "txn_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "we-txn-acid-show",
+                    "kind": "worked",
+                    "title": "Watch me: commit, then crash and roll back",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "btn-step",
+                        "action": {
+                          "type": "runStep"
+                        },
+                        "line": "Step 1 takes 1,500 from A. A has 3,500 now, and the money is in flight."
+                      },
+                      {
+                        "target": "btn-step",
+                        "action": {
+                          "type": "runStep"
+                        },
+                        "line": "Step 2 adds it to B. The total is back to 7,000."
+                      },
+                      {
+                        "target": "btn-commit",
+                        "action": {
+                          "type": "commit"
+                        },
+                        "line": "COMMIT: only now is the transfer permanent."
+                      },
+                      {
+                        "target": "btn-new",
+                        "action": [
+                          {
+                            "type": "newTransfer"
+                          },
+                          {
+                            "type": "runStep"
+                          }
+                        ],
+                        "line": "A new transfer. Step 1 runs..."
+                      },
+                      {
+                        "target": "btn-crash",
+                        "action": {
+                          "type": "crash"
+                        },
+                        "line": "Crash mid-way! A lost 1,500 and B never got it. The total is wrong."
+                      },
+                      {
+                        "target": "btn-rollback",
+                        "action": {
+                          "type": "rollback"
+                        },
+                        "line": "ROLLBACK undoes step 1. All or nothing: that's atomicity."
+                      }
+                    ],
+                    "concept_reveal": "Atomicity: all or nothing",
+                    "expect": {
+                      "path": "rolledBack",
+                      "value": true
+                    }
+                  },
+                  {
+                    "id": "we-txn-acid-try",
+                    "arc": "apply",
+                    "goal": "Your turn: run both steps and commit the transfer.",
+                    "on_start": {
+                      "type": "newTransfer"
+                    },
+                    "success": {
+                      "path": "committed",
+                      "op": "truthy"
+                    },
+                    "reject_mc": {
+                      "commit": "txn.partial_commit"
+                    },
+                    "steve": {
+                      "start": "Your turn: a full transfer. Both steps, then COMMIT.",
+                      "success": "Committed with the total intact at 7,000.",
+                      "hint": "Step, step, then COMMIT."
+                    },
+                    "hint_target": "btn-step",
+                    "demo": {
+                      "tap": "btn-step"
+                    }
+                  },
+                  {
+                    "id": "we-txn-acid-vary",
+                    "arc": "twist",
+                    "goal": "A crash hit after step 1. Make the bank consistent again.",
+                    "on_start": [
+                      {
+                        "type": "newTransfer"
+                      },
+                      {
+                        "type": "runStep"
+                      },
+                      {
+                        "type": "crash"
+                      }
+                    ],
+                    "success": {
+                      "path": "rolledBack",
+                      "op": "truthy"
+                    },
+                    "reject_mc": {
+                      "commit": "txn.partial_commit"
+                    },
+                    "steve": {
+                      "start": "This time the crash already happened after step 1. Put things right.",
+                      "success": "Rolled back: A has 5,000 again and the total is 7,000.",
+                      "hint": "Undo it: ROLLBACK."
+                    },
+                    "hint_target": "btn-rollback",
+                    "demo": {
+                      "tap": "btn-rollback"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "we-txn-inter",
+                "title": "Interleaving and lost updates",
+                "scene": {
+                  "kind": "txn_interleave"
+                },
+                "missions": [
+                  {
+                    "id": "we-txn-inter-show",
+                    "kind": "worked",
+                    "title": "Watch me: a lost update, then a safe order",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "op-R1",
+                        "action": {
+                          "type": "runOp",
+                          "op": "R1"
+                        },
+                        "line": "T1 reads x = 1,000."
+                      },
+                      {
+                        "target": "op-R2",
+                        "action": {
+                          "type": "runOp",
+                          "op": "R2"
+                        },
+                        "line": "T2 also reads 1,000, before T1 has written."
+                      },
+                      {
+                        "target": "op-W1",
+                        "action": {
+                          "type": "runOp",
+                          "op": "W1"
+                        },
+                        "line": "T1 writes 1,000 + 500 = 1,500."
+                      },
+                      {
+                        "target": "op-W2",
+                        "action": {
+                          "type": "runOp",
+                          "op": "W2"
+                        },
+                        "line": "T2 writes 1,500 too, from its stale read. T1's +500 is lost!"
+                      },
+                      {
+                        "target": "reset-schedule",
+                        "action": [
+                          {
+                            "type": "reset"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W1"
+                          }
+                        ],
+                        "line": "Now serially: T1 reads and writes first. x = 1,500."
+                      },
+                      {
+                        "target": "x-box",
+                        "action": [
+                          {
+                            "type": "runOp",
+                            "op": "R2"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W2"
+                          }
+                        ],
+                        "line": "Then T2 reads 1,500 and writes 2,000. Both updates count."
+                      }
+                    ],
+                    "concept_reveal": "Interleaving can lose updates",
+                    "expect": {
+                      "path": "bothSafe",
+                      "value": true
+                    }
+                  },
+                  {
+                    "id": "we-txn-inter-try",
+                    "arc": "apply",
+                    "goal": "Your turn: run T2 fully, then T1.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "schedule",
+                      "op": "eq",
+                      "value": [
+                        "R2",
+                        "W2",
+                        "R1",
+                        "W1"
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn: the other serial order. All of T2, then all of T1.",
+                      "success": "2,000. Either serial order is safe.",
+                      "hint": "R2, W2, then R1, W1."
+                    },
+                    "hint_target": "op-R2",
+                    "demo": {
+                      "tap": "op-R2"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "lostUpdate",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "Both read 1,000, so both wrote 1,500: one +500 was overwritten. Let one finish before the other reads.",
+                        "mc": "txn.interleave_safe",
+                        "highlight": [
+                          "schedule-strip"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "we-txn-inter-vary",
+                    "arc": "twist",
+                    "goal": "Let T2 read T1's write, then abort T1.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "dirtyRead",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A variation: let T2 read the value T1 wrote, then abort T1.",
+                      "success": "T2 read 1,500, a value that never committed: a dirty read.",
+                      "hint": "R1, W1, R2, then Abort T1."
+                    },
+                    "hint_target": "op-R1",
+                    "demo": {
+                      "tap": "op-R1"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "we-txn-locks",
+                "title": "Locks and deadlock",
+                "scene": {
+                  "kind": "txn_locks"
+                },
+                "missions": [
+                  {
+                    "id": "we-txn-locks-show",
+                    "kind": "worked",
+                    "title": "Watch me: lock, wait, deadlock",
+                    "setup": {
+                      "type": "@init"
+                    },
+                    "script": [
+                      {
+                        "target": "lock-T1-x",
+                        "action": {
+                          "type": "lock",
+                          "txn": "T1",
+                          "res": "x"
+                        },
+                        "line": "T1 locks x: only T1 may touch x now."
+                      },
+                      {
+                        "target": "lock-T2-x",
+                        "action": {
+                          "type": "lock",
+                          "txn": "T2",
+                          "res": "x"
+                        },
+                        "line": "T2 asks for x and has to wait."
+                      },
+                      {
+                        "target": "unlock-T1-x",
+                        "action": {
+                          "type": "unlock",
+                          "txn": "T1",
+                          "res": "x"
+                        },
+                        "line": "T1 releases x, and T2 gets it at once."
+                      },
+                      {
+                        "target": "locks-reset",
+                        "action": [
+                          {
+                            "type": "reset"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "y"
+                          }
+                        ],
+                        "line": "Again: T1 holds x, T2 holds y."
+                      },
+                      {
+                        "target": "res-x",
+                        "action": [
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "y"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "x"
+                          }
+                        ],
+                        "line": "Each asks for the other's lock: deadlock. Neither can ever move."
+                      }
+                    ],
+                    "concept_reveal": "A held lock blocks; crossed waits deadlock",
+                    "expect": {
+                      "path": "deadlock",
+                      "value": true
+                    }
+                  },
+                  {
+                    "id": "we-txn-locks-try",
+                    "arc": "apply",
+                    "goal": "Your turn: T1 locks x, updates it, then unlocks.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "t1Done",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn: lock, work, unlock for T1.",
+                      "success": "T1 changed x only while it held the lock.",
+                      "hint": "Lock x for T1 first."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    }
+                  },
+                  {
+                    "id": "we-txn-locks-vary",
+                    "arc": "twist",
+                    "goal": "T2 takes y; now make T1 wait for it.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "locks.y",
+                          "op": "eq",
+                          "value": "T2"
+                        },
+                        {
+                          "path": "waiting.T1",
+                          "op": "eq",
+                          "value": "y"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Flip it: T2 locks y, then T1 asks for y.",
+                      "success": "T1 waits. Whoever holds a lock goes first.",
+                      "hint": "Lock y for T2, then lock y for T1."
+                    },
+                    "hint_target": "lock-T2-y",
+                    "demo": {
+                      "tap": "lock-T2-y"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "problem_first": {
+            "role": "challenger",
+            "chapters": [
+              {
+                "id": "pf-txn-acid",
+                "title": "Challenge: the crashed transfer",
+                "scene": {
+                  "kind": "txn_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "pf-txn-acid-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: a crash hit mid-transfer. Restore a consistent bank.",
+                    "on_start": [
+                      {
+                        "type": "newTransfer"
+                      },
+                      {
+                        "type": "runStep"
+                      },
+                      {
+                        "type": "crash"
+                      }
+                    ],
+                    "success": {
+                      "path": "rolledBack",
+                      "op": "truthy"
+                    },
+                    "reject_mc": {
+                      "commit": "txn.partial_commit"
+                    },
+                    "predict": {
+                      "prompt": "After the crash, is the total still 7,000?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "The server crashed after step 1 of a transfer. Make the bank consistent again. Your call.",
+                      "success": "Rolled back: no money lost, no money made up.",
+                      "hint": "Finishing isn't allowed after a crash. Undo instead."
+                    },
+                    "hint_target": "btn-rollback",
+                    "demo": {
+                      "tap": "btn-rollback"
+                    },
+                    "why": {
+                      "prompt": "Why roll back instead of keeping step 1?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "It never committed, so all of it is undone"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Keeping step 1 is fine, it really happened",
+                          "mc": "txn.partial_commit"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Atomicity: a transaction that didn't commit leaves no trace."
+                    }
+                  },
+                  {
+                    "id": "pf-txn-acid-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: run both steps, then commit.",
+                    "on_start": {
+                      "type": "newTransfer"
+                    },
+                    "success": {
+                      "path": "committed",
+                      "op": "truthy"
+                    },
+                    "reject_mc": {
+                      "commit": "txn.partial_commit"
+                    },
+                    "predict": {
+                      "prompt": "When does the transfer become permanent?",
+                      "chips": [
+                        {
+                          "id": "step1",
+                          "label": "After step 1",
+                          "mc": "txn.partial_commit"
+                        },
+                        {
+                          "id": "commit",
+                          "label": "After COMMIT"
+                        }
+                      ],
+                      "answer": "commit"
+                    },
+                    "steve": {
+                      "start": "Theory: a whole transfer. Both steps, then COMMIT.",
+                      "success": "Only the COMMIT makes it permanent.",
+                      "hint": "Step, step, COMMIT."
+                    },
+                    "hint_target": "btn-step",
+                    "demo": {
+                      "tap": "btn-step"
+                    },
+                    "concept_reveal": "Transaction = one unit"
+                  },
+                  {
+                    "id": "pf-txn-acid-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: run step 1 only, then crash.",
+                    "on_start": {
+                      "type": "newTransfer"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "crashed",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "step",
+                          "op": "eq",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "After step 1 and a crash, is the total still 7,000?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Now see the danger: step 1, then crash.",
+                      "success": "5,500 in total: half a transfer is inconsistent.",
+                      "hint": "One step, then Crash."
+                    },
+                    "hint_target": "btn-step",
+                    "demo": {
+                      "tap": "btn-step"
+                    },
+                    "concept_reveal": "Half-done = inconsistent",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "crashed",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "step",
+                              "op": "eq",
+                              "value": 2
+                            }
+                          ]
+                        },
+                        "line": "Crash after step 1 only.",
+                        "highlight": [
+                          "btn-crash"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-txn-acid-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: commit a transfer, then survive a crash.",
+                    "on_start": {
+                      "type": "newTransfer"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "committed",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "crashAfterCommit",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "reject_mc": {
+                      "commit": "txn.partial_commit"
+                    },
+                    "predict": {
+                      "prompt": "A crash right after COMMIT: is the money safe?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes, committed = safe"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, it rolls back"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "steve": {
+                      "start": "Commit a full transfer, then crash the server. Does it survive?",
+                      "success": "It survives: durability.",
+                      "hint": "Step, step, COMMIT, then Crash."
+                    },
+                    "hint_target": "btn-step",
+                    "demo": {
+                      "tap": "btn-step"
+                    },
+                    "why": {
+                      "prompt": "Why is committed money safe after a crash?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Durability: a commit is saved before it's confirmed"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Crashes never happen after commits"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "The database writes the commit to its log first, so it can redo it after a crash."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-txn-inter",
+                "title": "Challenge: both updates must count",
+                "scene": {
+                  "kind": "txn_interleave"
+                },
+                "missions": [
+                  {
+                    "id": "pf-txn-inter-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: schedule both +500 updates so x ends at 2,000.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "bothSafe",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Both add 500 to 1,000. Can every order of the four steps reach 2,000?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes, order doesn't matter",
+                          "mc": "txn.interleave_safe"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, some orders lose one"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Four steps, two transactions, each adds 500. Get x to 2,000.",
+                      "success": "2,000: a serializable schedule.",
+                      "hint": "What if one transaction finishes before the other reads?"
+                    },
+                    "hint_target": "op-R1",
+                    "demo": {
+                      "tap": "op-R1"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "lostUpdate",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "Both read 1,000, so both wrote 1,500: one +500 was overwritten. Let one finish before the other reads.",
+                        "mc": "txn.interleave_safe",
+                        "highlight": [
+                          "schedule-strip"
+                        ]
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why does reading before the other's write lose an update?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Both read 1,000, so both write 1,500"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Interleaving is always safe",
+                          "mc": "txn.interleave_safe"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "The second write is based on a stale read, so it overwrites the first +500."
+                    }
+                  },
+                  {
+                    "id": "pf-txn-inter-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: run T1 completely, then T2.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "serialDone",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Serially, what is the final x?",
+                      "chips": [
+                        {
+                          "id": "1500",
+                          "label": "1,500"
+                        },
+                        {
+                          "id": "2000",
+                          "label": "2,000"
+                        }
+                      ],
+                      "answer": "2000"
+                    },
+                    "steve": {
+                      "start": "Theory: all of T1, then all of T2.",
+                      "success": "2,000: serial is safe.",
+                      "hint": "R1, W1, R2, W2."
+                    },
+                    "hint_target": "op-R1",
+                    "demo": {
+                      "tap": "op-R1"
+                    },
+                    "concept_reveal": "Serial is safe",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "lostUpdate",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "Both read 1,000, so both wrote 1,500: one +500 was overwritten. Let one finish before the other reads.",
+                        "mc": "txn.interleave_safe",
+                        "highlight": [
+                          "schedule-strip"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-txn-inter-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: let both read before either writes.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "lostUpdate",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "If both read first, what is the final x?",
+                      "chips": [
+                        {
+                          "id": "1500",
+                          "label": "1,500"
+                        },
+                        {
+                          "id": "2000",
+                          "label": "2,000",
+                          "mc": "txn.interleave_safe"
+                        }
+                      ],
+                      "answer": "1500"
+                    },
+                    "steve": {
+                      "start": "Now the bad order: both read before either writes.",
+                      "success": "1,500: one update is lost.",
+                      "hint": "R1, R2, then W1, W2."
+                    },
+                    "hint_target": "op-R1",
+                    "demo": {
+                      "tap": "op-R1"
+                    },
+                    "concept_reveal": "Lost update"
+                  },
+                  {
+                    "id": "pf-txn-inter-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: create a dirty read.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "dirtyRead",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "If T1 aborts after T2 reads its write, is T2's value real?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Make T2 read something that never really existed.",
+                      "success": "Dirty read: T2 holds 1,500 from an aborted T1.",
+                      "hint": "Let T2 read after W1, then abort T1."
+                    },
+                    "hint_target": "abort-t1",
+                    "demo": {
+                      "tap": "op-R1"
+                    },
+                    "why": {
+                      "prompt": "What went wrong for T2?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "It read a value from a transaction that never committed"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It read too early"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "T1's write was undone, so T2 read data that never existed."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-txn-locks",
+                "title": "Challenge: the deadlock",
+                "scene": {
+                  "kind": "txn_locks"
+                },
+                "missions": [
+                  {
+                    "id": "pf-txn-locks-1",
+                    "arc": "apply",
+                    "challenge": true,
+                    "goal": "Challenge: get T1 and T2 stuck in a deadlock.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "deadlock",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Can two transactions block each other forever?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "steve": {
+                      "start": "Make the two transactions wait on each other forever.",
+                      "success": "Deadlock: each waits for a lock the other holds.",
+                      "hint": "Each needs to hold one thing the other wants."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    },
+                    "why": {
+                      "prompt": "Why can't the database just wait it out?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Neither lock is ever released; one must be aborted"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It will sort itself out"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Each waits on the other, so waiting never ends: the database aborts one."
+                    }
+                  },
+                  {
+                    "id": "pf-txn-locks-t1",
+                    "arc": "discover",
+                    "gate": "theory",
+                    "goal": "Theory: T1 locks x, updates it, then unlocks.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "t1Done",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "While T1 holds x, can T2 change x?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Theory: lock, work, unlock.",
+                      "success": "Only the lock holder touches x.",
+                      "hint": "Lock x for T1."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    },
+                    "concept_reveal": "Locks serialize access"
+                  },
+                  {
+                    "id": "pf-txn-locks-t2",
+                    "arc": "apply",
+                    "gate": "theory",
+                    "goal": "Theory: T1 locks x; now let T2 ask for x.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "t2Blocked",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "What happens when T2 asks for x?",
+                      "chips": [
+                        {
+                          "id": "waits",
+                          "label": "It waits"
+                        },
+                        {
+                          "id": "gets",
+                          "label": "It gets x too"
+                        }
+                      ],
+                      "answer": "waits"
+                    },
+                    "steve": {
+                      "start": "Now T1 takes x and T2 asks for it.",
+                      "success": "T2 waits: a held lock blocks.",
+                      "hint": "Lock x for T1, then for T2."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    },
+                    "concept_reveal": "A held lock blocks"
+                  },
+                  {
+                    "id": "pf-txn-locks-x",
+                    "arc": "twist",
+                    "challenge": true,
+                    "extra": true,
+                    "goal": "Extra challenge: break two-phase locking.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "violation",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Under 2PL, after T1 releases x, may it lock y?",
+                      "chips": [
+                        {
+                          "id": "no",
+                          "label": "No, shrinking is final"
+                        },
+                        {
+                          "id": "yes",
+                          "label": "Yes, locks are free"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Break the 2PL rule on purpose: release a lock, then take a new one.",
+                      "success": "Violation: once T1 started releasing, it may not grow again.",
+                      "hint": "Lock x, unlock x, then lock y."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    },
+                    "why": {
+                      "prompt": "Why does 2PL forbid new locks after a release?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Others could see half-done work in between"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Locks are expensive"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Growing again after shrinking lets another transaction slip in between, so the schedule may not be serializable."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "story": {
+            "role": "storyteller",
+            "chapters": [
+              {
+                "id": "st-txn-acid",
+                "title": "Rohan's rent",
+                "scene": {
+                  "kind": "txn_atomic"
+                },
+                "story": {
+                  "character": "Rohan",
+                  "icon": "bank",
+                  "situation": "Paying 1,500 rent from his account A to his landlord's B when the bank's server crashes."
+                },
+                "missions": [
+                  {
+                    "id": "st-txn-acid-panels",
+                    "kind": "panels",
+                    "title": "Rohan's rent",
+                    "panels": [
+                      {
+                        "icon": "bank",
+                        "title": "Rent day",
+                        "text": "Rohan pays 1,500 rent: from his account A to his landlord's account B."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "The crash",
+                        "text": "Halfway through, the bank's server crashes."
+                      },
+                      {
+                        "icon": "shield",
+                        "title": "Is the money gone?",
+                        "text": "Did Rohan just lose 1,500? Let's replay it."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-txn-acid-a",
+                    "arc": "discover",
+                    "goal": "Start Rohan's transfer: run step 1.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "step",
+                          "op": "eq",
+                          "value": 1
+                        },
+                        {
+                          "path": "crashed",
+                          "op": "falsy"
+                        }
+                      ]
+                    },
+                    "reject_mc": {
+                      "commit": "txn.partial_commit"
+                    },
+                    "steve": {
+                      "start": "Rohan presses Pay. Run step 1: take 1,500 out of A.",
+                      "success": "A has 3,500. The money is in flight.",
+                      "hint": "Tap Run step."
+                    },
+                    "hint_target": "btn-step",
+                    "demo": {
+                      "tap": "btn-step"
+                    },
+                    "concept_reveal": "Transaction = one unit"
+                  },
+                  {
+                    "id": "st-txn-acid-b",
+                    "arc": "twist",
+                    "goal": "The server crashes now. Crash it.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "crashed",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "step",
+                          "op": "eq",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Right now, the server crashes. Press Crash.",
+                      "success": "1,500 left A and never reached B. Rohan's total is short.",
+                      "hint": "Tap Crash."
+                    },
+                    "hint_target": "btn-crash",
+                    "demo": {
+                      "tap": "btn-crash"
+                    },
+                    "concept_reveal": "Half-done = inconsistent",
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "crashed",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "step",
+                              "op": "eq",
+                              "value": 2
+                            }
+                          ]
+                        },
+                        "line": "The crash came after step 1, not step 2.",
+                        "highlight": [
+                          "btn-crash"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-txn-acid-c",
+                    "arc": "predict",
+                    "goal": "Get Rohan's money back where it was.",
+                    "success": {
+                      "path": "rolledBack",
+                      "op": "truthy"
+                    },
+                    "reject_mc": {
+                      "commit": "txn.partial_commit"
+                    },
+                    "predict": {
+                      "prompt": "What should the bank do with the half-done transfer?",
+                      "chips": [
+                        {
+                          "id": "undo",
+                          "label": "Undo all of it"
+                        },
+                        {
+                          "id": "keep",
+                          "label": "Keep step 1",
+                          "mc": "txn.partial_commit"
+                        }
+                      ],
+                      "answer": "undo"
+                    },
+                    "steve": {
+                      "start": "The server is back. Make Rohan whole.",
+                      "success": "Rolled back: Rohan has his 5,000 and can pay again. Atomicity saved his rent.",
+                      "hint": "ROLLBACK."
+                    },
+                    "hint_target": "btn-rollback",
+                    "demo": {
+                      "tap": "btn-rollback"
+                    },
+                    "concept_reveal": "Atomicity"
+                  }
+                ]
+              },
+              {
+                "id": "st-txn-inter",
+                "title": "Two cashiers, one account",
+                "scene": {
+                  "kind": "txn_interleave"
+                },
+                "story": {
+                  "character": "Meera's café",
+                  "icon": "cart",
+                  "situation": "Two cashiers each add a 500 payment to the café's 1,000 balance at the same second."
+                },
+                "missions": [
+                  {
+                    "id": "st-txn-inter-panels",
+                    "kind": "panels",
+                    "title": "Two cashiers, one account",
+                    "panels": [
+                      {
+                        "icon": "cart",
+                        "title": "Meera's café",
+                        "text": "Meera's café account has 1,000 in it."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Two payments",
+                        "text": "Two cashiers (T1 and T2) each record a 500 payment, at the same second."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "At closing",
+                        "text": "At closing the balance shows 1,500, not 2,000. Where did 500 go?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-txn-inter-a",
+                    "arc": "discover",
+                    "goal": "Replay it: both cashiers read before either writes.",
+                    "success": {
+                      "path": "lostUpdate",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "What will the balance be?",
+                      "chips": [
+                        {
+                          "id": "1500",
+                          "label": "1,500"
+                        },
+                        {
+                          "id": "2000",
+                          "label": "2,000",
+                          "mc": "txn.interleave_safe"
+                        }
+                      ],
+                      "answer": "1500"
+                    },
+                    "steve": {
+                      "start": "Replay closing time: both cashiers read the balance before either writes.",
+                      "success": "1,500: the second cashier overwrote the first payment.",
+                      "hint": "R1, R2, then W1, W2."
+                    },
+                    "hint_target": "op-R1",
+                    "demo": {
+                      "tap": "op-R1"
+                    },
+                    "concept_reveal": "Lost update"
+                  },
+                  {
+                    "id": "st-txn-inter-b",
+                    "arc": "apply",
+                    "goal": "Now cashier 1 finishes before cashier 2 starts.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "serialDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Try it the careful way: cashier 1 reads and writes, then cashier 2.",
+                      "success": "2,000: both payments counted.",
+                      "hint": "R1, W1, R2, W2."
+                    },
+                    "hint_target": "op-R1",
+                    "demo": {
+                      "tap": "op-R1"
+                    },
+                    "concept_reveal": "Serial is safe",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "lostUpdate",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "That's closing time again: a payment vanished.",
+                        "mc": "txn.interleave_safe",
+                        "highlight": [
+                          "schedule-strip"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-txn-inter-c",
+                    "arc": "predict",
+                    "goal": "Show Meera a schedule that keeps both payments.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "bothSafe",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Which final balance proves the schedule is safe?",
+                      "chips": [
+                        {
+                          "id": "1500",
+                          "label": "1,500",
+                          "mc": "txn.interleave_safe"
+                        },
+                        {
+                          "id": "2000",
+                          "label": "2,000"
+                        }
+                      ],
+                      "answer": "2000"
+                    },
+                    "steve": {
+                      "start": "Show Meera any order that ends with both payments.",
+                      "success": "2,000 again. Meera's till needs one cashier to finish first: problem solved.",
+                      "hint": "Either cashier first, completely."
+                    },
+                    "hint_target": "op-R2",
+                    "demo": {
+                      "tap": "op-R2"
+                    },
+                    "concept_reveal": "Serializability",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "lostUpdate",
+                          "op": "truthy"
+                        },
+                        "edge": true,
+                        "line": "Both read 1,000, so both wrote 1,500: one +500 was overwritten. Let one finish before the other reads.",
+                        "mc": "txn.interleave_safe",
+                        "highlight": [
+                          "schedule-strip"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "st-txn-locks",
+                "title": "The ticket rush",
+                "scene": {
+                  "kind": "txn_locks"
+                },
+                "story": {
+                  "character": "Kiran's ticket app",
+                  "icon": "cart",
+                  "situation": "Two buyers (T1, T2) each hold one seat (x, y) and want the other's. The app froze."
+                },
+                "missions": [
+                  {
+                    "id": "st-txn-locks-panels",
+                    "kind": "panels",
+                    "title": "The ticket rush",
+                    "panels": [
+                      {
+                        "icon": "cart",
+                        "title": "Locking a seat",
+                        "text": "Kiran's ticket app locks a seat while a buyer pays, so nobody else can grab it."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Two buyers",
+                        "text": "Buyer T1 grabs seat x, buyer T2 grabs seat y, and each now wants the other's seat too."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Frozen",
+                        "text": "The app froze for both of them. Why?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-txn-locks-a",
+                    "arc": "discover",
+                    "goal": "Let buyer T1 lock seat x, book it, then release it.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "t1Done",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "First a normal sale: T1 locks seat x, books it, and releases it.",
+                      "success": "Booked safely while holding the lock.",
+                      "hint": "Lock x for T1, Work, Unlock."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    },
+                    "concept_reveal": "Locks serialize access"
+                  },
+                  {
+                    "id": "st-txn-locks-b",
+                    "arc": "apply",
+                    "goal": "T1 holds seat x; let T2 ask for it.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "t2Blocked",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "T1 holds seat x. Buyer T2 wants it too.",
+                      "success": "T2 waits. That's fine: T1 will release it.",
+                      "hint": "Lock x for T1, then for T2."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    },
+                    "concept_reveal": "A held lock blocks"
+                  },
+                  {
+                    "id": "st-txn-locks-c",
+                    "arc": "predict",
+                    "goal": "Recreate the freeze: each holds one seat and wants the other.",
+                    "on_start": {
+                      "type": "reset"
+                    },
+                    "success": {
+                      "path": "deadlock",
+                      "op": "truthy"
+                    },
+                    "predict": {
+                      "prompt": "Will either buyer ever get the second seat?",
+                      "chips": [
+                        {
+                          "id": "no",
+                          "label": "No, they wait forever"
+                        },
+                        {
+                          "id": "yes",
+                          "label": "Yes, eventually"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "steve": {
+                      "start": "Now the freeze: T1 takes x, T2 takes y, then each asks for the other.",
+                      "success": "Deadlock! Kiran's app must abort one buyer to unfreeze. Mystery solved.",
+                      "hint": "Lock x for T1, y for T2, then cross over."
+                    },
+                    "hint_target": "lock-T1-x",
+                    "demo": {
+                      "tap": "lock-T1-x"
+                    },
+                    "concept_reveal": "Deadlock"
+                  }
+                ]
+              }
+            ]
+          },
+          "recap_drill": {
+            "role": "quizmaster",
+            "chapters": [
+              {
+                "id": "rd-txn-recap",
+                "title": "Two-minute recap",
+                "scene": {
+                  "kind": "txn_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "rd-txn-sum-acid",
+                    "kind": "summary",
+                    "title": "Transactions in two minutes",
+                    "scene": {
+                      "kind": "txn_atomic"
+                    },
+                    "slides": [
+                      {
+                        "label": "Transaction = one unit",
+                        "line": "A transfer is two steps that count as one: both or neither.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runStep"
+                          },
+                          {
+                            "type": "runStep"
+                          }
+                        ],
+                        "ms": 13000
+                      },
+                      {
+                        "label": "Atomicity: crash + rollback",
+                        "line": "A crash after step 1 leaves the total wrong, so ROLLBACK undoes it.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runStep"
+                          },
+                          {
+                            "type": "crash"
+                          }
+                        ],
+                        "ms": 13000
+                      },
+                      {
+                        "label": "Durability",
+                        "line": "Once committed, a transfer survives a crash.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runStep"
+                          },
+                          {
+                            "type": "runStep"
+                          },
+                          {
+                            "type": "commit"
+                          },
+                          {
+                            "type": "crash"
+                          }
+                        ],
+                        "ms": 13000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-txn-sum-inter",
+                    "kind": "summary",
+                    "title": "Transactions in two minutes",
+                    "scene": {
+                      "kind": "txn_interleave"
+                    },
+                    "slides": [
+                      {
+                        "label": "Serial is safe",
+                        "line": "One after the other, both +500 updates count: 2,000.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R2"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W2"
+                          }
+                        ],
+                        "ms": 13000
+                      },
+                      {
+                        "label": "Lost update",
+                        "line": "If both read before either writes, one update is lost: 1,500.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R2"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W2"
+                          }
+                        ],
+                        "ms": 13000
+                      },
+                      {
+                        "label": "Dirty read",
+                        "line": "Reading a value that is later aborted means reading something that never existed.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R2"
+                          },
+                          {
+                            "type": "abortT1"
+                          }
+                        ],
+                        "ms": 13000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-txn-sum-locks",
+                    "kind": "summary",
+                    "title": "Transactions in two minutes",
+                    "scene": {
+                      "kind": "txn_locks"
+                    },
+                    "slides": [
+                      {
+                        "label": "A held lock blocks",
+                        "line": "While T1 holds x, T2 has to wait for it.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "x"
+                          }
+                        ],
+                        "ms": 13000
+                      },
+                      {
+                        "label": "Deadlock",
+                        "line": "Each holds what the other wants: nobody moves until one is aborted.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "y"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "y"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "x"
+                          }
+                        ],
+                        "ms": 13000
+                      },
+                      {
+                        "label": "Two-phase locking",
+                        "line": "Take all locks first, then release: never lock again after letting go.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "unlock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "y"
+                          }
+                        ],
+                        "ms": 13000
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "rd-txn-drill",
+                "title": "Drill",
+                "scene": {
+                  "kind": "txn_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "rd-txn-drill-acid",
+                    "kind": "drill",
+                    "title": "Quick-fire transactions",
+                    "scene": {
+                      "kind": "txn_atomic"
+                    },
+                    "questions": [
+                      {
+                        "id": "t1",
+                        "prompt": "After step 1 only, what is the total?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runStep"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "5500",
+                            "label": "5,500"
+                          },
+                          {
+                            "id": "7000",
+                            "label": "7,000"
+                          }
+                        ],
+                        "answer": "5500",
+                        "explain": "A gave 1,500 but B hasn't received it yet.",
+                        "check": {
+                          "path": "total",
+                          "near": 5500
+                        }
+                      },
+                      {
+                        "id": "t2",
+                        "prompt": "The server crashed now. What must happen?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runStep"
+                          },
+                          {
+                            "type": "crash"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "rollback",
+                            "label": "Roll back step 1"
+                          },
+                          {
+                            "id": "commit",
+                            "label": "Commit step 1",
+                            "mc": "txn.partial_commit"
+                          }
+                        ],
+                        "answer": "rollback",
+                        "explain": "It never committed, so all of it is undone."
+                      },
+                      {
+                        "id": "t3",
+                        "prompt": "A crash after COMMIT: is the transfer kept?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runStep"
+                          },
+                          {
+                            "type": "runStep"
+                          },
+                          {
+                            "type": "commit"
+                          },
+                          {
+                            "type": "crash"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "yes",
+                        "explain": "Durability: committed work survives a crash.",
+                        "check": {
+                          "path": "crashAfterCommit",
+                          "value": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-txn-drill-inter",
+                    "kind": "drill",
+                    "title": "Quick-fire transactions",
+                    "scene": {
+                      "kind": "txn_interleave"
+                    },
+                    "questions": [
+                      {
+                        "id": "i1",
+                        "prompt": "What is the final x after this schedule?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R2"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W2"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "1500",
+                            "label": "1,500"
+                          },
+                          {
+                            "id": "2000",
+                            "label": "2,000",
+                            "mc": "txn.interleave_safe"
+                          }
+                        ],
+                        "answer": "1500",
+                        "explain": "Both read 1,000, so one +500 was lost.",
+                        "check": {
+                          "path": "finalX",
+                          "near": 1500
+                        }
+                      },
+                      {
+                        "id": "i2",
+                        "prompt": "Is this schedule safe?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R2"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W2"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "yes",
+                        "explain": "It is serial: T1 finished before T2 read.",
+                        "check": {
+                          "path": "bothSafe",
+                          "value": true
+                        }
+                      },
+                      {
+                        "id": "i3",
+                        "prompt": "T1 aborted after T2 read its write. What did T2 read?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "W1"
+                          },
+                          {
+                            "type": "runOp",
+                            "op": "R2"
+                          },
+                          {
+                            "type": "abortT1"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "dirty",
+                            "label": "A value that never committed"
+                          },
+                          {
+                            "id": "ok",
+                            "label": "A committed value"
+                          }
+                        ],
+                        "answer": "dirty",
+                        "explain": "That is a dirty read.",
+                        "check": {
+                          "path": "dirtyRead",
+                          "value": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-txn-drill-locks",
+                    "kind": "drill",
+                    "title": "Quick-fire transactions",
+                    "scene": {
+                      "kind": "txn_locks"
+                    },
+                    "questions": [
+                      {
+                        "id": "k1",
+                        "prompt": "What is T2 doing?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "x"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "wait",
+                            "label": "Waiting for x"
+                          },
+                          {
+                            "id": "hold",
+                            "label": "Holding x too"
+                          }
+                        ],
+                        "answer": "wait",
+                        "explain": "T1 holds x, so T2 waits.",
+                        "check": {
+                          "path": "t2Blocked",
+                          "value": true
+                        }
+                      },
+                      {
+                        "id": "k2",
+                        "prompt": "What is this situation called?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "y"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "y"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T2",
+                            "res": "x"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "dead",
+                            "label": "Deadlock"
+                          },
+                          {
+                            "id": "lost",
+                            "label": "Lost update"
+                          }
+                        ],
+                        "answer": "dead",
+                        "explain": "Each waits for the other: deadlock.",
+                        "check": {
+                          "path": "deadlock",
+                          "value": true
+                        }
+                      },
+                      {
+                        "id": "k3",
+                        "prompt": "Did T1 follow two-phase locking?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "unlock",
+                            "txn": "T1",
+                            "res": "x"
+                          },
+                          {
+                            "type": "lock",
+                            "txn": "T1",
+                            "res": "y"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "It locked y after releasing x.",
+                        "check": {
+                          "path": "violation",
+                          "value": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
