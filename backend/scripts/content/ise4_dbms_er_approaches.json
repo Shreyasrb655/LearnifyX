@@ -1,0 +1,2802 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "topics": [
+    {
+      "name": "The Relational Model and ER Modelling",
+      "order": 2,
+      "difficulty": "INTERMEDIATE",
+      "approaches": {
+        "version": 1,
+        "misconceptions": {
+          "er.superkey": {
+            "label": "Calling any unique set of columns a key",
+            "explain": "A candidate key is unique for every row, today and tomorrow, AND minimal: drop any column and it stops working. Extra columns make a superkey.",
+            "lesson": {
+              "title": "Mini-lesson: unique and minimal",
+              "scene": {
+                "kind": "er_keys"
+              },
+              "missions": [
+                {
+                  "id": "mc-superkey-keys-2",
+                  "arc": "apply",
+                  "goal": "Now propose usn and name together.",
+                  "success": {
+                    "path": "keySet",
+                    "op": "set_eq",
+                    "value": [
+                      "usn",
+                      "name"
+                    ]
+                  },
+                  "steve": {
+                    "start": "Quick fix. Add name next to usn and watch the verdict change.",
+                    "success": "Still unique, but fat: usn did all the work. Any superset of a key is a superkey, and a superkey isn't minimal.",
+                    "hint": "Tap usn, then tap name, so both chips are on."
+                  },
+                  "demo": {
+                    "tap": "key-col-name"
+                  },
+                  "concept_reveal": "Superkey",
+                  "from": "keys-2",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "toggleCol",
+                      "col": "usn"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-superkey-keys-3",
+                  "arc": "twist",
+                  "goal": "Try name alone and watch the rows collide.",
+                  "success": {
+                    "path": "keySet",
+                    "op": "set_eq",
+                    "value": [
+                      "name"
+                    ]
+                  },
+                  "steve": {
+                    "start": "Quick fix. Twist: propose name by itself. The table will answer.",
+                    "success": "Two Rahuls, one name: the highlighted rows collide. A key must be different for every row, today and tomorrow.",
+                    "hint": "Clear the set, then tap only the name chip."
+                  },
+                  "demo": {
+                    "tap": "key-col-name"
+                  },
+                  "concept_reveal": "Keys never repeat",
+                  "from": "keys-3",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "toggleCol",
+                      "col": "usn"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "toggleCol",
+                      "col": "usn"
+                    },
+                    {
+                      "type": "toggleCol",
+                      "col": "name"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "er.fk_place": {
+            "label": "Putting a foreign key where it can't fit",
+            "explain": "In a 1:N the foreign key goes on the many side. In an M:N neither side can hold a list, so the relationship gets its own table.",
+            "lesson": {
+              "title": "Mini-lesson: where the key goes",
+              "scene": {
+                "kind": "er_map"
+              },
+              "missions": [
+                {
+                  "id": "mc-fk-place-map-2",
+                  "arc": "apply",
+                  "goal": "Wire the 1:N: give the foreign key to the right table.",
+                  "success": {
+                    "path": "fkPlaced",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Dept has many Students; a Student has one Dept. One of the two tables gets a foreign key. Which?",
+                    "success": "dept_id lands on Student, the MANY side: each student points at their one dept. The one side would need a list, and cells can't hold lists.",
+                    "hint": "Could one Dept row hold every student's usn? Which side has room for exactly one value?"
+                  },
+                  "demo": {
+                    "tap": "fk-on-Student"
+                  },
+                  "concept_reveal": "1:N → FK on the many side",
+                  "from": "map-2",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "makeTable",
+                      "entity": "Dept"
+                    },
+                    {
+                      "type": "makeTable",
+                      "entity": "Student"
+                    },
+                    {
+                      "type": "makeTable",
+                      "entity": "Course"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-fk-place-map-3",
+                  "arc": "twist",
+                  "goal": "Map the M:N: try a plain foreign key, then do it right.",
+                  "success": {
+                    "path": "junction",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Twist: Student M:N Course. Try the warning buttons first, then build what actually works.",
+                    "success": "Neither side can hold the other's keys, so the relationship gets its OWN table: enrols(usn, course_id), one row per pair.",
+                    "hint": "Both plain-FK buttons fail for the same reason. The third button is the answer."
+                  },
+                  "hint_target": "make-junction",
+                  "demo": {
+                    "tap": "make-junction"
+                  },
+                  "concept_reveal": "M:N → junction table",
+                  "from": "map-3",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "makeTable",
+                      "entity": "Dept"
+                    },
+                    {
+                      "type": "makeTable",
+                      "entity": "Student"
+                    },
+                    {
+                      "type": "makeTable",
+                      "entity": "Course"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "placeFk",
+                      "table": "Student"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "triggers": [
+          {
+            "mission": "map-4",
+            "chip": "three",
+            "misconception": "er.fk_place"
+          }
+        ],
+        "approaches": {
+          "worked_example": {
+            "role": "coach",
+            "hint_after": 1,
+            "chapters": [
+              {
+                "id": "we-ch-keys",
+                "title": "Relations and keys",
+                "scene": {
+                  "kind": "er_keys"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-keys-show",
+                    "kind": "worked",
+                    "title": "Watch me: relations and keys",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "key-col-usn",
+                        "action": [
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          }
+                        ],
+                        "line": "usn alone never repeats, and nothing smaller could: unique AND minimal. That's a candidate key.",
+                        "check": {
+                          "path": "keySet",
+                          "op": "set_eq",
+                          "value": [
+                            "usn"
+                          ]
+                        }
+                      },
+                      {
+                        "target": "key-col-name",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          }
+                        ],
+                        "line": "Still unique, but fat: usn did all the work. Any superset of a key is a superkey, and a superkey isn't minimal.",
+                        "check": {
+                          "path": "keySet",
+                          "op": "set_eq",
+                          "value": [
+                            "usn",
+                            "name"
+                          ]
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Candidate key",
+                    "concept_reveals": [
+                      "Candidate key",
+                      "Superkey"
+                    ]
+                  },
+                  {
+                    "id": "we-keys-3",
+                    "arc": "twist",
+                    "goal": "Try name alone and watch the rows collide.",
+                    "success": {
+                      "path": "keySet",
+                      "op": "set_eq",
+                      "value": [
+                        "name"
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: propose name by itself. The table will answer.",
+                      "success": "Two Rahuls, one name: the highlighted rows collide. A key must be different for every row, today and tomorrow.",
+                      "hint": "Clear the set, then tap only the name chip."
+                    },
+                    "demo": {
+                      "tap": "key-col-name"
+                    },
+                    "concept_reveal": "Keys never repeat",
+                    "from": "keys-3",
+                    "predict": {
+                      "prompt": "Will name alone work as a key?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.superkey"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "we-keys-4",
+                    "arc": "predict",
+                    "goal": "Propose it: email, alone.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keySet",
+                          "op": "set_eq",
+                          "value": [
+                            "email"
+                          ]
+                        },
+                        {
+                          "path": "unique",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "One more, a little different. One more candidate is hiding in this table. Propose it.",
+                      "success": "email is unique and minimal too: a second candidate key. The designer picks ONE as the primary key; usn is the natural choice here.",
+                      "hint": "Which other column is different on every row, by its nature?"
+                    },
+                    "demo": {
+                      "tap": "key-col-email"
+                    },
+                    "predict": {
+                      "prompt": "Besides usn, how many MORE candidate keys does this table hide?",
+                      "chips": [
+                        {
+                          "id": "none",
+                          "label": "None"
+                        },
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "Primary key is a choice",
+                    "from": "keys-4"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-er",
+                "title": "The ER diagram",
+                "scene": {
+                  "kind": "er_build"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-er-show",
+                    "kind": "worked",
+                    "title": "Watch me: the ER diagram",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "shape-enrols",
+                        "action": [
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          }
+                        ],
+                        "line": "The diamond is the relationship: Student enrols in Course. Entities are things; relationships are how things meet.",
+                        "check": {
+                          "path": "tapped",
+                          "op": "eq",
+                          "value": "shape-enrols"
+                        }
+                      },
+                      {
+                        "target": "card-left-M",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "left",
+                            "value": "M"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "right",
+                            "value": "N"
+                          }
+                        ],
+                        "line": "M:N — a student takes many courses AND a course holds many students. Cardinality is the single most important fact about a relationship.",
+                        "check": {
+                          "path": "mn",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Diamond = relationship",
+                    "concept_reveals": [
+                      "Diamond = relationship",
+                      "Cardinality M:N"
+                    ]
+                  },
+                  {
+                    "id": "we-er-3",
+                    "arc": "twist",
+                    "goal": "Mark the weak entity in the new Loan diagram.",
+                    "success": {
+                      "path": "weakMarked",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: a Loan has Installments, and installment 3 means nothing without knowing WHICH loan. Tap the entity that can't stand alone.",
+                      "success": "Installment is weak: its seq_no only names it together with the loan's key. The double border and the identifying relationship say so.",
+                      "hint": "Which of the two new rectangles has only a PARTIAL key of its own?"
+                    },
+                    "hint_target": "shape-installment",
+                    "demo": {
+                      "tap": "shape-installment"
+                    },
+                    "concept_reveal": "Weak entity",
+                    "on_start": {
+                      "type": "showWeak"
+                    },
+                    "from": "er-3",
+                    "predict": {
+                      "prompt": "Can installment 3 be identified without knowing its loan?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "we-er-4",
+                    "arc": "predict",
+                    "goal": "Add the Likes relationship.",
+                    "success": {
+                      "path": "likesAdded",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Students also LIKE courses they aren't enrolled in. Add a second relationship and see both live together.",
+                      "success": "Two diamonds between the same entities, no conflict: Enrols and Likes are separate facts with separate rows.",
+                      "hint": "Tap the \"Add a Likes relationship\" button."
+                    },
+                    "hint_target": "add-likes",
+                    "demo": {
+                      "tap": "add-likes"
+                    },
+                    "predict": {
+                      "prompt": "Can Student and Course be linked by a SECOND relationship too?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "Many relationships, same entities",
+                    "from": "er-4"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-map",
+                "title": "ER to tables",
+                "scene": {
+                  "kind": "er_map"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-map-show",
+                    "kind": "worked",
+                    "title": "Watch me: eR to tables",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "make-Dept",
+                        "action": [
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          }
+                        ],
+                        "line": "Three entities, three tables, attributes as columns. The skeleton of the schema is up.",
+                        "check": {
+                          "path": "entitiesDone",
+                          "op": "truthy"
+                        }
+                      },
+                      {
+                        "target": "fk-on-Student",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "placeFk",
+                            "table": "Student"
+                          }
+                        ],
+                        "line": "dept_id lands on Student, the MANY side: each student points at their one dept. The one side would need a list, and cells can't hold lists.",
+                        "check": {
+                          "path": "fkPlaced",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Entity → table",
+                    "concept_reveals": [
+                      "Entity → table",
+                      "1:N → FK on the many side"
+                    ]
+                  },
+                  {
+                    "id": "we-map-3",
+                    "arc": "twist",
+                    "goal": "Map the M:N: try a plain foreign key, then do it right.",
+                    "success": {
+                      "path": "junction",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: Student M:N Course. Try the warning buttons first, then build what actually works.",
+                      "success": "Neither side can hold the other's keys, so the relationship gets its OWN table: enrols(usn, course_id), one row per pair.",
+                      "hint": "Both plain-FK buttons fail for the same reason. The third button is the answer."
+                    },
+                    "hint_target": "make-junction",
+                    "demo": {
+                      "tap": "make-junction"
+                    },
+                    "concept_reveal": "M:N → junction table",
+                    "from": "map-3",
+                    "predict": {
+                      "prompt": "Student M:N Course. Can a foreign key on Student hold all of a student's courses?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.fk_place"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "we-map-4",
+                    "arc": "predict",
+                    "goal": "Press Count the tables.",
+                    "success": {
+                      "path": "counted",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Last check: predict first, then count what the mapping produced.",
+                      "success": "Four: Dept, Student, Course, and enrols for the M:N. Entities give tables, and every M:N adds one more.",
+                      "hint": "Tap \"Count the tables\"."
+                    },
+                    "demo": {
+                      "tap": "count-tables"
+                    },
+                    "predict": {
+                      "prompt": "How many tables does this whole diagram become?",
+                      "chips": [
+                        {
+                          "id": "three",
+                          "label": "Three",
+                          "mc": "er.fk_place"
+                        },
+                        {
+                          "id": "four",
+                          "label": "Four"
+                        },
+                        {
+                          "id": "five",
+                          "label": "Five"
+                        }
+                      ],
+                      "answer": "four"
+                    },
+                    "concept_reveal": "Entities + one per M:N",
+                    "from": "map-4"
+                  }
+                ]
+              }
+            ]
+          },
+          "problem_first": {
+            "role": "challenger",
+            "chapters": [
+              {
+                "id": "pf-ch-keys",
+                "title": "Challenge: relations and keys",
+                "scene": {
+                  "kind": "er_keys"
+                },
+                "missions": [
+                  {
+                    "id": "pf-keys-4",
+                    "arc": "predict",
+                    "goal": "Propose it: email, alone.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keySet",
+                          "op": "set_eq",
+                          "value": [
+                            "email"
+                          ]
+                        },
+                        {
+                          "path": "unique",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. One more candidate is hiding in this table. Propose it.",
+                      "success": "email is unique and minimal too: a second candidate key. The designer picks ONE as the primary key; usn is the natural choice here.",
+                      "hint": "Which other column is different on every row, by its nature?"
+                    },
+                    "demo": {
+                      "tap": "key-col-email"
+                    },
+                    "predict": {
+                      "prompt": "Besides usn, how many MORE candidate keys does this table hide?",
+                      "chips": [
+                        {
+                          "id": "none",
+                          "label": "None"
+                        },
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "Primary key is a choice",
+                    "from": "keys-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "toggleCol",
+                        "col": "usn"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "toggleCol",
+                        "col": "usn"
+                      },
+                      {
+                        "type": "toggleCol",
+                        "col": "name"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "toggleCol",
+                        "col": "name"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why is usn chosen as the primary key over email?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Both are candidate keys; the designer picks one, and usn is the natural ID"
+                        },
+                        {
+                          "id": "b",
+                          "label": "email isn't unique"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A table can have several candidate keys; the primary key is a design choice among them."
+                    }
+                  },
+                  {
+                    "id": "pf-keys-1",
+                    "arc": "discover",
+                    "goal": "Make usn, alone, the proposed key.",
+                    "success": {
+                      "path": "keySet",
+                      "op": "set_eq",
+                      "value": [
+                        "usn"
+                      ]
+                    },
+                    "steve": {
+                      "start": "A relation is a table, a tuple a row, an attribute a column. Keys name rows. Propose usn as the key: tap its chip.",
+                      "success": "usn alone never repeats, and nothing smaller could: unique AND minimal. That's a candidate key.",
+                      "hint": "Tap the usn chip above the table, and nothing else."
+                    },
+                    "highlight": [
+                      "key-col-usn"
+                    ],
+                    "demo": {
+                      "tap": "key-col-usn"
+                    },
+                    "concept_reveal": "Candidate key",
+                    "from": "keys-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Does usn ever repeat in this table?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-keys-2",
+                    "arc": "apply",
+                    "goal": "Now propose usn and name together.",
+                    "success": {
+                      "path": "keySet",
+                      "op": "set_eq",
+                      "value": [
+                        "usn",
+                        "name"
+                      ]
+                    },
+                    "steve": {
+                      "start": "Add name next to usn and watch the verdict change.",
+                      "success": "Still unique, but fat: usn did all the work. Any superset of a key is a superkey, and a superkey isn't minimal.",
+                      "hint": "Tap usn, then tap name, so both chips are on."
+                    },
+                    "demo": {
+                      "tap": "key-col-name"
+                    },
+                    "concept_reveal": "Superkey",
+                    "from": "keys-2",
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "usn + name is unique. Is it a candidate key?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.superkey"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, it isn't minimal"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-keys-3",
+                    "arc": "twist",
+                    "goal": "Try name alone and watch the rows collide.",
+                    "success": {
+                      "path": "keySet",
+                      "op": "set_eq",
+                      "value": [
+                        "name"
+                      ]
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: propose name by itself. The table will answer.",
+                      "success": "Two Rahuls, one name: the highlighted rows collide. A key must be different for every row, today and tomorrow.",
+                      "hint": "Clear the set, then tap only the name chip."
+                    },
+                    "demo": {
+                      "tap": "key-col-name"
+                    },
+                    "concept_reveal": "Keys never repeat",
+                    "from": "keys-3",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "toggleCol",
+                        "col": "usn"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "toggleCol",
+                        "col": "usn"
+                      },
+                      {
+                        "type": "toggleCol",
+                        "col": "name"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Will name alone work as a key?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.superkey"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "why": {
+                      "prompt": "Why does name fail as a key?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Two students share a name, so it can't name every row"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Names are too long",
+                          "mc": "er.superkey"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A key must be different for every row the table will ever hold."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-er",
+                "title": "Challenge: the ER diagram",
+                "scene": {
+                  "kind": "er_build"
+                },
+                "missions": [
+                  {
+                    "id": "pf-er-4",
+                    "arc": "predict",
+                    "goal": "Add the Likes relationship.",
+                    "success": {
+                      "path": "likesAdded",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Students also LIKE courses they aren't enrolled in. Add a second relationship and see both live together.",
+                      "success": "Two diamonds between the same entities, no conflict: Enrols and Likes are separate facts with separate rows.",
+                      "hint": "Tap the \"Add a Likes relationship\" button."
+                    },
+                    "hint_target": "add-likes",
+                    "demo": {
+                      "tap": "add-likes"
+                    },
+                    "predict": {
+                      "prompt": "Can Student and Course be linked by a SECOND relationship too?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "Many relationships, same entities",
+                    "from": "er-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapShape",
+                        "shape": "shape-enrols"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setCard",
+                        "side": "left",
+                        "value": "M"
+                      },
+                      {
+                        "type": "setCard",
+                        "side": "right",
+                        "value": "N"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "showWeak"
+                      },
+                      {
+                        "type": "markWeak",
+                        "shape": "shape-installment"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why can Enrols and Likes both link Student and Course?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "They are different facts, stored separately"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Only one relationship is allowed"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Each relationship is its own set of facts, so two can join the same entities."
+                    }
+                  },
+                  {
+                    "id": "pf-er-1",
+                    "arc": "discover",
+                    "goal": "Tap the relationship in the diagram.",
+                    "success": {
+                      "path": "tapped",
+                      "op": "eq",
+                      "value": "shape-enrols"
+                    },
+                    "steve": {
+                      "start": "An ER diagram has three shapes. Rectangles, ovals, and one diamond. Tap the shape that CONNECTS the other shapes.",
+                      "success": "The diamond is the relationship: Student enrols in Course. Entities are things; relationships are how things meet.",
+                      "hint": "Entities are rectangles, attributes are ovals. The relationship is the third shape."
+                    },
+                    "demo": {
+                      "tap": "shape-enrols"
+                    },
+                    "concept_reveal": "Diamond = relationship",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "tappedKind",
+                          "op": "eq",
+                          "value": "entity"
+                        },
+                        "line": "That rectangle is an entity: a real thing records are kept about. The relationship CONNECTS the rectangles.",
+                        "highlight": [
+                          "shape-enrols"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "path": "tappedKind",
+                          "op": "eq",
+                          "value": "attribute"
+                        },
+                        "line": "That oval is an attribute: it describes the shape it hangs off. Look between the two rectangles.",
+                        "highlight": [
+                          "shape-enrols"
+                        ]
+                      }
+                    ],
+                    "from": "er-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Which shape is a relationship?",
+                      "chips": [
+                        {
+                          "id": "diamond",
+                          "label": "The diamond"
+                        },
+                        {
+                          "id": "rect",
+                          "label": "A rectangle"
+                        },
+                        {
+                          "id": "oval",
+                          "label": "An oval"
+                        }
+                      ],
+                      "answer": "diamond"
+                    }
+                  },
+                  {
+                    "id": "pf-er-2",
+                    "arc": "apply",
+                    "goal": "Make Enrols many-to-many: M on Student's side, N on Course's.",
+                    "success": {
+                      "path": "mn",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "How many courses can one student take? How many students sit in one course? Set both letters.",
+                      "success": "M:N — a student takes many courses AND a course holds many students. Cardinality is the single most important fact about a relationship.",
+                      "hint": "Use the side buttons: M for the Student side, N for the Course side."
+                    },
+                    "demo": {
+                      "tap": "card-left-M"
+                    },
+                    "concept_reveal": "Cardinality M:N",
+                    "from": "er-2",
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "One student takes many courses; a course has many students. Which cardinality?",
+                      "chips": [
+                        {
+                          "id": "1n",
+                          "label": "1:N"
+                        },
+                        {
+                          "id": "mn",
+                          "label": "M:N"
+                        }
+                      ],
+                      "answer": "mn"
+                    }
+                  },
+                  {
+                    "id": "pf-er-3",
+                    "arc": "twist",
+                    "goal": "Mark the weak entity in the new Loan diagram.",
+                    "success": {
+                      "path": "weakMarked",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: a Loan has Installments, and installment 3 means nothing without knowing WHICH loan. Tap the entity that can't stand alone.",
+                      "success": "Installment is weak: its seq_no only names it together with the loan's key. The double border and the identifying relationship say so.",
+                      "hint": "Which of the two new rectangles has only a PARTIAL key of its own?"
+                    },
+                    "hint_target": "shape-installment",
+                    "demo": {
+                      "tap": "shape-installment"
+                    },
+                    "concept_reveal": "Weak entity",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapShape",
+                        "shape": "shape-enrols"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setCard",
+                        "side": "left",
+                        "value": "M"
+                      },
+                      {
+                        "type": "setCard",
+                        "side": "right",
+                        "value": "N"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "showWeak"
+                      }
+                    ],
+                    "from": "er-3",
+                    "challenge": true,
+                    "extra": true,
+                    "predict": {
+                      "prompt": "Can installment 3 be identified without knowing its loan?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "why": {
+                      "prompt": "What makes Installment weak?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Its key only works together with the loan's key"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It has fewer attributes"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A weak entity is identified through its owner: seq_no names an installment only within one loan."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-map",
+                "title": "Challenge: eR to tables",
+                "scene": {
+                  "kind": "er_map"
+                },
+                "missions": [
+                  {
+                    "id": "pf-map-4",
+                    "arc": "predict",
+                    "goal": "Press Count the tables.",
+                    "success": {
+                      "path": "counted",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Last check: predict first, then count what the mapping produced.",
+                      "success": "Four: Dept, Student, Course, and enrols for the M:N. Entities give tables, and every M:N adds one more.",
+                      "hint": "Tap \"Count the tables\"."
+                    },
+                    "demo": {
+                      "tap": "count-tables"
+                    },
+                    "predict": {
+                      "prompt": "How many tables does this whole diagram become?",
+                      "chips": [
+                        {
+                          "id": "three",
+                          "label": "Three",
+                          "mc": "er.fk_place"
+                        },
+                        {
+                          "id": "four",
+                          "label": "Four"
+                        },
+                        {
+                          "id": "five",
+                          "label": "Five"
+                        }
+                      ],
+                      "answer": "four"
+                    },
+                    "concept_reveal": "Entities + one per M:N",
+                    "from": "map-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "makeTable",
+                        "entity": "Dept"
+                      },
+                      {
+                        "type": "makeTable",
+                        "entity": "Student"
+                      },
+                      {
+                        "type": "makeTable",
+                        "entity": "Course"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "placeFk",
+                        "table": "Student"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "makeJunction"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why four tables?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Three entities plus one table for the M:N"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Every attribute gets a table"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Each entity becomes a table and every M:N relationship adds one more."
+                    }
+                  },
+                  {
+                    "id": "pf-map-1",
+                    "arc": "discover",
+                    "goal": "Create a table for each strong entity.",
+                    "success": {
+                      "path": "entitiesDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Time to turn the diagram into a schema. Rule one: every strong entity becomes a table. Make all three.",
+                      "success": "Three entities, three tables, attributes as columns. The skeleton of the schema is up.",
+                      "hint": "Tap the three \"... table\" buttons: Dept, Student, Course."
+                    },
+                    "demo": {
+                      "tap": "make-Dept"
+                    },
+                    "concept_reveal": "Entity → table",
+                    "from": "map-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "How many tables do the three strong entities become?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three"
+                        }
+                      ],
+                      "answer": "three"
+                    }
+                  },
+                  {
+                    "id": "pf-map-2",
+                    "arc": "apply",
+                    "goal": "Wire the 1:N: give the foreign key to the right table.",
+                    "success": {
+                      "path": "fkPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Dept has many Students; a Student has one Dept. One of the two tables gets a foreign key. Which?",
+                      "success": "dept_id lands on Student, the MANY side: each student points at their one dept. The one side would need a list, and cells can't hold lists.",
+                      "hint": "Could one Dept row hold every student's usn? Which side has room for exactly one value?"
+                    },
+                    "demo": {
+                      "tap": "fk-on-Student"
+                    },
+                    "concept_reveal": "1:N → FK on the many side",
+                    "from": "map-2",
+                    "reject_mc": {
+                      "placeFk": "er.fk_place"
+                    },
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Dept has many students. Which table gets the foreign key?",
+                      "chips": [
+                        {
+                          "id": "student",
+                          "label": "Student"
+                        },
+                        {
+                          "id": "dept",
+                          "label": "Dept",
+                          "mc": "er.fk_place"
+                        }
+                      ],
+                      "answer": "student"
+                    }
+                  },
+                  {
+                    "id": "pf-map-3",
+                    "arc": "twist",
+                    "goal": "Map the M:N: try a plain foreign key, then do it right.",
+                    "success": {
+                      "path": "junction",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: Student M:N Course. Try the warning buttons first, then build what actually works.",
+                      "success": "Neither side can hold the other's keys, so the relationship gets its OWN table: enrols(usn, course_id), one row per pair.",
+                      "hint": "Both plain-FK buttons fail for the same reason. The third button is the answer."
+                    },
+                    "hint_target": "make-junction",
+                    "demo": {
+                      "tap": "make-junction"
+                    },
+                    "concept_reveal": "M:N → junction table",
+                    "from": "map-3",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "makeTable",
+                        "entity": "Dept"
+                      },
+                      {
+                        "type": "makeTable",
+                        "entity": "Student"
+                      },
+                      {
+                        "type": "makeTable",
+                        "entity": "Course"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "placeFk",
+                        "table": "Student"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Student M:N Course. Can a foreign key on Student hold all of a student's courses?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.fk_place"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "why": {
+                      "prompt": "Why does M:N need its own table?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Neither side can hold a list of the other's keys"
+                        },
+                        {
+                          "id": "b",
+                          "label": "A foreign key on Student works fine",
+                          "mc": "er.fk_place"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A cell holds one value, so the pairs become rows of their own table."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "story": {
+            "role": "storyteller",
+            "chapters": [
+              {
+                "id": "st-ch-keys",
+                "title": "The registrar's problem",
+                "scene": {
+                  "kind": "er_keys"
+                },
+                "story": {
+                  "character": "Neha (registrar)",
+                  "icon": "book",
+                  "situation": "Must choose the column that names every student record, today and in every future batch."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-keys-panels",
+                    "kind": "panels",
+                    "title": "The registrar's problem",
+                    "panels": [
+                      {
+                        "icon": "book",
+                        "title": "New batch",
+                        "text": "Neha, the registrar, is setting up the student table for a new batch."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Two Rahuls",
+                        "text": "Last year two students named Rahul were mixed up in the results."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Which column?",
+                        "text": "Which column can name every student, always?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-keys-1",
+                    "arc": "discover",
+                    "goal": "Make usn, alone, the proposed key.",
+                    "success": {
+                      "path": "keySet",
+                      "op": "set_eq",
+                      "value": [
+                        "usn"
+                      ]
+                    },
+                    "steve": {
+                      "start": "A relation is a table, a tuple a row, an attribute a column. Keys name rows. Propose usn as the key: tap its chip.",
+                      "success": "usn alone never repeats, and nothing smaller could: unique AND minimal. That's a candidate key.",
+                      "hint": "Tap the usn chip above the table, and nothing else."
+                    },
+                    "highlight": [
+                      "key-col-usn"
+                    ],
+                    "demo": {
+                      "tap": "key-col-usn"
+                    },
+                    "concept_reveal": "Candidate key",
+                    "from": "keys-1"
+                  },
+                  {
+                    "id": "st-keys-2",
+                    "arc": "apply",
+                    "goal": "Now propose usn and name together.",
+                    "success": {
+                      "path": "keySet",
+                      "op": "set_eq",
+                      "value": [
+                        "usn",
+                        "name"
+                      ]
+                    },
+                    "steve": {
+                      "start": "Add name next to usn and watch the verdict change.",
+                      "success": "Still unique, but fat: usn did all the work. Any superset of a key is a superkey, and a superkey isn't minimal.",
+                      "hint": "Tap usn, then tap name, so both chips are on."
+                    },
+                    "demo": {
+                      "tap": "key-col-name"
+                    },
+                    "concept_reveal": "Superkey",
+                    "from": "keys-2",
+                    "predict": {
+                      "prompt": "usn + name is unique. Is it a candidate key?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.superkey"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, it isn't minimal"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-keys-3",
+                    "arc": "twist",
+                    "goal": "Try name alone and watch the rows collide.",
+                    "success": {
+                      "path": "keySet",
+                      "op": "set_eq",
+                      "value": [
+                        "name"
+                      ]
+                    },
+                    "steve": {
+                      "start": "Twist: propose name by itself. The table will answer.",
+                      "success": "Two Rahuls, one name: the highlighted rows collide. A key must be different for every row, today and tomorrow.",
+                      "hint": "Clear the set, then tap only the name chip."
+                    },
+                    "demo": {
+                      "tap": "key-col-name"
+                    },
+                    "concept_reveal": "Keys never repeat",
+                    "from": "keys-3",
+                    "predict": {
+                      "prompt": "Will name alone work as a key?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.superkey"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-keys-4",
+                    "arc": "predict",
+                    "goal": "Propose it: email, alone.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "keySet",
+                          "op": "set_eq",
+                          "value": [
+                            "email"
+                          ]
+                        },
+                        {
+                          "path": "unique",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "One more candidate is hiding in this table. Propose it.",
+                      "success": "email is unique and minimal too: a second candidate key. The designer picks ONE as the primary key; usn is the natural choice here.",
+                      "hint": "Which other column is different on every row, by its nature?"
+                    },
+                    "demo": {
+                      "tap": "key-col-email"
+                    },
+                    "predict": {
+                      "prompt": "Besides usn, how many MORE candidate keys does this table hide?",
+                      "chips": [
+                        {
+                          "id": "none",
+                          "label": "None"
+                        },
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "Primary key is a choice",
+                    "from": "keys-4"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-er",
+                "title": "Sketching the college",
+                "scene": {
+                  "kind": "er_build"
+                },
+                "story": {
+                  "character": "Kavya (designer)",
+                  "icon": "map",
+                  "situation": "Drawing the ER diagram for the new college system: students, courses, and loans with installments."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-er-panels",
+                    "kind": "panels",
+                    "title": "Sketching the college",
+                    "panels": [
+                      {
+                        "icon": "map",
+                        "title": "A blank page",
+                        "text": "Kavya is designing the college database. Before any table, she draws a diagram."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Who meets whom",
+                        "text": "Students enrol in courses, like other courses, and some take fee loans paid in installments."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Which shapes?",
+                        "text": "Let's help her pick the right shape for each fact."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-er-1",
+                    "arc": "discover",
+                    "goal": "Tap the relationship in the diagram.",
+                    "success": {
+                      "path": "tapped",
+                      "op": "eq",
+                      "value": "shape-enrols"
+                    },
+                    "steve": {
+                      "start": "An ER diagram has three shapes. Rectangles, ovals, and one diamond. Tap the shape that CONNECTS the other shapes.",
+                      "success": "The diamond is the relationship: Student enrols in Course. Entities are things; relationships are how things meet.",
+                      "hint": "Entities are rectangles, attributes are ovals. The relationship is the third shape."
+                    },
+                    "demo": {
+                      "tap": "shape-enrols"
+                    },
+                    "concept_reveal": "Diamond = relationship",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "tappedKind",
+                          "op": "eq",
+                          "value": "entity"
+                        },
+                        "line": "That rectangle is an entity: a real thing records are kept about. The relationship CONNECTS the rectangles.",
+                        "highlight": [
+                          "shape-enrols"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "path": "tappedKind",
+                          "op": "eq",
+                          "value": "attribute"
+                        },
+                        "line": "That oval is an attribute: it describes the shape it hangs off. Look between the two rectangles.",
+                        "highlight": [
+                          "shape-enrols"
+                        ]
+                      }
+                    ],
+                    "from": "er-1"
+                  },
+                  {
+                    "id": "st-er-2",
+                    "arc": "apply",
+                    "goal": "Make Enrols many-to-many: M on Student's side, N on Course's.",
+                    "success": {
+                      "path": "mn",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "How many courses can one student take? How many students sit in one course? Set both letters.",
+                      "success": "M:N — a student takes many courses AND a course holds many students. Cardinality is the single most important fact about a relationship.",
+                      "hint": "Use the side buttons: M for the Student side, N for the Course side."
+                    },
+                    "demo": {
+                      "tap": "card-left-M"
+                    },
+                    "concept_reveal": "Cardinality M:N",
+                    "from": "er-2",
+                    "predict": {
+                      "prompt": "One student takes many courses; a course has many students. Which cardinality?",
+                      "chips": [
+                        {
+                          "id": "1n",
+                          "label": "1:N"
+                        },
+                        {
+                          "id": "mn",
+                          "label": "M:N"
+                        }
+                      ],
+                      "answer": "mn"
+                    }
+                  },
+                  {
+                    "id": "st-er-3",
+                    "arc": "twist",
+                    "goal": "Mark the weak entity in the new Loan diagram.",
+                    "success": {
+                      "path": "weakMarked",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Twist: a Loan has Installments, and installment 3 means nothing without knowing WHICH loan. Tap the entity that can't stand alone.",
+                      "success": "Installment is weak: its seq_no only names it together with the loan's key. The double border and the identifying relationship say so.",
+                      "hint": "Which of the two new rectangles has only a PARTIAL key of its own?"
+                    },
+                    "hint_target": "shape-installment",
+                    "demo": {
+                      "tap": "shape-installment"
+                    },
+                    "concept_reveal": "Weak entity",
+                    "on_start": {
+                      "type": "showWeak"
+                    },
+                    "from": "er-3",
+                    "predict": {
+                      "prompt": "Can installment 3 be identified without knowing its loan?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-er-4",
+                    "arc": "predict",
+                    "goal": "Add the Likes relationship.",
+                    "success": {
+                      "path": "likesAdded",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Students also LIKE courses they aren't enrolled in. Add a second relationship and see both live together.",
+                      "success": "Two diamonds between the same entities, no conflict: Enrols and Likes are separate facts with separate rows.",
+                      "hint": "Tap the \"Add a Likes relationship\" button."
+                    },
+                    "hint_target": "add-likes",
+                    "demo": {
+                      "tap": "add-likes"
+                    },
+                    "predict": {
+                      "prompt": "Can Student and Course be linked by a SECOND relationship too?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "Many relationships, same entities",
+                    "from": "er-4"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-map",
+                "title": "From diagram to tables",
+                "scene": {
+                  "kind": "er_map"
+                },
+                "story": {
+                  "character": "Kavya (designer)",
+                  "icon": "database",
+                  "situation": "Her diagram is approved. Now it must become tables the database can store."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-map-panels",
+                    "kind": "panels",
+                    "title": "From diagram to tables",
+                    "panels": [
+                      {
+                        "icon": "map",
+                        "title": "Approved",
+                        "text": "Kavya's ER diagram is approved by the college."
+                      },
+                      {
+                        "icon": "database",
+                        "title": "Tables next",
+                        "text": "Now each shape must become a table, with keys wired between them."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "How many?",
+                        "text": "How many tables will the database need, and where do the keys go?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-map-1",
+                    "arc": "discover",
+                    "goal": "Create a table for each strong entity.",
+                    "success": {
+                      "path": "entitiesDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Time to turn the diagram into a schema. Rule one: every strong entity becomes a table. Make all three.",
+                      "success": "Three entities, three tables, attributes as columns. The skeleton of the schema is up.",
+                      "hint": "Tap the three \"... table\" buttons: Dept, Student, Course."
+                    },
+                    "demo": {
+                      "tap": "make-Dept"
+                    },
+                    "concept_reveal": "Entity → table",
+                    "from": "map-1"
+                  },
+                  {
+                    "id": "st-map-2",
+                    "arc": "apply",
+                    "goal": "Wire the 1:N: give the foreign key to the right table.",
+                    "success": {
+                      "path": "fkPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Dept has many Students; a Student has one Dept. One of the two tables gets a foreign key. Which?",
+                      "success": "dept_id lands on Student, the MANY side: each student points at their one dept. The one side would need a list, and cells can't hold lists.",
+                      "hint": "Could one Dept row hold every student's usn? Which side has room for exactly one value?"
+                    },
+                    "demo": {
+                      "tap": "fk-on-Student"
+                    },
+                    "concept_reveal": "1:N → FK on the many side",
+                    "from": "map-2",
+                    "reject_mc": {
+                      "placeFk": "er.fk_place"
+                    },
+                    "predict": {
+                      "prompt": "Dept has many students. Which table gets the foreign key?",
+                      "chips": [
+                        {
+                          "id": "student",
+                          "label": "Student"
+                        },
+                        {
+                          "id": "dept",
+                          "label": "Dept",
+                          "mc": "er.fk_place"
+                        }
+                      ],
+                      "answer": "student"
+                    }
+                  },
+                  {
+                    "id": "st-map-3",
+                    "arc": "twist",
+                    "goal": "Map the M:N: try a plain foreign key, then do it right.",
+                    "success": {
+                      "path": "junction",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Twist: Student M:N Course. Try the warning buttons first, then build what actually works.",
+                      "success": "Neither side can hold the other's keys, so the relationship gets its OWN table: enrols(usn, course_id), one row per pair.",
+                      "hint": "Both plain-FK buttons fail for the same reason. The third button is the answer."
+                    },
+                    "hint_target": "make-junction",
+                    "demo": {
+                      "tap": "make-junction"
+                    },
+                    "concept_reveal": "M:N → junction table",
+                    "from": "map-3",
+                    "predict": {
+                      "prompt": "Student M:N Course. Can a foreign key on Student hold all of a student's courses?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "er.fk_place"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-map-4",
+                    "arc": "predict",
+                    "goal": "Press Count the tables.",
+                    "success": {
+                      "path": "counted",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Last check: predict first, then count what the mapping produced.",
+                      "success": "Four: Dept, Student, Course, and enrols for the M:N. Entities give tables, and every M:N adds one more.",
+                      "hint": "Tap \"Count the tables\"."
+                    },
+                    "demo": {
+                      "tap": "count-tables"
+                    },
+                    "predict": {
+                      "prompt": "How many tables does this whole diagram become?",
+                      "chips": [
+                        {
+                          "id": "three",
+                          "label": "Three",
+                          "mc": "er.fk_place"
+                        },
+                        {
+                          "id": "four",
+                          "label": "Four"
+                        },
+                        {
+                          "id": "five",
+                          "label": "Five"
+                        }
+                      ],
+                      "answer": "four"
+                    },
+                    "concept_reveal": "Entities + one per M:N",
+                    "from": "map-4"
+                  }
+                ]
+              }
+            ]
+          },
+          "recap_drill": {
+            "role": "quizmaster",
+            "chapters": [
+              {
+                "id": "rd-er-recap",
+                "title": "Two-minute recap",
+                "scene": {
+                  "kind": "er_keys"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-keys-sum",
+                    "kind": "summary",
+                    "title": "The Relational Model and ER Modelling in two minutes",
+                    "scene": {
+                      "kind": "er_keys"
+                    },
+                    "slides": [
+                      {
+                        "label": "Candidate key",
+                        "line": "usn alone never repeats, and nothing smaller could: unique AND minimal. That's a candidate key.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Superkey",
+                        "line": "Still unique, but fat: usn did all the work. Any superset of a key is a superkey, and a superkey isn't minimal.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Keys never repeat",
+                        "line": "Two Rahuls, one name: the highlighted rows collide. A key must be different for every row, today and tomorrow.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Primary key is a choice",
+                        "line": "email is unique and minimal too: a second candidate key. The designer picks ONE as the primary key; usn is the natural choice here.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "email"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-er-sum",
+                    "kind": "summary",
+                    "title": "The Relational Model and ER Modelling in two minutes",
+                    "scene": {
+                      "kind": "er_build"
+                    },
+                    "slides": [
+                      {
+                        "label": "Diamond = relationship",
+                        "line": "The diamond is the relationship: Student enrols in Course. Entities are things; relationships are how things meet.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Cardinality M:N",
+                        "line": "M:N — a student takes many courses AND a course holds many students. Cardinality is the single most important fact about a relationship.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "left",
+                            "value": "M"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "right",
+                            "value": "N"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Weak entity",
+                        "line": "Installment is weak: its seq_no only names it together with the loan's key. The double border and the identifying relationship say so.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "left",
+                            "value": "M"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "right",
+                            "value": "N"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "showWeak"
+                          },
+                          {
+                            "type": "markWeak",
+                            "shape": "shape-installment"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Many relationships, same entities",
+                        "line": "Two diamonds between the same entities, no conflict: Enrols and Likes are separate facts with separate rows.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "left",
+                            "value": "M"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "right",
+                            "value": "N"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "showWeak"
+                          },
+                          {
+                            "type": "markWeak",
+                            "shape": "shape-installment"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addLikes"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-map-sum",
+                    "kind": "summary",
+                    "title": "The Relational Model and ER Modelling in two minutes",
+                    "scene": {
+                      "kind": "er_map"
+                    },
+                    "slides": [
+                      {
+                        "label": "Entity → table",
+                        "line": "Three entities, three tables, attributes as columns. The skeleton of the schema is up.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "1:N → FK on the many side",
+                        "line": "dept_id lands on Student, the MANY side: each student points at their one dept. The one side would need a list, and cells can't hold lists.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "placeFk",
+                            "table": "Student"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "M:N → junction table",
+                        "line": "Neither side can hold the other's keys, so the relationship gets its OWN table: enrols(usn, course_id), one row per pair.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "placeFk",
+                            "table": "Student"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "makeJunction"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Entities + one per M:N",
+                        "line": "Four: Dept, Student, Course, and enrols for the M:N. Entities give tables, and every M:N adds one more.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "placeFk",
+                            "table": "Student"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "makeJunction"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "countTables"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "rd-er-drill",
+                "title": "Drill",
+                "scene": {
+                  "kind": "er_keys"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-keys-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "er_keys"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-keys-2",
+                        "prompt": "usn + name is unique. Is it a candidate key?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "er.superkey"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No, it isn't minimal"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Still unique, but fat: usn did all the work. Any superset of a key is a superkey, and a superkey isn't minimal."
+                      },
+                      {
+                        "id": "q-keys-3",
+                        "prompt": "Will name alone work as a key?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "er.superkey"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Two Rahuls, one name: the highlighted rows collide. A key must be different for every row, today and tomorrow."
+                      },
+                      {
+                        "id": "q-keys-4",
+                        "prompt": "Besides usn, how many MORE candidate keys does this table hide?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleCol",
+                            "col": "name"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "none",
+                            "label": "None"
+                          },
+                          {
+                            "id": "one",
+                            "label": "One"
+                          },
+                          {
+                            "id": "two",
+                            "label": "Two"
+                          }
+                        ],
+                        "answer": "one",
+                        "explain": "email is unique and minimal too: a second candidate key. The designer picks ONE as the primary key; usn is the natural choice here."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-er-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "er_build"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-er-2",
+                        "prompt": "One student takes many courses; a course has many students. Which cardinality?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "1n",
+                            "label": "1:N"
+                          },
+                          {
+                            "id": "mn",
+                            "label": "M:N"
+                          }
+                        ],
+                        "answer": "mn",
+                        "explain": "M:N — a student takes many courses AND a course holds many students. Cardinality is the single most important fact about a relationship."
+                      },
+                      {
+                        "id": "q-er-3",
+                        "prompt": "Can installment 3 be identified without knowing its loan?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "left",
+                            "value": "M"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "right",
+                            "value": "N"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "showWeak"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Installment is weak: its seq_no only names it together with the loan's key. The double border and the identifying relationship say so."
+                      },
+                      {
+                        "id": "q-er-4",
+                        "prompt": "Can Student and Course be linked by a SECOND relationship too?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapShape",
+                            "shape": "shape-enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "left",
+                            "value": "M"
+                          },
+                          {
+                            "type": "setCard",
+                            "side": "right",
+                            "value": "N"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "showWeak"
+                          },
+                          {
+                            "type": "markWeak",
+                            "shape": "shape-installment"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "yes",
+                        "explain": "Two diamonds between the same entities, no conflict: Enrols and Likes are separate facts with separate rows."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-map-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "er_map"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-map-2",
+                        "prompt": "Dept has many students. Which table gets the foreign key?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "student",
+                            "label": "Student"
+                          },
+                          {
+                            "id": "dept",
+                            "label": "Dept",
+                            "mc": "er.fk_place"
+                          }
+                        ],
+                        "answer": "student",
+                        "explain": "dept_id lands on Student, the MANY side: each student points at their one dept. The one side would need a list, and cells can't hold lists."
+                      },
+                      {
+                        "id": "q-map-3",
+                        "prompt": "Student M:N Course. Can a foreign key on Student hold all of a student's courses?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "placeFk",
+                            "table": "Student"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "er.fk_place"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Neither side can hold the other's keys, so the relationship gets its OWN table: enrols(usn, course_id), one row per pair."
+                      },
+                      {
+                        "id": "q-map-4",
+                        "prompt": "How many tables does this whole diagram become?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Dept"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Student"
+                          },
+                          {
+                            "type": "makeTable",
+                            "entity": "Course"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "placeFk",
+                            "table": "Student"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "makeJunction"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "three",
+                            "label": "Three",
+                            "mc": "er.fk_place"
+                          },
+                          {
+                            "id": "four",
+                            "label": "Four"
+                          },
+                          {
+                            "id": "five",
+                            "label": "Five"
+                          }
+                        ],
+                        "answer": "four",
+                        "explain": "Four: Dept, Student, Course, and enrols for the M:N. Entities give tables, and every M:N adds one more."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

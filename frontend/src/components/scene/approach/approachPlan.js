@@ -28,13 +28,16 @@ export const specOf = (chapter, i) => chapter.missions[i]?.scene ?? chapter.scen
 /**
  * Apply scene actions in order (one action or an array). { type: '@init', config? } starts the scene
  * fresh from the step's config (+ overrides): how a drill question or recap slide sets up its state
- * on scenes that have no 'setup' action of their own.
+ * on scenes that have no 'setup' action of their own. { type: '@clear' } drops the selections the way
+ * the engine does between missions (so replaying earlier missions' moves reaches their exact state).
  */
 export function applyActions(mod, state, actions, config = {}) {
   let s = state;
   for (const a of Array.isArray(actions) ? actions : [actions]) {
     if (!a) continue;
-    s = a.type === '@init' ? mod.init({ ...config, ...(a.config ?? {}) }) : mod.reduce(s, a).state;
+    if (a.type === '@init') s = mod.init({ ...config, ...(a.config ?? {}) });
+    else if (a.type === '@clear') s = mod.clearSelection ? mod.clearSelection(s) : s;
+    else s = mod.reduce(s, a).state;
   }
   return s;
 }

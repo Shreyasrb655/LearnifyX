@@ -1,0 +1,2902 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "topics": [
+    {
+      "name": "Introduction to DBMS and Data Models",
+      "order": 1,
+      "difficulty": "BEGINNER",
+      "approaches": {
+        "version": 1,
+        "misconceptions": {
+          "db.copies": {
+            "label": "Thinking copies of the same fact are harmless",
+            "explain": "Every copy must be changed together. Miss one and the data contradicts itself; delete the last copy and the fact is gone.",
+            "lesson": {
+              "title": "Mini-lesson: one fact, one place",
+              "scene": {
+                "kind": "db_files"
+              },
+              "missions": [
+                {
+                  "id": "mc-copies-files-2",
+                  "arc": "apply",
+                  "goal": "Riya's number changed: update it in just one of her rows.",
+                  "success": {
+                    "path": "inconsistent",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Riya got a new SIM. Do what a careless program would: tap the pencil on ONE of her rows only.",
+                    "success": "Now the file holds two different numbers for the same person, and nothing says which is right. That's an inconsistency.",
+                    "hint": "Tap the pencil icon on any one of Riya's three rows."
+                  },
+                  "hint_target": "edit-O2",
+                  "demo": {
+                    "tap": "edit-O2"
+                  },
+                  "concept_reveal": "Update anomaly",
+                  "from": "files-2",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "tapPhone",
+                      "row": "O1"
+                    },
+                    {
+                      "type": "tapPhone",
+                      "row": "O2"
+                    },
+                    {
+                      "type": "tapPhone",
+                      "row": "O3"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-copies-files-4",
+                  "arc": "predict",
+                  "goal": "Update Riya's phone once, in the students table.",
+                  "success": {
+                    "path": "dbFixed",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Here's the same data as a database: students once, orders pointing at them. Update Riya's number here.",
+                    "success": "One update, every order correct. A DBMS keeps each fact in one place, and the anomalies never start.",
+                    "hint": "Tap the pencil next to Riya in the students table."
+                  },
+                  "hint_target": "db-edit-riya",
+                  "demo": {
+                    "tap": "db-edit-riya"
+                  },
+                  "predict": {
+                    "prompt": "In the database version, how many places store Riya's phone?",
+                    "chips": [
+                      {
+                        "id": "one",
+                        "label": "One"
+                      },
+                      {
+                        "id": "three",
+                        "label": "Three"
+                      }
+                    ],
+                    "answer": "one"
+                  },
+                  "concept_reveal": "One fact, one place",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "tapPhone",
+                      "row": "O1"
+                    },
+                    {
+                      "type": "tapPhone",
+                      "row": "O2"
+                    },
+                    {
+                      "type": "tapPhone",
+                      "row": "O3"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "editPhone",
+                      "row": "O2"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "deleteRow",
+                      "row": "O5"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "switchView",
+                      "view": "db"
+                    }
+                  ],
+                  "from": "files-4"
+                }
+              ]
+            }
+          },
+          "db.levels": {
+            "label": "Mixing up the three schema levels",
+            "explain": "External is what each user sees, conceptual is the whole logical design, internal is how it is stored. A change at one level should not break the levels above.",
+            "lesson": {
+              "title": "Mini-lesson: which level?",
+              "scene": {
+                "kind": "db_levels"
+              },
+              "missions": [
+                {
+                  "id": "mc-levels-levels-2",
+                  "arc": "apply",
+                  "goal": "Place the two remaining cards.",
+                  "success": {
+                    "path": "allPlaced",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Two cards left: the full Student design, and a B+ tree index. Put each where it belongs.",
+                    "success": "The whole logical design sits in the middle, and storage details sink to the internal level. That's the three-schema architecture.",
+                    "hint": "The Student(...) design is the logical whole. The B+ tree is pure storage."
+                  },
+                  "demo": {
+                    "drag": [
+                      "card-schema",
+                      "level-conceptual"
+                    ]
+                  },
+                  "concept_reveal": "Three-schema architecture",
+                  "from": "levels-2",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "place",
+                      "card": "card-view",
+                      "level": "external"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-levels-levels-3",
+                  "arc": "twist",
+                  "goal": "An index was added below. Tap the only level that changed.",
+                  "success": {
+                    "path": "checkedInternalOnly",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Twist: the DBA just added a hash index. Tap every level that changed because of it.",
+                    "success": "Only the internal level moved. Users and the logical design never noticed: that's physical data independence.",
+                    "hint": "An index reorganises storage. Did the logical design change? Did any view?"
+                  },
+                  "hint_target": "level-internal",
+                  "demo": {
+                    "tap": "level-internal"
+                  },
+                  "concept_reveal": "Physical data independence",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "place",
+                      "card": "card-view",
+                      "level": "external"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "place",
+                      "card": "card-schema",
+                      "level": "conceptual"
+                    },
+                    {
+                      "type": "place",
+                      "card": "card-index",
+                      "level": "internal"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "addIndex"
+                    }
+                  ],
+                  "from": "levels-3"
+                }
+              ]
+            }
+          }
+        },
+        "triggers": [
+          {
+            "mission": "files-4",
+            "chip": "three",
+            "misconception": "db.copies"
+          },
+          {
+            "mission": "levels-4",
+            "chip": "yes",
+            "misconception": "db.levels"
+          },
+          {
+            "mission": "models-4",
+            "chip": "tree",
+            "misconception": "db.copies"
+          }
+        ],
+        "approaches": {
+          "worked_example": {
+            "role": "coach",
+            "hint_after": 1,
+            "chapters": [
+              {
+                "id": "we-ch-files",
+                "title": "Why not just files?",
+                "scene": {
+                  "kind": "db_files"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-files-show",
+                    "kind": "worked",
+                    "title": "Watch me: why not just files?",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "cell-phone-O1",
+                        "action": [
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          }
+                        ],
+                        "line": "Three copies of one fact. That's redundancy, and it's wasted space waiting to go wrong.",
+                        "check": {
+                          "path": "dupCount",
+                          "op": "gte",
+                          "value": 3
+                        }
+                      },
+                      {
+                        "target": "edit-O2",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "editPhone",
+                            "row": "O2"
+                          }
+                        ],
+                        "line": "Now the file holds two different numbers for the same person, and nothing says which is right. That's an inconsistency.",
+                        "check": {
+                          "path": "inconsistent",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Redundancy",
+                    "concept_reveals": [
+                      "Redundancy",
+                      "Update anomaly"
+                    ]
+                  },
+                  {
+                    "id": "we-files-3",
+                    "arc": "twist",
+                    "goal": "Delete Diya's only order row.",
+                    "success": {
+                      "path": "lostStudent",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: Diya cancels her one order. Tap the bin on her row and watch what else disappears.",
+                      "success": "Her order is gone, and so is her phone number: the file never stored her anywhere else. Deleting one fact destroyed another.",
+                      "hint": "Diya's row is the last one, O5. Tap its bin icon."
+                    },
+                    "hint_target": "delete-O5",
+                    "demo": {
+                      "tap": "delete-O5"
+                    },
+                    "concept_reveal": "Deletion anomaly",
+                    "from": "files-3",
+                    "predict": {
+                      "prompt": "Diya has a single order. Delete it: what else is lost?",
+                      "chips": [
+                        {
+                          "id": "nothing",
+                          "label": "Nothing else"
+                        },
+                        {
+                          "id": "phone",
+                          "label": "Her phone number too"
+                        }
+                      ],
+                      "answer": "phone"
+                    }
+                  },
+                  {
+                    "id": "we-files-4",
+                    "arc": "predict",
+                    "goal": "Update Riya's phone once, in the students table.",
+                    "success": {
+                      "path": "dbFixed",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Here's the same data as a database: students once, orders pointing at them. Update Riya's number here.",
+                      "success": "One update, every order correct. A DBMS keeps each fact in one place, and the anomalies never start.",
+                      "hint": "Tap the pencil next to Riya in the students table."
+                    },
+                    "hint_target": "db-edit-riya",
+                    "demo": {
+                      "tap": "db-edit-riya"
+                    },
+                    "predict": {
+                      "prompt": "In the database version, how many places store Riya's phone?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three",
+                          "mc": "db.copies"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "One fact, one place",
+                    "on_start": {
+                      "type": "switchView",
+                      "view": "db"
+                    },
+                    "from": "files-4"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-levels",
+                "title": "The three schema levels",
+                "scene": {
+                  "kind": "db_levels"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-levels-show",
+                    "kind": "worked",
+                    "title": "Watch me: the three schema levels",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "card-view",
+                        "action": [
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          }
+                        ],
+                        "line": "External level: each user group gets its own window onto the data, showing only what they need.",
+                        "check": {
+                          "path": "placed.card-view",
+                          "op": "eq",
+                          "value": "external"
+                        }
+                      },
+                      {
+                        "target": "card-schema",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-schema",
+                            "level": "conceptual"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-index",
+                            "level": "internal"
+                          }
+                        ],
+                        "line": "The whole logical design sits in the middle, and storage details sink to the internal level. That's the three-schema architecture.",
+                        "check": {
+                          "path": "allPlaced",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "External = views",
+                    "concept_reveals": [
+                      "External = views",
+                      "Three-schema architecture"
+                    ]
+                  },
+                  {
+                    "id": "we-levels-3",
+                    "arc": "twist",
+                    "goal": "An index was added below. Tap the only level that changed.",
+                    "success": {
+                      "path": "checkedInternalOnly",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: the DBA just added a hash index. Tap every level that changed because of it.",
+                      "success": "Only the internal level moved. Users and the logical design never noticed: that's physical data independence.",
+                      "hint": "An index reorganises storage. Did the logical design change? Did any view?"
+                    },
+                    "hint_target": "level-internal",
+                    "demo": {
+                      "tap": "level-internal"
+                    },
+                    "concept_reveal": "Physical data independence",
+                    "on_start": {
+                      "type": "addIndex"
+                    },
+                    "from": "levels-3",
+                    "reject_mc": {
+                      "tapLevel": "db.levels"
+                    },
+                    "predict": {
+                      "prompt": "The DBA adds an index. Which levels change?",
+                      "chips": [
+                        {
+                          "id": "internal",
+                          "label": "Only internal"
+                        },
+                        {
+                          "id": "all",
+                          "label": "All three",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "internal"
+                    }
+                  },
+                  {
+                    "id": "we-levels-4",
+                    "arc": "predict",
+                    "goal": "Add the email attribute, then run the toppers view.",
+                    "success": {
+                      "path": "viewKept",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Now a bigger change: Student grows an email attribute at the conceptual level. Add it, then run the old toppers view.",
+                      "success": "The view still runs: it never asked for email, so it never noticed. Changes below a level don't break the levels above.",
+                      "hint": "Tap \"Add email\", then \"Run the toppers view\"."
+                    },
+                    "hint_target": "add-attr",
+                    "demo": {
+                      "tap": "run-view"
+                    },
+                    "predict": {
+                      "prompt": "A new email attribute joins the conceptual schema. Does the old toppers view break?",
+                      "chips": [
+                        {
+                          "id": "no",
+                          "label": "No, it still runs"
+                        },
+                        {
+                          "id": "yes",
+                          "label": "Yes, it breaks",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "Logical data independence",
+                    "from": "levels-4"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-models",
+                "title": "Data models",
+                "scene": {
+                  "kind": "db_models"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-models-show",
+                    "kind": "worked",
+                    "title": "Watch me: data models",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "tree-Riya-DBMS",
+                        "action": [
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          }
+                        ],
+                        "line": "Riya and Arjun each own a copy of DBMS, because a tree node can't be shared. The duplication is built in.",
+                        "check": {
+                          "path": "dupCount",
+                          "op": "gte",
+                          "value": 2
+                        }
+                      },
+                      {
+                        "target": "table-enrols",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tables"
+                          },
+                          {
+                            "type": "tapTable",
+                            "name": "enrols"
+                          }
+                        ],
+                        "line": "enrols is nothing but pairs of keys. The relationship itself became data: rows you can query like anything else.",
+                        "check": {
+                          "all": [
+                            {
+                              "path": "onTables",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "foundEnrols",
+                              "op": "truthy"
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Trees copy shared facts",
+                    "concept_reveals": [
+                      "Trees copy shared facts",
+                      "Relationships are rows"
+                    ]
+                  },
+                  {
+                    "id": "we-models-3",
+                    "arc": "twist",
+                    "goal": "Back in the tree, try giving DBMS a second parent.",
+                    "success": {
+                      "path": "mnTried",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: in the tree, try to let Riya and Arjun SHARE one DBMS node. Tap the warning button and see.",
+                      "success": "The model itself says no: one parent per record. Many-to-many simply doesn't fit a hierarchy without copies.",
+                      "hint": "Switch to the tree view first, then tap \"Give DBMS a second parent\"."
+                    },
+                    "hint_target": "try-mn",
+                    "demo": {
+                      "tap": "try-mn"
+                    },
+                    "concept_reveal": "Hierarchies can't do M:N",
+                    "from": "models-3",
+                    "predict": {
+                      "prompt": "Can one record in a tree have two parents?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "we-models-4",
+                    "arc": "predict",
+                    "goal": "Tap the two enrols pairs that mention DBMS.",
+                    "success": {
+                      "path": "dbmsPairs",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "One more, a little different. DBMS is course C1. In the tables view, tap every enrols row that mentions it.",
+                      "success": "Two pairs, one DBMS: the relational model stores the course once and the relationship as plain rows. That's why it won.",
+                      "hint": "Switch to the tables view, then tap the enrols rows whose course_id is C1."
+                    },
+                    "hint_target": "enrol-N1",
+                    "demo": {
+                      "tap": "enrol-N1"
+                    },
+                    "predict": {
+                      "prompt": "Which model shows who-takes-what without copying any course?",
+                      "chips": [
+                        {
+                          "id": "tree",
+                          "label": "The tree",
+                          "mc": "db.copies"
+                        },
+                        {
+                          "id": "tables",
+                          "label": "The tables"
+                        }
+                      ],
+                      "answer": "tables"
+                    },
+                    "concept_reveal": "M:N = a table of pairs",
+                    "from": "models-4"
+                  }
+                ]
+              }
+            ]
+          },
+          "problem_first": {
+            "role": "challenger",
+            "chapters": [
+              {
+                "id": "pf-ch-files",
+                "title": "Challenge: why not just files?",
+                "scene": {
+                  "kind": "db_files"
+                },
+                "missions": [
+                  {
+                    "id": "pf-files-4",
+                    "arc": "predict",
+                    "goal": "Update Riya's phone once, in the students table.",
+                    "success": {
+                      "path": "dbFixed",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Here's the same data as a database: students once, orders pointing at them. Update Riya's number here.",
+                      "success": "One update, every order correct. A DBMS keeps each fact in one place, and the anomalies never start.",
+                      "hint": "Tap the pencil next to Riya in the students table."
+                    },
+                    "hint_target": "db-edit-riya",
+                    "demo": {
+                      "tap": "db-edit-riya"
+                    },
+                    "predict": {
+                      "prompt": "In the database version, how many places store Riya's phone?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three",
+                          "mc": "db.copies"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "One fact, one place",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapPhone",
+                        "row": "O1"
+                      },
+                      {
+                        "type": "tapPhone",
+                        "row": "O2"
+                      },
+                      {
+                        "type": "tapPhone",
+                        "row": "O3"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "editPhone",
+                        "row": "O2"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "deleteRow",
+                        "row": "O5"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "switchView",
+                        "view": "db"
+                      }
+                    ],
+                    "from": "files-4",
+                    "challenge": true,
+                    "why": {
+                      "prompt": "Why does the database version need only one update?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Riya's phone is stored once, in students"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The database copies the change everywhere for you",
+                          "mc": "db.copies"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Each fact lives in one place, so one update fixes every order that points at it."
+                    }
+                  },
+                  {
+                    "id": "pf-files-1",
+                    "arc": "discover",
+                    "goal": "Tap Riya's phone number in every row that stores it.",
+                    "success": {
+                      "path": "dupCount",
+                      "op": "gte",
+                      "value": 3
+                    },
+                    "steve": {
+                      "start": "This file keeps one row per order, with the student's details glued on. Riya's phone is in here more than once: tap every copy.",
+                      "success": "Three copies of one fact. That's redundancy, and it's wasted space waiting to go wrong.",
+                      "hint": "Scan the phone column for Riya's rows: O1, O2 and O3 all carry it."
+                    },
+                    "highlight": [
+                      "cell-phone-O1"
+                    ],
+                    "demo": {
+                      "tap": "cell-phone-O1"
+                    },
+                    "concept_reveal": "Redundancy",
+                    "from": "files-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "How many times does the file store Riya's phone?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "Once",
+                          "mc": "db.copies"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three times"
+                        }
+                      ],
+                      "answer": "three"
+                    }
+                  },
+                  {
+                    "id": "pf-files-2",
+                    "arc": "apply",
+                    "goal": "Riya's number changed: update it in just one of her rows.",
+                    "success": {
+                      "path": "inconsistent",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Riya got a new SIM. Do what a careless program would: tap the pencil on ONE of her rows only.",
+                      "success": "Now the file holds two different numbers for the same person, and nothing says which is right. That's an inconsistency.",
+                      "hint": "Tap the pencil icon on any one of Riya's three rows."
+                    },
+                    "hint_target": "edit-O2",
+                    "demo": {
+                      "tap": "edit-O2"
+                    },
+                    "concept_reveal": "Update anomaly",
+                    "from": "files-2",
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Change Riya's number in one row only. Will the file still agree with itself?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "db.copies"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-files-3",
+                    "arc": "twist",
+                    "goal": "Delete Diya's only order row.",
+                    "success": {
+                      "path": "lostStudent",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: Diya cancels her one order. Tap the bin on her row and watch what else disappears.",
+                      "success": "Her order is gone, and so is her phone number: the file never stored her anywhere else. Deleting one fact destroyed another.",
+                      "hint": "Diya's row is the last one, O5. Tap its bin icon."
+                    },
+                    "hint_target": "delete-O5",
+                    "demo": {
+                      "tap": "delete-O5"
+                    },
+                    "concept_reveal": "Deletion anomaly",
+                    "from": "files-3",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapPhone",
+                        "row": "O1"
+                      },
+                      {
+                        "type": "tapPhone",
+                        "row": "O2"
+                      },
+                      {
+                        "type": "tapPhone",
+                        "row": "O3"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "editPhone",
+                        "row": "O2"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Diya has a single order. Delete it: what else is lost?",
+                      "chips": [
+                        {
+                          "id": "nothing",
+                          "label": "Nothing else"
+                        },
+                        {
+                          "id": "phone",
+                          "label": "Her phone number too"
+                        }
+                      ],
+                      "answer": "phone"
+                    },
+                    "why": {
+                      "prompt": "Why did deleting an order lose Diya's phone?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Her phone was stored only in that order row"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The delete button removes whole students"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "The file had nowhere else to keep Diya, so deleting her only order deleted her."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-levels",
+                "title": "Challenge: the three schema levels",
+                "scene": {
+                  "kind": "db_levels"
+                },
+                "missions": [
+                  {
+                    "id": "pf-levels-4",
+                    "arc": "predict",
+                    "goal": "Add the email attribute, then run the toppers view.",
+                    "success": {
+                      "path": "viewKept",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Now a bigger change: Student grows an email attribute at the conceptual level. Add it, then run the old toppers view.",
+                      "success": "The view still runs: it never asked for email, so it never noticed. Changes below a level don't break the levels above.",
+                      "hint": "Tap \"Add email\", then \"Run the toppers view\"."
+                    },
+                    "hint_target": "add-attr",
+                    "demo": {
+                      "tap": "run-view"
+                    },
+                    "predict": {
+                      "prompt": "A new email attribute joins the conceptual schema. Does the old toppers view break?",
+                      "chips": [
+                        {
+                          "id": "no",
+                          "label": "No, it still runs"
+                        },
+                        {
+                          "id": "yes",
+                          "label": "Yes, it breaks",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "Logical data independence",
+                    "from": "levels-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "place",
+                        "card": "card-view",
+                        "level": "external"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "place",
+                        "card": "card-schema",
+                        "level": "conceptual"
+                      },
+                      {
+                        "type": "place",
+                        "card": "card-index",
+                        "level": "internal"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "addIndex"
+                      },
+                      {
+                        "type": "tapLevel",
+                        "level": "internal"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why didn't the toppers view break?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "It never used email, so a conceptual change didn't touch it"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Views are copied when they are created",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Logical data independence: the external level is shielded from conceptual changes it doesn't use."
+                    }
+                  },
+                  {
+                    "id": "pf-levels-1",
+                    "arc": "discover",
+                    "goal": "Place the toppers view card on its level.",
+                    "success": {
+                      "path": "placed.card-view",
+                      "op": "eq",
+                      "value": "external"
+                    },
+                    "steve": {
+                      "start": "A database is described at three levels. Tap the toppers view card, then tap the level where views live.",
+                      "success": "External level: each user group gets its own window onto the data, showing only what they need.",
+                      "hint": "A view is what one kind of user SEES. That's the top level."
+                    },
+                    "highlight": [
+                      "card-view"
+                    ],
+                    "demo": {
+                      "drag": [
+                        "card-view",
+                        "level-external"
+                      ]
+                    },
+                    "concept_reveal": "External = views",
+                    "from": "levels-1",
+                    "reject_mc": {
+                      "place": "db.levels"
+                    },
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "A view that shows only name and GPA belongs to which level?",
+                      "chips": [
+                        {
+                          "id": "external",
+                          "label": "External"
+                        },
+                        {
+                          "id": "conceptual",
+                          "label": "Conceptual"
+                        },
+                        {
+                          "id": "internal",
+                          "label": "Internal",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "external"
+                    }
+                  },
+                  {
+                    "id": "pf-levels-2",
+                    "arc": "apply",
+                    "goal": "Place the two remaining cards.",
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Two cards left: the full Student design, and a B+ tree index. Put each where it belongs.",
+                      "success": "The whole logical design sits in the middle, and storage details sink to the internal level. That's the three-schema architecture.",
+                      "hint": "The Student(...) design is the logical whole. The B+ tree is pure storage."
+                    },
+                    "demo": {
+                      "drag": [
+                        "card-schema",
+                        "level-conceptual"
+                      ]
+                    },
+                    "concept_reveal": "Three-schema architecture",
+                    "from": "levels-2",
+                    "reject_mc": {
+                      "place": "db.levels"
+                    },
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Where does a B+ tree index live?",
+                      "chips": [
+                        {
+                          "id": "internal",
+                          "label": "Internal"
+                        },
+                        {
+                          "id": "external",
+                          "label": "External",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "internal"
+                    }
+                  },
+                  {
+                    "id": "pf-levels-3",
+                    "arc": "twist",
+                    "goal": "An index was added below. Tap the only level that changed.",
+                    "success": {
+                      "path": "checkedInternalOnly",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: the DBA just added a hash index. Tap every level that changed because of it.",
+                      "success": "Only the internal level moved. Users and the logical design never noticed: that's physical data independence.",
+                      "hint": "An index reorganises storage. Did the logical design change? Did any view?"
+                    },
+                    "hint_target": "level-internal",
+                    "demo": {
+                      "tap": "level-internal"
+                    },
+                    "concept_reveal": "Physical data independence",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "place",
+                        "card": "card-view",
+                        "level": "external"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "place",
+                        "card": "card-schema",
+                        "level": "conceptual"
+                      },
+                      {
+                        "type": "place",
+                        "card": "card-index",
+                        "level": "internal"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "addIndex"
+                      }
+                    ],
+                    "from": "levels-3",
+                    "reject_mc": {
+                      "tapLevel": "db.levels"
+                    },
+                    "challenge": true,
+                    "extra": true,
+                    "predict": {
+                      "prompt": "The DBA adds an index. Which levels change?",
+                      "chips": [
+                        {
+                          "id": "internal",
+                          "label": "Only internal"
+                        },
+                        {
+                          "id": "all",
+                          "label": "All three",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "internal"
+                    },
+                    "why": {
+                      "prompt": "Why did only the internal level change?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "An index is a storage detail that users never see"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Indexes are part of every view",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Physical data independence: storage can change without touching the logical design or the views."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-models",
+                "title": "Challenge: data models",
+                "scene": {
+                  "kind": "db_models"
+                },
+                "missions": [
+                  {
+                    "id": "pf-models-4",
+                    "arc": "predict",
+                    "goal": "Tap the two enrols pairs that mention DBMS.",
+                    "success": {
+                      "path": "dbmsPairs",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. DBMS is course C1. In the tables view, tap every enrols row that mentions it.",
+                      "success": "Two pairs, one DBMS: the relational model stores the course once and the relationship as plain rows. That's why it won.",
+                      "hint": "Switch to the tables view, then tap the enrols rows whose course_id is C1."
+                    },
+                    "hint_target": "enrol-N1",
+                    "demo": {
+                      "tap": "enrol-N1"
+                    },
+                    "predict": {
+                      "prompt": "Which model shows who-takes-what without copying any course?",
+                      "chips": [
+                        {
+                          "id": "tree",
+                          "label": "The tree",
+                          "mc": "db.copies"
+                        },
+                        {
+                          "id": "tables",
+                          "label": "The tables"
+                        }
+                      ],
+                      "answer": "tables"
+                    },
+                    "concept_reveal": "M:N = a table of pairs",
+                    "from": "models-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapNode",
+                        "node": "tree-Riya-DBMS"
+                      },
+                      {
+                        "type": "tapNode",
+                        "node": "tree-Arjun-DBMS"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setModel",
+                        "model": "tables"
+                      },
+                      {
+                        "type": "tapTable",
+                        "name": "enrols"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setModel",
+                        "model": "tree"
+                      },
+                      {
+                        "type": "tryMN"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why did the relational model win?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Each course is stored once; links are rows of keys"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Copies in a tree are harmless",
+                          "mc": "db.copies"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Tables store each fact once and turn relationships into rows you can query."
+                    }
+                  },
+                  {
+                    "id": "pf-models-1",
+                    "arc": "discover",
+                    "goal": "Tap both copies of the DBMS course in the tree.",
+                    "success": {
+                      "path": "dupCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Before tables, data lived in trees: every record under one parent. DBMS is in this tree twice. Tap both copies.",
+                      "success": "Riya and Arjun each own a copy of DBMS, because a tree node can't be shared. The duplication is built in.",
+                      "hint": "Look under each student. Which course name appears under two of them?"
+                    },
+                    "highlight": [
+                      "tree-Riya-DBMS"
+                    ],
+                    "demo": {
+                      "tap": "tree-Riya-DBMS"
+                    },
+                    "concept_reveal": "Trees copy shared facts",
+                    "from": "models-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "In the tree, how many copies of the DBMS course are there?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    }
+                  },
+                  {
+                    "id": "pf-models-2",
+                    "arc": "apply",
+                    "goal": "Switch to tables and tap the one that links students to courses.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "onTables",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "foundEnrols",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Now view the same data the relational way. Three tables: which one holds who-takes-what?",
+                      "success": "enrols is nothing but pairs of keys. The relationship itself became data: rows you can query like anything else.",
+                      "hint": "students describes students, courses describes courses. The links are the third table."
+                    },
+                    "hint_target": "table-enrols",
+                    "demo": {
+                      "tap": "table-enrols"
+                    },
+                    "concept_reveal": "Relationships are rows",
+                    "from": "models-2",
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Which table stores who takes what?",
+                      "chips": [
+                        {
+                          "id": "students",
+                          "label": "students"
+                        },
+                        {
+                          "id": "courses",
+                          "label": "courses"
+                        },
+                        {
+                          "id": "enrols",
+                          "label": "enrols"
+                        }
+                      ],
+                      "answer": "enrols"
+                    }
+                  },
+                  {
+                    "id": "pf-models-3",
+                    "arc": "twist",
+                    "goal": "Back in the tree, try giving DBMS a second parent.",
+                    "success": {
+                      "path": "mnTried",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: in the tree, try to let Riya and Arjun SHARE one DBMS node. Tap the warning button and see.",
+                      "success": "The model itself says no: one parent per record. Many-to-many simply doesn't fit a hierarchy without copies.",
+                      "hint": "Switch to the tree view first, then tap \"Give DBMS a second parent\"."
+                    },
+                    "hint_target": "try-mn",
+                    "demo": {
+                      "tap": "try-mn"
+                    },
+                    "concept_reveal": "Hierarchies can't do M:N",
+                    "from": "models-3",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapNode",
+                        "node": "tree-Riya-DBMS"
+                      },
+                      {
+                        "type": "tapNode",
+                        "node": "tree-Arjun-DBMS"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setModel",
+                        "model": "tables"
+                      },
+                      {
+                        "type": "tapTable",
+                        "name": "enrols"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Can one record in a tree have two parents?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "why": {
+                      "prompt": "Why can't the tree share one DBMS node?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "A tree record has exactly one parent"
+                        },
+                        {
+                          "id": "b",
+                          "label": "DBMS is too big a course"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Hierarchies allow one parent per record, so many-to-many needs copies."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "story": {
+            "role": "storyteller",
+            "chapters": [
+              {
+                "id": "st-ch-files",
+                "title": "The office spreadsheet",
+                "scene": {
+                  "kind": "db_files"
+                },
+                "story": {
+                  "character": "Mrs. Rao (college office)",
+                  "icon": "book",
+                  "situation": "Keeps every course order in one big file, with each student's details typed into every row."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-files-panels",
+                    "kind": "panels",
+                    "title": "The office spreadsheet",
+                    "panels": [
+                      {
+                        "icon": "book",
+                        "title": "One big file",
+                        "text": "The college office keeps every course order in one spreadsheet, with the student's name and phone typed into each row."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "A new number",
+                        "text": "Riya gets a new SIM, and Mrs. Rao updates her number... in one row."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Trouble",
+                        "text": "Soon nobody knows Riya's real number, and Diya vanishes when she cancels. Why?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-files-1",
+                    "arc": "discover",
+                    "goal": "Tap Riya's phone number in every row that stores it.",
+                    "success": {
+                      "path": "dupCount",
+                      "op": "gte",
+                      "value": 3
+                    },
+                    "steve": {
+                      "start": "This file keeps one row per order, with the student's details glued on. Riya's phone is in here more than once: tap every copy.",
+                      "success": "Three copies of one fact. That's redundancy, and it's wasted space waiting to go wrong.",
+                      "hint": "Scan the phone column for Riya's rows: O1, O2 and O3 all carry it."
+                    },
+                    "highlight": [
+                      "cell-phone-O1"
+                    ],
+                    "demo": {
+                      "tap": "cell-phone-O1"
+                    },
+                    "concept_reveal": "Redundancy",
+                    "from": "files-1"
+                  },
+                  {
+                    "id": "st-files-2",
+                    "arc": "apply",
+                    "goal": "Riya's number changed: update it in just one of her rows.",
+                    "success": {
+                      "path": "inconsistent",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Riya got a new SIM. Do what a careless program would: tap the pencil on ONE of her rows only.",
+                      "success": "Now the file holds two different numbers for the same person, and nothing says which is right. That's an inconsistency.",
+                      "hint": "Tap the pencil icon on any one of Riya's three rows."
+                    },
+                    "hint_target": "edit-O2",
+                    "demo": {
+                      "tap": "edit-O2"
+                    },
+                    "concept_reveal": "Update anomaly",
+                    "from": "files-2",
+                    "predict": {
+                      "prompt": "Change Riya's number in one row only. Will the file still agree with itself?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "db.copies"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-files-3",
+                    "arc": "twist",
+                    "goal": "Delete Diya's only order row.",
+                    "success": {
+                      "path": "lostStudent",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Twist: Diya cancels her one order. Tap the bin on her row and watch what else disappears.",
+                      "success": "Her order is gone, and so is her phone number: the file never stored her anywhere else. Deleting one fact destroyed another.",
+                      "hint": "Diya's row is the last one, O5. Tap its bin icon."
+                    },
+                    "hint_target": "delete-O5",
+                    "demo": {
+                      "tap": "delete-O5"
+                    },
+                    "concept_reveal": "Deletion anomaly",
+                    "from": "files-3",
+                    "predict": {
+                      "prompt": "Diya has a single order. Delete it: what else is lost?",
+                      "chips": [
+                        {
+                          "id": "nothing",
+                          "label": "Nothing else"
+                        },
+                        {
+                          "id": "phone",
+                          "label": "Her phone number too"
+                        }
+                      ],
+                      "answer": "phone"
+                    }
+                  },
+                  {
+                    "id": "st-files-4",
+                    "arc": "predict",
+                    "goal": "Update Riya's phone once, in the students table.",
+                    "success": {
+                      "path": "dbFixed",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Here's the same data as a database: students once, orders pointing at them. Update Riya's number here.",
+                      "success": "One update, every order correct. A DBMS keeps each fact in one place, and the anomalies never start.",
+                      "hint": "Tap the pencil next to Riya in the students table."
+                    },
+                    "hint_target": "db-edit-riya",
+                    "demo": {
+                      "tap": "db-edit-riya"
+                    },
+                    "predict": {
+                      "prompt": "In the database version, how many places store Riya's phone?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three",
+                          "mc": "db.copies"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "One fact, one place",
+                    "on_start": {
+                      "type": "switchView",
+                      "view": "db"
+                    },
+                    "from": "files-4"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-levels",
+                "title": "The toppers app",
+                "scene": {
+                  "kind": "db_levels"
+                },
+                "story": {
+                  "character": "Arun (DBA)",
+                  "icon": "database",
+                  "situation": "Must add an index and a new email column without breaking the toppers app."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-levels-panels",
+                    "kind": "panels",
+                    "title": "The toppers app",
+                    "panels": [
+                      {
+                        "icon": "database",
+                        "title": "The toppers app",
+                        "text": "The college's toppers app shows each student's name and GPA, nothing else."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Arun the DBA",
+                        "text": "Arun must speed up searches with an index and add an email column to Student."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Will it break?",
+                        "text": "Each change happens at a different level. Will the app notice?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-levels-1",
+                    "arc": "discover",
+                    "goal": "Place the toppers view card on its level.",
+                    "success": {
+                      "path": "placed.card-view",
+                      "op": "eq",
+                      "value": "external"
+                    },
+                    "steve": {
+                      "start": "A database is described at three levels. Tap the toppers view card, then tap the level where views live.",
+                      "success": "External level: each user group gets its own window onto the data, showing only what they need.",
+                      "hint": "A view is what one kind of user SEES. That's the top level."
+                    },
+                    "highlight": [
+                      "card-view"
+                    ],
+                    "demo": {
+                      "drag": [
+                        "card-view",
+                        "level-external"
+                      ]
+                    },
+                    "concept_reveal": "External = views",
+                    "from": "levels-1",
+                    "reject_mc": {
+                      "place": "db.levels"
+                    }
+                  },
+                  {
+                    "id": "st-levels-2",
+                    "arc": "apply",
+                    "goal": "Place the two remaining cards.",
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Two cards left: the full Student design, and a B+ tree index. Put each where it belongs.",
+                      "success": "The whole logical design sits in the middle, and storage details sink to the internal level. That's the three-schema architecture.",
+                      "hint": "The Student(...) design is the logical whole. The B+ tree is pure storage."
+                    },
+                    "demo": {
+                      "drag": [
+                        "card-schema",
+                        "level-conceptual"
+                      ]
+                    },
+                    "concept_reveal": "Three-schema architecture",
+                    "from": "levels-2",
+                    "reject_mc": {
+                      "place": "db.levels"
+                    },
+                    "predict": {
+                      "prompt": "Where does a B+ tree index live?",
+                      "chips": [
+                        {
+                          "id": "internal",
+                          "label": "Internal"
+                        },
+                        {
+                          "id": "external",
+                          "label": "External",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "internal"
+                    }
+                  },
+                  {
+                    "id": "st-levels-3",
+                    "arc": "twist",
+                    "goal": "An index was added below. Tap the only level that changed.",
+                    "success": {
+                      "path": "checkedInternalOnly",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Twist: the DBA just added a hash index. Tap every level that changed because of it.",
+                      "success": "Only the internal level moved. Users and the logical design never noticed: that's physical data independence.",
+                      "hint": "An index reorganises storage. Did the logical design change? Did any view?"
+                    },
+                    "hint_target": "level-internal",
+                    "demo": {
+                      "tap": "level-internal"
+                    },
+                    "concept_reveal": "Physical data independence",
+                    "on_start": {
+                      "type": "addIndex"
+                    },
+                    "from": "levels-3",
+                    "reject_mc": {
+                      "tapLevel": "db.levels"
+                    },
+                    "predict": {
+                      "prompt": "The DBA adds an index. Which levels change?",
+                      "chips": [
+                        {
+                          "id": "internal",
+                          "label": "Only internal"
+                        },
+                        {
+                          "id": "all",
+                          "label": "All three",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "internal"
+                    }
+                  },
+                  {
+                    "id": "st-levels-4",
+                    "arc": "predict",
+                    "goal": "Add the email attribute, then run the toppers view.",
+                    "success": {
+                      "path": "viewKept",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Now a bigger change: Student grows an email attribute at the conceptual level. Add it, then run the old toppers view.",
+                      "success": "The view still runs: it never asked for email, so it never noticed. Changes below a level don't break the levels above.",
+                      "hint": "Tap \"Add email\", then \"Run the toppers view\"."
+                    },
+                    "hint_target": "add-attr",
+                    "demo": {
+                      "tap": "run-view"
+                    },
+                    "predict": {
+                      "prompt": "A new email attribute joins the conceptual schema. Does the old toppers view break?",
+                      "chips": [
+                        {
+                          "id": "no",
+                          "label": "No, it still runs"
+                        },
+                        {
+                          "id": "yes",
+                          "label": "Yes, it breaks",
+                          "mc": "db.levels"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "Logical data independence",
+                    "from": "levels-4"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-models",
+                "title": "The old system",
+                "scene": {
+                  "kind": "db_models"
+                },
+                "story": {
+                  "character": "Riya (student)",
+                  "icon": "users",
+                  "situation": "Takes DBMS and AI; the college's old tree-shaped system files a copy of each course under every student."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-models-panels",
+                    "kind": "panels",
+                    "title": "The old system",
+                    "panels": [
+                      {
+                        "icon": "database",
+                        "title": "The old system",
+                        "text": "The college's old system files everything in a tree: each course sits under the student who takes it."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Riya and Arjun",
+                        "text": "Riya and Arjun both take DBMS, so DBMS is filed twice."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "A better way?",
+                        "text": "Can a different model show who takes what without any copies?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-models-1",
+                    "arc": "discover",
+                    "goal": "Tap both copies of the DBMS course in the tree.",
+                    "success": {
+                      "path": "dupCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Before tables, data lived in trees: every record under one parent. DBMS is in this tree twice. Tap both copies.",
+                      "success": "Riya and Arjun each own a copy of DBMS, because a tree node can't be shared. The duplication is built in.",
+                      "hint": "Look under each student. Which course name appears under two of them?"
+                    },
+                    "highlight": [
+                      "tree-Riya-DBMS"
+                    ],
+                    "demo": {
+                      "tap": "tree-Riya-DBMS"
+                    },
+                    "concept_reveal": "Trees copy shared facts",
+                    "from": "models-1"
+                  },
+                  {
+                    "id": "st-models-2",
+                    "arc": "apply",
+                    "goal": "Switch to tables and tap the one that links students to courses.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "onTables",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "foundEnrols",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Now view the same data the relational way. Three tables: which one holds who-takes-what?",
+                      "success": "enrols is nothing but pairs of keys. The relationship itself became data: rows you can query like anything else.",
+                      "hint": "students describes students, courses describes courses. The links are the third table."
+                    },
+                    "hint_target": "table-enrols",
+                    "demo": {
+                      "tap": "table-enrols"
+                    },
+                    "concept_reveal": "Relationships are rows",
+                    "from": "models-2",
+                    "predict": {
+                      "prompt": "Which table stores who takes what?",
+                      "chips": [
+                        {
+                          "id": "students",
+                          "label": "students"
+                        },
+                        {
+                          "id": "courses",
+                          "label": "courses"
+                        },
+                        {
+                          "id": "enrols",
+                          "label": "enrols"
+                        }
+                      ],
+                      "answer": "enrols"
+                    }
+                  },
+                  {
+                    "id": "st-models-3",
+                    "arc": "twist",
+                    "goal": "Back in the tree, try giving DBMS a second parent.",
+                    "success": {
+                      "path": "mnTried",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Twist: in the tree, try to let Riya and Arjun SHARE one DBMS node. Tap the warning button and see.",
+                      "success": "The model itself says no: one parent per record. Many-to-many simply doesn't fit a hierarchy without copies.",
+                      "hint": "Switch to the tree view first, then tap \"Give DBMS a second parent\"."
+                    },
+                    "hint_target": "try-mn",
+                    "demo": {
+                      "tap": "try-mn"
+                    },
+                    "concept_reveal": "Hierarchies can't do M:N",
+                    "from": "models-3",
+                    "predict": {
+                      "prompt": "Can one record in a tree have two parents?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-models-4",
+                    "arc": "predict",
+                    "goal": "Tap the two enrols pairs that mention DBMS.",
+                    "success": {
+                      "path": "dbmsPairs",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "DBMS is course C1. In the tables view, tap every enrols row that mentions it.",
+                      "success": "Two pairs, one DBMS: the relational model stores the course once and the relationship as plain rows. That's why it won.",
+                      "hint": "Switch to the tables view, then tap the enrols rows whose course_id is C1."
+                    },
+                    "hint_target": "enrol-N1",
+                    "demo": {
+                      "tap": "enrol-N1"
+                    },
+                    "predict": {
+                      "prompt": "Which model shows who-takes-what without copying any course?",
+                      "chips": [
+                        {
+                          "id": "tree",
+                          "label": "The tree",
+                          "mc": "db.copies"
+                        },
+                        {
+                          "id": "tables",
+                          "label": "The tables"
+                        }
+                      ],
+                      "answer": "tables"
+                    },
+                    "concept_reveal": "M:N = a table of pairs",
+                    "from": "models-4"
+                  }
+                ]
+              }
+            ]
+          },
+          "recap_drill": {
+            "role": "quizmaster",
+            "chapters": [
+              {
+                "id": "rd-intro-recap",
+                "title": "Two-minute recap",
+                "scene": {
+                  "kind": "db_files"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-files-sum",
+                    "kind": "summary",
+                    "title": "Introduction to DBMS and Data Models in two minutes",
+                    "scene": {
+                      "kind": "db_files"
+                    },
+                    "slides": [
+                      {
+                        "label": "Redundancy",
+                        "line": "Three copies of one fact. That's redundancy, and it's wasted space waiting to go wrong.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Update anomaly",
+                        "line": "Now the file holds two different numbers for the same person, and nothing says which is right. That's an inconsistency.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "editPhone",
+                            "row": "O2"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Deletion anomaly",
+                        "line": "Her order is gone, and so is her phone number: the file never stored her anywhere else. Deleting one fact destroyed another.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "editPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "deleteRow",
+                            "row": "O5"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "One fact, one place",
+                        "line": "One update, every order correct. A DBMS keeps each fact in one place, and the anomalies never start.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "editPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "deleteRow",
+                            "row": "O5"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "switchView",
+                            "view": "db"
+                          },
+                          {
+                            "type": "editPhone",
+                            "row": "S1"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-levels-sum",
+                    "kind": "summary",
+                    "title": "Introduction to DBMS and Data Models in two minutes",
+                    "scene": {
+                      "kind": "db_levels"
+                    },
+                    "slides": [
+                      {
+                        "label": "External = views",
+                        "line": "External level: each user group gets its own window onto the data, showing only what they need.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Three-schema architecture",
+                        "line": "The whole logical design sits in the middle, and storage details sink to the internal level. That's the three-schema architecture.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-schema",
+                            "level": "conceptual"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-index",
+                            "level": "internal"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Physical data independence",
+                        "line": "Only the internal level moved. Users and the logical design never noticed: that's physical data independence.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-schema",
+                            "level": "conceptual"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-index",
+                            "level": "internal"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addIndex"
+                          },
+                          {
+                            "type": "tapLevel",
+                            "level": "internal"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Logical data independence",
+                        "line": "The view still runs: it never asked for email, so it never noticed. Changes below a level don't break the levels above.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-schema",
+                            "level": "conceptual"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-index",
+                            "level": "internal"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addIndex"
+                          },
+                          {
+                            "type": "tapLevel",
+                            "level": "internal"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addAttr"
+                          },
+                          {
+                            "type": "keepView"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-models-sum",
+                    "kind": "summary",
+                    "title": "Introduction to DBMS and Data Models in two minutes",
+                    "scene": {
+                      "kind": "db_models"
+                    },
+                    "slides": [
+                      {
+                        "label": "Trees copy shared facts",
+                        "line": "Riya and Arjun each own a copy of DBMS, because a tree node can't be shared. The duplication is built in.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Relationships are rows",
+                        "line": "enrols is nothing but pairs of keys. The relationship itself became data: rows you can query like anything else.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tables"
+                          },
+                          {
+                            "type": "tapTable",
+                            "name": "enrols"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Hierarchies can't do M:N",
+                        "line": "The model itself says no: one parent per record. Many-to-many simply doesn't fit a hierarchy without copies.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tables"
+                          },
+                          {
+                            "type": "tapTable",
+                            "name": "enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tree"
+                          },
+                          {
+                            "type": "tryMN"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "M:N = a table of pairs",
+                        "line": "Two pairs, one DBMS: the relational model stores the course once and the relationship as plain rows. That's why it won.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tables"
+                          },
+                          {
+                            "type": "tapTable",
+                            "name": "enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tree"
+                          },
+                          {
+                            "type": "tryMN"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tables"
+                          },
+                          {
+                            "type": "tapPair",
+                            "id": "N1"
+                          },
+                          {
+                            "type": "tapPair",
+                            "id": "N3"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "rd-intro-drill",
+                "title": "Drill",
+                "scene": {
+                  "kind": "db_files"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-files-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "db_files"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-files-2",
+                        "prompt": "Change Riya's number in one row only. Will the file still agree with itself?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "db.copies"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Now the file holds two different numbers for the same person, and nothing says which is right. That's an inconsistency."
+                      },
+                      {
+                        "id": "q-files-3",
+                        "prompt": "Diya has a single order. Delete it: what else is lost?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "editPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "nothing",
+                            "label": "Nothing else"
+                          },
+                          {
+                            "id": "phone",
+                            "label": "Her phone number too"
+                          }
+                        ],
+                        "answer": "phone",
+                        "explain": "Her order is gone, and so is her phone number: the file never stored her anywhere else. Deleting one fact destroyed another."
+                      },
+                      {
+                        "id": "q-files-4",
+                        "prompt": "In the database version, how many places store Riya's phone?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O1"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "tapPhone",
+                            "row": "O3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "editPhone",
+                            "row": "O2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "deleteRow",
+                            "row": "O5"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "switchView",
+                            "view": "db"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "one",
+                            "label": "One"
+                          },
+                          {
+                            "id": "three",
+                            "label": "Three",
+                            "mc": "db.copies"
+                          }
+                        ],
+                        "answer": "one",
+                        "explain": "One update, every order correct. A DBMS keeps each fact in one place, and the anomalies never start."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-levels-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "db_levels"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-levels-2",
+                        "prompt": "Where does a B+ tree index live?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "internal",
+                            "label": "Internal"
+                          },
+                          {
+                            "id": "external",
+                            "label": "External",
+                            "mc": "db.levels"
+                          }
+                        ],
+                        "answer": "internal",
+                        "explain": "The whole logical design sits in the middle, and storage details sink to the internal level. That's the three-schema architecture."
+                      },
+                      {
+                        "id": "q-levels-3",
+                        "prompt": "The DBA adds an index. Which levels change?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-schema",
+                            "level": "conceptual"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-index",
+                            "level": "internal"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addIndex"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "internal",
+                            "label": "Only internal"
+                          },
+                          {
+                            "id": "all",
+                            "label": "All three",
+                            "mc": "db.levels"
+                          }
+                        ],
+                        "answer": "internal",
+                        "explain": "Only the internal level moved. Users and the logical design never noticed: that's physical data independence."
+                      },
+                      {
+                        "id": "q-levels-4",
+                        "prompt": "A new email attribute joins the conceptual schema. Does the old toppers view break?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-view",
+                            "level": "external"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-schema",
+                            "level": "conceptual"
+                          },
+                          {
+                            "type": "place",
+                            "card": "card-index",
+                            "level": "internal"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addIndex"
+                          },
+                          {
+                            "type": "tapLevel",
+                            "level": "internal"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "no",
+                            "label": "No, it still runs"
+                          },
+                          {
+                            "id": "yes",
+                            "label": "Yes, it breaks",
+                            "mc": "db.levels"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "The view still runs: it never asked for email, so it never noticed. Changes below a level don't break the levels above."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-models-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "db_models"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-models-2",
+                        "prompt": "Which table stores who takes what?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "students",
+                            "label": "students"
+                          },
+                          {
+                            "id": "courses",
+                            "label": "courses"
+                          },
+                          {
+                            "id": "enrols",
+                            "label": "enrols"
+                          }
+                        ],
+                        "answer": "enrols",
+                        "explain": "enrols is nothing but pairs of keys. The relationship itself became data: rows you can query like anything else."
+                      },
+                      {
+                        "id": "q-models-3",
+                        "prompt": "Can one record in a tree have two parents?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tables"
+                          },
+                          {
+                            "type": "tapTable",
+                            "name": "enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "The model itself says no: one parent per record. Many-to-many simply doesn't fit a hierarchy without copies."
+                      },
+                      {
+                        "id": "q-models-4",
+                        "prompt": "Which model shows who-takes-what without copying any course?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Riya-DBMS"
+                          },
+                          {
+                            "type": "tapNode",
+                            "node": "tree-Arjun-DBMS"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tables"
+                          },
+                          {
+                            "type": "tapTable",
+                            "name": "enrols"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setModel",
+                            "model": "tree"
+                          },
+                          {
+                            "type": "tryMN"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "tree",
+                            "label": "The tree",
+                            "mc": "db.copies"
+                          },
+                          {
+                            "id": "tables",
+                            "label": "The tables"
+                          }
+                        ],
+                        "answer": "tables",
+                        "explain": "Two pairs, one DBMS: the relational model stores the course once and the relationship as plain rows. That's why it won."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

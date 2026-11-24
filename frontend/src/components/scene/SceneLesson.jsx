@@ -728,6 +728,14 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     settle(action, prev, next, reject, Boolean(ok));
   }, [markActivity, say, settle, plan]);
 
+  // Dev builds only: lets the browser test driver play a mission's scripted moves through the real
+  // dispatch (judging, Steve, advancing). Stripped from production builds.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return undefined;
+    window.__learnifyxScene = { dispatch: (a) => dispatch(a) };
+    return () => { delete window.__learnifyxScene; };
+  }, [dispatch]);
+
   // ---------- hints, idle nudges, ghost-hand demo ----------
   const giveHint = useCallback(() => {
     const { mission: m, predict: pr, view: v } = live.current;

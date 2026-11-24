@@ -17,6 +17,23 @@ import * as sqlOrder from '../scenes/SqlOrderScene.logic.js';
 import * as txnAtomic from '../scenes/TxnAtomicScene.logic.js';
 import * as txnInterleave from '../scenes/TxnInterleaveScene.logic.js';
 import * as txnLocks from '../scenes/TxnLocksScene.logic.js';
+import * as dbFiles from '../scenes/DbFilesScene.logic.js';
+import * as dbLevels from '../scenes/DbLevelsScene.logic.js';
+import * as dbModels from '../scenes/DbModelsScene.logic.js';
+import * as erKeys from '../scenes/ErKeysScene.logic.js';
+import * as erBuild from '../scenes/ErBuildScene.logic.js';
+import * as erMap from '../scenes/ErMapScene.logic.js';
+import * as nfAtomic from '../scenes/NfAtomicScene.logic.js';
+import * as nfPartial from '../scenes/NfPartialScene.logic.js';
+import * as nfTransitive from '../scenes/NfTransitiveScene.logic.js';
+import * as searchMap from '../scenes/SearchMapScene.logic.js';
+import * as searchRun from '../scenes/SearchRunScene.logic.js';
+import * as informedGrid from '../scenes/InformedGridScene.logic.js';
+import * as mlBoundary from '../scenes/MlBoundaryScene.logic.js';
+import * as agentPeas from '../scenes/AgentPeasScene.logic.js';
+import * as agentWorld from '../scenes/AgentWorldScene.logic.js';
+import * as logicWorld from '../scenes/LogicWorldScene.logic.js';
+import { SOLUTIONS as DISC_SOLUTIONS, WRONG_MOVES as DISC_WRONG, EXPLORE_ONLY as DISC_EXPLORE } from '../scene.solutions.mjs';
 import {
   APPROACH_ORDER, applyActions, availableApproaches, buildPlan, chipMisconception, nextMissionIndex, openTheory, specOf, stepKind, trackMisconception, clearMisconception,
 } from './approachPlan.js';
@@ -24,12 +41,18 @@ import {
 const SCENES = {
   bayes_dots: bayesDots, sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
+  db_files: dbFiles, db_levels: dbLevels, db_models: dbModels, er_keys: erKeys, er_build: erBuild, er_map: erMap,
+  nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive, search_map: searchMap, search_run: searchRun,
+  informed_grid: informedGrid, ml_boundary: mlBoundary, agent_peas: agentPeas, agent_world: agentWorld, logic_world: logicWorld,
 };
 const content = (file) => JSON.parse(readFileSync(new URL(`../../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0];
 const TOPICS = [
   { name: 'Bayes', scene: content('ise4_ai_bayes_scene.json').scene, approaches: content('ise4_ai_bayes_approaches.json').approaches },
   { name: 'SQL', scene: content('ise4_dbms_sql_scene.json').scene, approaches: content('ise4_dbms_sql_approaches.json').approaches },
   { name: 'Transactions', scene: content('ise4_dbms_transactions_scene.json').scene, approaches: content('ise4_dbms_transactions_approaches.json').approaches },
+  ...['dbms_intro', 'dbms_er', 'dbms_normalization', 'ai_agents', 'ai_search', 'ai_informed', 'ai_logic', 'ai_ml'].map((k) => ({
+    name: k, scene: content(`ise4_${k}_scene.json`).scene, approaches: content(`ise4_${k}_approaches.json`).approaches,
+  })),
 ];
 const full = (mod, s) => ({ ...s, ...mod.derive(s) });
 
@@ -297,6 +320,8 @@ const WRONG_MOVES = {
 // Missions where no move can be wrong (pure exploration): no scene reject applies and no wrong rule.
 const EXPLORE_ONLY = new Set(['pf-sql-filter-t1', 'pf-sql-join-x', 'pf-sql-tables-t1', 'pf-sql-sets-t1', 'pf-sql-sets-x', 'st-sql-sets-a']);
 
+const MCS = new Set(TOPICS.flatMap((t) => Object.keys(t.approaches.misconceptions)));
+
 /** Play moves through the judge like the engine: returns the last result and the misconceptions fired. */
 function play(mod, mission, s0, moves) {
   let s = s0;
@@ -318,8 +343,9 @@ function runMission(mod, m, s0, config = {}) {
   let s = s0;
   if (m.on_start) s = applyActions(mod, s, m.on_start, config);
   assert.equal(evaluate(m.success, full(mod, s)), false, `${m.id} is already solved when it opens`);
-  const w = WRONG_MOVES[m.id];
-  if (EXPLORE_ONLY.has(m.id)) {
+  // A re-used discovery mission (m.from) is played with that mission's own scripted moves.
+  const w = WRONG_MOVES[m.id] ?? (m.from && DISC_WRONG[m.from] ? [DISC_WRONG[m.from], 'any'] : undefined);
+  if (EXPLORE_ONLY.has(m.id) || (m.from && DISC_EXPLORE.has(m.from) && !WRONG_MOVES[m.id])) {
     assert.ok(!w, `${m.id}: explore-only but has a scripted wrong move`);
     assert.equal((m.wrong ?? []).length, 0, `${m.id}: explore-only but has wrong-conditions`);
   } else {
@@ -327,9 +353,10 @@ function runMission(mod, m, s0, config = {}) {
     const moves = typeof w[0] === 'function' ? w[0](s) : w[0];
     const bad = play(mod, m, s, moves);
     assert.equal(bad.last.result, 'wrong', `${m.id}: the scripted wrong move isn't judged wrong`);
-    assert.equal(bad.fired.at(-1) ?? null, w[1], `${m.id}: fired ${bad.fired.at(-1)} instead of ${w[1]}`);
+    if (w[1] === 'any') assert.ok(!bad.fired.length || MCS.has(bad.fired.at(-1)), `${m.id}: fired an unknown misconception ${bad.fired.at(-1)}`);
+    else assert.equal(bad.fired.at(-1) ?? null, w[1], `${m.id}: fired ${bad.fired.at(-1)} instead of ${w[1]}`);
   }
-  const sol = SOLUTIONS[m.id];
+  const sol = SOLUTIONS[m.id] ?? DISC_SOLUTIONS[m.from];
   assert.ok(sol, `${m.id}: no scripted solution`);
   const good = play(mod, m, s, sol);
   assert.equal(good.fired.length, 0, `${m.id}: the solution fired a misconception`);
@@ -347,7 +374,10 @@ function runPlayer(mod, st, s0, config = {}) {
   switch (stepKind(st)) {
     case 'worked':
       apply(st.setup);
-      st.script.forEach((b) => apply(b.action));
+      st.script.forEach((b, i) => {
+        apply(b.action);
+        if (b.check) assert.equal(evaluate(b.check, full(mod, s)), true, `${st.id}: beat ${i + 1} doesn't reach what it narrates`);
+      });
       if (st.expect) assert.equal(getPath(full(mod, s), st.expect.path), st.expect.value, `${st.id}: the worked example doesn't end where it says`);
       break;
     case 'panels':

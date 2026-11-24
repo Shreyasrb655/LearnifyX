@@ -1,0 +1,3335 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Introduction to Artificial Intelligence",
+  "topics": [
+    {
+      "name": "Intelligent Agents",
+      "order": 1,
+      "difficulty": "BEGINNER",
+      "approaches": {
+        "version": 1,
+        "misconceptions": {
+          "agent.peas": {
+            "label": "Mixing up sensors, actuators and the performance measure",
+            "explain": "Sensors bring percepts in, actuators act on the world, and the performance measure is how WE judge the agent from outside.",
+            "lesson": {
+              "title": "Mini-lesson: what goes where in PEAS",
+              "scene": {
+                "kind": "agent_peas"
+              },
+              "missions": [
+                {
+                  "id": "mc-peas-agent-3",
+                  "arc": "twist",
+                  "goal": "Place the last four cards: performance and environment.",
+                  "success": {
+                    "path": "allPlaced",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Four cards left. Careful: one of them sounds like a sensor but isn't.",
+                    "success": "The robot never senses its own score. We judge it from outside with a performance measure. The environment is everything it acts in.",
+                    "hint": "Ask yourself: does the robot read it, use it, live in it, or get graded by it?"
+                  },
+                  "hint_target": "card-clean-pct",
+                  "demo": {
+                    "tap": "card-clean-pct"
+                  },
+                  "concept_reveal": "PEAS: P, E, A, S",
+                  "from": "agent-3",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "place",
+                      "card": "dirt-sensor",
+                      "slot": "S"
+                    },
+                    {
+                      "type": "place",
+                      "card": "bump-sensor",
+                      "slot": "S"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "select",
+                      "card": "wheels"
+                    },
+                    {
+                      "type": "place",
+                      "slot": "A"
+                    },
+                    {
+                      "type": "place",
+                      "card": "suction",
+                      "slot": "A"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "agent.reflex_done": {
+            "label": "Thinking a memoryless agent can know it's done",
+            "explain": "A simple reflex agent sees only the current square. Without memory it can't tell a clean room from an unexplored one, so it never knows to stop.",
+            "lesson": {
+              "title": "Mini-lesson: no memory, no \"done\"",
+              "scene": {
+                "kind": "agent_world",
+                "config": {
+                  "agent": "reflex",
+                  "agents": [
+                    "reflex",
+                    "random"
+                  ],
+                  "dirt": [
+                    "3,0",
+                    "5,2",
+                    "2,2",
+                    "1,1"
+                  ]
+                }
+              },
+              "missions": [
+                {
+                  "id": "mc-reflex-done-agent-8",
+                  "arc": "predict",
+                  "goal": "Run 100 more steps. Does it ever stop?",
+                  "success": {
+                    "all": [
+                      {
+                        "path": "agent",
+                        "op": "eq",
+                        "value": "random"
+                      },
+                      {
+                        "path": "steps",
+                        "op": "gte",
+                        "value": 200
+                      }
+                    ]
+                  },
+                  "steve": {
+                    "start": "Quick fix. Run it 100 more steps and watch whether it ever stops by itself.",
+                    "success": "Still moving at 200 steps. With no memory it can't tell a clean room from an unexplored one, so it never knows it's done.",
+                    "hint": "Press Run 100."
+                  },
+                  "hint_target": "btn-run100",
+                  "demo": {
+                    "tap": "btn-run100"
+                  },
+                  "predict": {
+                    "prompt": "When the room is finally clean, will the random robot know to stop?",
+                    "chips": [
+                      {
+                        "id": "yes",
+                        "label": "Yes"
+                      },
+                      {
+                        "id": "no",
+                        "label": "No"
+                      }
+                    ],
+                    "answer": "no"
+                  },
+                  "concept_reveal": "No memory, no 'done'",
+                  "from": "agent-8",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "step"
+                    },
+                    {
+                      "type": "step"
+                    },
+                    {
+                      "type": "step"
+                    },
+                    {
+                      "type": "step"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "run",
+                      "n": 20
+                    },
+                    {
+                      "type": "run",
+                      "n": 20
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "setAgent",
+                      "agent": "random"
+                    },
+                    {
+                      "type": "run",
+                      "n": 100
+                    },
+                    {
+                      "type": "run",
+                      "n": 20
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-reflex-done-agent-10",
+                  "arc": "apply",
+                  "goal": "Run it until it stops by itself.",
+                  "success": {
+                    "path": "stopped",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Keep going until the robot decides on its own that it's finished.",
+                    "success": "All dirt gone, and it STOPPED: its map has no unseen square left. Memory plus a goal let it know when the job is done.",
+                    "hint": "Press Run 20 again."
+                  },
+                  "hint_target": "btn-run20",
+                  "demo": {
+                    "tap": "btn-run20"
+                  },
+                  "concept_reveal": "Knows when it's done",
+                  "from": "agent-10",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "run",
+                      "n": 20
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ],
+                  "scene": {
+                    "kind": "agent_world",
+                    "config": {
+                      "agent": "model",
+                      "agents": [
+                        "reflex",
+                        "model"
+                      ],
+                      "walls": [
+                        "2,1",
+                        "3,1",
+                        "2,2"
+                      ],
+                      "dirt": [
+                        "4,0",
+                        "1,2",
+                        "3,2",
+                        "4,3",
+                        "0,3"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "triggers": [
+          {
+            "mission": "agent-8",
+            "chip": "yes",
+            "misconception": "agent.reflex_done"
+          }
+        ],
+        "approaches": {
+          "worked_example": {
+            "role": "coach",
+            "hint_after": 1,
+            "chapters": [
+              {
+                "id": "we-ch-agent-peas",
+                "title": "Build the robot: PEAS",
+                "scene": {
+                  "kind": "agent_peas"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-agent-peas-show",
+                    "kind": "worked",
+                    "title": "Watch me: build the robot: PEAS",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "card-dirt-sensor",
+                        "action": [
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          }
+                        ],
+                        "line": "Dirt sensor and bump sensor: everything the robot will ever know about the world comes through these. Its percepts.",
+                        "check": {
+                          "path": "sensorsOk",
+                          "op": "truthy"
+                        }
+                      },
+                      {
+                        "target": "card-wheels",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "select",
+                            "card": "wheels"
+                          },
+                          {
+                            "type": "place",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "place",
+                            "card": "suction",
+                            "slot": "A"
+                          }
+                        ],
+                        "line": "Wheels and a suction brush: the only ways this agent can act. An agent maps percepts to actions through these.",
+                        "check": {
+                          "path": "actuatorsOk",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Sensors: what it perceives",
+                    "concept_reveals": [
+                      "Sensors: what it perceives",
+                      "Actuators: how it acts"
+                    ]
+                  },
+                  {
+                    "id": "we-agent-3",
+                    "arc": "twist",
+                    "goal": "Place the last four cards: performance and environment.",
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Four cards left. Careful: one of them sounds like a sensor but isn't.",
+                      "success": "The robot never senses its own score. We judge it from outside with a performance measure. The environment is everything it acts in.",
+                      "hint": "Ask yourself: does the robot read it, use it, live in it, or get graded by it?"
+                    },
+                    "hint_target": "card-clean-pct",
+                    "demo": {
+                      "tap": "card-clean-pct"
+                    },
+                    "concept_reveal": "PEAS: P, E, A, S",
+                    "from": "agent-3",
+                    "reject_mc": {
+                      "place": "agent.peas"
+                    },
+                    "predict": {
+                      "prompt": "Is \"percent of dirt cleaned\" one of the robot's sensors?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.peas"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, it's the performance measure"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "we-agent-4",
+                    "arc": "predict",
+                    "goal": "Switch the robot on.",
+                    "success": {
+                      "path": "on",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. The robot is fully described. Switch it on and see the world the way it does.",
+                      "success": "One lit square, the rest dark. Its sensors only cover where it stands, so the room is PARTIALLY observable. It must act on very little.",
+                      "hint": "Tap Switch the robot on."
+                    },
+                    "hint_target": "btn-on",
+                    "demo": {
+                      "tap": "btn-on"
+                    },
+                    "predict": {
+                      "prompt": "Its dirt sensor reads only the square it's on. How much of the room does it perceive at once?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One square"
+                        },
+                        {
+                          "id": "all",
+                          "label": "The whole room"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "Partially observable",
+                    "from": "agent-4"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-agent-reflex",
+                "title": "The simple reflex robot",
+                "scene": {
+                  "kind": "agent_world",
+                  "config": {
+                    "agent": "reflex",
+                    "agents": [
+                      "reflex",
+                      "random"
+                    ],
+                    "dirt": [
+                      "3,0",
+                      "5,2",
+                      "2,2",
+                      "1,1"
+                    ]
+                  }
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-agent-reflex-show",
+                    "kind": "worked",
+                    "title": "Watch me: the simple reflex robot",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "btn-step",
+                        "action": [
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          }
+                        ],
+                        "line": "Percept dirty, rule 'if dirty then Suck'. A simple reflex agent maps the CURRENT percept straight to an action.",
+                        "check": {
+                          "path": "cleanedCount",
+                          "op": "gte",
+                          "value": 1
+                        }
+                      },
+                      {
+                        "target": "btn-run20",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "line": "Only 2 of 4. It hugs the walls in the same loop forever: same percept, same action, every single time.",
+                        "check": {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 40
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Simple reflex: percept → action",
+                    "concept_reveals": [
+                      "Simple reflex: percept → action",
+                      "No memory: stuck in loops"
+                    ]
+                  },
+                  {
+                    "id": "we-agent-7",
+                    "arc": "twist",
+                    "goal": "Switch to random turns and run 120 steps.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "random"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 120
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: let the robot turn at random now and then. Switch it and run 120 steps.",
+                      "success": "3 of 4: random turns pulled it off the walls into the middle. Better, but it's blind luck, not understanding.",
+                      "hint": "Tap Reflex + random turns, then Run 100 and Run 20."
+                    },
+                    "hint_target": "agent-random",
+                    "demo": {
+                      "tap": "agent-random"
+                    },
+                    "concept_reveal": "Randomness breaks loops",
+                    "from": "agent-7",
+                    "predict": {
+                      "prompt": "Will random turns help it reach more dirt?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    }
+                  },
+                  {
+                    "id": "we-agent-8",
+                    "arc": "predict",
+                    "goal": "Run 100 more steps. Does it ever stop?",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "random"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 200
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Run it 100 more steps and watch whether it ever stops by itself.",
+                      "success": "Still moving at 200 steps. With no memory it can't tell a clean room from an unexplored one, so it never knows it's done.",
+                      "hint": "Press Run 100."
+                    },
+                    "hint_target": "btn-run100",
+                    "demo": {
+                      "tap": "btn-run100"
+                    },
+                    "predict": {
+                      "prompt": "When the room is finally clean, will the random robot know to stop?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "No memory, no 'done'",
+                    "from": "agent-8"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-agent-model",
+                "title": "A model in the dark",
+                "scene": {
+                  "kind": "agent_world",
+                  "config": {
+                    "agent": "model",
+                    "agents": [
+                      "reflex",
+                      "model"
+                    ],
+                    "walls": [
+                      "2,1",
+                      "3,1",
+                      "2,2"
+                    ],
+                    "dirt": [
+                      "4,0",
+                      "1,2",
+                      "3,2",
+                      "4,3",
+                      "0,3"
+                    ]
+                  }
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-agent-model-show",
+                    "kind": "worked",
+                    "title": "Watch me: a model in the dark",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "btn-run20",
+                        "action": [
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "line": "The fog is lifting square by square. It keeps an internal model of the room, built only from its own percepts.",
+                        "check": {
+                          "all": [
+                            {
+                              "path": "agent",
+                              "op": "eq",
+                              "value": "model"
+                            },
+                            {
+                              "path": "visitedCount",
+                              "op": "gte",
+                              "value": 15
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "target": "btn-run20",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "line": "All dirt gone, and it STOPPED: its map has no unseen square left. Memory plus a goal let it know when the job is done.",
+                        "check": {
+                          "path": "stopped",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Model-based: an internal map",
+                    "concept_reveals": [
+                      "Model-based: an internal map",
+                      "Knows when it's done"
+                    ]
+                  },
+                  {
+                    "id": "we-agent-11",
+                    "arc": "twist",
+                    "goal": "Race: run the simple reflex robot 40 steps here.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "reflex"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 40
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Your turn. Same dark room, other robot. Switch to the simple reflex robot and run 40 steps.",
+                      "success": "Reflex: 3 of 5 after 40 steps, and it will never find the rest. Model-based: all 5 in 30 steps, then stopped. Memory wins when you can't see.",
+                      "hint": "Tap Simple reflex, then Run 20 twice."
+                    },
+                    "hint_target": "agent-reflex",
+                    "demo": {
+                      "tap": "agent-reflex"
+                    },
+                    "concept_reveal": "Memory beats reflex in the dark",
+                    "from": "agent-11",
+                    "predict": {
+                      "prompt": "In the dark room, will the reflex robot clean all 5?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "we-agent-12",
+                    "arc": "predict",
+                    "goal": "Run the model-based robot in the new room until it stops.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "model"
+                        },
+                        {
+                          "path": "stopped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "allClean",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "One more, a little different. A brand-new room with different furniture. Run the model-based robot until it stops.",
+                      "success": "Clean and stopped again, in a room it had never seen. Its model isn't pre-loaded: it's built from percepts, so it works anywhere.",
+                      "hint": "Press Run 20 until it stops."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "predict": {
+                      "prompt": "A room the robot has never seen. Will the model-based robot still clean it all and stop?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "Models are learned from percepts",
+                    "on_start": {
+                      "type": "setup",
+                      "walls": [
+                        "1,1",
+                        "1,2",
+                        "4,1",
+                        "4,2"
+                      ],
+                      "dirt": [
+                        "0,3",
+                        "2,1",
+                        "5,0",
+                        "3,3",
+                        "5,3"
+                      ],
+                      "agent": "model"
+                    },
+                    "from": "agent-12"
+                  }
+                ]
+              }
+            ]
+          },
+          "problem_first": {
+            "role": "challenger",
+            "chapters": [
+              {
+                "id": "pf-ch-agent-peas",
+                "title": "Challenge: build the robot: PEAS",
+                "scene": {
+                  "kind": "agent_peas"
+                },
+                "missions": [
+                  {
+                    "id": "pf-agent-4",
+                    "arc": "predict",
+                    "goal": "Switch the robot on.",
+                    "success": {
+                      "path": "on",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. The robot is fully described. Switch it on and see the world the way it does.",
+                      "success": "One lit square, the rest dark. Its sensors only cover where it stands, so the room is PARTIALLY observable. It must act on very little.",
+                      "hint": "Tap Switch the robot on."
+                    },
+                    "hint_target": "btn-on",
+                    "demo": {
+                      "tap": "btn-on"
+                    },
+                    "predict": {
+                      "prompt": "Its dirt sensor reads only the square it's on. How much of the room does it perceive at once?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One square"
+                        },
+                        {
+                          "id": "all",
+                          "label": "The whole room"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "Partially observable",
+                    "from": "agent-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "place",
+                        "card": "dirt-sensor",
+                        "slot": "S"
+                      },
+                      {
+                        "type": "place",
+                        "card": "bump-sensor",
+                        "slot": "S"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "select",
+                        "card": "wheels"
+                      },
+                      {
+                        "type": "place",
+                        "slot": "A"
+                      },
+                      {
+                        "type": "place",
+                        "card": "suction",
+                        "slot": "A"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "place",
+                        "card": "clean-pct",
+                        "slot": "P"
+                      },
+                      {
+                        "type": "place",
+                        "card": "battery",
+                        "slot": "P"
+                      },
+                      {
+                        "type": "place",
+                        "card": "room",
+                        "slot": "E"
+                      },
+                      {
+                        "type": "place",
+                        "card": "furniture",
+                        "slot": "E"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why must the robot act on so little?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Its sensors only cover the square it stands on"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It can see the whole room but ignores it"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "The room is partially observable: the robot perceives one square at a time."
+                    }
+                  },
+                  {
+                    "id": "pf-agent-1",
+                    "arc": "discover",
+                    "goal": "Give the robot its two sensors.",
+                    "success": {
+                      "path": "sensorsOk",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Let's build a cleaning robot. First, how will it know anything? Tap a card, then tap the slot it belongs in. Start with its sensors.",
+                      "success": "Dirt sensor and bump sensor: everything the robot will ever know about the world comes through these. Its percepts.",
+                      "hint": "Tap Dirt sensor, then the S slot."
+                    },
+                    "hint_target": "card-dirt-sensor",
+                    "demo": {
+                      "tap": "card-dirt-sensor"
+                    },
+                    "concept_reveal": "Sensors: what it perceives",
+                    "from": "agent-1",
+                    "reject_mc": {
+                      "place": "agent.peas"
+                    },
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "How will the robot know a square is dirty?",
+                      "chips": [
+                        {
+                          "id": "sensor",
+                          "label": "A dirt sensor"
+                        },
+                        {
+                          "id": "brush",
+                          "label": "Its suction brush",
+                          "mc": "agent.peas"
+                        }
+                      ],
+                      "answer": "sensor"
+                    }
+                  },
+                  {
+                    "id": "pf-agent-2",
+                    "arc": "apply",
+                    "goal": "Give the robot its two actuators.",
+                    "success": {
+                      "path": "actuatorsOk",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Now, how does it change the world? Place its actuators.",
+                      "success": "Wheels and a suction brush: the only ways this agent can act. An agent maps percepts to actions through these.",
+                      "hint": "Wheels go in A. So does the brush."
+                    },
+                    "hint_target": "card-wheels",
+                    "demo": {
+                      "tap": "card-wheels"
+                    },
+                    "concept_reveal": "Actuators: how it acts",
+                    "from": "agent-2",
+                    "reject_mc": {
+                      "place": "agent.peas"
+                    },
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Which of these is an actuator?",
+                      "chips": [
+                        {
+                          "id": "wheels",
+                          "label": "The wheels"
+                        },
+                        {
+                          "id": "bump",
+                          "label": "The bump sensor",
+                          "mc": "agent.peas"
+                        }
+                      ],
+                      "answer": "wheels"
+                    }
+                  },
+                  {
+                    "id": "pf-agent-3",
+                    "arc": "twist",
+                    "goal": "Place the last four cards: performance and environment.",
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Four cards left. Careful: one of them sounds like a sensor but isn't.",
+                      "success": "The robot never senses its own score. We judge it from outside with a performance measure. The environment is everything it acts in.",
+                      "hint": "Ask yourself: does the robot read it, use it, live in it, or get graded by it?"
+                    },
+                    "hint_target": "card-clean-pct",
+                    "demo": {
+                      "tap": "card-clean-pct"
+                    },
+                    "concept_reveal": "PEAS: P, E, A, S",
+                    "from": "agent-3",
+                    "reject_mc": {
+                      "place": "agent.peas"
+                    },
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "place",
+                        "card": "dirt-sensor",
+                        "slot": "S"
+                      },
+                      {
+                        "type": "place",
+                        "card": "bump-sensor",
+                        "slot": "S"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "select",
+                        "card": "wheels"
+                      },
+                      {
+                        "type": "place",
+                        "slot": "A"
+                      },
+                      {
+                        "type": "place",
+                        "card": "suction",
+                        "slot": "A"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Is \"percent of dirt cleaned\" one of the robot's sensors?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.peas"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, it's the performance measure"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "why": {
+                      "prompt": "Why isn't the score a sensor?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "We judge the agent from outside; it never perceives its own score"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The robot measures its own score",
+                          "mc": "agent.peas"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "The performance measure belongs to the designer, not to the agent's percepts."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-agent-reflex",
+                "title": "Challenge: the simple reflex robot",
+                "scene": {
+                  "kind": "agent_world",
+                  "config": {
+                    "agent": "reflex",
+                    "agents": [
+                      "reflex",
+                      "random"
+                    ],
+                    "dirt": [
+                      "3,0",
+                      "5,2",
+                      "2,2",
+                      "1,1"
+                    ]
+                  }
+                },
+                "missions": [
+                  {
+                    "id": "pf-agent-8",
+                    "arc": "predict",
+                    "goal": "Run 100 more steps. Does it ever stop?",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "random"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 200
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Run it 100 more steps and watch whether it ever stops by itself.",
+                      "success": "Still moving at 200 steps. With no memory it can't tell a clean room from an unexplored one, so it never knows it's done.",
+                      "hint": "Press Run 100."
+                    },
+                    "hint_target": "btn-run100",
+                    "demo": {
+                      "tap": "btn-run100"
+                    },
+                    "predict": {
+                      "prompt": "When the room is finally clean, will the random robot know to stop?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "No memory, no 'done'",
+                    "from": "agent-8",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setAgent",
+                        "agent": "random"
+                      },
+                      {
+                        "type": "run",
+                        "n": 100
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why doesn't the robot ever stop?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "With no memory it can't tell \"clean\" from \"unexplored\""
+                        },
+                        {
+                          "id": "b",
+                          "label": "It is waiting for more dirt",
+                          "mc": "agent.reflex_done"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A simple reflex agent only sees its current square, so it can never conclude that the job is done."
+                    }
+                  },
+                  {
+                    "id": "pf-agent-5",
+                    "arc": "discover",
+                    "goal": "Step the reflex robot until it cleans its first dirt.",
+                    "success": {
+                      "path": "cleanedCount",
+                      "op": "gte",
+                      "value": 1
+                    },
+                    "steve": {
+                      "start": "A simple reflex robot: three rules, no memory. Step it and watch which rule fires each time.",
+                      "success": "Percept dirty, rule 'if dirty then Suck'. A simple reflex agent maps the CURRENT percept straight to an action.",
+                      "hint": "Press Step a few times."
+                    },
+                    "hint_target": "btn-step",
+                    "demo": {
+                      "tap": "btn-step"
+                    },
+                    "concept_reveal": "Simple reflex: percept → action",
+                    "from": "agent-5",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Dirt under the robot: which rule fires?",
+                      "chips": [
+                        {
+                          "id": "suck",
+                          "label": "If dirty then Suck"
+                        },
+                        {
+                          "id": "move",
+                          "label": "If clean then Move"
+                        }
+                      ],
+                      "answer": "suck"
+                    }
+                  },
+                  {
+                    "id": "pf-agent-6",
+                    "arc": "apply",
+                    "goal": "Run the robot to 40 steps and count what it cleaned.",
+                    "success": {
+                      "path": "steps",
+                      "op": "gte",
+                      "value": 40
+                    },
+                    "steve": {
+                      "start": "Let it run. Get it to 40 steps and watch where it goes.",
+                      "success": "Only 2 of 4. It hugs the walls in the same loop forever: same percept, same action, every single time.",
+                      "hint": "Press Run 20 twice."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "concept_reveal": "No memory: stuck in loops",
+                    "from": "agent-6",
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "After 40 steps, will it have cleaned all 4 dirt?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-agent-7",
+                    "arc": "twist",
+                    "goal": "Switch to random turns and run 120 steps.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "random"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 120
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: let the robot turn at random now and then. Switch it and run 120 steps.",
+                      "success": "3 of 4: random turns pulled it off the walls into the middle. Better, but it's blind luck, not understanding.",
+                      "hint": "Tap Reflex + random turns, then Run 100 and Run 20."
+                    },
+                    "hint_target": "agent-random",
+                    "demo": {
+                      "tap": "agent-random"
+                    },
+                    "concept_reveal": "Randomness breaks loops",
+                    "from": "agent-7",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "step"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Will random turns help it reach more dirt?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "why": {
+                      "prompt": "Why did random turns help?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "They break its wall-hugging loop"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The robot learned the room"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Same percept, same action makes it loop; randomness nudges it off the loop by luck."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-agent-model",
+                "title": "Challenge: a model in the dark",
+                "scene": {
+                  "kind": "agent_world",
+                  "config": {
+                    "agent": "model",
+                    "agents": [
+                      "reflex",
+                      "model"
+                    ],
+                    "walls": [
+                      "2,1",
+                      "3,1",
+                      "2,2"
+                    ],
+                    "dirt": [
+                      "4,0",
+                      "1,2",
+                      "3,2",
+                      "4,3",
+                      "0,3"
+                    ]
+                  }
+                },
+                "missions": [
+                  {
+                    "id": "pf-agent-12",
+                    "arc": "predict",
+                    "goal": "Run the model-based robot in the new room until it stops.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "model"
+                        },
+                        {
+                          "path": "stopped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "allClean",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. A brand-new room with different furniture. Run the model-based robot until it stops.",
+                      "success": "Clean and stopped again, in a room it had never seen. Its model isn't pre-loaded: it's built from percepts, so it works anywhere.",
+                      "hint": "Press Run 20 until it stops."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "predict": {
+                      "prompt": "A room the robot has never seen. Will the model-based robot still clean it all and stop?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "Models are learned from percepts",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setAgent",
+                        "agent": "reflex"
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "setup",
+                        "walls": [
+                          "1,1",
+                          "1,2",
+                          "4,1",
+                          "4,2"
+                        ],
+                        "dirt": [
+                          "0,3",
+                          "2,1",
+                          "5,0",
+                          "3,3",
+                          "5,3"
+                        ],
+                        "agent": "model"
+                      }
+                    ],
+                    "from": "agent-12",
+                    "challenge": true,
+                    "why": {
+                      "prompt": "Why does it work in a room it never saw?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "It builds its map from percepts as it goes"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It downloaded the floor plan"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Its model isn't pre-loaded; it is learned from what it senses."
+                    }
+                  },
+                  {
+                    "id": "pf-agent-9",
+                    "arc": "discover",
+                    "goal": "Run the model-based robot 20 steps and watch its map.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "model"
+                        },
+                        {
+                          "path": "visitedCount",
+                          "op": "gte",
+                          "value": 15
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A model-based robot remembers what it has seen and the walls it has bumped. Run it 20 steps and watch the dark squares light up.",
+                      "success": "The fog is lifting square by square. It keeps an internal model of the room, built only from its own percepts.",
+                      "hint": "Press Run 20."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "concept_reveal": "Model-based: an internal map",
+                    "from": "agent-9",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Where does the robot's map come from?",
+                      "chips": [
+                        {
+                          "id": "percepts",
+                          "label": "Its own percepts"
+                        },
+                        {
+                          "id": "preload",
+                          "label": "It is pre-loaded"
+                        }
+                      ],
+                      "answer": "percepts"
+                    }
+                  },
+                  {
+                    "id": "pf-agent-10",
+                    "arc": "apply",
+                    "goal": "Run it until it stops by itself.",
+                    "success": {
+                      "path": "stopped",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Keep going until the robot decides on its own that it's finished.",
+                      "success": "All dirt gone, and it STOPPED: its map has no unseen square left. Memory plus a goal let it know when the job is done.",
+                      "hint": "Press Run 20 again."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "concept_reveal": "Knows when it's done",
+                    "from": "agent-10",
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Will the model-based robot know when it's done?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    }
+                  },
+                  {
+                    "id": "pf-agent-11",
+                    "arc": "twist",
+                    "goal": "Race: run the simple reflex robot 40 steps here.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "reflex"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 40
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Same dark room, other robot. Switch to the simple reflex robot and run 40 steps.",
+                      "success": "Reflex: 3 of 5 after 40 steps, and it will never find the rest. Model-based: all 5 in 30 steps, then stopped. Memory wins when you can't see.",
+                      "hint": "Tap Simple reflex, then Run 20 twice."
+                    },
+                    "hint_target": "agent-reflex",
+                    "demo": {
+                      "tap": "agent-reflex"
+                    },
+                    "concept_reveal": "Memory beats reflex in the dark",
+                    "from": "agent-11",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "run",
+                        "n": 20
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "In the dark room, will the reflex robot clean all 5?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "why": {
+                      "prompt": "Why does memory win in the dark?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "It remembers where it has been"
+                        },
+                        {
+                          "id": "b",
+                          "label": "It moves faster"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "With a map it knows what is left to clean, and when nothing is left."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "story": {
+            "role": "storyteller",
+            "chapters": [
+              {
+                "id": "st-ch-agent-peas",
+                "title": "The contest robot",
+                "scene": {
+                  "kind": "agent_peas"
+                },
+                "story": {
+                  "character": "Maya (student)",
+                  "icon": "shield",
+                  "situation": "Building a cleaning robot for the college robotics contest; it must be described with PEAS first."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-agent-peas-panels",
+                    "kind": "panels",
+                    "title": "The contest robot",
+                    "panels": [
+                      {
+                        "icon": "shield",
+                        "title": "The contest",
+                        "text": "Maya enters the college robotics contest: build a robot that cleans a room."
+                      },
+                      {
+                        "icon": "book",
+                        "title": "The entry form",
+                        "text": "The form asks for PEAS: Performance, Environment, Actuators, Sensors."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Fill it in",
+                        "text": "Let's help Maya describe her robot before she builds it."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-agent-1",
+                    "arc": "discover",
+                    "goal": "Give the robot its two sensors.",
+                    "success": {
+                      "path": "sensorsOk",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Let's build a cleaning robot. First, how will it know anything? Tap a card, then tap the slot it belongs in. Start with its sensors.",
+                      "success": "Dirt sensor and bump sensor: everything the robot will ever know about the world comes through these. Its percepts.",
+                      "hint": "Tap Dirt sensor, then the S slot."
+                    },
+                    "hint_target": "card-dirt-sensor",
+                    "demo": {
+                      "tap": "card-dirt-sensor"
+                    },
+                    "concept_reveal": "Sensors: what it perceives",
+                    "from": "agent-1",
+                    "reject_mc": {
+                      "place": "agent.peas"
+                    }
+                  },
+                  {
+                    "id": "st-agent-2",
+                    "arc": "apply",
+                    "goal": "Give the robot its two actuators.",
+                    "success": {
+                      "path": "actuatorsOk",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Now, how does it change the world? Place its actuators.",
+                      "success": "Wheels and a suction brush: the only ways this agent can act. An agent maps percepts to actions through these.",
+                      "hint": "Wheels go in A. So does the brush."
+                    },
+                    "hint_target": "card-wheels",
+                    "demo": {
+                      "tap": "card-wheels"
+                    },
+                    "concept_reveal": "Actuators: how it acts",
+                    "from": "agent-2",
+                    "reject_mc": {
+                      "place": "agent.peas"
+                    },
+                    "predict": {
+                      "prompt": "Which of these is an actuator?",
+                      "chips": [
+                        {
+                          "id": "wheels",
+                          "label": "The wheels"
+                        },
+                        {
+                          "id": "bump",
+                          "label": "The bump sensor",
+                          "mc": "agent.peas"
+                        }
+                      ],
+                      "answer": "wheels"
+                    }
+                  },
+                  {
+                    "id": "st-agent-3",
+                    "arc": "twist",
+                    "goal": "Place the last four cards: performance and environment.",
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Four cards left. Careful: one of them sounds like a sensor but isn't.",
+                      "success": "The robot never senses its own score. We judge it from outside with a performance measure. The environment is everything it acts in.",
+                      "hint": "Ask yourself: does the robot read it, use it, live in it, or get graded by it?"
+                    },
+                    "hint_target": "card-clean-pct",
+                    "demo": {
+                      "tap": "card-clean-pct"
+                    },
+                    "concept_reveal": "PEAS: P, E, A, S",
+                    "from": "agent-3",
+                    "reject_mc": {
+                      "place": "agent.peas"
+                    },
+                    "predict": {
+                      "prompt": "Is \"percent of dirt cleaned\" one of the robot's sensors?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.peas"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, it's the performance measure"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-agent-4",
+                    "arc": "predict",
+                    "goal": "Switch the robot on.",
+                    "success": {
+                      "path": "on",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "The robot is fully described. Switch it on and see the world the way it does.",
+                      "success": "One lit square, the rest dark. Its sensors only cover where it stands, so the room is PARTIALLY observable. It must act on very little.",
+                      "hint": "Tap Switch the robot on."
+                    },
+                    "hint_target": "btn-on",
+                    "demo": {
+                      "tap": "btn-on"
+                    },
+                    "predict": {
+                      "prompt": "Its dirt sensor reads only the square it's on. How much of the room does it perceive at once?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One square"
+                        },
+                        {
+                          "id": "all",
+                          "label": "The whole room"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "Partially observable",
+                    "from": "agent-4"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-agent-reflex",
+                "title": "Maya's first robot",
+                "scene": {
+                  "kind": "agent_world",
+                  "config": {
+                    "agent": "reflex",
+                    "agents": [
+                      "reflex",
+                      "random"
+                    ],
+                    "dirt": [
+                      "3,0",
+                      "5,2",
+                      "2,2",
+                      "1,1"
+                    ]
+                  }
+                },
+                "story": {
+                  "character": "Maya (student)",
+                  "icon": "shield",
+                  "situation": "Her first robot follows three fixed rules. Will it clean the whole room and stop?"
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-agent-reflex-panels",
+                    "kind": "panels",
+                    "title": "Maya's first robot",
+                    "panels": [
+                      {
+                        "icon": "shield",
+                        "title": "Version 1",
+                        "text": "Maya's first robot has three rules and no memory."
+                      },
+                      {
+                        "icon": "users",
+                        "title": "Demo day",
+                        "text": "The judges want to see it clean all the dirt and stop by itself."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Will it?",
+                        "text": "Let's run it and watch."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-agent-5",
+                    "arc": "discover",
+                    "goal": "Step the reflex robot until it cleans its first dirt.",
+                    "success": {
+                      "path": "cleanedCount",
+                      "op": "gte",
+                      "value": 1
+                    },
+                    "steve": {
+                      "start": "A simple reflex robot: three rules, no memory. Step it and watch which rule fires each time.",
+                      "success": "Percept dirty, rule 'if dirty then Suck'. A simple reflex agent maps the CURRENT percept straight to an action.",
+                      "hint": "Press Step a few times."
+                    },
+                    "hint_target": "btn-step",
+                    "demo": {
+                      "tap": "btn-step"
+                    },
+                    "concept_reveal": "Simple reflex: percept → action",
+                    "from": "agent-5"
+                  },
+                  {
+                    "id": "st-agent-6",
+                    "arc": "apply",
+                    "goal": "Run the robot to 40 steps and count what it cleaned.",
+                    "success": {
+                      "path": "steps",
+                      "op": "gte",
+                      "value": 40
+                    },
+                    "steve": {
+                      "start": "Let it run. Get it to 40 steps and watch where it goes.",
+                      "success": "Only 2 of 4. It hugs the walls in the same loop forever: same percept, same action, every single time.",
+                      "hint": "Press Run 20 twice."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "concept_reveal": "No memory: stuck in loops",
+                    "from": "agent-6",
+                    "predict": {
+                      "prompt": "After 40 steps, will it have cleaned all 4 dirt?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-agent-7",
+                    "arc": "twist",
+                    "goal": "Switch to random turns and run 120 steps.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "random"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 120
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Twist: let the robot turn at random now and then. Switch it and run 120 steps.",
+                      "success": "3 of 4: random turns pulled it off the walls into the middle. Better, but it's blind luck, not understanding.",
+                      "hint": "Tap Reflex + random turns, then Run 100 and Run 20."
+                    },
+                    "hint_target": "agent-random",
+                    "demo": {
+                      "tap": "agent-random"
+                    },
+                    "concept_reveal": "Randomness breaks loops",
+                    "from": "agent-7",
+                    "predict": {
+                      "prompt": "Will random turns help it reach more dirt?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    }
+                  },
+                  {
+                    "id": "st-agent-8",
+                    "arc": "predict",
+                    "goal": "Run 100 more steps. Does it ever stop?",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "random"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 200
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Run it 100 more steps and watch whether it ever stops by itself.",
+                      "success": "Still moving at 200 steps. With no memory it can't tell a clean room from an unexplored one, so it never knows it's done.",
+                      "hint": "Press Run 100."
+                    },
+                    "hint_target": "btn-run100",
+                    "demo": {
+                      "tap": "btn-run100"
+                    },
+                    "predict": {
+                      "prompt": "When the room is finally clean, will the random robot know to stop?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "No memory, no 'done'",
+                    "from": "agent-8"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-agent-model",
+                "title": "The final round",
+                "scene": {
+                  "kind": "agent_world",
+                  "config": {
+                    "agent": "model",
+                    "agents": [
+                      "reflex",
+                      "model"
+                    ],
+                    "walls": [
+                      "2,1",
+                      "3,1",
+                      "2,2"
+                    ],
+                    "dirt": [
+                      "4,0",
+                      "1,2",
+                      "3,2",
+                      "4,3",
+                      "0,3"
+                    ]
+                  }
+                },
+                "story": {
+                  "character": "Maya (student)",
+                  "icon": "shield",
+                  "situation": "Gave her robot a memory for the final round, held in a dark room it has never seen."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-agent-model-panels",
+                    "kind": "panels",
+                    "title": "The final round",
+                    "panels": [
+                      {
+                        "icon": "shield",
+                        "title": "Version 2",
+                        "text": "For the final, Maya gives her robot memory: a map of what it has seen."
+                      },
+                      {
+                        "icon": "map",
+                        "title": "Lights out",
+                        "text": "The final round is in a dark room with furniture the robot has never seen."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Can it win?",
+                        "text": "Will memory beat the simple reflex robot?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-agent-9",
+                    "arc": "discover",
+                    "goal": "Run the model-based robot 20 steps and watch its map.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "model"
+                        },
+                        {
+                          "path": "visitedCount",
+                          "op": "gte",
+                          "value": 15
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A model-based robot remembers what it has seen and the walls it has bumped. Run it 20 steps and watch the dark squares light up.",
+                      "success": "The fog is lifting square by square. It keeps an internal model of the room, built only from its own percepts.",
+                      "hint": "Press Run 20."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "concept_reveal": "Model-based: an internal map",
+                    "from": "agent-9"
+                  },
+                  {
+                    "id": "st-agent-10",
+                    "arc": "apply",
+                    "goal": "Run it until it stops by itself.",
+                    "success": {
+                      "path": "stopped",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Keep going until the robot decides on its own that it's finished.",
+                      "success": "All dirt gone, and it STOPPED: its map has no unseen square left. Memory plus a goal let it know when the job is done.",
+                      "hint": "Press Run 20 again."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "concept_reveal": "Knows when it's done",
+                    "from": "agent-10",
+                    "predict": {
+                      "prompt": "Will the model-based robot know when it's done?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    }
+                  },
+                  {
+                    "id": "st-agent-11",
+                    "arc": "twist",
+                    "goal": "Race: run the simple reflex robot 40 steps here.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "reflex"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 40
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Same dark room, other robot. Switch to the simple reflex robot and run 40 steps.",
+                      "success": "Reflex: 3 of 5 after 40 steps, and it will never find the rest. Model-based: all 5 in 30 steps, then stopped. Memory wins when you can't see.",
+                      "hint": "Tap Simple reflex, then Run 20 twice."
+                    },
+                    "hint_target": "agent-reflex",
+                    "demo": {
+                      "tap": "agent-reflex"
+                    },
+                    "concept_reveal": "Memory beats reflex in the dark",
+                    "from": "agent-11",
+                    "predict": {
+                      "prompt": "In the dark room, will the reflex robot clean all 5?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-agent-12",
+                    "arc": "predict",
+                    "goal": "Run the model-based robot in the new room until it stops.",
+                    "success": {
+                      "all": [
+                        {
+                          "path": "agent",
+                          "op": "eq",
+                          "value": "model"
+                        },
+                        {
+                          "path": "stopped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "allClean",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A brand-new room with different furniture. Run the model-based robot until it stops.",
+                      "success": "Clean and stopped again, in a room it had never seen. Its model isn't pre-loaded: it's built from percepts, so it works anywhere.",
+                      "hint": "Press Run 20 until it stops."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "predict": {
+                      "prompt": "A room the robot has never seen. Will the model-based robot still clean it all and stop?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "Models are learned from percepts",
+                    "on_start": {
+                      "type": "setup",
+                      "walls": [
+                        "1,1",
+                        "1,2",
+                        "4,1",
+                        "4,2"
+                      ],
+                      "dirt": [
+                        "0,3",
+                        "2,1",
+                        "5,0",
+                        "3,3",
+                        "5,3"
+                      ],
+                      "agent": "model"
+                    },
+                    "from": "agent-12"
+                  }
+                ]
+              }
+            ]
+          },
+          "recap_drill": {
+            "role": "quizmaster",
+            "chapters": [
+              {
+                "id": "rd-agents-recap",
+                "title": "Two-minute recap",
+                "scene": {
+                  "kind": "agent_peas"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-agent-peas-sum",
+                    "kind": "summary",
+                    "title": "Intelligent Agents in two minutes",
+                    "scene": {
+                      "kind": "agent_peas"
+                    },
+                    "slides": [
+                      {
+                        "label": "Sensors: what it perceives",
+                        "line": "Dirt sensor and bump sensor: everything the robot will ever know about the world comes through these. Its percepts.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Actuators: how it acts",
+                        "line": "Wheels and a suction brush: the only ways this agent can act. An agent maps percepts to actions through these.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "select",
+                            "card": "wheels"
+                          },
+                          {
+                            "type": "place",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "place",
+                            "card": "suction",
+                            "slot": "A"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "PEAS: P, E, A, S",
+                        "line": "The robot never senses its own score. We judge it from outside with a performance measure. The environment is everything it acts in.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "select",
+                            "card": "wheels"
+                          },
+                          {
+                            "type": "place",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "place",
+                            "card": "suction",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "clean-pct",
+                            "slot": "P"
+                          },
+                          {
+                            "type": "place",
+                            "card": "battery",
+                            "slot": "P"
+                          },
+                          {
+                            "type": "place",
+                            "card": "room",
+                            "slot": "E"
+                          },
+                          {
+                            "type": "place",
+                            "card": "furniture",
+                            "slot": "E"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Partially observable",
+                        "line": "One lit square, the rest dark. Its sensors only cover where it stands, so the room is PARTIALLY observable. It must act on very little.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "select",
+                            "card": "wheels"
+                          },
+                          {
+                            "type": "place",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "place",
+                            "card": "suction",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "clean-pct",
+                            "slot": "P"
+                          },
+                          {
+                            "type": "place",
+                            "card": "battery",
+                            "slot": "P"
+                          },
+                          {
+                            "type": "place",
+                            "card": "room",
+                            "slot": "E"
+                          },
+                          {
+                            "type": "place",
+                            "card": "furniture",
+                            "slot": "E"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "switchOn"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-agent-reflex-sum",
+                    "kind": "summary",
+                    "title": "Intelligent Agents in two minutes",
+                    "scene": {
+                      "kind": "agent_world",
+                      "config": {
+                        "agent": "reflex",
+                        "agents": [
+                          "reflex",
+                          "random"
+                        ],
+                        "dirt": [
+                          "3,0",
+                          "5,2",
+                          "2,2",
+                          "1,1"
+                        ]
+                      }
+                    },
+                    "slides": [
+                      {
+                        "label": "Simple reflex: percept → action",
+                        "line": "Percept dirty, rule 'if dirty then Suck'. A simple reflex agent maps the CURRENT percept straight to an action.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "No memory: stuck in loops",
+                        "line": "Only 2 of 4. It hugs the walls in the same loop forever: same percept, same action, every single time.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Randomness breaks loops",
+                        "line": "3 of 4: random turns pulled it off the walls into the middle. Better, but it's blind luck, not understanding.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setAgent",
+                            "agent": "random"
+                          },
+                          {
+                            "type": "run",
+                            "n": 100
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "No memory, no 'done'",
+                        "line": "Still moving at 200 steps. With no memory it can't tell a clean room from an unexplored one, so it never knows it's done.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setAgent",
+                            "agent": "random"
+                          },
+                          {
+                            "type": "run",
+                            "n": 100
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 100
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-agent-model-sum",
+                    "kind": "summary",
+                    "title": "Intelligent Agents in two minutes",
+                    "scene": {
+                      "kind": "agent_world",
+                      "config": {
+                        "agent": "model",
+                        "agents": [
+                          "reflex",
+                          "model"
+                        ],
+                        "walls": [
+                          "2,1",
+                          "3,1",
+                          "2,2"
+                        ],
+                        "dirt": [
+                          "4,0",
+                          "1,2",
+                          "3,2",
+                          "4,3",
+                          "0,3"
+                        ]
+                      }
+                    },
+                    "slides": [
+                      {
+                        "label": "Model-based: an internal map",
+                        "line": "The fog is lifting square by square. It keeps an internal model of the room, built only from its own percepts.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Knows when it's done",
+                        "line": "All dirt gone, and it STOPPED: its map has no unseen square left. Memory plus a goal let it know when the job is done.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Memory beats reflex in the dark",
+                        "line": "Reflex: 3 of 5 after 40 steps, and it will never find the rest. Model-based: all 5 in 30 steps, then stopped. Memory wins when you can't see.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setAgent",
+                            "agent": "reflex"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Models are learned from percepts",
+                        "line": "Clean and stopped again, in a room it had never seen. Its model isn't pre-loaded: it's built from percepts, so it works anywhere.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setAgent",
+                            "agent": "reflex"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setup",
+                            "walls": [
+                              "1,1",
+                              "1,2",
+                              "4,1",
+                              "4,2"
+                            ],
+                            "dirt": [
+                              "0,3",
+                              "2,1",
+                              "5,0",
+                              "3,3",
+                              "5,3"
+                            ],
+                            "agent": "model"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "rd-agents-drill",
+                "title": "Drill",
+                "scene": {
+                  "kind": "agent_peas"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-agent-peas-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "agent_peas"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-agent-2",
+                        "prompt": "Which of these is an actuator?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "wheels",
+                            "label": "The wheels"
+                          },
+                          {
+                            "id": "bump",
+                            "label": "The bump sensor",
+                            "mc": "agent.peas"
+                          }
+                        ],
+                        "answer": "wheels",
+                        "explain": "Wheels and a suction brush: the only ways this agent can act. An agent maps percepts to actions through these."
+                      },
+                      {
+                        "id": "q-agent-3",
+                        "prompt": "Is \"percent of dirt cleaned\" one of the robot's sensors?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "select",
+                            "card": "wheels"
+                          },
+                          {
+                            "type": "place",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "place",
+                            "card": "suction",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "agent.peas"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No, it's the performance measure"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "The robot never senses its own score. We judge it from outside with a performance measure. The environment is everything it acts in."
+                      },
+                      {
+                        "id": "q-agent-4",
+                        "prompt": "Its dirt sensor reads only the square it's on. How much of the room does it perceive at once?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "place",
+                            "card": "dirt-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "place",
+                            "card": "bump-sensor",
+                            "slot": "S"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "select",
+                            "card": "wheels"
+                          },
+                          {
+                            "type": "place",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "place",
+                            "card": "suction",
+                            "slot": "A"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "place",
+                            "card": "clean-pct",
+                            "slot": "P"
+                          },
+                          {
+                            "type": "place",
+                            "card": "battery",
+                            "slot": "P"
+                          },
+                          {
+                            "type": "place",
+                            "card": "room",
+                            "slot": "E"
+                          },
+                          {
+                            "type": "place",
+                            "card": "furniture",
+                            "slot": "E"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "one",
+                            "label": "One square"
+                          },
+                          {
+                            "id": "all",
+                            "label": "The whole room"
+                          }
+                        ],
+                        "answer": "one",
+                        "explain": "One lit square, the rest dark. Its sensors only cover where it stands, so the room is PARTIALLY observable. It must act on very little."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-agent-reflex-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "agent_world",
+                      "config": {
+                        "agent": "reflex",
+                        "agents": [
+                          "reflex",
+                          "random"
+                        ],
+                        "dirt": [
+                          "3,0",
+                          "5,2",
+                          "2,2",
+                          "1,1"
+                        ]
+                      }
+                    },
+                    "questions": [
+                      {
+                        "id": "q-agent-6",
+                        "prompt": "After 40 steps, will it have cleaned all 4 dirt?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "agent.reflex_done"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Only 2 of 4. It hugs the walls in the same loop forever: same percept, same action, every single time."
+                      },
+                      {
+                        "id": "q-agent-7",
+                        "prompt": "Will random turns help it reach more dirt?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "yes",
+                        "explain": "3 of 4: random turns pulled it off the walls into the middle. Better, but it's blind luck, not understanding."
+                      },
+                      {
+                        "id": "q-agent-8",
+                        "prompt": "When the room is finally clean, will the random robot know to stop?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "step"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setAgent",
+                            "agent": "random"
+                          },
+                          {
+                            "type": "run",
+                            "n": 100
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "agent.reflex_done"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Still moving at 200 steps. With no memory it can't tell a clean room from an unexplored one, so it never knows it's done."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-agent-model-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "agent_world",
+                      "config": {
+                        "agent": "model",
+                        "agents": [
+                          "reflex",
+                          "model"
+                        ],
+                        "walls": [
+                          "2,1",
+                          "3,1",
+                          "2,2"
+                        ],
+                        "dirt": [
+                          "4,0",
+                          "1,2",
+                          "3,2",
+                          "4,3",
+                          "0,3"
+                        ]
+                      }
+                    },
+                    "questions": [
+                      {
+                        "id": "q-agent-10",
+                        "prompt": "Will the model-based robot know when it's done?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "yes",
+                        "explain": "All dirt gone, and it STOPPED: its map has no unseen square left. Memory plus a goal let it know when the job is done."
+                      },
+                      {
+                        "id": "q-agent-11",
+                        "prompt": "In the dark room, will the reflex robot clean all 5?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "agent.reflex_done"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Reflex: 3 of 5 after 40 steps, and it will never find the rest. Model-based: all 5 in 30 steps, then stopped. Memory wins when you can't see."
+                      },
+                      {
+                        "id": "q-agent-12",
+                        "prompt": "A room the robot has never seen. Will the model-based robot still clean it all and stop?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setAgent",
+                            "agent": "reflex"
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "run",
+                            "n": 20
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "setup",
+                            "walls": [
+                              "1,1",
+                              "1,2",
+                              "4,1",
+                              "4,2"
+                            ],
+                            "dirt": [
+                              "0,3",
+                              "2,1",
+                              "5,0",
+                              "3,3",
+                              "5,3"
+                            ],
+                            "agent": "model"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "yes",
+                        "explain": "Clean and stopped again, in a room it had never seen. Its model isn't pre-loaded: it's built from percepts, so it works anywhere."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

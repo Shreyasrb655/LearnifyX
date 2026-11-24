@@ -1,0 +1,2788 @@
+{
+  "branch": "ISE",
+  "semester": 4,
+  "subject": "Database Management Systems",
+  "topics": [
+    {
+      "name": "Normalization",
+      "order": 4,
+      "difficulty": "INTERMEDIATE",
+      "approaches": {
+        "version": 1,
+        "misconceptions": {
+          "nf.list_cell": {
+            "label": "Storing several values in one cell",
+            "explain": "A cell holds one value. A list can't be searched or updated cleanly, so each value gets its own row.",
+            "lesson": {
+              "title": "Mini-lesson: one value per cell",
+              "scene": {
+                "kind": "nf_atomic"
+              },
+              "missions": [
+                {
+                  "id": "mc-list-cell-1nf-1",
+                  "arc": "discover",
+                  "goal": "Tap every cell that holds more than one value.",
+                  "success": {
+                    "path": "flaggedCount",
+                    "op": "gte",
+                    "value": 2
+                  },
+                  "steve": {
+                    "start": "Quick fix. Look at the phones column: some cells are hiding LISTS. Tap every cell that holds more than one value.",
+                    "success": "Two cells, two lists. SQL can't ask WHERE phone = ? against a list: a cell must hold ONE value. That's the 1NF rule.",
+                    "hint": "Count the commas. Riya and Diya each squeezed two numbers into one cell."
+                  },
+                  "highlight": [
+                    "cell-phones-A1"
+                  ],
+                  "demo": {
+                    "tap": "cell-phones-A1"
+                  },
+                  "concept_reveal": "Atomic values",
+                  "from": "1nf-1",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-list-cell-1nf-2",
+                  "arc": "apply",
+                  "goal": "Split the lists into rows.",
+                  "success": {
+                    "path": "split",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Fix it the 1NF way: every value gets its own row. Press the split button.",
+                    "success": "Five rows now, one phone each, no information lost. A table of atomic cells is in first normal form.",
+                    "hint": "Tap \"Split lists into rows\"."
+                  },
+                  "hint_target": "split-btn",
+                  "demo": {
+                    "tap": "split-btn"
+                  },
+                  "concept_reveal": "1NF",
+                  "from": "1nf-2",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "flagCell",
+                      "row": "A1"
+                    },
+                    {
+                      "type": "flagCell",
+                      "row": "A3"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "nf.wrong_key": {
+            "label": "Storing a fact with the wrong key",
+            "explain": "A fact belongs with exactly what determines it: name with usn, fee with course_id, the HOD with dept_id. Stored anywhere else, it repeats.",
+            "lesson": {
+              "title": "Mini-lesson: what does it depend on?",
+              "scene": {
+                "kind": "nf_partial"
+              },
+              "missions": [
+                {
+                  "id": "mc-wrong-key-2nf-2",
+                  "arc": "apply",
+                  "goal": "Point each non-key column at what it really depends on.",
+                  "success": {
+                    "path": "depsDone",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Now the arrows. For each of the three columns below, tap the part of the key that actually determines it.",
+                    "success": "name follows usn alone, fee follows course_id alone: PARTIAL dependencies. Only marks needs the whole key. 2NF forbids the partial ones.",
+                    "hint": "Does Riya's name change when her course does? Does the DBMS fee care who enrols?"
+                  },
+                  "hint_target": "dep-board",
+                  "demo": {
+                    "tap": "dep-student_name-usn"
+                  },
+                  "concept_reveal": "Partial dependency",
+                  "from": "2nf-2",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "tapKeyCol",
+                      "col": "usn"
+                    },
+                    {
+                      "type": "tapKeyCol",
+                      "col": "course_id"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                },
+                {
+                  "id": "mc-wrong-key-2nf-3",
+                  "arc": "twist",
+                  "goal": "Tap every row that repeats the DBMS fee.",
+                  "success": {
+                    "path": "feeDupCount",
+                    "op": "gte",
+                    "value": 2
+                  },
+                  "steve": {
+                    "start": "Quick fix. Twist: see what those partial arrows cost. The DBMS fee is 4,500. Tap every row that stores it.",
+                    "success": "Twice, once per enrolled student. A hundred students would store it a hundred times, and an update could miss one.",
+                    "hint": "DBMS is course C1. Tap the fee in each C1 row."
+                  },
+                  "demo": {
+                    "tap": "fee-E1"
+                  },
+                  "concept_reveal": "Partial deps = repetition",
+                  "from": "2nf-3",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "tapKeyCol",
+                      "col": "usn"
+                    },
+                    {
+                      "type": "tapKeyCol",
+                      "col": "course_id"
+                    },
+                    {
+                      "type": "@clear"
+                    },
+                    {
+                      "type": "assignDep",
+                      "attr": "student_name",
+                      "target": "usn"
+                    },
+                    {
+                      "type": "assignDep",
+                      "attr": "fee",
+                      "target": "course_id"
+                    },
+                    {
+                      "type": "assignDep",
+                      "attr": "marks",
+                      "target": "both"
+                    },
+                    {
+                      "type": "@clear"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "triggers": [
+          {
+            "mission": "3nf-4",
+            "chip": "two",
+            "misconception": "nf.wrong_key"
+          }
+        ],
+        "approaches": {
+          "worked_example": {
+            "role": "coach",
+            "hint_after": 1,
+            "chapters": [
+              {
+                "id": "we-ch-1nf",
+                "title": "First normal form",
+                "scene": {
+                  "kind": "nf_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-1nf-show",
+                    "kind": "worked",
+                    "title": "Watch me: first normal form",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "cell-phones-A1",
+                        "action": [
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          }
+                        ],
+                        "line": "Two cells, two lists. SQL can't ask WHERE phone = ? against a list: a cell must hold ONE value. That's the 1NF rule.",
+                        "check": {
+                          "path": "flaggedCount",
+                          "op": "gte",
+                          "value": 2
+                        }
+                      },
+                      {
+                        "target": "split-btn",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          }
+                        ],
+                        "line": "Five rows now, one phone each, no information lost. A table of atomic cells is in first normal form.",
+                        "check": {
+                          "path": "split",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Atomic values",
+                    "concept_reveals": [
+                      "Atomic values",
+                      "1NF"
+                    ]
+                  },
+                  {
+                    "id": "we-1nf-3",
+                    "arc": "twist",
+                    "goal": "order_id repeats now: build the key that still works.",
+                    "success": {
+                      "path": "keyOk",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: A1 appears twice after the split, so order_id alone stopped being a key. Toggle key columns until the table accepts.",
+                      "success": "order_id plus phone: together they're unique on every row. Splitting to 1NF often leaves you a COMPOSITE key.",
+                      "hint": "order_id tells you the order, but which of its rows? Add the column that differs between them."
+                    },
+                    "hint_target": "nf-key-phone",
+                    "demo": {
+                      "tap": "nf-key-order_id"
+                    },
+                    "concept_reveal": "Composite key",
+                    "from": "1nf-3",
+                    "predict": {
+                      "prompt": "order_id repeats now. Fix it by putting the phones back into one cell?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "nf.list_cell"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, use a composite key"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "we-1nf-4",
+                    "arc": "predict",
+                    "goal": "Add the phone and check.",
+                    "success": {
+                      "path": "phoneAdded",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Riya buys a THIRD phone. Predict, then press the button and watch the table.",
+                      "success": "One new row, no wider cells, no schema change. Atomic tables grow downward, never sideways.",
+                      "hint": "Tap \"Riya adds a third phone\"."
+                    },
+                    "hint_target": "add-phone",
+                    "demo": {
+                      "tap": "add-phone"
+                    },
+                    "predict": {
+                      "prompt": "Riya adds a third phone. How many NEW rows appear?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "One"
+                        },
+                        {
+                          "id": "2",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "3",
+                          "label": "Three"
+                        }
+                      ],
+                      "answer": "1"
+                    },
+                    "concept_reveal": "Rows grow, cells don't",
+                    "from": "1nf-4"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-2nf",
+                "title": "Second normal form",
+                "scene": {
+                  "kind": "nf_partial"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-2nf-show",
+                    "kind": "worked",
+                    "title": "Watch me: second normal form",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "enrol-head-usn",
+                        "action": [
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          }
+                        ],
+                        "line": "usn plus course_id: one student in one course. Every other column is a fact about... something. Let's find out what.",
+                        "check": {
+                          "path": "keyDone",
+                          "op": "truthy"
+                        }
+                      },
+                      {
+                        "target": "dep-student_name-usn",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "student_name",
+                            "target": "usn"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "fee",
+                            "target": "course_id"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "marks",
+                            "target": "both"
+                          }
+                        ],
+                        "line": "name follows usn alone, fee follows course_id alone: PARTIAL dependencies. Only marks needs the whole key. 2NF forbids the partial ones.",
+                        "check": {
+                          "path": "depsDone",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Composite key, again",
+                    "concept_reveals": [
+                      "Composite key, again",
+                      "Partial dependency"
+                    ]
+                  },
+                  {
+                    "id": "we-2nf-3",
+                    "arc": "twist",
+                    "goal": "Tap every row that repeats the DBMS fee.",
+                    "success": {
+                      "path": "feeDupCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: see what those partial arrows cost. The DBMS fee is 4,500. Tap every row that stores it.",
+                      "success": "Twice, once per enrolled student. A hundred students would store it a hundred times, and an update could miss one.",
+                      "hint": "DBMS is course C1. Tap the fee in each C1 row."
+                    },
+                    "demo": {
+                      "tap": "fee-E1"
+                    },
+                    "concept_reveal": "Partial deps = repetition",
+                    "from": "2nf-3",
+                    "predict": {
+                      "prompt": "How many rows store the DBMS fee?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    }
+                  },
+                  {
+                    "id": "we-2nf-4",
+                    "arc": "predict",
+                    "goal": "Split by the arrows.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Predict how many tables the split produces, then press the button.",
+                      "success": "Three: students for the usn facts, courses for the course_id facts, enrol keeps marks with the full key. Every fact now lives once.",
+                      "hint": "One table per arrow target: usn facts, course_id facts, whole-key facts."
+                    },
+                    "hint_target": "split-2nf",
+                    "demo": {
+                      "tap": "split-2nf"
+                    },
+                    "predict": {
+                      "prompt": "How many tables will the 2NF split produce?",
+                      "chips": [
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three"
+                        },
+                        {
+                          "id": "four",
+                          "label": "Four"
+                        }
+                      ],
+                      "answer": "three"
+                    },
+                    "concept_reveal": "2NF",
+                    "from": "2nf-4"
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-3nf",
+                "title": "Third normal form",
+                "scene": {
+                  "kind": "nf_transitive"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-3nf-show",
+                    "kind": "worked",
+                    "title": "Watch me: third normal form",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "nf3-row-T1",
+                        "action": [
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          }
+                        ],
+                        "line": "ISE and Dr. Rao ride along with every ISE student. The facts aren't about students at all: they're about the department.",
+                        "check": {
+                          "path": "dupCount",
+                          "op": "gte",
+                          "value": 2
+                        }
+                      },
+                      {
+                        "target": "arrow-usn-dept",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-usn-dept"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-dept-name"
+                          }
+                        ],
+                        "line": "usn fixes dept_id, and dept_id fixes the department's facts. Key to non-key to non-key: a TRANSITIVE dependency.",
+                        "check": {
+                          "path": "chainDone",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Ride-along facts",
+                    "concept_reveals": [
+                      "Ride-along facts",
+                      "Transitive dependency"
+                    ]
+                  },
+                  {
+                    "id": "we-3nf-3",
+                    "arc": "twist",
+                    "goal": "Give ISE a new HOD and watch the rows.",
+                    "success": {
+                      "path": "hodUpdated",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: ISE appoints Dr. Menon. Press the button and count the rewrites.",
+                      "success": "Two rows changed for one real-world fact. Miss one row and the table contradicts itself: the update anomaly, back again.",
+                      "hint": "Tap \"ISE gets a new HOD\"."
+                    },
+                    "hint_target": "update-hod",
+                    "demo": {
+                      "tap": "update-hod"
+                    },
+                    "concept_reveal": "Update anomaly returns",
+                    "from": "3nf-3",
+                    "predict": {
+                      "prompt": "ISE gets a new HOD. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    }
+                  },
+                  {
+                    "id": "we-3nf-4",
+                    "arc": "predict",
+                    "goal": "Split at dept_id.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "One more, a little different. Cut the chain where it bends. Predict, then split.",
+                      "success": "students keeps dept_id as a foreign key; depts stores each department's facts once. That's 3NF: no transitive dependencies left.",
+                      "hint": "Tap \"Split at dept_id\"."
+                    },
+                    "hint_target": "split-3nf",
+                    "demo": {
+                      "tap": "split-3nf"
+                    },
+                    "predict": {
+                      "prompt": "After the 3NF split, how many rows will store ISE's HOD?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two",
+                          "mc": "nf.wrong_key"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "3NF",
+                    "from": "3nf-4"
+                  }
+                ]
+              }
+            ]
+          },
+          "problem_first": {
+            "role": "challenger",
+            "chapters": [
+              {
+                "id": "pf-ch-1nf",
+                "title": "Challenge: first normal form",
+                "scene": {
+                  "kind": "nf_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "pf-1nf-4",
+                    "arc": "predict",
+                    "goal": "Add the phone and check.",
+                    "success": {
+                      "path": "phoneAdded",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Riya buys a THIRD phone. Predict, then press the button and watch the table.",
+                      "success": "One new row, no wider cells, no schema change. Atomic tables grow downward, never sideways.",
+                      "hint": "Tap \"Riya adds a third phone\"."
+                    },
+                    "hint_target": "add-phone",
+                    "demo": {
+                      "tap": "add-phone"
+                    },
+                    "predict": {
+                      "prompt": "Riya adds a third phone. How many NEW rows appear?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "One"
+                        },
+                        {
+                          "id": "2",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "3",
+                          "label": "Three"
+                        }
+                      ],
+                      "answer": "1"
+                    },
+                    "concept_reveal": "Rows grow, cells don't",
+                    "from": "1nf-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "flagCell",
+                        "row": "A1"
+                      },
+                      {
+                        "type": "flagCell",
+                        "row": "A3"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "split"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "toggleKeyCol",
+                        "col": "order_id"
+                      },
+                      {
+                        "type": "toggleKeyCol",
+                        "col": "phone"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why did Riya's third phone add a row, not widen a cell?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "In 1NF each cell holds one value"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Short lists are fine in a cell",
+                          "mc": "nf.list_cell"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Atomic tables grow downward: new values become new rows."
+                    }
+                  },
+                  {
+                    "id": "pf-1nf-1",
+                    "arc": "discover",
+                    "goal": "Tap every cell that holds more than one value.",
+                    "success": {
+                      "path": "flaggedCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Look at the phones column: some cells are hiding LISTS. Tap every cell that holds more than one value.",
+                      "success": "Two cells, two lists. SQL can't ask WHERE phone = ? against a list: a cell must hold ONE value. That's the 1NF rule.",
+                      "hint": "Count the commas. Riya and Diya each squeezed two numbers into one cell."
+                    },
+                    "highlight": [
+                      "cell-phones-A1"
+                    ],
+                    "demo": {
+                      "tap": "cell-phones-A1"
+                    },
+                    "concept_reveal": "Atomic values",
+                    "from": "1nf-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "A cell holds two phone numbers. Can WHERE phone = one of them find it?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "nf.list_cell"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-1nf-2",
+                    "arc": "apply",
+                    "goal": "Split the lists into rows.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Fix it the 1NF way: every value gets its own row. Press the split button.",
+                      "success": "Five rows now, one phone each, no information lost. A table of atomic cells is in first normal form.",
+                      "hint": "Tap \"Split lists into rows\"."
+                    },
+                    "hint_target": "split-btn",
+                    "demo": {
+                      "tap": "split-btn"
+                    },
+                    "concept_reveal": "1NF",
+                    "from": "1nf-2",
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "After splitting the lists into rows, is any information lost?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-1nf-3",
+                    "arc": "twist",
+                    "goal": "order_id repeats now: build the key that still works.",
+                    "success": {
+                      "path": "keyOk",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: A1 appears twice after the split, so order_id alone stopped being a key. Toggle key columns until the table accepts.",
+                      "success": "order_id plus phone: together they're unique on every row. Splitting to 1NF often leaves you a COMPOSITE key.",
+                      "hint": "order_id tells you the order, but which of its rows? Add the column that differs between them."
+                    },
+                    "hint_target": "nf-key-phone",
+                    "demo": {
+                      "tap": "nf-key-order_id"
+                    },
+                    "concept_reveal": "Composite key",
+                    "from": "1nf-3",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "flagCell",
+                        "row": "A1"
+                      },
+                      {
+                        "type": "flagCell",
+                        "row": "A3"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "split"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "order_id repeats now. Fix it by putting the phones back into one cell?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "nf.list_cell"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, use a composite key"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "why": {
+                      "prompt": "Why is the key now order_id plus phone?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "order_id repeats after the split; only the pair is unique"
+                        },
+                        {
+                          "id": "b",
+                          "label": "phone alone is the key"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Splitting to 1NF often leaves a composite key."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-2nf",
+                "title": "Challenge: second normal form",
+                "scene": {
+                  "kind": "nf_partial"
+                },
+                "missions": [
+                  {
+                    "id": "pf-2nf-4",
+                    "arc": "predict",
+                    "goal": "Split by the arrows.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Predict how many tables the split produces, then press the button.",
+                      "success": "Three: students for the usn facts, courses for the course_id facts, enrol keeps marks with the full key. Every fact now lives once.",
+                      "hint": "One table per arrow target: usn facts, course_id facts, whole-key facts."
+                    },
+                    "hint_target": "split-2nf",
+                    "demo": {
+                      "tap": "split-2nf"
+                    },
+                    "predict": {
+                      "prompt": "How many tables will the 2NF split produce?",
+                      "chips": [
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three"
+                        },
+                        {
+                          "id": "four",
+                          "label": "Four"
+                        }
+                      ],
+                      "answer": "three"
+                    },
+                    "concept_reveal": "2NF",
+                    "from": "2nf-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapKeyCol",
+                        "col": "usn"
+                      },
+                      {
+                        "type": "tapKeyCol",
+                        "col": "course_id"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "assignDep",
+                        "attr": "student_name",
+                        "target": "usn"
+                      },
+                      {
+                        "type": "assignDep",
+                        "attr": "fee",
+                        "target": "course_id"
+                      },
+                      {
+                        "type": "assignDep",
+                        "attr": "marks",
+                        "target": "both"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "tapFeeRow",
+                        "row": "E1"
+                      },
+                      {
+                        "type": "tapFeeRow",
+                        "row": "E3"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why three tables after the 2NF split?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "usn facts, course facts, and marks with the full key"
+                        },
+                        {
+                          "id": "b",
+                          "label": "One per column"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Each fact moves next to the part of the key it depends on."
+                    }
+                  },
+                  {
+                    "id": "pf-2nf-1",
+                    "arc": "discover",
+                    "goal": "Tap the two columns that together name one enrolment.",
+                    "success": {
+                      "path": "keyDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "This enrol table's key is COMPOSITE. Tap the two columns that together name exactly one enrolment.",
+                      "success": "usn plus course_id: one student in one course. Every other column is a fact about... something. Let's find out what.",
+                      "hint": "Which two columns would you need to look up ONE mark?"
+                    },
+                    "demo": {
+                      "tap": "enrol-head-usn"
+                    },
+                    "concept_reveal": "Composite key, again",
+                    "from": "2nf-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "How many columns does it take to name one enrolment?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    }
+                  },
+                  {
+                    "id": "pf-2nf-2",
+                    "arc": "apply",
+                    "goal": "Point each non-key column at what it really depends on.",
+                    "success": {
+                      "path": "depsDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Now the arrows. For each of the three columns below, tap the part of the key that actually determines it.",
+                      "success": "name follows usn alone, fee follows course_id alone: PARTIAL dependencies. Only marks needs the whole key. 2NF forbids the partial ones.",
+                      "hint": "Does Riya's name change when her course does? Does the DBMS fee care who enrols?"
+                    },
+                    "hint_target": "dep-board",
+                    "demo": {
+                      "tap": "dep-student_name-usn"
+                    },
+                    "concept_reveal": "Partial dependency",
+                    "from": "2nf-2",
+                    "reject_mc": {
+                      "assignDep": "nf.wrong_key"
+                    },
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Does a student's name depend on which course they take?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-2nf-3",
+                    "arc": "twist",
+                    "goal": "Tap every row that repeats the DBMS fee.",
+                    "success": {
+                      "path": "feeDupCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: see what those partial arrows cost. The DBMS fee is 4,500. Tap every row that stores it.",
+                      "success": "Twice, once per enrolled student. A hundred students would store it a hundred times, and an update could miss one.",
+                      "hint": "DBMS is course C1. Tap the fee in each C1 row."
+                    },
+                    "demo": {
+                      "tap": "fee-E1"
+                    },
+                    "concept_reveal": "Partial deps = repetition",
+                    "from": "2nf-3",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapKeyCol",
+                        "col": "usn"
+                      },
+                      {
+                        "type": "tapKeyCol",
+                        "col": "course_id"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "assignDep",
+                        "attr": "student_name",
+                        "target": "usn"
+                      },
+                      {
+                        "type": "assignDep",
+                        "attr": "fee",
+                        "target": "course_id"
+                      },
+                      {
+                        "type": "assignDep",
+                        "attr": "marks",
+                        "target": "both"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "How many rows store the DBMS fee?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    },
+                    "why": {
+                      "prompt": "Why is the DBMS fee repeated?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "fee depends only on course_id, part of the key"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Every enrolment has its own fee",
+                          "mc": "nf.wrong_key"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A partial dependency stores a course fact once per enrolment."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "pf-ch-3nf",
+                "title": "Challenge: third normal form",
+                "scene": {
+                  "kind": "nf_transitive"
+                },
+                "missions": [
+                  {
+                    "id": "pf-3nf-4",
+                    "arc": "predict",
+                    "goal": "Split at dept_id.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Cut the chain where it bends. Predict, then split.",
+                      "success": "students keeps dept_id as a foreign key; depts stores each department's facts once. That's 3NF: no transitive dependencies left.",
+                      "hint": "Tap \"Split at dept_id\"."
+                    },
+                    "hint_target": "split-3nf",
+                    "demo": {
+                      "tap": "split-3nf"
+                    },
+                    "predict": {
+                      "prompt": "After the 3NF split, how many rows will store ISE's HOD?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two",
+                          "mc": "nf.wrong_key"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "3NF",
+                    "from": "3nf-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapDupRow",
+                        "row": "T1"
+                      },
+                      {
+                        "type": "tapDupRow",
+                        "row": "T2"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "arrow-usn-dept"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "arrow-dept-name"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "updateHod"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why is ISE's HOD stored only once after 3NF?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Department facts move to depts, keyed by dept_id"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The HOD column was deleted"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "Cutting the chain at dept_id gives the department facts a table of their own."
+                    }
+                  },
+                  {
+                    "id": "pf-3nf-1",
+                    "arc": "discover",
+                    "goal": "Tap the rows that repeat the ISE department's facts.",
+                    "success": {
+                      "path": "dupCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "This table is in 2NF: usn is the whole key. And yet something repeats. Tap the rows carrying the same department facts.",
+                      "success": "ISE and Dr. Rao ride along with every ISE student. The facts aren't about students at all: they're about the department.",
+                      "hint": "Compare dept_name and hod across the rows. Which two match completely?"
+                    },
+                    "highlight": [
+                      "nf3-row-T1"
+                    ],
+                    "demo": {
+                      "tap": "nf3-row-T1"
+                    },
+                    "concept_reveal": "Ride-along facts",
+                    "from": "3nf-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Do the ISE rows repeat the department's facts?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    }
+                  },
+                  {
+                    "id": "pf-3nf-2",
+                    "arc": "apply",
+                    "goal": "Tap the two true arrows of the dependency chain.",
+                    "success": {
+                      "path": "chainDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Why does it repeat? Build the chain: tap the two arrows that are actually true in this table.",
+                      "success": "usn fixes dept_id, and dept_id fixes the department's facts. Key to non-key to non-key: a TRANSITIVE dependency.",
+                      "hint": "Follow the data: what does usn determine directly? And what does THAT determine?"
+                    },
+                    "demo": {
+                      "tap": "arrow-usn-dept"
+                    },
+                    "concept_reveal": "Transitive dependency",
+                    "from": "3nf-2",
+                    "reject_mc": {
+                      "drawArrow": "nf.wrong_key"
+                    },
+                    "gate": "theory",
+                    "predict": {
+                      "prompt": "Which arrow is true here?",
+                      "chips": [
+                        {
+                          "id": "usn",
+                          "label": "usn → dept_id"
+                        },
+                        {
+                          "id": "dept",
+                          "label": "dept_id → usn",
+                          "mc": "nf.wrong_key"
+                        }
+                      ],
+                      "answer": "usn"
+                    }
+                  },
+                  {
+                    "id": "pf-3nf-3",
+                    "arc": "twist",
+                    "goal": "Give ISE a new HOD and watch the rows.",
+                    "success": {
+                      "path": "hodUpdated",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: ISE appoints Dr. Menon. Press the button and count the rewrites.",
+                      "success": "Two rows changed for one real-world fact. Miss one row and the table contradicts itself: the update anomaly, back again.",
+                      "hint": "Tap \"ISE gets a new HOD\"."
+                    },
+                    "hint_target": "update-hod",
+                    "demo": {
+                      "tap": "update-hod"
+                    },
+                    "concept_reveal": "Update anomaly returns",
+                    "from": "3nf-3",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "tapDupRow",
+                        "row": "T1"
+                      },
+                      {
+                        "type": "tapDupRow",
+                        "row": "T2"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "arrow-usn-dept"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "arrow-dept-name"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "ISE gets a new HOD. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    },
+                    "why": {
+                      "prompt": "Why did two rows change for one fact?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "The HOD depends on dept_id, not on usn"
+                        },
+                        {
+                          "id": "b",
+                          "label": "Each student has their own HOD",
+                          "mc": "nf.wrong_key"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "A transitive dependency copies the department's facts into every student row."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "story": {
+            "role": "storyteller",
+            "chapters": [
+              {
+                "id": "st-ch-1nf",
+                "title": "The SMS that never sent",
+                "scene": {
+                  "kind": "nf_atomic"
+                },
+                "story": {
+                  "character": "Arjun (shop owner)",
+                  "icon": "cart",
+                  "situation": "His orders sheet crams several phone numbers into one cell, and his SMS tool can't find customers."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-1nf-panels",
+                    "kind": "panels",
+                    "title": "The SMS that never sent",
+                    "panels": [
+                      {
+                        "icon": "cart",
+                        "title": "Arjun's shop",
+                        "text": "Arjun keeps orders in a sheet. Some customers gave him two phone numbers, so he typed both in one cell."
+                      },
+                      {
+                        "icon": "mail",
+                        "title": "The SMS tool",
+                        "text": "His new SMS tool searches by phone number, and finds nobody with two numbers."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Why?",
+                        "text": "Let's fix the sheet so every number can be found."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-1nf-1",
+                    "arc": "discover",
+                    "goal": "Tap every cell that holds more than one value.",
+                    "success": {
+                      "path": "flaggedCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Look at the phones column: some cells are hiding LISTS. Tap every cell that holds more than one value.",
+                      "success": "Two cells, two lists. SQL can't ask WHERE phone = ? against a list: a cell must hold ONE value. That's the 1NF rule.",
+                      "hint": "Count the commas. Riya and Diya each squeezed two numbers into one cell."
+                    },
+                    "highlight": [
+                      "cell-phones-A1"
+                    ],
+                    "demo": {
+                      "tap": "cell-phones-A1"
+                    },
+                    "concept_reveal": "Atomic values",
+                    "from": "1nf-1"
+                  },
+                  {
+                    "id": "st-1nf-2",
+                    "arc": "apply",
+                    "goal": "Split the lists into rows.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Fix it the 1NF way: every value gets its own row. Press the split button.",
+                      "success": "Five rows now, one phone each, no information lost. A table of atomic cells is in first normal form.",
+                      "hint": "Tap \"Split lists into rows\"."
+                    },
+                    "hint_target": "split-btn",
+                    "demo": {
+                      "tap": "split-btn"
+                    },
+                    "concept_reveal": "1NF",
+                    "from": "1nf-2",
+                    "predict": {
+                      "prompt": "After splitting the lists into rows, is any information lost?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-1nf-3",
+                    "arc": "twist",
+                    "goal": "order_id repeats now: build the key that still works.",
+                    "success": {
+                      "path": "keyOk",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Twist: A1 appears twice after the split, so order_id alone stopped being a key. Toggle key columns until the table accepts.",
+                      "success": "order_id plus phone: together they're unique on every row. Splitting to 1NF often leaves you a COMPOSITE key.",
+                      "hint": "order_id tells you the order, but which of its rows? Add the column that differs between them."
+                    },
+                    "hint_target": "nf-key-phone",
+                    "demo": {
+                      "tap": "nf-key-order_id"
+                    },
+                    "concept_reveal": "Composite key",
+                    "from": "1nf-3",
+                    "predict": {
+                      "prompt": "order_id repeats now. Fix it by putting the phones back into one cell?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "nf.list_cell"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No, use a composite key"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-1nf-4",
+                    "arc": "predict",
+                    "goal": "Add the phone and check.",
+                    "success": {
+                      "path": "phoneAdded",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Riya buys a THIRD phone. Predict, then press the button and watch the table.",
+                      "success": "One new row, no wider cells, no schema change. Atomic tables grow downward, never sideways.",
+                      "hint": "Tap \"Riya adds a third phone\"."
+                    },
+                    "hint_target": "add-phone",
+                    "demo": {
+                      "tap": "add-phone"
+                    },
+                    "predict": {
+                      "prompt": "Riya adds a third phone. How many NEW rows appear?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "One"
+                        },
+                        {
+                          "id": "2",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "3",
+                          "label": "Three"
+                        }
+                      ],
+                      "answer": "1"
+                    },
+                    "concept_reveal": "Rows grow, cells don't",
+                    "from": "1nf-4"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-2nf",
+                "title": "The fee mix-up",
+                "scene": {
+                  "kind": "nf_partial"
+                },
+                "story": {
+                  "character": "Mr. Iyer (accounts)",
+                  "icon": "bank",
+                  "situation": "Raised the DBMS fee, but the enrolment table still shows the old fee in some rows."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-2nf-panels",
+                    "kind": "panels",
+                    "title": "The fee mix-up",
+                    "panels": [
+                      {
+                        "icon": "bank",
+                        "title": "New fees",
+                        "text": "Mr. Iyer in accounts raised the DBMS fee this term."
+                      },
+                      {
+                        "icon": "database",
+                        "title": "The enrol table",
+                        "text": "The enrol table stores the fee in every enrolment row."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Two fees?",
+                        "text": "Some rows show the new fee, some the old. How did that happen?"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-2nf-1",
+                    "arc": "discover",
+                    "goal": "Tap the two columns that together name one enrolment.",
+                    "success": {
+                      "path": "keyDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "This enrol table's key is COMPOSITE. Tap the two columns that together name exactly one enrolment.",
+                      "success": "usn plus course_id: one student in one course. Every other column is a fact about... something. Let's find out what.",
+                      "hint": "Which two columns would you need to look up ONE mark?"
+                    },
+                    "demo": {
+                      "tap": "enrol-head-usn"
+                    },
+                    "concept_reveal": "Composite key, again",
+                    "from": "2nf-1"
+                  },
+                  {
+                    "id": "st-2nf-2",
+                    "arc": "apply",
+                    "goal": "Point each non-key column at what it really depends on.",
+                    "success": {
+                      "path": "depsDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Now the arrows. For each of the three columns below, tap the part of the key that actually determines it.",
+                      "success": "name follows usn alone, fee follows course_id alone: PARTIAL dependencies. Only marks needs the whole key. 2NF forbids the partial ones.",
+                      "hint": "Does Riya's name change when her course does? Does the DBMS fee care who enrols?"
+                    },
+                    "hint_target": "dep-board",
+                    "demo": {
+                      "tap": "dep-student_name-usn"
+                    },
+                    "concept_reveal": "Partial dependency",
+                    "from": "2nf-2",
+                    "reject_mc": {
+                      "assignDep": "nf.wrong_key"
+                    },
+                    "predict": {
+                      "prompt": "Does a student's name depend on which course they take?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "st-2nf-3",
+                    "arc": "twist",
+                    "goal": "Tap every row that repeats the DBMS fee.",
+                    "success": {
+                      "path": "feeDupCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Twist: see what those partial arrows cost. The DBMS fee is 4,500. Tap every row that stores it.",
+                      "success": "Twice, once per enrolled student. A hundred students would store it a hundred times, and an update could miss one.",
+                      "hint": "DBMS is course C1. Tap the fee in each C1 row."
+                    },
+                    "demo": {
+                      "tap": "fee-E1"
+                    },
+                    "concept_reveal": "Partial deps = repetition",
+                    "from": "2nf-3",
+                    "predict": {
+                      "prompt": "How many rows store the DBMS fee?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    }
+                  },
+                  {
+                    "id": "st-2nf-4",
+                    "arc": "predict",
+                    "goal": "Split by the arrows.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Predict how many tables the split produces, then press the button.",
+                      "success": "Three: students for the usn facts, courses for the course_id facts, enrol keeps marks with the full key. Every fact now lives once.",
+                      "hint": "One table per arrow target: usn facts, course_id facts, whole-key facts."
+                    },
+                    "hint_target": "split-2nf",
+                    "demo": {
+                      "tap": "split-2nf"
+                    },
+                    "predict": {
+                      "prompt": "How many tables will the 2NF split produce?",
+                      "chips": [
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "three",
+                          "label": "Three"
+                        },
+                        {
+                          "id": "four",
+                          "label": "Four"
+                        }
+                      ],
+                      "answer": "three"
+                    },
+                    "concept_reveal": "2NF",
+                    "from": "2nf-4"
+                  }
+                ]
+              },
+              {
+                "id": "st-ch-3nf",
+                "title": "The new HOD",
+                "scene": {
+                  "kind": "nf_transitive"
+                },
+                "story": {
+                  "character": "Dr. Menon",
+                  "icon": "doctor",
+                  "situation": "Just became ISE's HOD, but the student table still names Dr. Rao in some rows."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-3nf-panels",
+                    "kind": "panels",
+                    "title": "The new HOD",
+                    "panels": [
+                      {
+                        "icon": "doctor",
+                        "title": "A new HOD",
+                        "text": "Dr. Menon takes over as head of the ISE department."
+                      },
+                      {
+                        "icon": "database",
+                        "title": "The student table",
+                        "text": "Every student row stores the department name and its HOD."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "Two HODs?",
+                        "text": "After the update, some rows still say Dr. Rao. Let's see why."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-3nf-1",
+                    "arc": "discover",
+                    "goal": "Tap the rows that repeat the ISE department's facts.",
+                    "success": {
+                      "path": "dupCount",
+                      "op": "gte",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "This table is in 2NF: usn is the whole key. And yet something repeats. Tap the rows carrying the same department facts.",
+                      "success": "ISE and Dr. Rao ride along with every ISE student. The facts aren't about students at all: they're about the department.",
+                      "hint": "Compare dept_name and hod across the rows. Which two match completely?"
+                    },
+                    "highlight": [
+                      "nf3-row-T1"
+                    ],
+                    "demo": {
+                      "tap": "nf3-row-T1"
+                    },
+                    "concept_reveal": "Ride-along facts",
+                    "from": "3nf-1"
+                  },
+                  {
+                    "id": "st-3nf-2",
+                    "arc": "apply",
+                    "goal": "Tap the two true arrows of the dependency chain.",
+                    "success": {
+                      "path": "chainDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Why does it repeat? Build the chain: tap the two arrows that are actually true in this table.",
+                      "success": "usn fixes dept_id, and dept_id fixes the department's facts. Key to non-key to non-key: a TRANSITIVE dependency.",
+                      "hint": "Follow the data: what does usn determine directly? And what does THAT determine?"
+                    },
+                    "demo": {
+                      "tap": "arrow-usn-dept"
+                    },
+                    "concept_reveal": "Transitive dependency",
+                    "from": "3nf-2",
+                    "reject_mc": {
+                      "drawArrow": "nf.wrong_key"
+                    },
+                    "predict": {
+                      "prompt": "Which arrow is true here?",
+                      "chips": [
+                        {
+                          "id": "usn",
+                          "label": "usn → dept_id"
+                        },
+                        {
+                          "id": "dept",
+                          "label": "dept_id → usn",
+                          "mc": "nf.wrong_key"
+                        }
+                      ],
+                      "answer": "usn"
+                    }
+                  },
+                  {
+                    "id": "st-3nf-3",
+                    "arc": "twist",
+                    "goal": "Give ISE a new HOD and watch the rows.",
+                    "success": {
+                      "path": "hodUpdated",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Twist: ISE appoints Dr. Menon. Press the button and count the rewrites.",
+                      "success": "Two rows changed for one real-world fact. Miss one row and the table contradicts itself: the update anomaly, back again.",
+                      "hint": "Tap \"ISE gets a new HOD\"."
+                    },
+                    "hint_target": "update-hod",
+                    "demo": {
+                      "tap": "update-hod"
+                    },
+                    "concept_reveal": "Update anomaly returns",
+                    "from": "3nf-3",
+                    "predict": {
+                      "prompt": "ISE gets a new HOD. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One",
+                          "mc": "nf.wrong_key"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two"
+                        }
+                      ],
+                      "answer": "two"
+                    }
+                  },
+                  {
+                    "id": "st-3nf-4",
+                    "arc": "predict",
+                    "goal": "Split at dept_id.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Cut the chain where it bends. Predict, then split.",
+                      "success": "students keeps dept_id as a foreign key; depts stores each department's facts once. That's 3NF: no transitive dependencies left.",
+                      "hint": "Tap \"Split at dept_id\"."
+                    },
+                    "hint_target": "split-3nf",
+                    "demo": {
+                      "tap": "split-3nf"
+                    },
+                    "predict": {
+                      "prompt": "After the 3NF split, how many rows will store ISE's HOD?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "One"
+                        },
+                        {
+                          "id": "two",
+                          "label": "Two",
+                          "mc": "nf.wrong_key"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "concept_reveal": "3NF",
+                    "from": "3nf-4"
+                  }
+                ]
+              }
+            ]
+          },
+          "recap_drill": {
+            "role": "quizmaster",
+            "chapters": [
+              {
+                "id": "rd-nf-recap",
+                "title": "Two-minute recap",
+                "scene": {
+                  "kind": "nf_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-1nf-sum",
+                    "kind": "summary",
+                    "title": "Normalization in two minutes",
+                    "scene": {
+                      "kind": "nf_atomic"
+                    },
+                    "slides": [
+                      {
+                        "label": "Atomic values",
+                        "line": "Two cells, two lists. SQL can't ask WHERE phone = ? against a list: a cell must hold ONE value. That's the 1NF rule.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "1NF",
+                        "line": "Five rows now, one phone each, no information lost. A table of atomic cells is in first normal form.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Composite key",
+                        "line": "order_id plus phone: together they're unique on every row. Splitting to 1NF often leaves you a COMPOSITE key.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleKeyCol",
+                            "col": "order_id"
+                          },
+                          {
+                            "type": "toggleKeyCol",
+                            "col": "phone"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Rows grow, cells don't",
+                        "line": "One new row, no wider cells, no schema change. Atomic tables grow downward, never sideways.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleKeyCol",
+                            "col": "order_id"
+                          },
+                          {
+                            "type": "toggleKeyCol",
+                            "col": "phone"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addPhone"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-2nf-sum",
+                    "kind": "summary",
+                    "title": "Normalization in two minutes",
+                    "scene": {
+                      "kind": "nf_partial"
+                    },
+                    "slides": [
+                      {
+                        "label": "Composite key, again",
+                        "line": "usn plus course_id: one student in one course. Every other column is a fact about... something. Let's find out what.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Partial dependency",
+                        "line": "name follows usn alone, fee follows course_id alone: PARTIAL dependencies. Only marks needs the whole key. 2NF forbids the partial ones.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "student_name",
+                            "target": "usn"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "fee",
+                            "target": "course_id"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "marks",
+                            "target": "both"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Partial deps = repetition",
+                        "line": "Twice, once per enrolled student. A hundred students would store it a hundred times, and an update could miss one.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "student_name",
+                            "target": "usn"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "fee",
+                            "target": "course_id"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "marks",
+                            "target": "both"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "tapFeeRow",
+                            "row": "E1"
+                          },
+                          {
+                            "type": "tapFeeRow",
+                            "row": "E3"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "2NF",
+                        "line": "Three: students for the usn facts, courses for the course_id facts, enrol keeps marks with the full key. Every fact now lives once.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "student_name",
+                            "target": "usn"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "fee",
+                            "target": "course_id"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "marks",
+                            "target": "both"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "tapFeeRow",
+                            "row": "E1"
+                          },
+                          {
+                            "type": "tapFeeRow",
+                            "row": "E3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-3nf-sum",
+                    "kind": "summary",
+                    "title": "Normalization in two minutes",
+                    "scene": {
+                      "kind": "nf_transitive"
+                    },
+                    "slides": [
+                      {
+                        "label": "Ride-along facts",
+                        "line": "ISE and Dr. Rao ride along with every ISE student. The facts aren't about students at all: they're about the department.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Transitive dependency",
+                        "line": "usn fixes dept_id, and dept_id fixes the department's facts. Key to non-key to non-key: a TRANSITIVE dependency.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-usn-dept"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-dept-name"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "Update anomaly returns",
+                        "line": "Two rows changed for one real-world fact. Miss one row and the table contradicts itself: the update anomaly, back again.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-usn-dept"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-dept-name"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "updateHod"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "3NF",
+                        "line": "students keeps dept_id as a foreign key; depts stores each department's facts once. That's 3NF: no transitive dependencies left.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-usn-dept"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-dept-name"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "updateHod"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "rd-nf-drill",
+                "title": "Drill",
+                "scene": {
+                  "kind": "nf_atomic"
+                },
+                "missions": [
+                  {
+                    "id": "rd-ch-1nf-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "nf_atomic"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-1nf-2",
+                        "prompt": "After splitting the lists into rows, is any information lost?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "Five rows now, one phone each, no information lost. A table of atomic cells is in first normal form."
+                      },
+                      {
+                        "id": "q-1nf-3",
+                        "prompt": "order_id repeats now. Fix it by putting the phones back into one cell?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "nf.list_cell"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No, use a composite key"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "order_id plus phone: together they're unique on every row. Splitting to 1NF often leaves you a COMPOSITE key."
+                      },
+                      {
+                        "id": "q-1nf-4",
+                        "prompt": "Riya adds a third phone. How many NEW rows appear?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A1"
+                          },
+                          {
+                            "type": "flagCell",
+                            "row": "A3"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "toggleKeyCol",
+                            "col": "order_id"
+                          },
+                          {
+                            "type": "toggleKeyCol",
+                            "col": "phone"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "1",
+                            "label": "One"
+                          },
+                          {
+                            "id": "2",
+                            "label": "Two"
+                          },
+                          {
+                            "id": "3",
+                            "label": "Three"
+                          }
+                        ],
+                        "answer": "1",
+                        "explain": "One new row, no wider cells, no schema change. Atomic tables grow downward, never sideways."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-2nf-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "nf_partial"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-2nf-2",
+                        "prompt": "Does a student's name depend on which course they take?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes",
+                            "mc": "nf.wrong_key"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "name follows usn alone, fee follows course_id alone: PARTIAL dependencies. Only marks needs the whole key. 2NF forbids the partial ones."
+                      },
+                      {
+                        "id": "q-2nf-3",
+                        "prompt": "How many rows store the DBMS fee?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "student_name",
+                            "target": "usn"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "fee",
+                            "target": "course_id"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "marks",
+                            "target": "both"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "one",
+                            "label": "One",
+                            "mc": "nf.wrong_key"
+                          },
+                          {
+                            "id": "two",
+                            "label": "Two"
+                          }
+                        ],
+                        "answer": "two",
+                        "explain": "Twice, once per enrolled student. A hundred students would store it a hundred times, and an update could miss one."
+                      },
+                      {
+                        "id": "q-2nf-4",
+                        "prompt": "How many tables will the 2NF split produce?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "usn"
+                          },
+                          {
+                            "type": "tapKeyCol",
+                            "col": "course_id"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "student_name",
+                            "target": "usn"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "fee",
+                            "target": "course_id"
+                          },
+                          {
+                            "type": "assignDep",
+                            "attr": "marks",
+                            "target": "both"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "tapFeeRow",
+                            "row": "E1"
+                          },
+                          {
+                            "type": "tapFeeRow",
+                            "row": "E3"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "two",
+                            "label": "Two"
+                          },
+                          {
+                            "id": "three",
+                            "label": "Three"
+                          },
+                          {
+                            "id": "four",
+                            "label": "Four"
+                          }
+                        ],
+                        "answer": "three",
+                        "explain": "Three: students for the usn facts, courses for the course_id facts, enrol keeps marks with the full key. Every fact now lives once."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-3nf-drill",
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "nf_transitive"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-3nf-2",
+                        "prompt": "Which arrow is true here?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "usn",
+                            "label": "usn → dept_id"
+                          },
+                          {
+                            "id": "dept",
+                            "label": "dept_id → usn",
+                            "mc": "nf.wrong_key"
+                          }
+                        ],
+                        "answer": "usn",
+                        "explain": "usn fixes dept_id, and dept_id fixes the department's facts. Key to non-key to non-key: a TRANSITIVE dependency."
+                      },
+                      {
+                        "id": "q-3nf-3",
+                        "prompt": "ISE gets a new HOD. How many rows must change?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-usn-dept"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-dept-name"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "one",
+                            "label": "One",
+                            "mc": "nf.wrong_key"
+                          },
+                          {
+                            "id": "two",
+                            "label": "Two"
+                          }
+                        ],
+                        "answer": "two",
+                        "explain": "Two rows changed for one real-world fact. Miss one row and the table contradicts itself: the update anomaly, back again."
+                      },
+                      {
+                        "id": "q-3nf-4",
+                        "prompt": "After the 3NF split, how many rows will store ISE's HOD?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T1"
+                          },
+                          {
+                            "type": "tapDupRow",
+                            "row": "T2"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-usn-dept"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "arrow-dept-name"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "updateHod"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "one",
+                            "label": "One"
+                          },
+                          {
+                            "id": "two",
+                            "label": "Two",
+                            "mc": "nf.wrong_key"
+                          }
+                        ],
+                        "answer": "one",
+                        "explain": "students keeps dept_id as a foreign key; depts stores each department's facts once. That's 3NF: no transitive dependencies left."
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
