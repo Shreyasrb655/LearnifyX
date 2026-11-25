@@ -58,7 +58,17 @@ export function buildPlan(lesson, approach, kinds) {
   const content = lesson?.approaches ?? {};
   const ap = approach === 'discovery' ? null : content.approaches?.[approach];
   const name = ap || approach === 'discovery' ? approach : 'discovery';
-  const chapters = name === 'discovery' ? usable(lesson?.scene?.chapters) : usable(ap.chapters);
+  const disc = usable(lesson?.scene?.chapters);
+  // Every approach collects the topic's concepts exactly as discovery names them: an approach chapter
+  // that matches a discovery chapter (same position, same number of chapters) owns that chapter's
+  // concepts; a recap chapter owns all of them; a drill chapter none.
+  const conceptsOf = (c) => c.missions.map((m) => m.concept_reveal).filter(Boolean);
+  const own = (chs) => chs.map((c, i) => ({
+    ...c,
+    concepts: chs.length === disc.length ? conceptsOf(disc[i])
+      : c.missions.some((m) => m.kind === 'summary') ? disc.flatMap(conceptsOf) : [],
+  }));
+  const chapters = name === 'discovery' ? disc : own(usable(ap.chapters));
   const triggers = {};
   if (name === 'discovery') for (const t of content.triggers ?? []) triggers[`${t.mission}:${t.chip}`] = t.misconception;
   const misconceptions = {};

@@ -451,6 +451,16 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       setView({ chapter: v.chapter, mission: nx.index, phase: 'mission' });
       return;
     }
+    // A finished chapter holds every concept it teaches, in every approach: steps Steve played (worked
+    // examples), theory a problem-first student skipped by solving the challenge, a recap's slides.
+    // In discovery every mission was completed, so this adds nothing there.
+    if (plan && ch.concepts) {
+      const labels = ch.concepts;
+      setProgress((p) => {
+        const add = [...new Set(labels)].filter((label) => !p.concepts.some((c) => c.chapter === ch.id && c.label === label)).map((label) => ({ chapter: ch.id, label }));
+        return add.length ? { ...p, concepts: [...p.concepts, ...add] } : p;
+      });
+    }
     if (v.chapter + 1 < chapters.length) {
       setView({ chapter: v.chapter, mission: v.mission, phase: 'chapter_end' });
       setProgress((p) => ({ ...p, maxChapter: Math.max(p.maxChapter ?? 0, v.chapter + 1) }));
@@ -483,11 +493,13 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     setProgress((p) => {
       const fresh = !p.done.includes(m.id);
       const hasConcept = m.concept_reveal && p.concepts.some((c) => c.chapter === ch.id && c.label === m.concept_reveal);
+      // In an approach only the topic's own (discovery) concepts count; mini-lessons collect none.
+      const counts = m.concept_reveal && (!ch.concepts || ch.concepts.includes(m.concept_reveal));
       return {
         ...p,
         done: fresh ? [...p.done, m.id] : p.done,
         xp: p.xp + (fresh ? XP_PER_MISSION : 0),
-        concepts: m.concept_reveal && !hasConcept ? [...p.concepts, { chapter: ch.id, label: m.concept_reveal }] : p.concepts,
+        concepts: counts && !hasConcept ? [...p.concepts, { chapter: ch.id, label: m.concept_reveal }] : p.concepts,
       };
     });
     let pre = '';
@@ -546,7 +558,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       setTimeout(() => setBurst((b) => (b?.n === n ? null : b)), 2000);
     }
     // A worked example collects its concept; a recap summary collects every concept it went over.
-    const labels = k === 'summary' ? m.slides.map((x) => x.label) : m.concept_reveal ? [m.concept_reveal] : [];
+    const labels = [...new Set(k === 'summary' ? m.slides.map((x) => x.label) : [...(m.concept_reveals ?? []), m.concept_reveal].filter(Boolean))]
+      .filter((label) => !ch.concepts || ch.concepts.includes(label));
     setProgress((p) => {
       const fresh = !p.done.includes(m.id);
       const add = labels.filter((label) => !p.concepts.some((c) => c.chapter === ch.id && c.label === label)).map((label) => ({ chapter: ch.id, label }));
@@ -1226,7 +1239,7 @@ function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test,
           <span className="pb-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">lesson XP earned</span>
         </p>
         <p className="flex items-end gap-2">
-          <b className="topic-num">{concepts.length}</b>
+          <b className="topic-num">{concepts.filter((x) => chapters.some((c) => c.id === x.chapter)).length}</b>
           <span className="pb-1 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">concept{concepts.length === 1 ? '' : 's'} learned</span>
         </p>
       </div>
@@ -1234,6 +1247,8 @@ function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test,
       <div className="relative mt-5 space-y-3" data-testid="recap-concepts">
         {chapters.map((c, i) => {
           const mine = concepts.filter((x) => x.chapter === c.id);
+          // A chapter that teaches no concepts of its own (a drill) isn't listed.
+          if (c.concepts && c.concepts.length === 0) return null;
           return (
             <div key={c.id}>
               <p className="text-xs font-bold uppercase tracking-wide text-scene-ink-soft">{i + 1}. {c.title}</p>
