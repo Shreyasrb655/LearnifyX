@@ -114,7 +114,7 @@ export default function AdminVideosPage() {
           <thead className="text-left text-text-muted">
             <tr>
               <th className="p-3">Video</th><th className="p-3">Level</th><th className="p-3">Pace</th><th className="p-3">Kind</th>
-              <th className="p-3">Watched / helpful / not</th><th className="p-3">Score change after</th><th className="p-3" />
+              <th className="p-3">Watched / helpful / not</th><th className="p-3">Checks passed</th><th className="p-3">Score change after</th><th className="p-3" />
             </tr>
           </thead>
           <tbody>
@@ -139,6 +139,7 @@ export default function AdminVideosPage() {
                 </td>
                 <td className="p-3 text-text-main">{KIND[v.kind] ?? v.kind}</td>
                 <td className="p-3 text-text-main tabular-nums">{v.watched} / {v.helpful} / {v.notHelpful}</td>
+                <td className="p-3 text-text-main tabular-nums">{v.checks ? `${v.checksPassed}/${v.checks}` : '-'}</td>
                 <td className="p-3 text-text-main tabular-nums">{v.avgChange == null ? '-' : `${v.avgChange > 0 ? '+' : ''}${v.avgChange} (${v.measured})`}</td>
                 <td className="p-3">
                   {v.approved ? (

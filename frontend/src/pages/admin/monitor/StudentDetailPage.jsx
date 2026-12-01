@@ -10,6 +10,7 @@ import { KnowledgeSummary, TopicLevels } from '../../../components/knowledge/Kno
 import { daysAgo, fmtKnowledge, levelOf, shortDate } from '../../../components/knowledge/knowledgeUtils';
 import { useLoad } from '../../../hooks/useLoad';
 import LearningApproach from '../../../components/admin/monitor/LearningApproach';
+import VideosWatched from '../../../components/admin/monitor/VideosWatched';
 
 function HeaderStat({ label, children }) {
   return (
@@ -173,6 +174,7 @@ export default function StudentDetailPage() {
       )}
 
       <LearningApproach studentId={studentId} />
+      <VideosWatched studentId={studentId} />
 
       {trajectory && (
         <Panel title="Knowledge over time" subtitle="Pick a topic to highlight it">

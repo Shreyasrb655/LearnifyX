@@ -327,6 +327,10 @@ export async function adminVideosForTopic(topicId) {
     `SELECT f.video_id, f.score_before, ${AFTER_SQL} AS score_after
        FROM video_feedback f JOIN videos v ON v.id = f.video_id
       WHERE v.topic_id = ? AND f.watched_at IS NOT NULL`, [topicId]);
+  const [checks] = await db.query(
+    `SELECT c.video_id, COUNT(*) AS n, SUM(c.passed) AS passed FROM video_checks c JOIN videos v ON v.id = c.video_id
+      WHERE v.topic_id = ? GROUP BY c.video_id`, [topicId]);
+  const checkBy = new Map(checks.map((c) => [c.video_id, { n: Number(c.n), passed: Number(c.passed) }]));
   const gain = new Map();
   for (const e of effects) {
     if (e.score_before == null || e.score_after == null) continue;
@@ -343,6 +347,7 @@ export async function adminVideosForTopic(topicId) {
         classifiedBy: v.classified_by, reason: v.class_reason,
         helpful: Number(v.helpful) || 0, notHelpful: Number(v.not_helpful) || 0, watched: Number(v.watched) || 0,
         measured: g?.n || 0, avgChange: g ? Math.round((g.sum / g.n) * 10) / 10 : null,
+        checks: checkBy.get(v.id)?.n ?? 0, checksPassed: checkBy.get(v.id)?.passed ?? 0,
       };
     }),
   };
@@ -392,7 +397,9 @@ export async function adminAddVideo(topicId, body = {}) {
 export async function adminStudentVideos(studentId) {
   const [rows] = await db.query(
     `SELECT f.video_id, v.title, v.channel, v.topic_id, t.name AS topic_name, f.watched_at, f.opened_at, f.helpful,
-            f.watch_seconds, f.context, f.approach, f.score_before, ${AFTER_SQL} AS score_after
+            f.watch_seconds, f.context, f.approach, f.score_before, ${AFTER_SQL} AS score_after,
+            (SELECT CONCAT(c.correct, '/', c.total, ':', c.passed) FROM video_checks c
+              WHERE c.student_id = f.student_id AND c.video_id = f.video_id ORDER BY c.id DESC LIMIT 1) AS last_check
        FROM video_feedback f JOIN videos v ON v.id = f.video_id JOIN topics t ON t.id = v.topic_id
       WHERE f.student_id = ? AND (f.watched_at IS NOT NULL OR f.helpful IS NOT NULL)
       ORDER BY COALESCE(f.watched_at, f.opened_at, f.updated_at) DESC`, [studentId]);
@@ -401,6 +408,7 @@ export async function adminStudentVideos(studentId) {
     watchedAt: r.watched_at, openedAt: r.opened_at, helpful: r.helpful == null ? null : Boolean(r.helpful),
     watchSeconds: r.watch_seconds, context: r.context, approach: r.approach,
     approachLabel: APPROACH_LABEL[r.approach] || null,
+    check: r.last_check ? { score: r.last_check.split(':')[0], passed: r.last_check.endsWith(':1') } : null,
     scoreBefore: r.score_before == null ? null : Number(r.score_before),
     scoreAfter: r.score_after == null ? null : Number(r.score_after),
   }));
