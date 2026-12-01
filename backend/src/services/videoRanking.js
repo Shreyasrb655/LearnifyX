@@ -1,25 +1,35 @@
 /**
- * Phase 12 video ranking. Driven by the student's CURRENT Phase 11 approach for the topic
- * (approach_choices, via personaliseService.currentApproach); there is no separate rules system here.
- * Pure functions (no DB), so the ranking can be tested and explained line by line:
+ * Phase 12 video ranking (ranking change of 2026-12-01). Pure functions (no DB), so every pick can be
+ * tested and explained. Hard filters first, then a score:
  *
- *   score = misconception  +20 when the video targets a misconception that fired for this student on
- *                          this topic (so it ranks first), unless they marked it not helpful
- *         + kind match     +3 for the approach's first-choice kind, +2 for its second choice
- *         + level match    +2 exact level, +0.5 one level away
- *         + length         approaches with a length cap: +1 under the cap, -1 over it,
- *                          plus up to +1 for shorter (shortFirst)
- *         + KNN boost      +1 per similar learner (existing KNN neighbours) who marked it helpful (max +3),
- *                          -0.5 per neighbour who marked it not helpful
- *         - penalty        -6 if this student marked it not helpful, -2.5 if already watched
+ *  a. LEVEL, from the Phase 11 knowledge band for the topic (KT estimate, else topic test):
+ *       weak -> basic only; developing -> intermediate (basic allowed as the 3rd pick only);
+ *       strong -> advanced (intermediate allowed); not measured yet -> basic only.
+ *     Never above the student's level, except one step up right after they passed the
+ *     understanding check at their level.
+ *  b. PACE, from the Phase 11 pace signal: slow -> slow/normal videos; normal -> normal;
+ *     fast -> normal/dense; not measured yet -> slow/normal.
+ *  then score:
+ *  c. STYLE from the approach: +3 its first kind, +2 its second kind.
+ *     level: +4 the student's own level, +5 a step-up level, 0 an allowed lower level.
+ *     pace:  slow learners +1 under 10 min / -1 over, +1 one concept / -1 three or more;
+ *            +1 when the video's pace equals the learner's (slow-slow, fast-dense).
+ *  d. MISCONCEPTION: +20 when the video targets a misconception that fired for this student on this
+ *     topic (it still had to pass a and b), unless they marked it not helpful.
+ *     After a FAILED check: the failed video -4, other explainers at that level +2.
+ *  e. KNN +1 per similar learner who marked it helpful (max +3), -0.5 per one who didn't;
+ *     -6 this student marked it not helpful; -2.5 already watched.
  */
 
-export const APPROACH_RULES = {
-  worked_example: { kinds: ['explainer', 'worked_example'], level: 'basic', maxSec: 600, shortFirst: true },
-  discovery: { kinds: ['worked_example', 'explainer'], level: 'intermediate' },
-  problem_first: { kinds: ['deep_dive'], level: 'advanced' },
-  story: { kinds: ['motivation'], level: 'basic', maxSec: 480, shortFirst: true },
-  recap_drill: { kinds: ['recap'], level: 'basic', maxSec: 360, shortFirst: true },
+export const LEVELS = ['basic', 'intermediate', 'advanced'];
+
+// Style only: which kinds suit each approach (a score, never a filter).
+export const APPROACH_KINDS = {
+  worked_example: ['explainer', 'worked_example'],
+  discovery: ['worked_example', 'explainer'],
+  problem_first: ['deep_dive', 'worked_example'],
+  story: ['motivation', 'explainer'],
+  recap_drill: ['recap', 'explainer'],
 };
 
 export const APPROACH_LABEL = {
@@ -31,34 +41,62 @@ export const APPROACH_LABEL = {
 };
 
 export const MISCONCEPTION_BOOST = 20;
-const LEVELS = ['basic', 'intermediate', 'advanced'];
-const SHORT_SPAN_SEC = 1800;
 
-const rulesFor = (approach) => APPROACH_RULES[approach] || APPROACH_RULES.discovery;
-
-/** Does this video suit the approach (kind and length cap)? Used to decide when to ask YouTube for more. */
-export function suits(v, approach) {
-  const r = rulesFor(approach);
-  if (!r.kinds.includes(v.kind)) return false;
-  return !r.maxSec || (v.duration_sec != null && v.duration_sec < r.maxSec);
-}
+export const PACE_ALLOWED = {
+  slow: ['slow', 'normal'],
+  normal: ['normal'],
+  fast: ['normal', 'dense'],
+  unknown: ['slow', 'normal'],
+};
 
 /**
- * Score one video.
- * mine = { helpful: 1|0|null, watched: bool }; knn = { helpful, notHelpful } neighbour counts;
- * fired = Set of misconception ids that fired for this student on this topic.
+ * Which video levels a student may get. lastCheck = { passed, level } of their latest understanding
+ * check on this topic (or null). Returns { primary, lower, stepUp }.
  */
-export function scoreVideo(v, approach, { mine, knn, fired } = {}) {
-  const r = rulesFor(approach);
+export function levelGate(band, lastCheck = null) {
+  let primary;
+  let lower = null;
+  if (band === 'strong') { primary = 'advanced'; lower = 'intermediate'; }
+  else if (band === 'developing') { primary = 'intermediate'; lower = 'basic'; }
+  else primary = 'basic'; // weak, or not measured yet
+  let stepUp = null;
+  if (lastCheck?.passed && lastCheck.level === primary) stepUp = LEVELS[LEVELS.indexOf(primary) + 1] ?? null;
+  return { primary, lower, stepUp };
+}
+
+export const paceGate = (pace) => PACE_ALLOWED[pace] || PACE_ALLOWED.unknown;
+
+/** Does a video pass the hard filters (level, then pace)? */
+export function passesGates(v, gate, paces) {
+  return [gate.primary, gate.lower, gate.stepUp].includes(v.level) && paces.includes(v.pace);
+}
+
+const conceptCount = (v) => (Array.isArray(v.concepts) ? v.concepts.length : 1);
+
+/**
+ * Score one video that already passed the gates.
+ * ctx = { approach, pace, gate, fired, mine, knn, lastCheck }
+ */
+export function scoreVideo(v, ctx) {
+  const { approach, pace, gate, fired, mine, knn, lastCheck } = ctx;
   const parts = {};
   parts.misconception = v.misconception_id && fired?.has(v.misconception_id) && mine?.helpful !== 0 ? MISCONCEPTION_BOOST : 0;
-  const ki = r.kinds.indexOf(v.kind);
-  parts.kind = ki === 0 ? 3 : ki === 1 ? 2 : 0;
-  const dl = Math.abs(LEVELS.indexOf(v.level) - LEVELS.indexOf(r.level));
-  parts.level = dl === 0 ? 2 : dl === 1 ? 0.5 : 0;
-  parts.length = 0;
-  if (r.maxSec && v.duration_sec != null) parts.length += v.duration_sec < r.maxSec ? 1 : -1;
-  if (r.shortFirst && v.duration_sec != null) parts.length += 1 - Math.min(v.duration_sec, SHORT_SPAN_SEC) / SHORT_SPAN_SEC;
+  parts.level = v.level === gate.stepUp ? 5 : v.level === gate.primary ? 4 : 0;
+  const kinds = APPROACH_KINDS[approach] || APPROACH_KINDS.discovery;
+  const ki = kinds.indexOf(v.kind);
+  parts.style = ki === 0 ? 3 : ki === 1 ? 2 : 0;
+  parts.pace = 0;
+  if (pace === 'slow') {
+    if (v.duration_sec != null) parts.pace += v.duration_sec < 600 ? 1 : -1;
+    const n = conceptCount(v);
+    parts.pace += n <= 1 ? 1 : n >= 3 ? -1 : 0;
+    if (v.pace === 'slow') parts.pace += 1;
+  } else if (pace === 'fast' && v.pace === 'dense') parts.pace += 1;
+  parts.check = 0;
+  if (lastCheck && !lastCheck.passed) {
+    if (v.id === lastCheck.videoId) parts.check -= 4;
+    else if (v.kind === 'explainer' && v.level === lastCheck.level) parts.check += 2;
+  }
   parts.knn = knn ? Math.min(3, knn.helpful || 0) - 0.5 * (knn.notHelpful || 0) : 0;
   parts.penalty = 0;
   if (mine?.helpful === 0) parts.penalty -= 6;
@@ -68,45 +106,61 @@ export function scoreVideo(v, approach, { mine, knn, fired } = {}) {
 }
 
 /**
- * Rank videos for an approach. feedback: Map videoId -> {helpful, watched}; knn: Map videoId -> {helpful, notHelpful}.
- * Ties: catalogue (curated/admin) before YouTube, then shorter for short-first approaches, then id.
+ * Filter, score and pick up to n. learner = { band, pace, approach }; extra = { fired, feedback, knn, lastCheck }.
+ * Returns { picks, gate, paces, passed } (passed = how many videos got through the gates).
+ * Developing learners: basic only as the 3rd pick. Ties: catalogue before YouTube, shorter, id.
  */
-export function rankVideos(videos, approach, { feedback = new Map(), knn = new Map(), fired = new Set() } = {}) {
-  const r = rulesFor(approach);
+export function rankVideos(videos, learner, { fired = new Set(), feedback = new Map(), knn = new Map(), lastCheck = null } = {}, n = 3) {
+  const gate = levelGate(learner.band, lastCheck);
+  const paces = paceGate(learner.pace);
   const yt = (v) => (v.source === 'youtube' ? 1 : 0);
-  return videos
-    .map((v) => ({ ...v, ...scoreVideo(v, approach, { mine: feedback.get(v.id), knn: knn.get(v.id), fired }) }))
-    .sort((a, b) => b.score - a.score
-      || yt(a) - yt(b)
-      || (r.shortFirst ? (a.duration_sec ?? 1e9) - (b.duration_sec ?? 1e9) : 0)
-      || a.id - b.id);
+  const scored = videos
+    .filter((v) => passesGates(v, gate, paces))
+    .map((v) => ({ ...v, ...scoreVideo(v, { approach: learner.approach, pace: learner.pace, gate, fired, mine: feedback.get(v.id), knn: knn.get(v.id), lastCheck }) }))
+    .sort((a, b) => b.score - a.score || yt(a) - yt(b) || (a.duration_sec ?? 1e9) - (b.duration_sec ?? 1e9) || a.id - b.id);
+  let picks;
+  if (learner.band === 'developing') {
+    // Slots 1-2: intermediate (or a step-up); slot 3: the best remaining, basic allowed.
+    picks = scored.filter((v) => v.level !== 'basic').slice(0, Math.min(2, n));
+    if (picks.length === 2 && n > 2) picks.push(...scored.filter((v) => !picks.includes(v)).slice(0, n - 2));
+  } else picks = scored.slice(0, n);
+  // (A developing learner's basic video can only be the 3rd pick; with fewer intermediates, fewer show.)
+  return { picks, gate, paces, passed: scored.length, gated: scored };
 }
 
 export const minutes = (sec) => (sec == null ? null : Math.max(1, Math.round(sec / 60)));
 
-const KIND_PHRASE = {
-  explainer: 'explains it step by step',
-  worked_example: 'walks through a worked example',
-  deep_dive: 'goes deeper than the lesson',
-  recap: 'is a quick recap',
-  motivation: 'shows where it matters in the real world',
-};
+const KIND_NOUN = { explainer: 'explanation', worked_example: 'worked example', deep_dive: 'deep dive', recap: 'recap', motivation: 'real-world story' };
+const PACE_ADJ = { slow: 'step-by-step ', dense: 'fast-paced ', normal: '' };
+
+/** "You're still building Bayes (knowledge 30, Weak)" */
+export function bandPhrase(knowledge, topicShort) {
+  const k = knowledge || {};
+  const r = Math.round(Number(k.score));
+  const src = k.source === 'kt' ? `knowledge ${r}` : k.source === 'topic_test' ? `test score ${r}%` : null;
+  if (k.band === 'weak') return `You're still building ${topicShort} (${src}, Weak)`;
+  if (k.band === 'developing') return `You're getting there in ${topicShort} (${src}, Developing)`;
+  if (k.band === 'strong') return `You're strong in ${topicShort} (${src}, Strong)`;
+  return `${topicShort} isn't measured for you yet, so I start simple`;
+}
+
+const PACE_PHRASE = { slow: 'like to go step by step', normal: 'learn at a steady pace', fast: 'move fast' };
 
 /**
- * "Your approach for Bayes is Worked examples, so this explains it step by step (7 min). 3 of 7 similar
- *  learners found it helpful."  Misconception videos lead with the mix-up instead.
+ * "You're still building Bayes (knowledge 30, Weak) and like to go step by step, so this is a basic
+ *  6-minute step-by-step explanation." + misconception / check / approach / KNN sentences.
  */
-export function whyLine(v, approach, topicShort, { knn, neighbours = 0, misconceptionLabel } = {}) {
-  const len = minutes(v.duration_sec) ? ` (${minutes(v.duration_sec)} min)` : '';
-  let line;
-  if (v.parts?.misconception > 0 && misconceptionLabel) {
-    line = `You hit "${misconceptionLabel}" in the lesson, so this clears that up${len}.`;
-  } else if (rulesFor(approach).kinds.includes(v.kind)) {
-    line = `Your approach for ${topicShort} is ${APPROACH_LABEL[approach] || APPROACH_LABEL.discovery}, so this ${KIND_PHRASE[v.kind] || KIND_PHRASE.explainer}${len}.`;
-  } else {
-    // Not the approach's own kind: say what it is without claiming the approach picked it.
-    line = `Also for ${topicShort}: this ${KIND_PHRASE[v.kind] || KIND_PHRASE.explainer}${len}.`;
-  }
+export function whyLine(v, learner, topicShort, { knn, neighbours = 0, misconceptionLabel, gate, lastCheck } = {}) {
+  const len = minutes(v.duration_sec);
+  const body = `${v.level} ${len ? `${len}-minute ` : ''}${PACE_ADJ[v.pace] ?? ''}${KIND_NOUN[v.kind] || 'video'}`;
+  const what = `${v.level === 'basic' ? 'a' : 'an'} ${body}`;
+  const pace = PACE_PHRASE[learner.pace];
+  let line = `${bandPhrase(learner.knowledge, topicShort)}${pace ? ` and ${pace}` : ''}, so this is ${what}.`;
+  if (v.parts?.misconception > 0 && misconceptionLabel) line = `You hit "${misconceptionLabel}" in the lesson, so this is ${what} that clears it up.`;
+  else if (gate?.stepUp && v.level === gate.stepUp) line = `You passed the check on your last video, so this steps up to ${v.level}: ${body}.`;
+  else if (lastCheck && !lastCheck.passed && v.parts?.check > 0) line = `The last video didn't click, so here's a different ${v.level} explanation${len ? ` (${len} min)` : ''}.`;
+  const kinds = APPROACH_KINDS[learner.approach] || APPROACH_KINDS.discovery;
+  if (kinds.includes(v.kind)) line += ` It suits your ${APPROACH_LABEL[learner.approach] || 'Discovery'} approach.`;
   if (knn?.helpful > 0 && neighbours > 0) line += ` ${knn.helpful} of ${neighbours} similar learners found it helpful.`;
   return line;
 }

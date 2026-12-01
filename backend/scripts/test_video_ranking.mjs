@@ -1,76 +1,119 @@
 // Phase 12 ranking tests (pure, no DB). Run from backend/: node --test scripts/test_video_ranking.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankVideos, scoreVideo, suits, whyLine, APPROACH_RULES } from '../src/services/videoRanking.js';
+import { rankVideos, levelGate, paceGate, whyLine, scoreVideo } from '../src/services/videoRanking.js';
+import { classifyVideo } from '../src/services/videoClassify.js';
 import { parseYoutubeId } from '../src/services/oembed.js';
 import { isoDurationSec } from '../src/services/youtubeVideos.js';
 
+let nid = 0;
+const vid = (level, pace, kind, extra = {}) => ({ id: ++nid, level, pace, kind, duration_sec: 400, concepts: ['bayes_rule'], source: 'curated', ...extra });
 const V = [
-  { id: 1, kind: 'explainer', level: 'basic', duration_sec: 420, source: 'curated' },
-  { id: 2, kind: 'worked_example', level: 'intermediate', duration_sec: 780, source: 'curated' },
-  { id: 3, kind: 'deep_dive', level: 'advanced', duration_sec: 2400, source: 'curated' },
-  { id: 4, kind: 'recap', level: 'basic', duration_sec: 300, source: 'curated' },
-  { id: 5, kind: 'motivation', level: 'basic', duration_sec: 240, source: 'curated' },
-  { id: 6, kind: 'explainer', level: 'basic', duration_sec: 540, source: 'curated', misconception_id: 'bayes.inverse' },
+  vid('basic', 'slow', 'explainer'), vid('basic', 'normal', 'explainer'), vid('basic', 'normal', 'motivation'), vid('basic', 'dense', 'recap', { duration_sec: 120 }),
+  vid('intermediate', 'normal', 'worked_example'), vid('intermediate', 'normal', 'explainer'), vid('intermediate', 'slow', 'explainer'), vid('intermediate', 'dense', 'recap'),
+  vid('advanced', 'normal', 'deep_dive', { duration_sec: 1800 }), vid('advanced', 'normal', 'explainer'), vid('advanced', 'dense', 'deep_dive'),
+  vid('basic', 'normal', 'explainer', { misconception_id: 'bayes.inverse' }), vid('advanced', 'normal', 'explainer', { misconception_id: 'bayes.base_rate' }),
 ];
-const top = (approach, opts) => rankVideos(V, approach, opts)[0].id;
+const L = (band, pace = 'normal', approach = 'discovery') => ({ band, pace, approach, knowledge: { band, score: 50, source: 'kt' } });
+const levels = (r) => r.picks.map((v) => v.level);
 
-test('each approach puts its own kind first', () => {
-  assert.equal(top('worked_example'), 1); // explainer, basic, shortest under 10 min
-  assert.equal(top('discovery'), 2); // worked example, intermediate
-  assert.equal(top('problem_first'), 3); // deep dive, advanced
-  assert.equal(top('story'), 5); // motivation, short
-  assert.equal(top('recap_drill'), 4); // recap under 6 min
+test('level gate: weak and not-measured get basic only, never above', () => {
+  for (const band of ['weak', 'unknown']) {
+    const r = rankVideos(V, L(band));
+    assert.ok(r.picks.length > 0);
+    assert.deepEqual([...new Set(levels(r))], ['basic'], band);
+  }
 });
 
-test('unknown approach falls back to discovery rules', () => {
-  assert.equal(top('nonsense'), top('discovery'));
+test('level gate: developing gets intermediate, basic only as the 3rd pick', () => {
+  const r = rankVideos(V, L('developing'));
+  assert.deepEqual(levels(r).slice(0, 2), ['intermediate', 'intermediate']);
+  assert.ok(['intermediate', 'basic'].includes(levels(r)[2]));
+  // With one intermediate only, no basic moves up into slot 2: fewer are shown.
+  const few = V.filter((v) => v.level !== 'intermediate' || v.id === 5);
+  assert.deepEqual(levels(rankVideos(few, L('developing'))), ['intermediate']);
 });
 
-test('a fired misconception ranks its video first, whatever the approach', () => {
-  for (const a of Object.keys(APPROACH_RULES)) assert.equal(top(a, { fired: new Set(['bayes.inverse']) }), 6, a);
+test('level gate: strong gets advanced first, intermediate allowed, never basic', () => {
+  const r = rankVideos(V, L('strong'));
+  assert.equal(levels(r)[0], 'advanced');
+  assert.ok(!levels(r).includes('basic'));
 });
 
-test('a thumbs-down cancels the misconception boost and sinks the video', () => {
-  const feedback = new Map([[6, { helpful: 0, watched: true }]]);
-  const r = rankVideos(V, 'worked_example', { fired: new Set(['bayes.inverse']), feedback });
-  assert.equal(r.at(-1).id, 6);
+test('pace gate: slow -> slow/normal, normal -> normal, fast -> normal/dense', () => {
+  assert.deepEqual(paceGate('slow'), ['slow', 'normal']);
+  assert.deepEqual(paceGate('normal'), ['normal']);
+  assert.deepEqual(paceGate('fast'), ['normal', 'dense']);
+  assert.ok(rankVideos(V, L('weak', 'normal')).picks.every((v) => v.pace === 'normal'));
+  assert.ok(rankVideos(V, L('weak', 'fast')).picks.every((v) => ['normal', 'dense'].includes(v.pace)));
+  assert.ok(rankVideos(V, L('weak', 'slow')).picks.every((v) => ['normal', 'slow'].includes(v.pace)));
 });
 
-test('thumbs-down and watched both lower the score', () => {
-  const base = scoreVideo(V[0], 'worked_example').score;
-  assert.ok(scoreVideo(V[0], 'worked_example', { mine: { watched: true } }).score < base);
-  assert.ok(scoreVideo(V[0], 'worked_example', { mine: { helpful: 0 } }).score < base - 5);
-  assert.equal(top('worked_example', { feedback: new Map([[1, { helpful: 0 }]]) }), 6);
+test('slow learners prefer short single-concept videos', () => {
+  const short = vid('basic', 'slow', 'explainer', { duration_sec: 300 });
+  const long = vid('basic', 'slow', 'explainer', { duration_sec: 900, concepts: ['a', 'b', 'c'] });
+  assert.equal(rankVideos([long, short], L('weak', 'slow')).picks[0].id, short.id);
 });
 
-test('KNN boost lifts a video similar learners found helpful (capped at 3)', () => {
-  // discovery prefers the worked example (2); 3 helpful neighbours lift the explainer (1) above it
-  const knn = new Map([[1, { helpful: 9, notHelpful: 0 }]]);
-  assert.equal(scoreVideo(V[0], 'discovery', { knn: knn.get(1) }).parts.knn, 3);
-  assert.equal(top('discovery'), 2);
-  assert.equal(top('discovery', { knn }), 1);
+test('approach is style (a score), not a filter', () => {
+  const story = rankVideos(V, L('weak', 'normal', 'story'));
+  assert.equal(story.picks[0].kind, 'motivation');
+  assert.ok(story.picks.some((v) => v.kind !== 'motivation'));
 });
 
-test('catalogue beats YouTube on a tie', () => {
-  const vids = [{ ...V[0], id: 9, source: 'youtube' }, { ...V[0], id: 10 }];
-  assert.equal(rankVideos(vids, 'worked_example')[0].id, 10);
+test('a fired misconception ranks first, but only at the student level', () => {
+  const fired = new Set(['bayes.inverse', 'bayes.base_rate']);
+  assert.equal(rankVideos(V, L('weak'), { fired }).picks[0].misconception_id, 'bayes.inverse');
+  // The base-rate video is advanced: a weak student never gets it.
+  assert.ok(!rankVideos(V, L('weak'), { fired }).picks.some((v) => v.misconception_id === 'bayes.base_rate'));
+  assert.equal(rankVideos(V, L('strong'), { fired }).picks[0].misconception_id, 'bayes.base_rate');
 });
 
-test('suits() applies the length cap', () => {
-  assert.equal(suits({ kind: 'recap', duration_sec: 300 }, 'recap_drill'), true);
-  assert.equal(suits({ kind: 'recap', duration_sec: 400 }, 'recap_drill'), false);
-  assert.equal(suits({ kind: 'deep_dive', duration_sec: 4000 }, 'problem_first'), true);
+test('thumbs-down sinks a video; watched lowers it; KNN lifts', () => {
+  const base = rankVideos(V, L('weak'));
+  const top = base.picks[0];
+  const after = rankVideos(V, L('weak'), { feedback: new Map([[top.id, { helpful: 0, watched: true }]]) });
+  assert.notEqual(after.picks[0].id, top.id);
+  const third = base.picks[2];
+  assert.equal(rankVideos(V, L('weak'), { knn: new Map([[third.id, { helpful: 3 }]]) }).picks[0].id, third.id);
 });
 
-test('why-line names the approach, length and neighbours', () => {
-  const [v] = rankVideos(V, 'worked_example');
-  assert.equal(whyLine(v, 'worked_example', 'Bayes', { knn: { helpful: 3 }, neighbours: 7 }),
-    'Your approach for Bayes is Worked examples, so this explains it step by step (7 min). 3 of 7 similar learners found it helpful.');
-  const other = rankVideos(V, 'problem_first').find((x) => x.kind === 'recap');
-  assert.equal(whyLine(other, 'problem_first', 'Bayes'), 'Also for Bayes: this is a quick recap (5 min).');
-  const [m] = rankVideos(V, 'story', { fired: new Set(['bayes.inverse']) });
-  assert.match(whyLine(m, 'story', 'Bayes', { misconceptionLabel: 'Confusing P(A|B) with P(B|A)' }), /^You hit "Confusing/);
+test('passed check allows one level up; failed check keeps the level and favours a different explainer', () => {
+  assert.equal(levelGate('weak', { passed: true, level: 'basic' }).stepUp, 'intermediate');
+  assert.equal(levelGate('weak', { passed: false, level: 'basic' }).stepUp, null);
+  assert.equal(levelGate('strong', { passed: true, level: 'advanced' }).stepUp, null);
+  const up = rankVideos(V, L('weak'), { lastCheck: { passed: true, level: 'basic', videoId: 2 } });
+  assert.equal(up.picks[0].level, 'intermediate');
+  const failed = rankVideos(V, L('weak'), { lastCheck: { passed: false, level: 'basic', videoId: 2 } });
+  assert.ok(failed.picks.every((v) => v.level === 'basic'));
+  assert.notEqual(failed.picks[0].id, 2);
+  assert.equal(failed.picks[0].kind, 'explainer');
+});
+
+test('why-line names knowledge, pace, level and length', () => {
+  const v = { ...vid('basic', 'slow', 'explainer', { duration_sec: 360 }), parts: {} };
+  const learner = { band: 'weak', pace: 'slow', approach: 'worked_example', knowledge: { band: 'weak', score: 30, source: 'kt' } };
+  assert.equal(whyLine(v, learner, 'Bayes'),
+    "You're still building Bayes (knowledge 30, Weak) and like to go step by step, so this is a basic 6-minute step-by-step explanation. It suits your Worked examples approach.");
+  const strong = { band: 'strong', pace: 'unknown', approach: 'story', knowledge: { band: 'strong', score: 88, source: 'topic_test' } };
+  assert.match(whyLine({ ...vid('advanced', 'normal', 'deep_dive', { duration_sec: 1800 }), parts: {} }, strong, 'SQL'),
+    /^You're strong in SQL \(test score 88%, Strong\), so this is an advanced 30-minute deep dive\.$/);
+});
+
+test('classifier: level, pace, kind, misconception and reason from title/duration/channel', () => {
+  const k1 = classifyVideo({ title: "Bayes' Theorem - The Simplest Case", channel: 'Dr. Trefor Bazett', duration_sec: 331, description: 'conditional probability step by step' }, 49);
+  assert.equal(k1.level, 'basic');
+  assert.ok(k1.relevant);
+  const k2 = classifyVideo({ title: '17. Bayesian Statistics', channel: 'MIT OpenCourseWare', duration_sec: 4700, description: 'lecture on bayesian inference' }, 49);
+  assert.equal(k2.level, 'advanced');
+  assert.equal(k2.kind, 'deep_dive');
+  const k3 = classifyVideo({ title: 'SQL Explained in 100 Seconds', channel: 'Fireship', duration_sec: 143, description: '' }, 42);
+  assert.equal(k3.pace, 'dense');
+  assert.equal(k3.kind, 'recap');
+  const k4 = classifyVideo({ title: 'Having vs Where in MySQL', channel: 'Alex The Analyst', duration_sec: 226, description: '' }, 42);
+  assert.equal(k4.misconception_id, 'sql.where_having');
+  assert.match(k4.reason, /level .*pace .*kind/);
+  assert.equal(classifyVideo({ title: 'Cooking pasta at home', channel: 'x', duration_sec: 600 }, 49).relevant, false);
 });
 
 test('YouTube URL parsing', () => {
@@ -84,4 +127,9 @@ test('ISO 8601 durations', () => {
   assert.equal(isoDurationSec('PT7M5S'), 425);
   assert.equal(isoDurationSec('PT1H2M3S'), 3723);
   assert.equal(isoDurationSec('bad'), null);
+});
+
+test('scoreVideo parts add up', () => {
+  const r = scoreVideo(vid('basic', 'normal', 'explainer'), { approach: 'worked_example', pace: 'normal', gate: levelGate('weak') });
+  assert.equal(r.score, Object.values(r.parts).reduce((a, b) => a + b, 0));
 });

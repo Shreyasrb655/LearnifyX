@@ -2,7 +2,8 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import {
-  videosForStudent, recordFeedback, adminVideoTopics, adminVideosForTopic, adminSetApproved, adminAddVideo, adminStudentVideos,
+  videosForStudent, recordFeedback, adminVideoTopics, adminVideosForTopic, adminAddVideo, adminStudentVideos,
+  adminUpdateVideo, checkQuestions, submitCheck,
 } from '../services/videoService.js';
 
 const positiveInt = (v, name) => {
@@ -32,11 +33,18 @@ export const adminListVideos = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Videos fetched', 200);
 });
 
-/** PATCH /api/admin/videos/:id { approved: true|false } */
+/** PATCH /api/admin/videos/:id { approved?, level?, pace? } */
 export const adminPatchVideo = catchAsync(async (req, res) => {
-  if (typeof req.body?.approved !== 'boolean') throw ApiError.badRequest('Send { approved: true|false }');
-  const data = await adminSetApproved(positiveInt(req.params.id, 'video id'), req.body.approved);
-  ApiResponse.success(res, data, data.approved ? 'Video approved' : 'Video removed', 200);
+  const data = await adminUpdateVideo(positiveInt(req.params.id, 'video id'), req.body || {});
+  ApiResponse.success(res, data, 'Video updated', 200);
+});
+
+/** GET /api/students/me/videos/:id/check -> 2 questions; POST with { answers } -> result (ungraded) */
+export const getVideoCheck = catchAsync(async (req, res) => {
+  ApiResponse.success(res, await checkQuestions(req.user.id, positiveInt(req.params.id, 'video id')), 'Check fetched', 200);
+});
+export const postVideoCheck = catchAsync(async (req, res) => {
+  ApiResponse.success(res, await submitCheck(req.user.id, positiveInt(req.params.id, 'video id'), req.body || {}), 'Check saved', 200);
 });
 
 /** POST /api/admin/videos { topicId, url, kind, level, minutes?, misconceptionId? } (oEmbed-verified) */

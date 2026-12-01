@@ -1,21 +1,24 @@
+import { readFileSync } from 'node:fs';
 import db from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { mlRequest } from './mlService.js';
-import { currentApproach } from './personalise/personaliseService.js';
-import { rankVideos, whyLine, APPROACH_LABEL, APPROACH_RULES, minutes } from './videoRanking.js';
+import { currentApproach, gatherSignals, buildProfile } from './personalise/personaliseService.js';
+import { rankVideos, whyLine, APPROACH_LABEL, APPROACH_KINDS, LEVELS, minutes } from './videoRanking.js';
 import { youtubeFallback, CACHE_DAYS, fetchDetails } from './youtubeVideos.js';
 import { verifyOembed, parseYoutubeId } from './oembed.js';
+import { classifyVideo } from './videoClassify.js';
 
-// Phase 12: personalised videos. The ranking key is the student's current Phase 11 approach for the
-// topic (read-only: approach_choices is never written here). Grading, scoring and the ML models are
-// only read.
+// Phase 12: personalised videos. Level comes from the Phase 11 knowledge band, pace from the Phase 11
+// pace signal, style from the student's current approach (all read-only: gatherSignals + buildProfile,
+// never computeProfile, so viewing videos writes no profile rows). Grading, scoring and the ML models
+// are only read.
 
 const SHOW = 3;
 const KINDS = ['explainer', 'worked_example', 'deep_dive', 'recap', 'motivation'];
-const LEVELS = ['basic', 'intermediate', 'advanced'];
+const PACES = ['slow', 'normal', 'dense'];
 const CONTEXTS = ['topic', 'complete', 'results'];
 
-// Short names for why-lines ("Your approach for Bayes is ...").
+// Short names for why-lines ("You're still building Bayes ...") and YouTube searches.
 export const TOPIC_SHORT = {
   40: 'DBMS basics', 41: 'ER modelling', 42: 'SQL', 43: 'Normalization', 44: 'Transactions',
   45: 'Agents', 46: 'Search', 47: 'Heuristic search', 48: 'Logic', 49: 'Bayes', 50: 'Machine learning',
@@ -38,15 +41,18 @@ async function knnNeighbourIds(userId) {
   return ids || [];
 }
 
-const json = (v) => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
+const json = (v) => {
+  if (v == null) return null;
+  if (typeof v !== 'string') return v;
+  try { return JSON.parse(v); } catch { return null; }
+};
 
 async function topicInfo(topicId) {
   const [[t]] = await db.query(
     `SELECT t.id, t.name, l.approaches FROM topics t
        LEFT JOIN lessons l ON l.topic_id = t.id AND l.is_published = 1 WHERE t.id = ?`, [topicId]);
   if (!t) throw ApiError.notFound('Topic not found');
-  let misconceptions = {};
-  try { misconceptions = json(t.approaches)?.misconceptions ?? {}; } catch { misconceptions = {}; }
+  const misconceptions = json(t.approaches)?.misconceptions ?? {};
   return { id: t.id, name: t.name, short: TOPIC_SHORT[t.id] || t.name, misconceptions };
 }
 
@@ -59,29 +65,48 @@ const publicVideo = (v) => ({
   minutes: minutes(v.duration_sec),
   kind: v.kind,
   level: v.level,
+  pace: v.pace,
+  concepts: v.concepts ?? [],
+  prerequisites: v.prerequisites ?? [],
   misconceptionId: v.misconception_id || null,
   source: v.source,
   thumbnail: `https://i.ytimg.com/vi/${v.youtube_id}/mqdefault.jpg`,
 });
 
-const VIDEO_COLS = 'id, topic_id, youtube_id, title, channel, duration_sec, level, kind, misconception_id, source, fetched_at';
+const VIDEO_COLS = `id, topic_id, youtube_id, title, channel, duration_sec, level, pace, kind, misconception_id,
+  concepts, prerequisites, class_reason, classified_by, source, approved, fetched_at`;
+const parseRow = (v) => ({ ...v, concepts: json(v.concepts) ?? [], prerequisites: json(v.prerequisites) ?? [] });
+
+async function topicVideos(topicId) {
+  const [rows] = await db.query(
+    `SELECT ${VIDEO_COLS} FROM videos
+      WHERE topic_id = ? AND approved = 1 AND pace IS NOT NULL
+        AND (source <> 'youtube' OR fetched_at > NOW() - INTERVAL ${CACHE_DAYS} DAY)`, [topicId]);
+  return rows.map(parseRow);
+}
+
+/** The student's level/pace/style inputs for a topic, read-only. */
+export async function learnerFor(userId, topicId) {
+  const profile = buildProfile(await gatherSignals(userId, topicId));
+  const approach = await currentApproach(userId, topicId);
+  return { band: profile.knowledge.band, knowledge: profile.knowledge, pace: profile.pace.pace, paceReason: profile.pace.reason, approach };
+}
+
+async function lastCheckFor(userId, topicId) {
+  const [[c]] = await db.query(
+    'SELECT video_id, video_level, passed, correct, total FROM video_checks WHERE student_id = ? AND topic_id = ? ORDER BY id DESC LIMIT 1',
+    [userId, topicId]);
+  return c ? { videoId: c.video_id, level: c.video_level, passed: Boolean(c.passed), correct: c.correct, total: c.total } : null;
+}
 
 /**
  * GET /api/students/me/videos?topicId=&limit=
- * { approach, approachLabel, topic, firedMisconceptions, neighbours, youtube, videos[] (each with whyLine) }
+ * { learner, approach, approachLabel, gate, topic, firedMisconceptions, lastCheck, neighbours, youtube, videos[] }
  */
 export async function videosForStudent(userId, topicId, { limit = SHOW } = {}) {
   const topic = await topicInfo(topicId);
-  const approach = await currentApproach(userId, topicId);
-
-  let [videos] = await db.query(
-    `SELECT ${VIDEO_COLS} FROM videos
-      WHERE topic_id = ? AND approved = 1
-        AND (source <> 'youtube' OR fetched_at > NOW() - INTERVAL ${CACHE_DAYS} DAY)`, [topicId]);
-
-  // Ask YouTube (cached 7 days) only when the catalogue runs short for this approach.
-  const yt = await youtubeFallback({ topicId, topicName: topic.name, approach, videos });
-  if (yt.added.length) videos = videos.concat(yt.added);
+  const learner = await learnerFor(userId, topicId);
+  const lastCheck = await lastCheckFor(userId, topicId);
 
   const [firedRows] = await db.query(
     `SELECT DISTINCT misconception_id FROM misconception_events WHERE user_id = ? AND topic_id = ? AND event = 'fired'`,
@@ -104,27 +129,122 @@ export async function videosForStudent(userId, topicId, { limit = SHOW } = {}) {
   }
 
   const n = Math.max(1, Math.min(SHOW, Number(limit) || SHOW));
-  const ranked = rankVideos(videos, approach, { feedback, knn, fired }).slice(0, n);
+  const extra = { fired, feedback, knn, lastCheck };
+  let videos = await topicVideos(topicId);
+  let ranked = rankVideos(videos, learner, extra, SHOW);
+  // Fewer than 3 catalogue videos pass the gates: ask YouTube (cached 7 days) for the same level and
+  // pace; its results must pass the same gates, else the student sees fewer.
+  const yt = await youtubeFallback({ topicId, topicName: topic.short, level: ranked.gate.primary, paces: ranked.paces, gated: ranked.gated });
+  if (yt.status === 'fetched') {
+    videos = await topicVideos(topicId);
+    ranked = rankVideos(videos, learner, extra, SHOW);
+  }
+  const picks = ranked.picks.slice(0, n);
   return {
-    approach,
-    approachLabel: APPROACH_LABEL[approach] || APPROACH_LABEL.discovery,
+    learner: { band: learner.band, knowledge: learner.knowledge, pace: learner.pace },
+    approach: learner.approach,
+    approachLabel: APPROACH_LABEL[learner.approach] || APPROACH_LABEL.discovery,
+    gate: { ...ranked.gate, paces: ranked.paces, passed: ranked.passed },
     topic: { id: topic.id, name: topic.name, short: topic.short },
     firedMisconceptions: [...fired],
+    lastCheck,
     neighbours: neighbourIds.length,
     youtube: yt.status,
-    videos: ranked.map((v) => ({
+    videos: picks.map((v) => ({
       ...publicVideo(v),
       score: v.score,
       parts: v.parts,
       forMisconception: v.parts.misconception > 0,
-      fitsApproach: (APPROACH_RULES[approach] || APPROACH_RULES.discovery).kinds.includes(v.kind),
-      whyLine: whyLine(v, approach, topic.short, {
-        knn: knn.get(v.id), neighbours: neighbourIds.length,
+      stepUp: v.level === ranked.gate.stepUp,
+      fitsApproach: (APPROACH_KINDS[learner.approach] || APPROACH_KINDS.discovery).includes(v.kind),
+      whyLine: whyLine(v, learner, topic.short, {
+        knn: knn.get(v.id), neighbours: neighbourIds.length, gate: ranked.gate, lastCheck,
         misconceptionLabel: topic.misconceptions[v.misconception_id]?.label,
       }),
       myFeedback: feedback.has(v.id) ? feedback.get(v.id) : null,
     })),
   };
+}
+
+// ---- Understanding check (2 ungraded questions after a watched video) ----
+
+const CHECKS = JSON.parse(readFileSync(new URL('../../scripts/content/video_checks_ise4.json', import.meta.url), 'utf8')).topics;
+export const CHECK_SIZE = 2;
+
+/** The 2 questions for a video: its level first (then nearest), not answered before, most shared concepts. */
+export function pickCheckQuestions(video, seenIds = new Set()) {
+  const pool = CHECKS[video.topic_id] ?? [];
+  const li = LEVELS.indexOf(video.level);
+  const concepts = new Set(video.concepts ?? []);
+  return [...pool]
+    .map((q) => ({ q, dl: Math.abs(LEVELS.indexOf(q.level) - li), shared: q.concepts.filter((c) => concepts.has(c)).length, seen: seenIds.has(q.id) ? 1 : 0 }))
+    .sort((a, b) => a.dl - b.dl || a.seen - b.seen || b.shared - a.shared || a.q.id.localeCompare(b.q.id))
+    .slice(0, CHECK_SIZE)
+    .map((x) => x.q);
+}
+
+async function checkContext(userId, videoId) {
+  const [[v]] = await db.query(`SELECT ${VIDEO_COLS} FROM videos WHERE id = ?`, [videoId]);
+  if (!v) throw ApiError.notFound('Video not found');
+  const [[f]] = await db.query('SELECT watched_at FROM video_feedback WHERE student_id = ? AND video_id = ?', [userId, videoId]);
+  if (!f?.watched_at) throw ApiError.badRequest('Watch the video first');
+  const [prev] = await db.query('SELECT question_ids FROM video_checks WHERE student_id = ? AND topic_id = ?', [userId, v.topic_id]);
+  const seen = new Set(prev.flatMap((r) => json(r.question_ids) ?? []));
+  const video = parseRow(v);
+  return { video, questions: pickCheckQuestions(video, seen) };
+}
+
+/** GET /api/students/me/videos/:id/check -> the 2 questions (no answers). */
+export async function checkQuestions(userId, videoId) {
+  const { video, questions } = await checkContext(userId, videoId);
+  return {
+    videoId, level: video.level,
+    questions: questions.map((q) => ({ id: q.id, qtype: 'mcq', prompt: q.prompt, options: q.options })),
+  };
+}
+
+/**
+ * POST /api/students/me/videos/:id/check { answers: { [questionId]: key } }
+ * Pass = both right. Logged in video_checks only (never in assessments or mastery).
+ */
+export async function submitCheck(userId, videoId, body = {}) {
+  const { video, questions } = await checkContext(userId, videoId);
+  const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+  const results = questions.map((q) => ({ id: q.id, chosen: answers[q.id] ?? null, correctKey: q.correct, correct: answers[q.id] === q.correct, explanation: q.explanation }));
+  const correct = results.filter((r) => r.correct).length;
+  const passed = questions.length > 0 && correct === questions.length;
+  await db.query(
+    `INSERT INTO video_checks (student_id, video_id, topic_id, video_level, question_ids, answers, correct, total, passed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [userId, videoId, video.topic_id, video.level, JSON.stringify(questions.map((q) => q.id)),
+      JSON.stringify(Object.fromEntries(results.map((r) => [r.id, r.chosen]))), correct, questions.length, passed ? 1 : 0]);
+  return {
+    videoId, level: video.level, correct, total: questions.length, passed, results,
+    next: passed ? (video.level === 'advanced' ? 'stay_top' : 'may_step_up') : 'same_level_new_explainer',
+  };
+}
+
+/** PATCH /api/admin/videos/:id { level?, pace?, approved? }: an admin's level/pace sticks across reloads. */
+export async function adminUpdateVideo(videoId, body = {}) {
+  const sets = [];
+  const vals = [];
+  if (body.level !== undefined) {
+    if (!LEVELS.includes(body.level)) throw ApiError.badRequest('Bad level');
+    sets.push('level = ?'); vals.push(body.level);
+  }
+  if (body.pace !== undefined) {
+    if (!PACES.includes(body.pace)) throw ApiError.badRequest('Bad pace');
+    sets.push('pace = ?'); vals.push(body.pace);
+  }
+  if (sets.length) {
+    sets.push("classified_by = 'admin'", "class_reason = CONCAT('Set by an admin; was: ', COALESCE(class_reason, ''))");
+  }
+  if (typeof body.approved === 'boolean') { sets.push('approved = ?'); vals.push(body.approved ? 1 : 0); }
+  if (!sets.length) throw ApiError.badRequest('Send level, pace or approved');
+  const [r] = await db.query(`UPDATE videos SET ${sets.join(', ')} WHERE id = ?`, [...vals, videoId]);
+  if (!r.affectedRows) throw ApiError.notFound('Video not found');
+  const [[v]] = await db.query(`SELECT ${VIDEO_COLS} FROM videos WHERE id = ?`, [videoId]);
+  return { ...publicVideo(parseRow(v)), approved: Boolean(v.approved), classifiedBy: v.classified_by, reason: v.class_reason };
 }
 
 /**
@@ -209,7 +329,8 @@ export async function adminVideosForTopic(topicId) {
     videos: rows.map((v) => {
       const g = gain.get(v.id);
       return {
-        ...publicVideo(v), approved: Boolean(v.approved), fetchedAt: v.fetched_at,
+        ...publicVideo(parseRow(v)), approved: Boolean(v.approved), fetchedAt: v.fetched_at,
+        classifiedBy: v.classified_by, reason: v.class_reason,
         helpful: Number(v.helpful) || 0, notHelpful: Number(v.not_helpful) || 0, watched: Number(v.watched) || 0,
         measured: g?.n || 0, avgChange: g ? Math.round((g.sum / g.n) * 10) / 10 : null,
       };
@@ -233,23 +354,28 @@ export async function adminAddVideo(topicId, body = {}) {
   await topicInfo(topicId);
   const youtubeId = parseYoutubeId(body.url);
   if (!youtubeId) throw ApiError.badRequest('That is not a YouTube video link');
-  const kind = KINDS.includes(body.kind) ? body.kind : null;
-  const level = LEVELS.includes(body.level) ? body.level : null;
-  if (!kind || !level) throw ApiError.badRequest('Pick a kind and a level');
   const meta = await verifyOembed(youtubeId);
   if (!meta.ok) throw ApiError.badRequest(meta.reason);
   let duration = null;
   const details = await fetchDetails([youtubeId]).catch(() => null);
   if (details?.[youtubeId]?.duration_sec) duration = details[youtubeId].duration_sec;
   else if (Number(body.minutes) > 0) duration = Math.round(Number(body.minutes) * 60);
+  // Classified like every catalogue video; the admin's level/kind/pace win when given.
+  const k = classifyVideo({ title: meta.title, channel: meta.channel, duration_sec: duration, description: details?.[youtubeId]?.description ?? '' }, Number(topicId));
+  const kind = KINDS.includes(body.kind) ? body.kind : k.kind;
+  const level = LEVELS.includes(body.level) ? body.level : k.level;
+  const pace = PACES.includes(body.pace) ? body.pace : k.pace;
+  const byAdmin = LEVELS.includes(body.level) || PACES.includes(body.pace);
   const mc = typeof body.misconceptionId === 'string' && body.misconceptionId.trim() ? body.misconceptionId.trim().slice(0, 64) : null;
   const [existing] = await db.query('SELECT id FROM videos WHERE topic_id = ? AND youtube_id = ?', [topicId, youtubeId]);
   if (existing.length) throw ApiError.badRequest('That video is already in this topic');
   const [r] = await db.query(
-    `INSERT INTO videos (topic_id, youtube_id, title, channel, duration_sec, level, kind, misconception_id, source, approved)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'admin', 1)`,
-    [topicId, youtubeId, meta.title.slice(0, 255), meta.channel.slice(0, 255), duration, level, kind, mc]);
-  return { id: r.insertId, youtubeId, title: meta.title, channel: meta.channel, durationSec: duration };
+    `INSERT INTO videos (topic_id, youtube_id, title, channel, duration_sec, level, pace, kind, misconception_id,
+       concepts, prerequisites, class_reason, classified_by, source, approved)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'admin', 1)`,
+    [topicId, youtubeId, meta.title.slice(0, 255), meta.channel.slice(0, 255), duration, level, pace, kind, mc ?? k.misconception_id,
+      JSON.stringify(k.concepts), JSON.stringify(k.prerequisites), `Added by an admin; rules said: ${k.reason}`, byAdmin ? 'admin' : 'rules']);
+  return { id: r.insertId, youtubeId, title: meta.title, channel: meta.channel, durationSec: duration, level, pace, kind, relevant: k.relevant };
 }
 
 /** Admin student detail: "Videos watched" (title, topic, date, helpful?, test score before/after). */

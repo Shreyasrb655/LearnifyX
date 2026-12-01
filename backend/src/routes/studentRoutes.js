@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getProfile, updateProfile } from '../controllers/studentController.js';
-import { getMyVideos, postVideoFeedback } from '../controllers/videoController.js';
+import { getMyVideos, postVideoFeedback, getVideoCheck, postVideoCheck } from '../controllers/videoController.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 
@@ -12,5 +12,7 @@ router.put('/profile', authenticate, authorize('STUDENT'), updateProfile);
 // Phase 12: personalised videos for a topic + feedback
 router.get('/me/videos', authenticate, authorize('STUDENT'), getMyVideos);
 router.post('/me/videos/:id/feedback', authenticate, authorize('STUDENT'), postVideoFeedback);
+router.get('/me/videos/:id/check', authenticate, authorize('STUDENT'), getVideoCheck);
+router.post('/me/videos/:id/check', authenticate, authorize('STUDENT'), postVideoCheck);
 
 export default router;
