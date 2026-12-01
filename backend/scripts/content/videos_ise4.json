@@ -1,6 +1,6 @@
 {
-  "verified_at": "2026-11-22T14:53:54.264Z",
-  "verified_with": "YouTube oEmbed (title, channel) + watch page lengthSeconds",
+  "verified_at": "2026-12-01T13:01:43.097Z",
+  "verified_with": "Phase 12: YouTube Data API search.list (safeSearch strict, relevanceLanguage en, videoEmbeddable) + videos.list (duration, embeddable, public) + oEmbed (title, channel). Topics 42 and 49; others are the Phase 10 entries until rollout.",
   "topics": {
     "40": "Introduction to DBMS and Data Models",
     "41": "The Relational Model and ER Modelling",
@@ -89,10 +89,10 @@
     },
     {
       "topic_id": 42,
-      "youtube_id": "76v3gRns28U",
-      "title": "Basics of Relational Algebra",
-      "channel": "Neso Academy",
-      "duration_sec": 472,
+      "youtube_id": "FjxtntY5sO0",
+      "title": "How to Join Tables in SQL | Clearly Explained | Beginners Start Here!",
+      "channel": "Maven Analytics",
+      "duration_sec": 466,
       "level": "basic",
       "kind": "explainer"
     },
@@ -110,7 +110,7 @@
       "youtube_id": "h4EQBAzW3m4",
       "title": "Joins in SQL",
       "channel": "Neso Academy",
-      "duration_sec": 1447,
+      "duration_sec": 1448,
       "level": "advanced",
       "kind": "deep_dive"
     },
@@ -119,9 +119,28 @@
       "youtube_id": "zsjvFFKOm3c",
       "title": "SQL Explained in 100 Seconds",
       "channel": "Fireship",
-      "duration_sec": 142,
+      "duration_sec": 143,
       "level": "basic",
       "kind": "recap"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "kptvgGQ2nSY",
+      "title": "5 Ways SQL is Used In The Data Industry",
+      "channel": "codebasics",
+      "duration_sec": 506,
+      "level": "basic",
+      "kind": "motivation"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "dCNjUOc1cBY",
+      "title": "Having vs Where in MySQL | Beginner MySQL Series",
+      "channel": "Alex The Analyst",
+      "duration_sec": 226,
+      "level": "basic",
+      "kind": "explainer",
+      "misconception_id": "sql.where_having"
     },
     {
       "topic_id": 43,
@@ -341,21 +360,22 @@
     },
     {
       "topic_id": 49,
-      "youtube_id": "9wCnvr7Xw4E",
-      "title": "Bayes' Theorem, Clearly Explained!!!!",
-      "channel": "StatQuest with Josh Starmer",
-      "duration_sec": 839,
+      "youtube_id": "XQoLVl31ZfQ",
+      "title": "Bayes' Theorem - The Simplest Case",
+      "channel": "Dr. Trefor Bazett",
+      "duration_sec": 331,
       "level": "basic",
       "kind": "explainer"
     },
     {
       "topic_id": 49,
-      "youtube_id": "hEZjPZ-Ze0A",
-      "title": "1.  Bayesian Belief Network | BBN | Solved Numerical Example | Burglar Alarm System by Mahesh Huddar",
-      "channel": "Mahesh Huddar",
-      "duration_sec": 676,
+      "youtube_id": "VuskwsIW02M",
+      "title": "False Positives & Negatives | Using Bayes' Theorem to Estimate Probabilities",
+      "channel": "Dr. Trefor Bazett",
+      "duration_sec": 838,
       "level": "intermediate",
-      "kind": "worked_example"
+      "kind": "worked_example",
+      "misconception_id": "bayes.inverse"
     },
     {
       "topic_id": 49,
@@ -368,10 +388,10 @@
     },
     {
       "topic_id": 49,
-      "youtube_id": "XQoLVl31ZfQ",
-      "title": "Bayes' Theorem - The Simplest Case",
-      "channel": "Dr. Trefor Bazett",
-      "duration_sec": 331,
+      "youtube_id": "U_85TaXbeIo",
+      "title": "The quick proof of Bayes' theorem",
+      "channel": "3Blue1Brown",
+      "duration_sec": 228,
       "level": "basic",
       "kind": "recap"
     },
@@ -380,9 +400,19 @@
       "youtube_id": "1LzdESG6-2E",
       "title": "The power of Bayesian reasoning | BBC Ideas",
       "channel": "BBC Ideas",
-      "duration_sec": 295,
+      "duration_sec": 296,
       "level": "basic",
       "kind": "motivation"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "R13BD8qKeTg",
+      "title": "The Bayesian Trap",
+      "channel": "Veritasium",
+      "duration_sec": 637,
+      "level": "intermediate",
+      "kind": "explainer",
+      "misconception_id": "bayes.base_rate"
     },
     {
       "topic_id": 50,
