@@ -1,93 +1,2259 @@
 {
   "about": "Phase 12 understanding checks: 2 ungraded questions shown after a watched video, on the video's concepts at the video's level. Same mcq shape as assessment_questions (prompt, options [{key,text}], correct, explanation). Not part of any test pool and never graded into mastery.",
   "topics": {
+    "40": [
+      {
+        "id": "db-b1",
+        "level": "basic",
+        "concepts": [
+          "dbms_vs_files",
+          "dbms_overview"
+        ],
+        "prompt": "A college keeps the same student's address in three separate files. What problem does this cause?",
+        "options": [
+          {
+            "key": "a",
+            "text": "The copies can disagree after one is updated"
+          },
+          {
+            "key": "b",
+            "text": "The files become read-only"
+          },
+          {
+            "key": "c",
+            "text": "Nothing: copies are always safe"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Redundant copies drift apart (inconsistency). A DBMS stores the fact once and shares it."
+      },
+      {
+        "id": "db-b2",
+        "level": "basic",
+        "concepts": [
+          "dbms_overview",
+          "dbms_general"
+        ],
+        "prompt": "Which of these is a DBMS?",
+        "options": [
+          {
+            "key": "a",
+            "text": "MySQL"
+          },
+          {
+            "key": "b",
+            "text": "A spreadsheet file"
+          },
+          {
+            "key": "c",
+            "text": "A folder of text files"
+          }
+        ],
+        "correct": "a",
+        "explanation": "MySQL is software that manages databases: storage, queries, security and concurrent access."
+      },
+      {
+        "id": "db-i1",
+        "level": "intermediate",
+        "concepts": [
+          "schema_levels"
+        ],
+        "prompt": "In the three-schema architecture, which level describes how data is stored on disk?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Internal level"
+          },
+          {
+            "key": "b",
+            "text": "Conceptual level"
+          },
+          {
+            "key": "c",
+            "text": "External level"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Internal = physical storage; conceptual = the whole logical structure; external = each user's view."
+      },
+      {
+        "id": "db-i2",
+        "level": "intermediate",
+        "concepts": [
+          "independence",
+          "schema_levels"
+        ],
+        "prompt": "Adding an index changes the storage but no program has to change. This is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Physical data independence"
+          },
+          {
+            "key": "b",
+            "text": "Logical data independence"
+          },
+          {
+            "key": "c",
+            "text": "Data redundancy"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Physical independence: changes to the internal level don't affect the conceptual level or the programs."
+      },
+      {
+        "id": "db-i3",
+        "level": "intermediate",
+        "concepts": [
+          "data_models"
+        ],
+        "prompt": "Which data model stores data as tables of rows and columns?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Relational"
+          },
+          {
+            "key": "b",
+            "text": "Hierarchical"
+          },
+          {
+            "key": "c",
+            "text": "Network"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The relational model uses relations (tables); the hierarchical model uses trees; the network model uses graphs."
+      },
+      {
+        "id": "db-a1",
+        "level": "advanced",
+        "concepts": [
+          "independence",
+          "schema_levels",
+          "architecture"
+        ],
+        "prompt": "Why is logical data independence harder to achieve than physical data independence?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Programs and views depend directly on the logical structure"
+          },
+          {
+            "key": "b",
+            "text": "Disks are slower than memory"
+          },
+          {
+            "key": "c",
+            "text": "The internal level has no mappings"
+          }
+        ],
+        "correct": "a",
+        "explanation": "External views are defined on the conceptual schema, so changing it can break views and programs."
+      },
+      {
+        "id": "db-a2",
+        "level": "advanced",
+        "concepts": [
+          "architecture",
+          "users_languages"
+        ],
+        "prompt": "Which DBMS component turns a SQL query into an efficient execution plan?",
+        "options": [
+          {
+            "key": "a",
+            "text": "The query processor (optimizer)"
+          },
+          {
+            "key": "b",
+            "text": "The buffer manager"
+          },
+          {
+            "key": "c",
+            "text": "The DDL compiler"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The query processor parses, optimizes and plans the query; the storage manager then fetches the data."
+      }
+    ],
+    "41": [
+      {
+        "id": "er-b1",
+        "level": "basic",
+        "concepts": [
+          "er_basics"
+        ],
+        "prompt": "In an ER diagram, what does a rectangle usually show?",
+        "options": [
+          {
+            "key": "a",
+            "text": "An entity set"
+          },
+          {
+            "key": "b",
+            "text": "An attribute"
+          },
+          {
+            "key": "c",
+            "text": "A relationship"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Rectangles are entities, ovals are attributes, diamonds are relationships."
+      },
+      {
+        "id": "er-b2",
+        "level": "basic",
+        "concepts": [
+          "keys",
+          "er_basics"
+        ],
+        "prompt": "A primary key is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "A chosen attribute set that uniquely identifies each row"
+          },
+          {
+            "key": "b",
+            "text": "Any column with numbers"
+          },
+          {
+            "key": "c",
+            "text": "The first column of a table"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Among the candidate keys, the designer picks one as the primary key."
+      },
+      {
+        "id": "er-i1",
+        "level": "intermediate",
+        "concepts": [
+          "keys"
+        ],
+        "prompt": "{roll_no, name} is unique, and {roll_no} alone is also unique. {roll_no, name} is a...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Super key, but not a candidate key"
+          },
+          {
+            "key": "b",
+            "text": "Candidate key"
+          },
+          {
+            "key": "c",
+            "text": "Foreign key"
+          }
+        ],
+        "correct": "a",
+        "explanation": "A candidate key is a minimal super key; name is extra, so {roll_no, name} is only a super key."
+      },
+      {
+        "id": "er-i2",
+        "level": "intermediate",
+        "concepts": [
+          "relationships",
+          "er_to_tables"
+        ],
+        "prompt": "One department has many employees. Where does the foreign key go?",
+        "options": [
+          {
+            "key": "a",
+            "text": "In the employee table"
+          },
+          {
+            "key": "b",
+            "text": "In the department table"
+          },
+          {
+            "key": "c",
+            "text": "In both tables"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Each employee row points to its one department; a department row can't hold many employee ids in one cell."
+      },
+      {
+        "id": "er-i3",
+        "level": "intermediate",
+        "concepts": [
+          "relational_model"
+        ],
+        "prompt": "A foreign key value must match an existing primary key value (or be NULL). This rule is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Referential integrity"
+          },
+          {
+            "key": "b",
+            "text": "Entity integrity"
+          },
+          {
+            "key": "c",
+            "text": "Domain constraint"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Entity integrity is about primary keys never being NULL; referential integrity is about foreign keys."
+      },
+      {
+        "id": "er-a1",
+        "level": "advanced",
+        "concepts": [
+          "er_to_tables",
+          "relationships"
+        ],
+        "prompt": "How is a many-to-many relationship between Student and Course mapped to tables?",
+        "options": [
+          {
+            "key": "a",
+            "text": "A new table whose key combines both foreign keys"
+          },
+          {
+            "key": "b",
+            "text": "A foreign key in Student"
+          },
+          {
+            "key": "c",
+            "text": "A foreign key in Course"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Neither side can hold the other's many ids, so an Enrolment table holds (student_id, course_id)."
+      },
+      {
+        "id": "er-a2",
+        "level": "advanced",
+        "concepts": [
+          "eer",
+          "er_to_tables"
+        ],
+        "prompt": "A weak entity is mapped to a table whose primary key is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Its partial key plus the owner's primary key"
+          },
+          {
+            "key": "b",
+            "text": "Its partial key alone"
+          },
+          {
+            "key": "c",
+            "text": "A new auto-number only"
+          }
+        ],
+        "correct": "a",
+        "explanation": "A weak entity is identified only together with its owner, so the owner's key joins the partial key."
+      }
+    ],
     "42": [
-      { "id": "sql-b1", "level": "basic", "concepts": ["select_where", "overview"], "prompt": "Which clause keeps only the rows that match a condition?",
-        "options": [{ "key": "a", "text": "WHERE" }, { "key": "b", "text": "SELECT" }, { "key": "c", "text": "FROM" }], "correct": "a",
-        "explanation": "WHERE filters rows; SELECT picks columns; FROM names the table." },
-      { "id": "sql-b2", "level": "basic", "concepts": ["keys", "overview"], "prompt": "A primary key must be...",
-        "options": [{ "key": "a", "text": "Unique for every row, and never empty" }, { "key": "b", "text": "A text column" }, { "key": "c", "text": "The same in every row" }], "correct": "a",
-        "explanation": "A primary key identifies one row, so it is unique and not NULL." },
-      { "id": "sql-b3", "level": "basic", "concepts": ["joins"], "prompt": "An INNER JOIN returns...",
-        "options": [{ "key": "a", "text": "Only rows that have a match in both tables" }, { "key": "b", "text": "Every row from both tables" }, { "key": "c", "text": "Only the left table's rows" }], "correct": "a",
-        "explanation": "Rows without a partner are dropped by an INNER JOIN; LEFT JOIN would keep the left ones." },
-      { "id": "sql-b4", "level": "basic", "concepts": ["group_having"], "prompt": "SELECT dept, COUNT(*) FROM emp GROUP BY dept gives...",
-        "options": [{ "key": "a", "text": "The number of employees in each department" }, { "key": "b", "text": "The total number of employees" }, { "key": "c", "text": "The number of departments" }], "correct": "a",
-        "explanation": "GROUP BY makes one group per department, and COUNT(*) counts the rows in each." },
-      { "id": "sql-b5", "level": "basic", "concepts": ["set_ops"], "prompt": "UNION returns the rows that are in...",
-        "options": [{ "key": "a", "text": "Either query's result" }, { "key": "b", "text": "Both results" }, { "key": "c", "text": "Only the first result" }], "correct": "a",
-        "explanation": "UNION combines both results (dropping duplicates); INTERSECT keeps rows in both." },
-      { "id": "sql-b6", "level": "basic", "concepts": ["clause_order", "overview"], "prompt": "When a query runs, which clause is processed first?",
-        "options": [{ "key": "a", "text": "FROM" }, { "key": "b", "text": "SELECT" }, { "key": "c", "text": "WHERE" }], "correct": "a",
-        "explanation": "FROM picks the rows to work on, then WHERE filters them, then SELECT shapes the output." },
-      { "id": "sql-i1", "level": "intermediate", "concepts": ["group_having", "select_where"], "prompt": "To keep only departments whose average salary is over 50,000, you write...",
-        "options": [{ "key": "a", "text": "HAVING AVG(salary) > 50000" }, { "key": "b", "text": "WHERE AVG(salary) > 50000" }, { "key": "c", "text": "ORDER BY AVG(salary) > 50000" }], "correct": "a",
-        "explanation": "WHERE tests single rows before groups exist; HAVING tests each group after GROUP BY." },
-      { "id": "sql-i2", "level": "intermediate", "concepts": ["joins"], "prompt": "employees (6 rows) LEFT JOIN departments ON dept_id. One employee has no department. How many rows come back?",
-        "options": [{ "key": "a", "text": "6" }, { "key": "b", "text": "5" }, { "key": "c", "text": "18" }], "correct": "a",
-        "explanation": "Each employee matches one department or none; LEFT JOIN keeps the unmatched one with NULLs." },
-      { "id": "sql-i3", "level": "intermediate", "concepts": ["joins"], "prompt": "6 employees and 3 departments are joined with no ON condition. How many rows?",
-        "options": [{ "key": "a", "text": "18" }, { "key": "b", "text": "6" }, { "key": "c", "text": "9" }], "correct": "a",
-        "explanation": "With no ON, every employee pairs with every department: 6 x 3 = 18 (a Cartesian product)." },
-      { "id": "sql-i4", "level": "intermediate", "concepts": ["clause_order", "select_where"], "prompt": "Why can't WHERE use a column alias made in SELECT?",
-        "options": [{ "key": "a", "text": "WHERE runs before SELECT creates the alias" }, { "key": "b", "text": "Aliases only work in GROUP BY" }, { "key": "c", "text": "WHERE ignores all names" }], "correct": "a",
-        "explanation": "Logical order: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. Only ORDER BY comes after SELECT." },
-      { "id": "sql-i5", "level": "intermediate", "concepts": ["set_ops"], "prompt": "A EXCEPT B returns...",
-        "options": [{ "key": "a", "text": "Rows in A that are not in B" }, { "key": "b", "text": "Rows in B that are not in A" }, { "key": "c", "text": "Rows in both A and B" }], "correct": "a",
-        "explanation": "EXCEPT keeps the left side's rows minus anything also on the right; swapping sides changes the answer." },
-      { "id": "sql-a1", "level": "advanced", "concepts": ["relational_algebra", "select_where"], "prompt": "In relational algebra, selection (sigma) does the job of which SQL clause?",
-        "options": [{ "key": "a", "text": "WHERE" }, { "key": "b", "text": "The SELECT column list" }, { "key": "c", "text": "JOIN" }], "correct": "a",
-        "explanation": "Selection keeps tuples that satisfy a predicate, which is WHERE. Projection (pi) is the column list." },
-      { "id": "sql-a2", "level": "advanced", "concepts": ["relational_algebra", "joins"], "prompt": "A natural join is a Cartesian product followed by...",
-        "options": [{ "key": "a", "text": "A selection on equal common attributes, then dropping the repeated columns" }, { "key": "b", "text": "A union of the two tables" }, { "key": "c", "text": "A projection only" }], "correct": "a",
-        "explanation": "Natural join = product, keep rows where shared attributes are equal, project away the duplicates." },
-      { "id": "sql-a3", "level": "advanced", "concepts": ["group_having", "clause_order"], "prompt": "SELECT dept, COUNT(*) FROM emp WHERE salary > 50000 GROUP BY dept HAVING COUNT(*) >= 2. Which filter runs first?",
-        "options": [{ "key": "a", "text": "The WHERE" }, { "key": "b", "text": "The HAVING" }, { "key": "c", "text": "Both at the same time" }], "correct": "a",
-        "explanation": "WHERE removes rows first; the remaining rows are grouped; HAVING then removes groups." },
-      { "id": "sql-a4", "level": "advanced", "concepts": ["relational_algebra", "set_ops"], "prompt": "Which relational algebra operation needs both relations to have the same number and type of attributes?",
-        "options": [{ "key": "a", "text": "Union" }, { "key": "b", "text": "Cartesian product" }, { "key": "c", "text": "Selection" }], "correct": "a",
-        "explanation": "Union, intersection and difference need union-compatible relations; a product works on any two." }
+      {
+        "id": "sql-b1",
+        "level": "basic",
+        "concepts": [
+          "select_where",
+          "overview"
+        ],
+        "prompt": "Which clause keeps only the rows that match a condition?",
+        "options": [
+          {
+            "key": "a",
+            "text": "WHERE"
+          },
+          {
+            "key": "b",
+            "text": "SELECT"
+          },
+          {
+            "key": "c",
+            "text": "FROM"
+          }
+        ],
+        "correct": "a",
+        "explanation": "WHERE filters rows; SELECT picks columns; FROM names the table."
+      },
+      {
+        "id": "sql-b2",
+        "level": "basic",
+        "concepts": [
+          "keys",
+          "overview"
+        ],
+        "prompt": "A primary key must be...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Unique for every row, and never empty"
+          },
+          {
+            "key": "b",
+            "text": "A text column"
+          },
+          {
+            "key": "c",
+            "text": "The same in every row"
+          }
+        ],
+        "correct": "a",
+        "explanation": "A primary key identifies one row, so it is unique and not NULL."
+      },
+      {
+        "id": "sql-b3",
+        "level": "basic",
+        "concepts": [
+          "joins"
+        ],
+        "prompt": "An INNER JOIN returns...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Only rows that have a match in both tables"
+          },
+          {
+            "key": "b",
+            "text": "Every row from both tables"
+          },
+          {
+            "key": "c",
+            "text": "Only the left table's rows"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Rows without a partner are dropped by an INNER JOIN; LEFT JOIN would keep the left ones."
+      },
+      {
+        "id": "sql-b4",
+        "level": "basic",
+        "concepts": [
+          "group_having"
+        ],
+        "prompt": "SELECT dept, COUNT(*) FROM emp GROUP BY dept gives...",
+        "options": [
+          {
+            "key": "a",
+            "text": "The number of employees in each department"
+          },
+          {
+            "key": "b",
+            "text": "The total number of employees"
+          },
+          {
+            "key": "c",
+            "text": "The number of departments"
+          }
+        ],
+        "correct": "a",
+        "explanation": "GROUP BY makes one group per department, and COUNT(*) counts the rows in each."
+      },
+      {
+        "id": "sql-b5",
+        "level": "basic",
+        "concepts": [
+          "set_ops"
+        ],
+        "prompt": "UNION returns the rows that are in...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Either query's result"
+          },
+          {
+            "key": "b",
+            "text": "Both results"
+          },
+          {
+            "key": "c",
+            "text": "Only the first result"
+          }
+        ],
+        "correct": "a",
+        "explanation": "UNION combines both results (dropping duplicates); INTERSECT keeps rows in both."
+      },
+      {
+        "id": "sql-b6",
+        "level": "basic",
+        "concepts": [
+          "clause_order",
+          "overview"
+        ],
+        "prompt": "When a query runs, which clause is processed first?",
+        "options": [
+          {
+            "key": "a",
+            "text": "FROM"
+          },
+          {
+            "key": "b",
+            "text": "SELECT"
+          },
+          {
+            "key": "c",
+            "text": "WHERE"
+          }
+        ],
+        "correct": "a",
+        "explanation": "FROM picks the rows to work on, then WHERE filters them, then SELECT shapes the output."
+      },
+      {
+        "id": "sql-i1",
+        "level": "intermediate",
+        "concepts": [
+          "group_having",
+          "select_where"
+        ],
+        "prompt": "To keep only departments whose average salary is over 50,000, you write...",
+        "options": [
+          {
+            "key": "a",
+            "text": "HAVING AVG(salary) > 50000"
+          },
+          {
+            "key": "b",
+            "text": "WHERE AVG(salary) > 50000"
+          },
+          {
+            "key": "c",
+            "text": "ORDER BY AVG(salary) > 50000"
+          }
+        ],
+        "correct": "a",
+        "explanation": "WHERE tests single rows before groups exist; HAVING tests each group after GROUP BY."
+      },
+      {
+        "id": "sql-i2",
+        "level": "intermediate",
+        "concepts": [
+          "joins"
+        ],
+        "prompt": "employees (6 rows) LEFT JOIN departments ON dept_id. One employee has no department. How many rows come back?",
+        "options": [
+          {
+            "key": "a",
+            "text": "6"
+          },
+          {
+            "key": "b",
+            "text": "5"
+          },
+          {
+            "key": "c",
+            "text": "18"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Each employee matches one department or none; LEFT JOIN keeps the unmatched one with NULLs."
+      },
+      {
+        "id": "sql-i3",
+        "level": "intermediate",
+        "concepts": [
+          "joins"
+        ],
+        "prompt": "6 employees and 3 departments are joined with no ON condition. How many rows?",
+        "options": [
+          {
+            "key": "a",
+            "text": "18"
+          },
+          {
+            "key": "b",
+            "text": "6"
+          },
+          {
+            "key": "c",
+            "text": "9"
+          }
+        ],
+        "correct": "a",
+        "explanation": "With no ON, every employee pairs with every department: 6 x 3 = 18 (a Cartesian product)."
+      },
+      {
+        "id": "sql-i4",
+        "level": "intermediate",
+        "concepts": [
+          "clause_order",
+          "select_where"
+        ],
+        "prompt": "Why can't WHERE use a column alias made in SELECT?",
+        "options": [
+          {
+            "key": "a",
+            "text": "WHERE runs before SELECT creates the alias"
+          },
+          {
+            "key": "b",
+            "text": "Aliases only work in GROUP BY"
+          },
+          {
+            "key": "c",
+            "text": "WHERE ignores all names"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Logical order: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. Only ORDER BY comes after SELECT."
+      },
+      {
+        "id": "sql-i5",
+        "level": "intermediate",
+        "concepts": [
+          "set_ops"
+        ],
+        "prompt": "A EXCEPT B returns...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Rows in A that are not in B"
+          },
+          {
+            "key": "b",
+            "text": "Rows in B that are not in A"
+          },
+          {
+            "key": "c",
+            "text": "Rows in both A and B"
+          }
+        ],
+        "correct": "a",
+        "explanation": "EXCEPT keeps the left side's rows minus anything also on the right; swapping sides changes the answer."
+      },
+      {
+        "id": "sql-a1",
+        "level": "advanced",
+        "concepts": [
+          "relational_algebra",
+          "select_where"
+        ],
+        "prompt": "In relational algebra, selection (sigma) does the job of which SQL clause?",
+        "options": [
+          {
+            "key": "a",
+            "text": "WHERE"
+          },
+          {
+            "key": "b",
+            "text": "The SELECT column list"
+          },
+          {
+            "key": "c",
+            "text": "JOIN"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Selection keeps tuples that satisfy a predicate, which is WHERE. Projection (pi) is the column list."
+      },
+      {
+        "id": "sql-a2",
+        "level": "advanced",
+        "concepts": [
+          "relational_algebra",
+          "joins"
+        ],
+        "prompt": "A natural join is a Cartesian product followed by...",
+        "options": [
+          {
+            "key": "a",
+            "text": "A selection on equal common attributes, then dropping the repeated columns"
+          },
+          {
+            "key": "b",
+            "text": "A union of the two tables"
+          },
+          {
+            "key": "c",
+            "text": "A projection only"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Natural join = product, keep rows where shared attributes are equal, project away the duplicates."
+      },
+      {
+        "id": "sql-a3",
+        "level": "advanced",
+        "concepts": [
+          "group_having",
+          "clause_order"
+        ],
+        "prompt": "SELECT dept, COUNT(*) FROM emp WHERE salary > 50000 GROUP BY dept HAVING COUNT(*) >= 2. Which filter runs first?",
+        "options": [
+          {
+            "key": "a",
+            "text": "The WHERE"
+          },
+          {
+            "key": "b",
+            "text": "The HAVING"
+          },
+          {
+            "key": "c",
+            "text": "Both at the same time"
+          }
+        ],
+        "correct": "a",
+        "explanation": "WHERE removes rows first; the remaining rows are grouped; HAVING then removes groups."
+      },
+      {
+        "id": "sql-a4",
+        "level": "advanced",
+        "concepts": [
+          "relational_algebra",
+          "set_ops"
+        ],
+        "prompt": "Which relational algebra operation needs both relations to have the same number and type of attributes?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Union"
+          },
+          {
+            "key": "b",
+            "text": "Cartesian product"
+          },
+          {
+            "key": "c",
+            "text": "Selection"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Union, intersection and difference need union-compatible relations; a product works on any two."
+      }
+    ],
+    "43": [
+      {
+        "id": "nf-b1",
+        "level": "basic",
+        "concepts": [
+          "nf1",
+          "anomalies"
+        ],
+        "prompt": "A cell holds 'Maths, Physics'. Which normal form does that break?",
+        "options": [
+          {
+            "key": "a",
+            "text": "1NF"
+          },
+          {
+            "key": "b",
+            "text": "2NF"
+          },
+          {
+            "key": "c",
+            "text": "BCNF"
+          }
+        ],
+        "correct": "a",
+        "explanation": "1NF needs atomic values: one value per cell."
+      },
+      {
+        "id": "nf-b2",
+        "level": "basic",
+        "concepts": [
+          "anomalies"
+        ],
+        "prompt": "A course's room is stored in every enrolment row. Changing the room in one row only causes...",
+        "options": [
+          {
+            "key": "a",
+            "text": "An update anomaly"
+          },
+          {
+            "key": "b",
+            "text": "A deletion anomaly"
+          },
+          {
+            "key": "c",
+            "text": "No problem"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Repeated facts must all be updated together; missing one leaves the data inconsistent."
+      },
+      {
+        "id": "nf-i1",
+        "level": "intermediate",
+        "concepts": [
+          "nf2",
+          "fd"
+        ],
+        "prompt": "Key (student_id, course_id). course_id -> course_name. This is a...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Partial dependency, so the table is not in 2NF"
+          },
+          {
+            "key": "b",
+            "text": "Transitive dependency, so not in 3NF only"
+          },
+          {
+            "key": "c",
+            "text": "Fine for 2NF"
+          }
+        ],
+        "correct": "a",
+        "explanation": "course_name depends on part of the key, which 2NF forbids."
+      },
+      {
+        "id": "nf-i2",
+        "level": "intermediate",
+        "concepts": [
+          "nf3",
+          "fd"
+        ],
+        "prompt": "Key emp_id. emp_id -> dept_id and dept_id -> dept_name. Which form is violated?",
+        "options": [
+          {
+            "key": "a",
+            "text": "3NF (transitive dependency)"
+          },
+          {
+            "key": "b",
+            "text": "1NF"
+          },
+          {
+            "key": "c",
+            "text": "2NF"
+          }
+        ],
+        "correct": "a",
+        "explanation": "dept_name depends on the key only through dept_id: a transitive dependency."
+      },
+      {
+        "id": "nf-i3",
+        "level": "intermediate",
+        "concepts": [
+          "fd"
+        ],
+        "prompt": "R(A, B, C) with A -> B and B -> C. What is the closure of A?",
+        "options": [
+          {
+            "key": "a",
+            "text": "{A, B, C}"
+          },
+          {
+            "key": "b",
+            "text": "{A, B}"
+          },
+          {
+            "key": "c",
+            "text": "{A}"
+          }
+        ],
+        "correct": "a",
+        "explanation": "A gives B, and B gives C, so A+ = {A, B, C}."
+      },
+      {
+        "id": "nf-a1",
+        "level": "advanced",
+        "concepts": [
+          "bcnf"
+        ],
+        "prompt": "A table is in BCNF when, for every non-trivial X -> Y...",
+        "options": [
+          {
+            "key": "a",
+            "text": "X is a super key"
+          },
+          {
+            "key": "b",
+            "text": "Y is part of a key"
+          },
+          {
+            "key": "c",
+            "text": "X is a single attribute"
+          }
+        ],
+        "correct": "a",
+        "explanation": "3NF also allows Y to be prime; BCNF does not, so it is stricter."
+      },
+      {
+        "id": "nf-a2",
+        "level": "advanced",
+        "concepts": [
+          "decomposition"
+        ],
+        "prompt": "R(A, B, C) with A -> B is split into R1(A, B) and R2(A, C). Is it lossless?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Yes: the common attribute A is a key of R1"
+          },
+          {
+            "key": "b",
+            "text": "No: C is lost"
+          },
+          {
+            "key": "c",
+            "text": "Only if B -> C"
+          }
+        ],
+        "correct": "a",
+        "explanation": "A binary split is lossless when the shared attributes determine one side: A -> B covers R1."
+      }
+    ],
+    "44": [
+      {
+        "id": "tx-b1",
+        "level": "basic",
+        "concepts": [
+          "acid",
+          "transaction_basics"
+        ],
+        "prompt": "A transfer debits A but crashes before crediting B. Which ACID property makes the database undo the debit?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Atomicity"
+          },
+          {
+            "key": "b",
+            "text": "Durability"
+          },
+          {
+            "key": "c",
+            "text": "Isolation"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Atomicity: all of a transaction happens, or none of it."
+      },
+      {
+        "id": "tx-b2",
+        "level": "basic",
+        "concepts": [
+          "acid",
+          "recovery"
+        ],
+        "prompt": "After COMMIT, the bank's server loses power. Which property keeps the transfer?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Durability"
+          },
+          {
+            "key": "b",
+            "text": "Consistency"
+          },
+          {
+            "key": "c",
+            "text": "Atomicity"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Durability: committed changes survive failures (thanks to the log)."
+      },
+      {
+        "id": "tx-i1",
+        "level": "intermediate",
+        "concepts": [
+          "concurrency_problems",
+          "schedules"
+        ],
+        "prompt": "T1 and T2 both read balance 100, each adds 10 and writes. The final balance is 110. This is a...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Lost update"
+          },
+          {
+            "key": "b",
+            "text": "Dirty read"
+          },
+          {
+            "key": "c",
+            "text": "Phantom read"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The second write overwrote the first; one +10 was lost. A serial order would give 120."
+      },
+      {
+        "id": "tx-i2",
+        "level": "intermediate",
+        "concepts": [
+          "serializability"
+        ],
+        "prompt": "A schedule's precedence graph has a cycle. The schedule is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Not conflict serializable"
+          },
+          {
+            "key": "b",
+            "text": "Conflict serializable"
+          },
+          {
+            "key": "c",
+            "text": "Always deadlocked"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Conflict serializable exactly when the precedence graph is acyclic."
+      },
+      {
+        "id": "tx-i3",
+        "level": "intermediate",
+        "concepts": [
+          "concurrency_problems"
+        ],
+        "prompt": "T2 reads a value T1 wrote, then T1 rolls back. T2 has done a...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Dirty read"
+          },
+          {
+            "key": "b",
+            "text": "Lost update"
+          },
+          {
+            "key": "c",
+            "text": "Safe read"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Reading uncommitted data is a dirty read; T2 used a value that never officially existed."
+      },
+      {
+        "id": "tx-a1",
+        "level": "advanced",
+        "concepts": [
+          "locking"
+        ],
+        "prompt": "In two-phase locking, once a transaction releases any lock...",
+        "options": [
+          {
+            "key": "a",
+            "text": "It may not acquire any new lock"
+          },
+          {
+            "key": "b",
+            "text": "It must release all locks at once"
+          },
+          {
+            "key": "c",
+            "text": "It must commit immediately"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Growing phase then shrinking phase; this guarantees conflict serializability (not freedom from deadlock)."
+      },
+      {
+        "id": "tx-a2",
+        "level": "advanced",
+        "concepts": [
+          "locking",
+          "recovery"
+        ],
+        "prompt": "Why does strict 2PL hold write locks until commit?",
+        "options": [
+          {
+            "key": "a",
+            "text": "So no one reads uncommitted data, avoiding cascading rollbacks"
+          },
+          {
+            "key": "b",
+            "text": "To prevent all deadlocks"
+          },
+          {
+            "key": "c",
+            "text": "To make reads faster"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Strict 2PL gives recoverable, cascadeless schedules; deadlocks can still happen."
+      }
+    ],
+    "45": [
+      {
+        "id": "ag-b1",
+        "level": "basic",
+        "concepts": [
+          "agent_basics",
+          "agent_general",
+          "peas"
+        ],
+        "prompt": "An agent perceives through ___ and acts through ___.",
+        "options": [
+          {
+            "key": "a",
+            "text": "Sensors; actuators"
+          },
+          {
+            "key": "b",
+            "text": "Actuators; sensors"
+          },
+          {
+            "key": "c",
+            "text": "Goals; rewards"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Sensors take percepts in; actuators carry actions out."
+      },
+      {
+        "id": "ag-b2",
+        "level": "basic",
+        "concepts": [
+          "peas"
+        ],
+        "prompt": "For a self-driving taxi, 'safe, fast, legal trip' is part of the...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Performance measure"
+          },
+          {
+            "key": "b",
+            "text": "Environment"
+          },
+          {
+            "key": "c",
+            "text": "Sensors"
+          }
+        ],
+        "correct": "a",
+        "explanation": "PEAS: Performance measure, Environment, Actuators, Sensors. 'Safe and fast' judges the agent."
+      },
+      {
+        "id": "ag-i1",
+        "level": "intermediate",
+        "concepts": [
+          "agent_types"
+        ],
+        "prompt": "A simple reflex agent chooses its action from...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Only the current percept"
+          },
+          {
+            "key": "b",
+            "text": "The whole percept history"
+          },
+          {
+            "key": "c",
+            "text": "A model of future states"
+          }
+        ],
+        "correct": "a",
+        "explanation": "It uses condition-action rules on the current percept, with no memory."
+      },
+      {
+        "id": "ag-i2",
+        "level": "intermediate",
+        "concepts": [
+          "environments"
+        ],
+        "prompt": "Poker is a ___ environment because you can't see other players' cards.",
+        "options": [
+          {
+            "key": "a",
+            "text": "Partially observable"
+          },
+          {
+            "key": "b",
+            "text": "Fully observable"
+          },
+          {
+            "key": "c",
+            "text": "Static"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The agent's sensors don't give the complete state, so it is partially observable."
+      },
+      {
+        "id": "ag-i3",
+        "level": "intermediate",
+        "concepts": [
+          "agent_types",
+          "agent_arch"
+        ],
+        "prompt": "A vacuum agent must remember which squares it already cleaned. It needs to be at least...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Model-based (keeps internal state)"
+          },
+          {
+            "key": "b",
+            "text": "Simple reflex"
+          },
+          {
+            "key": "c",
+            "text": "Table-free random"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Without memory it can't know it is done; an internal state tracks what it can't see now."
+      },
+      {
+        "id": "ag-a1",
+        "level": "advanced",
+        "concepts": [
+          "agent_arch",
+          "agent_types"
+        ],
+        "prompt": "What can a utility-based agent do that a goal-based agent can't?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Prefer one way of reaching the goal over another"
+          },
+          {
+            "key": "b",
+            "text": "Reach any goal at all"
+          },
+          {
+            "key": "c",
+            "text": "Use sensors"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Goals are yes/no; a utility function scores states, so it can trade off speed, safety and cost."
+      },
+      {
+        "id": "ag-a2",
+        "level": "advanced",
+        "concepts": [
+          "agent_general",
+          "environments"
+        ],
+        "prompt": "A rational agent picks the action that maximises...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Its expected performance, given its percepts and knowledge"
+          },
+          {
+            "key": "b",
+            "text": "The actual outcome, known in advance"
+          },
+          {
+            "key": "c",
+            "text": "The number of actions taken"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Rational is not omniscient: it maximises expected performance with what it knows."
+      }
+    ],
+    "46": [
+      {
+        "id": "sr-b1",
+        "level": "basic",
+        "concepts": [
+          "bfs",
+          "uninformed"
+        ],
+        "prompt": "Breadth-first search expands nodes in which order?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Shallowest first (a queue)"
+          },
+          {
+            "key": "b",
+            "text": "Deepest first (a stack)"
+          },
+          {
+            "key": "c",
+            "text": "Cheapest first"
+          }
+        ],
+        "correct": "a",
+        "explanation": "BFS uses a FIFO queue; DFS uses a stack; UCS uses a priority queue on path cost."
+      },
+      {
+        "id": "sr-b2",
+        "level": "basic",
+        "concepts": [
+          "problem_formulation"
+        ],
+        "prompt": "In the 8-puzzle, what is a state?",
+        "options": [
+          {
+            "key": "a",
+            "text": "One arrangement of the tiles"
+          },
+          {
+            "key": "b",
+            "text": "One move of a tile"
+          },
+          {
+            "key": "c",
+            "text": "The goal only"
+          }
+        ],
+        "correct": "a",
+        "explanation": "States are configurations; actions (moves) take you from one state to another."
+      },
+      {
+        "id": "sr-i1",
+        "level": "intermediate",
+        "concepts": [
+          "ucs",
+          "bfs"
+        ],
+        "prompt": "Edges have different costs. Which search finds the cheapest path?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Uniform-cost search"
+          },
+          {
+            "key": "b",
+            "text": "Breadth-first search"
+          },
+          {
+            "key": "c",
+            "text": "Depth-first search"
+          }
+        ],
+        "correct": "a",
+        "explanation": "BFS finds the fewest steps, which is cheapest only when every step costs the same."
+      },
+      {
+        "id": "sr-i2",
+        "level": "intermediate",
+        "concepts": [
+          "dfs",
+          "complexity"
+        ],
+        "prompt": "Why can depth-first search fail on an infinite state space?",
+        "options": [
+          {
+            "key": "a",
+            "text": "It can follow one endless branch forever"
+          },
+          {
+            "key": "b",
+            "text": "It uses too much memory"
+          },
+          {
+            "key": "c",
+            "text": "It never backtracks"
+          }
+        ],
+        "correct": "a",
+        "explanation": "DFS is not complete on infinite depths; iterative deepening fixes this."
+      },
+      {
+        "id": "sr-i3",
+        "level": "intermediate",
+        "concepts": [
+          "dfs",
+          "uninformed"
+        ],
+        "prompt": "Iterative deepening search combines...",
+        "options": [
+          {
+            "key": "a",
+            "text": "DFS's small memory with BFS's completeness"
+          },
+          {
+            "key": "b",
+            "text": "BFS's memory with DFS's speed"
+          },
+          {
+            "key": "c",
+            "text": "A heuristic with UCS"
+          }
+        ],
+        "correct": "a",
+        "explanation": "It runs depth-limited DFS with growing limits: O(bd) memory, complete like BFS."
+      },
+      {
+        "id": "sr-a1",
+        "level": "advanced",
+        "concepts": [
+          "complexity",
+          "bfs"
+        ],
+        "prompt": "Branching factor b, shallowest goal at depth d. BFS memory grows like...",
+        "options": [
+          {
+            "key": "a",
+            "text": "O(b^d)"
+          },
+          {
+            "key": "b",
+            "text": "O(b d)"
+          },
+          {
+            "key": "c",
+            "text": "O(d)"
+          }
+        ],
+        "correct": "a",
+        "explanation": "BFS keeps the whole frontier, which is exponential in depth; DFS keeps only O(bm)."
+      },
+      {
+        "id": "sr-a2",
+        "level": "advanced",
+        "concepts": [
+          "ucs",
+          "complexity"
+        ],
+        "prompt": "Uniform-cost search is optimal when every step cost is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "At least some small positive number"
+          },
+          {
+            "key": "b",
+            "text": "Exactly 1"
+          },
+          {
+            "key": "c",
+            "text": "Allowed to be negative"
+          }
+        ],
+        "correct": "a",
+        "explanation": "With costs >= epsilon > 0 the first goal popped from the priority queue is the cheapest."
+      }
+    ],
+    "47": [
+      {
+        "id": "in-b1",
+        "level": "basic",
+        "concepts": [
+          "heuristics",
+          "astar"
+        ],
+        "prompt": "A heuristic h(n) is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "An estimate of the cost from n to the goal"
+          },
+          {
+            "key": "b",
+            "text": "The exact cost so far"
+          },
+          {
+            "key": "c",
+            "text": "The number of nodes expanded"
+          }
+        ],
+        "correct": "a",
+        "explanation": "g(n) is the cost so far; h(n) guesses the cost still to go."
+      },
+      {
+        "id": "in-b2",
+        "level": "basic",
+        "concepts": [
+          "astar"
+        ],
+        "prompt": "A* picks the next node with the smallest...",
+        "options": [
+          {
+            "key": "a",
+            "text": "f(n) = g(n) + h(n)"
+          },
+          {
+            "key": "b",
+            "text": "h(n) alone"
+          },
+          {
+            "key": "c",
+            "text": "g(n) alone"
+          }
+        ],
+        "correct": "a",
+        "explanation": "h alone is greedy best-first; g alone is uniform-cost; A* adds both."
+      },
+      {
+        "id": "in-i1",
+        "level": "intermediate",
+        "concepts": [
+          "greedy"
+        ],
+        "prompt": "Greedy best-first search uses only h(n). Is it guaranteed to find the cheapest path?",
+        "options": [
+          {
+            "key": "a",
+            "text": "No"
+          },
+          {
+            "key": "b",
+            "text": "Yes"
+          }
+        ],
+        "correct": "a",
+        "explanation": "It ignores the cost so far, so it can rush down a path that looks close but is expensive."
+      },
+      {
+        "id": "in-i2",
+        "level": "intermediate",
+        "concepts": [
+          "admissible",
+          "heuristics"
+        ],
+        "prompt": "For route finding, straight-line distance is an admissible heuristic because...",
+        "options": [
+          {
+            "key": "a",
+            "text": "It never overestimates the real road distance"
+          },
+          {
+            "key": "b",
+            "text": "It is always exact"
+          },
+          {
+            "key": "c",
+            "text": "It is easy to compute"
+          }
+        ],
+        "correct": "a",
+        "explanation": "No road can be shorter than the straight line, so h <= true cost."
+      },
+      {
+        "id": "in-i3",
+        "level": "intermediate",
+        "concepts": [
+          "local_search"
+        ],
+        "prompt": "Hill climbing can get stuck because...",
+        "options": [
+          {
+            "key": "a",
+            "text": "It stops at a local maximum where no neighbour is better"
+          },
+          {
+            "key": "b",
+            "text": "It explores too many nodes"
+          },
+          {
+            "key": "c",
+            "text": "It needs an admissible heuristic"
+          }
+        ],
+        "correct": "a",
+        "explanation": "It only moves uphill; simulated annealing sometimes accepts worse moves to escape."
+      },
+      {
+        "id": "in-a1",
+        "level": "advanced",
+        "concepts": [
+          "admissible",
+          "astar"
+        ],
+        "prompt": "A heuristic sometimes overestimates. What can happen to A*?",
+        "options": [
+          {
+            "key": "a",
+            "text": "It may return a path that is not the cheapest"
+          },
+          {
+            "key": "b",
+            "text": "It never terminates"
+          },
+          {
+            "key": "c",
+            "text": "Nothing changes"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Overestimating can hide the optimal path behind a falsely high f-value."
+      },
+      {
+        "id": "in-a2",
+        "level": "advanced",
+        "concepts": [
+          "admissible",
+          "heuristics"
+        ],
+        "prompt": "A heuristic is consistent when, for every edge n -> n' with cost c...",
+        "options": [
+          {
+            "key": "a",
+            "text": "h(n) <= c + h(n')"
+          },
+          {
+            "key": "b",
+            "text": "h(n) >= c + h(n')"
+          },
+          {
+            "key": "c",
+            "text": "h(n) = h(n')"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Consistency (the triangle inequality) implies admissibility and lets A* graph search skip re-expansions."
+      }
+    ],
+    "48": [
+      {
+        "id": "lg-b1",
+        "level": "basic",
+        "concepts": [
+          "propositional"
+        ],
+        "prompt": "P is true and Q is false. What is P AND Q?",
+        "options": [
+          {
+            "key": "a",
+            "text": "False"
+          },
+          {
+            "key": "b",
+            "text": "True"
+          }
+        ],
+        "correct": "a",
+        "explanation": "AND is true only when both sides are true."
+      },
+      {
+        "id": "lg-b2",
+        "level": "basic",
+        "concepts": [
+          "implication",
+          "propositional"
+        ],
+        "prompt": "'If it rains, the ground is wet.' It did not rain. Is the statement false?",
+        "options": [
+          {
+            "key": "a",
+            "text": "No: an implication with a false 'if' is true"
+          },
+          {
+            "key": "b",
+            "text": "Yes: the 'if' didn't happen"
+          }
+        ],
+        "correct": "a",
+        "explanation": "P -> Q is false only when P is true and Q is false."
+      },
+      {
+        "id": "lg-i1",
+        "level": "intermediate",
+        "concepts": [
+          "implication"
+        ],
+        "prompt": "Which is equivalent to P -> Q?",
+        "options": [
+          {
+            "key": "a",
+            "text": "NOT P OR Q"
+          },
+          {
+            "key": "b",
+            "text": "P OR NOT Q"
+          },
+          {
+            "key": "c",
+            "text": "Q -> P"
+          }
+        ],
+        "correct": "a",
+        "explanation": "It fails only when P is true and Q false, exactly when NOT P OR Q is false."
+      },
+      {
+        "id": "lg-i2",
+        "level": "intermediate",
+        "concepts": [
+          "quantifiers",
+          "fol"
+        ],
+        "prompt": "'All students study' in first-order logic is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "For all x: Student(x) -> Studies(x)"
+          },
+          {
+            "key": "b",
+            "text": "For all x: Student(x) AND Studies(x)"
+          },
+          {
+            "key": "c",
+            "text": "There exists x: Student(x) -> Studies(x)"
+          }
+        ],
+        "correct": "a",
+        "explanation": "'For all' pairs with ->; with AND it would claim everything is a student."
+      },
+      {
+        "id": "lg-i3",
+        "level": "intermediate",
+        "concepts": [
+          "quantifiers",
+          "fol"
+        ],
+        "prompt": "'Some student is lazy' is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "There exists x: Student(x) AND Lazy(x)"
+          },
+          {
+            "key": "b",
+            "text": "There exists x: Student(x) -> Lazy(x)"
+          },
+          {
+            "key": "c",
+            "text": "For all x: Lazy(x)"
+          }
+        ],
+        "correct": "a",
+        "explanation": "'There exists' pairs with AND; with -> it is true as soon as anything is not a student."
+      },
+      {
+        "id": "lg-a1",
+        "level": "advanced",
+        "concepts": [
+          "inference"
+        ],
+        "prompt": "Resolving (P OR Q) with (NOT Q OR R) gives...",
+        "options": [
+          {
+            "key": "a",
+            "text": "P OR R"
+          },
+          {
+            "key": "b",
+            "text": "Q OR R"
+          },
+          {
+            "key": "c",
+            "text": "P AND R"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Q and NOT Q cancel; the rest of both clauses is joined with OR."
+      },
+      {
+        "id": "lg-a2",
+        "level": "advanced",
+        "concepts": [
+          "inference",
+          "knowledge_rep"
+        ],
+        "prompt": "Backward chaining starts from...",
+        "options": [
+          {
+            "key": "a",
+            "text": "The query, working back to known facts"
+          },
+          {
+            "key": "b",
+            "text": "The known facts, deriving everything"
+          },
+          {
+            "key": "c",
+            "text": "A random rule"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Forward chaining is data-driven; backward chaining is goal-driven."
+      }
     ],
     "49": [
-      { "id": "bay-b1", "level": "basic", "concepts": ["bayes_rule", "overview", "updating"], "prompt": "In Bayes' theorem, what does the prior P(A) describe?",
-        "options": [{ "key": "a", "text": "How likely A is before seeing the evidence" }, { "key": "b", "text": "How likely A is after seeing the evidence" }, { "key": "c", "text": "How likely the evidence is" }], "correct": "a",
-        "explanation": "The prior is your belief before the evidence; the posterior is the updated belief after it." },
-      { "id": "bay-b2", "level": "basic", "concepts": ["conditional"], "prompt": "P(rain | clouds) means...",
-        "options": [{ "key": "a", "text": "The probability of rain, given that there are clouds" }, { "key": "b", "text": "The probability of clouds, given that it rains" }, { "key": "c", "text": "The probability of rain and clouds together" }], "correct": "a",
-        "explanation": "The part after the bar is what we already know; the part before it is what we ask about." },
-      { "id": "bay-b3", "level": "basic", "concepts": ["testing", "base_rate", "overview"], "prompt": "1 in 100 people has a disease. A test catches every sick person but also flags 10% of healthy people. You test positive. Are you more likely sick or healthy?",
-        "options": [{ "key": "a", "text": "Healthy" }, { "key": "b", "text": "Sick" }, { "key": "c", "text": "Exactly 50-50" }], "correct": "a",
-        "explanation": "Out of 100 people: 1 sick positive, but about 10 healthy positives. Most positives are healthy." },
-      { "id": "bay-b4", "level": "basic", "concepts": ["testing", "conditional", "bayes_rule"], "prompt": "A test is positive for 90% of sick people: P(+ | sick) = 90%. Does a positive result mean you are 90% likely to be sick?",
-        "options": [{ "key": "a", "text": "No: that is the reverse question, P(sick | +)" }, { "key": "b", "text": "Yes: the test is 90% accurate" }], "correct": "a",
-        "explanation": "P(+ | sick) and P(sick | +) are different; the second also depends on how common the disease is." },
-      { "id": "bay-i1", "level": "intermediate", "concepts": ["bayes_rule", "testing", "overview"], "prompt": "100 people, 20% sick. The test catches 90% of sick people and flags 10% of healthy people. What is P(sick | +)?",
-        "options": [{ "key": "a", "text": "About 69%" }, { "key": "b", "text": "About 90%" }, { "key": "c", "text": "About 20%" }], "correct": "a",
-        "explanation": "18 sick positives and 8 healthy positives: 18 / 26 = 69%." },
-      { "id": "bay-i2", "level": "intermediate", "concepts": ["base_rate", "testing"], "prompt": "Same test (90% caught, 10% false positives), but only 10% are sick. What is P(sick | +) now?",
-        "options": [{ "key": "a", "text": "About 50%" }, { "key": "b", "text": "About 69%" }, { "key": "c", "text": "About 90%" }], "correct": "a",
-        "explanation": "Of 100: 9 sick positives and 9 healthy positives, so 9 / 18 = 50%. A rarer disease makes a positive less convincing." },
-      { "id": "bay-i3", "level": "intermediate", "concepts": ["conditional"], "prompt": "P(A and B) = 0.12 and P(B) = 0.4. What is P(A | B)?",
-        "options": [{ "key": "a", "text": "0.3" }, { "key": "b", "text": "0.12" }, { "key": "c", "text": "0.048" }], "correct": "a",
-        "explanation": "P(A | B) = P(A and B) / P(B) = 0.12 / 0.4 = 0.3." },
-      { "id": "bay-i4", "level": "intermediate", "concepts": ["bayes_rule", "conditional", "updating"], "prompt": "P(B | A) = 0.5, P(A) = 0.2 and P(B) = 0.25. What is P(A | B)?",
-        "options": [{ "key": "a", "text": "0.4" }, { "key": "b", "text": "0.5" }, { "key": "c", "text": "0.1" }], "correct": "a",
-        "explanation": "Bayes: P(A | B) = P(B | A) P(A) / P(B) = 0.5 x 0.2 / 0.25 = 0.4." },
-      { "id": "bay-i5", "level": "intermediate", "concepts": ["networks"], "prompt": "A naive Bayes classifier assumes the features are...",
-        "options": [{ "key": "a", "text": "Independent of each other, given the class" }, { "key": "b", "text": "All equally important" }, { "key": "c", "text": "Always dependent on each other" }], "correct": "a",
-        "explanation": "The 'naive' part: given the class, each feature is treated as independent, so the likelihoods multiply." },
-      { "id": "bay-a1", "level": "advanced", "concepts": ["inference", "bayes_rule", "updating"], "prompt": "In Bayesian inference, the posterior distribution is proportional to...",
-        "options": [{ "key": "a", "text": "The likelihood times the prior" }, { "key": "b", "text": "The likelihood plus the prior" }, { "key": "c", "text": "The prior alone" }], "correct": "a",
-        "explanation": "posterior is proportional to likelihood x prior; the evidence only normalises it." },
-      { "id": "bay-a2", "level": "advanced", "concepts": ["inference"], "prompt": "A coin's bias has a Beta(1, 1) prior. You see 7 heads in 10 flips. What is the posterior?",
-        "options": [{ "key": "a", "text": "Beta(8, 4)" }, { "key": "b", "text": "Beta(7, 3)" }, { "key": "c", "text": "Beta(8, 3)" }], "correct": "a",
-        "explanation": "Beta is conjugate to the binomial: add heads to alpha and tails to beta: Beta(1 + 7, 1 + 3)." },
-      { "id": "bay-a3", "level": "advanced", "concepts": ["updating", "base_rate", "testing"], "prompt": "0.1% are sick. A test catches 99% of sick people with 1% false positives. After two independent positives, P(sick) is about...",
-        "options": [{ "key": "a", "text": "91%" }, { "key": "b", "text": "9%" }, { "key": "c", "text": "99%" }], "correct": "a",
-        "explanation": "One positive gives about 9%; that becomes the prior for the second test: 0.09 x 0.99 / (0.09 x 0.99 + 0.91 x 0.01), about 91%." },
-      { "id": "bay-a4", "level": "advanced", "concepts": ["networks", "conditional"], "prompt": "In a Bayesian network, a node is conditionally independent of its non-descendants given...",
-        "options": [{ "key": "a", "text": "Its parents" }, { "key": "b", "text": "Its children" }, { "key": "c", "text": "Every other node" }], "correct": "a",
-        "explanation": "The local Markov property: given its parents, a node is independent of its non-descendants." }
+      {
+        "id": "bay-b1",
+        "level": "basic",
+        "concepts": [
+          "bayes_rule",
+          "overview",
+          "updating"
+        ],
+        "prompt": "In Bayes' theorem, what does the prior P(A) describe?",
+        "options": [
+          {
+            "key": "a",
+            "text": "How likely A is before seeing the evidence"
+          },
+          {
+            "key": "b",
+            "text": "How likely A is after seeing the evidence"
+          },
+          {
+            "key": "c",
+            "text": "How likely the evidence is"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The prior is your belief before the evidence; the posterior is the updated belief after it."
+      },
+      {
+        "id": "bay-b2",
+        "level": "basic",
+        "concepts": [
+          "conditional"
+        ],
+        "prompt": "P(rain | clouds) means...",
+        "options": [
+          {
+            "key": "a",
+            "text": "The probability of rain, given that there are clouds"
+          },
+          {
+            "key": "b",
+            "text": "The probability of clouds, given that it rains"
+          },
+          {
+            "key": "c",
+            "text": "The probability of rain and clouds together"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The part after the bar is what we already know; the part before it is what we ask about."
+      },
+      {
+        "id": "bay-b3",
+        "level": "basic",
+        "concepts": [
+          "testing",
+          "base_rate",
+          "overview"
+        ],
+        "prompt": "1 in 100 people has a disease. A test catches every sick person but also flags 10% of healthy people. You test positive. Are you more likely sick or healthy?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Healthy"
+          },
+          {
+            "key": "b",
+            "text": "Sick"
+          },
+          {
+            "key": "c",
+            "text": "Exactly 50-50"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Out of 100 people: 1 sick positive, but about 10 healthy positives. Most positives are healthy."
+      },
+      {
+        "id": "bay-b4",
+        "level": "basic",
+        "concepts": [
+          "testing",
+          "conditional",
+          "bayes_rule"
+        ],
+        "prompt": "A test is positive for 90% of sick people: P(+ | sick) = 90%. Does a positive result mean you are 90% likely to be sick?",
+        "options": [
+          {
+            "key": "a",
+            "text": "No: that is the reverse question, P(sick | +)"
+          },
+          {
+            "key": "b",
+            "text": "Yes: the test is 90% accurate"
+          }
+        ],
+        "correct": "a",
+        "explanation": "P(+ | sick) and P(sick | +) are different; the second also depends on how common the disease is."
+      },
+      {
+        "id": "bay-i1",
+        "level": "intermediate",
+        "concepts": [
+          "bayes_rule",
+          "testing",
+          "overview"
+        ],
+        "prompt": "100 people, 20% sick. The test catches 90% of sick people and flags 10% of healthy people. What is P(sick | +)?",
+        "options": [
+          {
+            "key": "a",
+            "text": "About 69%"
+          },
+          {
+            "key": "b",
+            "text": "About 90%"
+          },
+          {
+            "key": "c",
+            "text": "About 20%"
+          }
+        ],
+        "correct": "a",
+        "explanation": "18 sick positives and 8 healthy positives: 18 / 26 = 69%."
+      },
+      {
+        "id": "bay-i2",
+        "level": "intermediate",
+        "concepts": [
+          "base_rate",
+          "testing"
+        ],
+        "prompt": "Same test (90% caught, 10% false positives), but only 10% are sick. What is P(sick | +) now?",
+        "options": [
+          {
+            "key": "a",
+            "text": "About 50%"
+          },
+          {
+            "key": "b",
+            "text": "About 69%"
+          },
+          {
+            "key": "c",
+            "text": "About 90%"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Of 100: 9 sick positives and 9 healthy positives, so 9 / 18 = 50%. A rarer disease makes a positive less convincing."
+      },
+      {
+        "id": "bay-i3",
+        "level": "intermediate",
+        "concepts": [
+          "conditional"
+        ],
+        "prompt": "P(A and B) = 0.12 and P(B) = 0.4. What is P(A | B)?",
+        "options": [
+          {
+            "key": "a",
+            "text": "0.3"
+          },
+          {
+            "key": "b",
+            "text": "0.12"
+          },
+          {
+            "key": "c",
+            "text": "0.048"
+          }
+        ],
+        "correct": "a",
+        "explanation": "P(A | B) = P(A and B) / P(B) = 0.12 / 0.4 = 0.3."
+      },
+      {
+        "id": "bay-i4",
+        "level": "intermediate",
+        "concepts": [
+          "bayes_rule",
+          "conditional",
+          "updating"
+        ],
+        "prompt": "P(B | A) = 0.5, P(A) = 0.2 and P(B) = 0.25. What is P(A | B)?",
+        "options": [
+          {
+            "key": "a",
+            "text": "0.4"
+          },
+          {
+            "key": "b",
+            "text": "0.5"
+          },
+          {
+            "key": "c",
+            "text": "0.1"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Bayes: P(A | B) = P(B | A) P(A) / P(B) = 0.5 x 0.2 / 0.25 = 0.4."
+      },
+      {
+        "id": "bay-i5",
+        "level": "intermediate",
+        "concepts": [
+          "networks"
+        ],
+        "prompt": "A naive Bayes classifier assumes the features are...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Independent of each other, given the class"
+          },
+          {
+            "key": "b",
+            "text": "All equally important"
+          },
+          {
+            "key": "c",
+            "text": "Always dependent on each other"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The 'naive' part: given the class, each feature is treated as independent, so the likelihoods multiply."
+      },
+      {
+        "id": "bay-a1",
+        "level": "advanced",
+        "concepts": [
+          "inference",
+          "bayes_rule",
+          "updating"
+        ],
+        "prompt": "In Bayesian inference, the posterior distribution is proportional to...",
+        "options": [
+          {
+            "key": "a",
+            "text": "The likelihood times the prior"
+          },
+          {
+            "key": "b",
+            "text": "The likelihood plus the prior"
+          },
+          {
+            "key": "c",
+            "text": "The prior alone"
+          }
+        ],
+        "correct": "a",
+        "explanation": "posterior is proportional to likelihood x prior; the evidence only normalises it."
+      },
+      {
+        "id": "bay-a2",
+        "level": "advanced",
+        "concepts": [
+          "inference"
+        ],
+        "prompt": "A coin's bias has a Beta(1, 1) prior. You see 7 heads in 10 flips. What is the posterior?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Beta(8, 4)"
+          },
+          {
+            "key": "b",
+            "text": "Beta(7, 3)"
+          },
+          {
+            "key": "c",
+            "text": "Beta(8, 3)"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Beta is conjugate to the binomial: add heads to alpha and tails to beta: Beta(1 + 7, 1 + 3)."
+      },
+      {
+        "id": "bay-a3",
+        "level": "advanced",
+        "concepts": [
+          "updating",
+          "base_rate",
+          "testing"
+        ],
+        "prompt": "0.1% are sick. A test catches 99% of sick people with 1% false positives. After two independent positives, P(sick) is about...",
+        "options": [
+          {
+            "key": "a",
+            "text": "91%"
+          },
+          {
+            "key": "b",
+            "text": "9%"
+          },
+          {
+            "key": "c",
+            "text": "99%"
+          }
+        ],
+        "correct": "a",
+        "explanation": "One positive gives about 9%; that becomes the prior for the second test: 0.09 x 0.99 / (0.09 x 0.99 + 0.91 x 0.01), about 91%."
+      },
+      {
+        "id": "bay-a4",
+        "level": "advanced",
+        "concepts": [
+          "networks",
+          "conditional"
+        ],
+        "prompt": "In a Bayesian network, a node is conditionally independent of its non-descendants given...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Its parents"
+          },
+          {
+            "key": "b",
+            "text": "Its children"
+          },
+          {
+            "key": "c",
+            "text": "Every other node"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The local Markov property: given its parents, a node is independent of its non-descendants."
+      }
+    ],
+    "50": [
+      {
+        "id": "ml-b1",
+        "level": "basic",
+        "concepts": [
+          "ml_basics",
+          "supervised"
+        ],
+        "prompt": "Predicting a house price from its size, with past sales as examples, is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Supervised learning (regression)"
+          },
+          {
+            "key": "b",
+            "text": "Unsupervised learning"
+          },
+          {
+            "key": "c",
+            "text": "Not machine learning"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Labelled examples (size -> price) and a number to predict: supervised regression."
+      },
+      {
+        "id": "ml-b2",
+        "level": "basic",
+        "concepts": [
+          "unsupervised",
+          "ml_basics"
+        ],
+        "prompt": "Grouping customers by buying habits with no labels given is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Clustering (unsupervised)"
+          },
+          {
+            "key": "b",
+            "text": "Classification"
+          },
+          {
+            "key": "c",
+            "text": "Regression"
+          }
+        ],
+        "correct": "a",
+        "explanation": "No labels: the algorithm finds groups itself."
+      },
+      {
+        "id": "ml-i1",
+        "level": "intermediate",
+        "concepts": [
+          "evaluation"
+        ],
+        "prompt": "1% of emails are spam. A model says 'not spam' for every email. Its accuracy is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "99%, yet it catches no spam"
+          },
+          {
+            "key": "b",
+            "text": "1%"
+          },
+          {
+            "key": "c",
+            "text": "50%"
+          }
+        ],
+        "correct": "a",
+        "explanation": "With a rare class, accuracy hides failure; recall on spam is 0."
+      },
+      {
+        "id": "ml-i2",
+        "level": "intermediate",
+        "concepts": [
+          "generalisation"
+        ],
+        "prompt": "Training accuracy 100%, test accuracy 60%. The model is...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Overfitting"
+          },
+          {
+            "key": "b",
+            "text": "Underfitting"
+          },
+          {
+            "key": "c",
+            "text": "Perfect"
+          }
+        ],
+        "correct": "a",
+        "explanation": "It memorised the training data and doesn't generalise; judge a model on unseen data."
+      },
+      {
+        "id": "ml-i3",
+        "level": "intermediate",
+        "concepts": [
+          "evaluation"
+        ],
+        "prompt": "Precision answers which question?",
+        "options": [
+          {
+            "key": "a",
+            "text": "Of the items predicted positive, how many really are?"
+          },
+          {
+            "key": "b",
+            "text": "Of the real positives, how many did we find?"
+          },
+          {
+            "key": "c",
+            "text": "How many predictions were right overall?"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Precision = TP / (TP + FP); recall = TP / (TP + FN); the third is accuracy."
+      },
+      {
+        "id": "ml-a1",
+        "level": "advanced",
+        "concepts": [
+          "model_selection",
+          "generalisation"
+        ],
+        "prompt": "Making a model more complex usually...",
+        "options": [
+          {
+            "key": "a",
+            "text": "Lowers bias and raises variance"
+          },
+          {
+            "key": "b",
+            "text": "Raises both bias and variance"
+          },
+          {
+            "key": "c",
+            "text": "Lowers both"
+          }
+        ],
+        "correct": "a",
+        "explanation": "The bias-variance trade-off: flexible models fit more but vary more between training sets."
+      },
+      {
+        "id": "ml-a2",
+        "level": "advanced",
+        "concepts": [
+          "model_selection"
+        ],
+        "prompt": "Why use k-fold cross-validation?",
+        "options": [
+          {
+            "key": "a",
+            "text": "To estimate performance on unseen data using every example for testing once"
+          },
+          {
+            "key": "b",
+            "text": "To train faster"
+          },
+          {
+            "key": "c",
+            "text": "To increase training accuracy"
+          }
+        ],
+        "correct": "a",
+        "explanation": "Each fold is held out once, giving a steadier estimate than one split."
+      }
     ]
   }
 }

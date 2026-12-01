@@ -161,3 +161,14 @@ test('source rules: Shorts, re-upload channels, reputable list', () => {
   const yt = [vid('basic', 'normal', 'explainer', { source: 'youtube', reputable: false }), vid('basic', 'normal', 'explainer', { source: 'youtube', reputable: true })];
   assert.equal(rankVideos(yt, L('weak')).picks[0].reputable, true);
 });
+
+test('understanding-check questions: every topic has 2+ per level and valid answer keys', async () => {
+  const fs = await import('node:fs');
+  const doc = JSON.parse(fs.readFileSync(new URL('./content/video_checks_ise4.json', import.meta.url), 'utf8'));
+  assert.equal(Object.keys(doc.topics).length, 11);
+  for (const [t, qs] of Object.entries(doc.topics)) {
+    for (const lv of ['basic', 'intermediate', 'advanced']) assert.ok(qs.filter((q) => q.level === lv).length >= 2, `${t} ${lv}`);
+    for (const q of qs) assert.ok(q.options.some((o) => o.key === q.correct), q.id);
+    assert.equal(new Set(qs.map((q) => q.id)).size, qs.length, `${t} duplicate ids`);
+  }
+});
