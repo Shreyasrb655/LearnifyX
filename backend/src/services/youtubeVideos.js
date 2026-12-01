@@ -1,9 +1,9 @@
 import db from '../config/database.js';
-import { TYPE_RULES, matchesType } from './videoRanking.js';
+import { APPROACH_RULES, suits } from './videoRanking.js';
 
 /**
- * Phase 10 step 5: YouTube Data API fallback.
- * When a topic has fewer than MIN_MATCHES approved curated videos that fit the learner type, search
+ * Phase 12 step 3: YouTube Data API fallback (first built in Phase 10, now keyed by the Phase 11 approach).
+ * When a topic has fewer than MIN_MATCHES approved catalogue videos that suit the student's approach, search
  * YouTube once (search.list + videos.list for durations) and cache the results in `videos` with
  * source='youtube'. A cached search is reused for CACHE_DAYS, so the API is never called on every page
  * load. Missing key, exceeded quota or a network failure -> silently curated only.
@@ -15,18 +15,19 @@ export const CACHE_DAYS = 7;
 const PER_SEARCH = 6;
 const API = 'https://www.googleapis.com/youtube/v3';
 
-// What to search for, per learner type: keywords, the API's duration bucket, and the kind/level stored.
-export const TYPE_SEARCH = {
-  struggling: { words: 'explained for beginners', duration: 'medium', kind: 'explainer', level: 'basic' },
-  rushing: { words: 'recap in 5 minutes', duration: 'short', kind: 'recap', level: 'basic' },
-  disengaged: { words: 'why it matters introduction', duration: 'short', kind: 'motivation', level: 'basic' },
-  developing: { words: 'worked example step by step', duration: 'medium', kind: 'worked_example', level: 'intermediate' },
-  strong: { words: 'in depth lecture', duration: 'long', kind: 'deep_dive', level: 'advanced' },
+// What to search for, per approach: keywords, the API's duration bucket (short < 4 min, medium 4-20,
+// long > 20), and the kind/level stored on the cached rows.
+export const APPROACH_SEARCH = {
+  worked_example: { words: 'explained step by step for beginners', duration: 'medium', kind: 'explainer', level: 'basic' },
+  discovery: { words: 'worked example', duration: 'medium', kind: 'worked_example', level: 'intermediate' },
+  problem_first: { words: 'in depth lecture', duration: 'long', kind: 'deep_dive', level: 'advanced' },
+  story: { words: 'real world example', duration: 'short', kind: 'motivation', level: 'basic' },
+  recap_drill: { words: 'quick revision', duration: 'short', kind: 'recap', level: 'basic' },
 };
 
 // In-memory guards: a search that ran (even with 0 results) is not repeated for CACHE_DAYS, and a quota
 // error stops all calls for QUOTA_BACKOFF_MS. Quota units used since the server started are counted.
-const searched = new Map(); // `${topicId}:${type}` -> time
+const searched = new Map(); // `${topicId}:${approach}` -> time
 const QUOTA_BACKOFF_MS = 6 * 60 * 60 * 1000;
 let quotaBlockedUntil = 0;
 export const quota = { units: 0, searches: 0, videoLists: 0 };
@@ -55,9 +56,31 @@ async function api(path, params, key) {
   return data;
 }
 
-/** Search YouTube for one topic + type and upsert the results. Returns the inserted/updated rows. */
-async function searchAndCache(topicId, topicName, type, key) {
-  const t = TYPE_SEARCH[type] || TYPE_SEARCH.developing;
+/**
+ * Data API videos.list for up to 50 ids -> { id: { duration_sec, embeddable, title, channel } }.
+ * Returns null without a key or during a quota backoff. 1 quota unit per call.
+ */
+export async function fetchDetails(ids) {
+  const key = (process.env.YOUTUBE_API_KEY || '').trim();
+  if (!key || !ids.length || Date.now() < quotaBlockedUntil) return null;
+  try {
+    const list = await api('videos', { part: 'contentDetails,snippet,status', id: ids.slice(0, 50).join(',') }, key);
+    quota.units += 1; quota.videoLists += 1;
+    const out = {};
+    for (const v of list.items || []) {
+      out[v.id] = { duration_sec: isoDurationSec(v.contentDetails?.duration), embeddable: v.status?.embeddable !== false,
+        title: decode(v.snippet?.title), channel: decode(v.snippet?.channelTitle) };
+    }
+    return out;
+  } catch (e) {
+    if (e.quota) quotaBlockedUntil = Date.now() + QUOTA_BACKOFF_MS;
+    return null;
+  }
+}
+
+/** Search YouTube for one topic + approach and upsert the results. Returns the inserted/updated rows. */
+async function searchAndCache(topicId, topicName, approach, key) {
+  const t = APPROACH_SEARCH[approach] || APPROACH_SEARCH.discovery;
   const search = await api('search', {
     part: 'snippet', type: 'video', maxResults: String(PER_SEARCH), q: `${topicName} ${t.words}`,
     safeSearch: 'strict', relevanceLanguage: 'en', videoEmbeddable: 'true', videoDuration: t.duration,
@@ -96,13 +119,13 @@ async function searchAndCache(topicId, topicName, type, key) {
  * Returns { status, added } where added are fresh YouTube rows to rank alongside, and status is one of
  *   not_needed | cached | fetched | no_key | quota | error
  */
-export async function youtubeFallback({ topicId, topicName, type, videos }) {
-  const curatedMatches = videos.filter((v) => v.source === 'curated' && matchesType(v, type)).length;
+export async function youtubeFallback({ topicId, topicName, approach, videos }) {
+  const curatedMatches = videos.filter((v) => v.source !== 'youtube' && suits(v, approach)).length;
   if (curatedMatches >= MIN_MATCHES) return { status: 'not_needed', added: [] };
 
   const fresh = (v) => v.source === 'youtube' && Date.now() - new Date(v.fetched_at).getTime() < CACHE_DAYS * 86400000;
-  const cachedForType = videos.some((v) => fresh(v) && TYPE_RULES[type]?.kinds.includes(v.kind));
-  const k = `${topicId}:${type}`;
+  const cachedForType = videos.some((v) => fresh(v) && APPROACH_RULES[approach]?.kinds.includes(v.kind));
+  const k = `${topicId}:${approach}`;
   const recentlySearched = searched.has(k) && Date.now() - searched.get(k) < CACHE_DAYS * 86400000;
   if (cachedForType || recentlySearched) return { status: 'cached', added: [] };
 
@@ -111,10 +134,10 @@ export async function youtubeFallback({ topicId, topicName, type, videos }) {
   if (Date.now() < quotaBlockedUntil) return { status: 'quota', added: [] };
 
   try {
-    await searchAndCache(topicId, topicName, type, key);
+    await searchAndCache(topicId, topicName, approach, key);
     searched.set(k, Date.now());
     const [rows] = await db.query(
-      `SELECT id, topic_id, youtube_id, title, channel, duration_sec, level, kind, source, fetched_at
+      `SELECT id, topic_id, youtube_id, title, channel, duration_sec, level, kind, misconception_id, source, fetched_at
          FROM videos WHERE topic_id = ? AND approved = 1 AND source = 'youtube'
           AND fetched_at > NOW() - INTERVAL ${CACHE_DAYS} DAY`, [topicId]);
     const have = new Set(videos.map((v) => v.id));
@@ -122,7 +145,7 @@ export async function youtubeFallback({ topicId, topicName, type, videos }) {
   } catch (e) {
     if (e.quota) quotaBlockedUntil = Date.now() + QUOTA_BACKOFF_MS;
     else searched.set(k, Date.now() - (CACHE_DAYS * 86400000) + 10 * 60 * 1000); // retry a failed network call after 10 min
-    console.warn(`[videos] YouTube fallback skipped for topic ${topicId} (${type}): ${e.quota ? 'quota exceeded' : e.message}`);
+    console.warn(`[videos] YouTube fallback skipped for topic ${topicId} (${approach}): ${e.quota ? 'quota exceeded' : e.message}`);
     return { status: e.quota ? 'quota' : 'error', added: [] };
   }
 }

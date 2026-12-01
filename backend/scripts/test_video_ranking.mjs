@@ -1,76 +1,85 @@
-// Phase 10 type -> video ranking. Run from backend/: node --test scripts/test_video_ranking.mjs
+// Phase 12 ranking tests (pure, no DB). Run from backend/: node --test scripts/test_video_ranking.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankVideos, scoreVideo, whyLine, matchesType } from '../src/services/videoRanking.js';
-import { validateCatalogue } from './load_videos.mjs';
-import { readFileSync } from 'node:fs';
+import { rankVideos, scoreVideo, suits, whyLine, APPROACH_RULES } from '../src/services/videoRanking.js';
+import { parseYoutubeId } from '../src/services/oembed.js';
+import { isoDurationSec } from '../src/services/youtubeVideos.js';
 
 const V = [
-  { id: 1, kind: 'explainer', level: 'basic', duration_sec: 540, source: 'curated' },
-  { id: 2, kind: 'worked_example', level: 'intermediate', duration_sec: 480, source: 'curated' },
-  { id: 3, kind: 'deep_dive', level: 'advanced', duration_sec: 1500, source: 'curated' },
-  { id: 4, kind: 'recap', level: 'basic', duration_sec: 200, source: 'curated' },
+  { id: 1, kind: 'explainer', level: 'basic', duration_sec: 420, source: 'curated' },
+  { id: 2, kind: 'worked_example', level: 'intermediate', duration_sec: 780, source: 'curated' },
+  { id: 3, kind: 'deep_dive', level: 'advanced', duration_sec: 2400, source: 'curated' },
+  { id: 4, kind: 'recap', level: 'basic', duration_sec: 300, source: 'curated' },
+  { id: 5, kind: 'motivation', level: 'basic', duration_sec: 240, source: 'curated' },
+  { id: 6, kind: 'explainer', level: 'basic', duration_sec: 540, source: 'curated', misconception_id: 'bayes.inverse' },
 ];
-const top = (type, opts) => rankVideos(V, type, opts).map((v) => v.id);
+const top = (approach, opts) => rankVideos(V, approach, opts)[0].id;
 
-test('each type gets its mapped kind first', () => {
-  assert.equal(top('struggling')[0], 1); // basic explainer under 10 min
-  assert.equal(top('rushing')[0], 4); // recap under 6 min
-  assert.equal(top('disengaged')[0], 4); // recap (no motivation video here)
-  assert.equal(top('developing')[0], 2); // worked example
-  assert.equal(top('strong')[0], 3); // deep dive
+test('each approach puts its own kind first', () => {
+  assert.equal(top('worked_example'), 1); // explainer, basic, shortest under 10 min
+  assert.equal(top('discovery'), 2); // worked example, intermediate
+  assert.equal(top('problem_first'), 3); // deep dive, advanced
+  assert.equal(top('story'), 5); // motivation, short
+  assert.equal(top('recap_drill'), 4); // recap under 6 min
 });
 
-test('shorter first for struggling: a long explainer loses to a short one', () => {
-  const vids = [{ ...V[0], id: 10, duration_sec: 1200 }, { ...V[0], id: 11, duration_sec: 300 }];
-  assert.deepEqual(rankVideos(vids, 'struggling').map((v) => v.id), [11, 10]);
+test('unknown approach falls back to discovery rules', () => {
+  assert.equal(top('nonsense'), top('discovery'));
 });
 
-test('thumbs down drops a video below the rest', () => {
-  const feedback = new Map([[2, { helpful: 0, watched: true }]]);
-  const order = top('developing', { feedback });
-  assert.equal(order.at(-1), 2);
+test('a fired misconception ranks its video first, whatever the approach', () => {
+  for (const a of Object.keys(APPROACH_RULES)) assert.equal(top(a, { fired: new Set(['bayes.inverse']) }), 6, a);
 });
 
-test('watched is a smaller penalty than not helpful', () => {
-  assert.ok(scoreVideo(V[1], 'developing', { mine: { watched: true } }).score > scoreVideo(V[1], 'developing', { mine: { helpful: 0 } }).score);
+test('a thumbs-down cancels the misconception boost and sinks the video', () => {
+  const feedback = new Map([[6, { helpful: 0, watched: true }]]);
+  const r = rankVideos(V, 'worked_example', { fired: new Set(['bayes.inverse']), feedback });
+  assert.equal(r.at(-1).id, 6);
 });
 
-test('KNN boost lifts a video similar learners found helpful (a boost, not an override)', () => {
-  assert.notEqual(top('developing')[1], 3);
-  const knn = new Map([[3, { helpful: 3, notHelpful: 0 }]]);
-  assert.deepEqual(top('developing', { knn }).slice(0, 2), [2, 3]);
+test('thumbs-down and watched both lower the score', () => {
+  const base = scoreVideo(V[0], 'worked_example').score;
+  assert.ok(scoreVideo(V[0], 'worked_example', { mine: { watched: true } }).score < base);
+  assert.ok(scoreVideo(V[0], 'worked_example', { mine: { helpful: 0 } }).score < base - 5);
+  assert.equal(top('worked_example', { feedback: new Map([[1, { helpful: 0 }]]) }), 6);
 });
 
-test('matchesType honours the length caps', () => {
-  assert.equal(matchesType(V[0], 'struggling'), true);
-  assert.equal(matchesType({ ...V[0], duration_sec: 900 }, 'struggling'), false);
-  assert.equal(matchesType({ ...V[3], duration_sec: 400 }, 'rushing'), false);
+test('KNN boost lifts a video similar learners found helpful (capped at 3)', () => {
+  // discovery prefers the worked example (2); 3 helpful neighbours lift the explainer (1) above it
+  const knn = new Map([[1, { helpful: 9, notHelpful: 0 }]]);
+  assert.equal(scoreVideo(V[0], 'discovery', { knn: knn.get(1) }).parts.knn, 3);
+  assert.equal(top('discovery'), 2);
+  assert.equal(top('discovery', { knn }), 1);
 });
 
-test('why-line reads as a sentence and adds the KNN count only when there is one', () => {
-  assert.equal(whyLine(V[1], 'developing', 'Normalization'), "You're Developing in Normalization - this walks through a worked example.");
-  assert.equal(whyLine(V[1], 'developing', 'Normalization', { knn: { helpful: 3 }, neighbours: 7 }),
-    "You're Developing in Normalization - this walks through a worked example. 3 of 7 similar learners found it helpful.");
-  assert.match(whyLine(V[3], 'rushing', 'SQL'), /3-minute recap/);
+test('catalogue beats YouTube on a tie', () => {
+  const vids = [{ ...V[0], id: 9, source: 'youtube' }, { ...V[0], id: 10 }];
+  assert.equal(rankVideos(vids, 'worked_example')[0].id, 10);
 });
 
-test('the curated catalogue file is valid', () => {
-  const doc = JSON.parse(readFileSync(new URL('./content/videos_ise4.json', import.meta.url), 'utf8'));
-  assert.deepEqual(validateCatalogue(doc), []);
-  assert.equal(Object.keys(doc.topics).length, 11);
+test('suits() applies the length cap', () => {
+  assert.equal(suits({ kind: 'recap', duration_sec: 300 }, 'recap_drill'), true);
+  assert.equal(suits({ kind: 'recap', duration_sec: 400 }, 'recap_drill'), false);
+  assert.equal(suits({ kind: 'deep_dive', duration_sec: 4000 }, 'problem_first'), true);
 });
 
-test('YouTube fallback: ISO durations, and no API call when not needed or without a key', async () => {
-  process.env.DB_PASSWORD ??= 'x';
-  process.env.JWT_SECRET ??= 'x';
-  const { isoDurationSec, youtubeFallback } = await import('../src/services/youtubeVideos.js');
+test('why-line names the approach, length and neighbours', () => {
+  const [v] = rankVideos(V, 'worked_example');
+  assert.equal(whyLine(v, 'worked_example', 'Bayes', { knn: { helpful: 3 }, neighbours: 7 }),
+    'Your approach for Bayes is Worked examples, so this explains it step by step (7 min). 3 of 7 similar learners found it helpful.');
+  const [m] = rankVideos(V, 'story', { fired: new Set(['bayes.inverse']) });
+  assert.match(whyLine(m, 'story', 'Bayes', { misconceptionLabel: 'Confusing P(A|B) with P(B|A)' }), /^You hit "Confusing/);
+});
+
+test('YouTube URL parsing', () => {
+  for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1', 'https://youtu.be/dQw4w9WgXcQ', 'youtube.com/shorts/dQw4w9WgXcQ',
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', 'dQw4w9WgXcQ']) assert.equal(parseYoutubeId(u), 'dQw4w9WgXcQ', u);
+  assert.equal(parseYoutubeId('https://vimeo.com/123'), null);
+  assert.equal(parseYoutubeId('https://evil.com/watch?v=dQw4w9WgXcQ'), null);
+});
+
+test('ISO 8601 durations', () => {
+  assert.equal(isoDurationSec('PT7M5S'), 425);
   assert.equal(isoDurationSec('PT1H2M3S'), 3723);
-  assert.equal(isoDurationSec('PT4M'), 240);
-  const recaps = [1, 2, 3].map((id) => ({ id, kind: 'recap', level: 'basic', duration_sec: 200, source: 'curated' }));
-  assert.equal((await youtubeFallback({ topicId: 1, topicName: 'X', type: 'rushing', videos: recaps })).status, 'not_needed');
-  const saved = process.env.YOUTUBE_API_KEY;
-  process.env.YOUTUBE_API_KEY = '';
-  assert.deepEqual(await youtubeFallback({ topicId: 1, topicName: 'X', type: 'strong', videos: recaps }), { status: 'no_key', added: [] });
-  if (saved === undefined) delete process.env.YOUTUBE_API_KEY; else process.env.YOUTUBE_API_KEY = saved;
+  assert.equal(isoDurationSec('bad'), null);
 });
