@@ -38,6 +38,7 @@ import AdminResourcesPage from '../pages/admin/AdminResourcesPage.jsx';
 import AdminQuizzesPage from '../pages/admin/AdminQuizzesPage.jsx';
 import AdminQuestionsPage from '../pages/admin/AdminQuestionsPage.jsx';
 import AdminStudentsPage from '../pages/admin/AdminStudentsPage.jsx';
+import AdminVideosPage from '../pages/admin/AdminVideosPage.jsx';
 import MonitorLayout from '../pages/admin/monitor/MonitorLayout.jsx';
 import MonitorOverviewPage from '../pages/admin/monitor/OverviewPage.jsx';
 import MonitorStudentsPage from '../pages/admin/monitor/StudentsPage.jsx';
@@ -100,6 +101,7 @@ const AppRouter = () => {
               <Route path="quizzes" element={<AdminQuizzesPage />} />
               <Route path="questions" element={<AdminQuestionsPage />} />
               <Route path="students" element={<AdminStudentsPage />} />
+              <Route path="videos" element={<AdminVideosPage />} />
               <Route path="monitor" element={<MonitorLayout />}>
                 <Route index element={<MonitorOverviewPage />} />
                 <Route path="students" element={<MonitorStudentsPage />} />

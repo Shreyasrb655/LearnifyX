@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { validate } from '../middleware/validate.js';
+import { adminListVideos, adminPatchVideo } from '../controllers/videoController.js';
 
 import {
   getStudents, getStudentById, createStudent, deleteStudent,
@@ -32,6 +33,10 @@ import {
 const router = Router();
 
 router.use(authenticate, authorize('ADMIN'));
+
+// Phase 12: video catalogue (list, approve / remove)
+router.get('/videos', adminListVideos);
+router.patch('/videos/:id', adminPatchVideo);
 
 // Students
 router.get('/students', getStudents);

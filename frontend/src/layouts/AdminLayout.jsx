@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router';
-import { BookOpen, Users, LayoutDashboard, Book, Menu, X, LogOut, ShieldAlert, Settings, Sun, Moon, Activity } from 'lucide-react';
+import { BookOpen, Users, LayoutDashboard, Book, Menu, X, LogOut, ShieldAlert, Settings, Sun, Moon, Activity, MonitorPlay } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { useTheme } from '../hooks/useTheme.js';
 import Logo from '../components/design/Logo.jsx';
@@ -22,6 +22,7 @@ const AdminLayout = () => {
     { name: 'Quizzes', href: '/admin/quizzes', icon: BookOpen },
     { name: 'Questions', href: '/admin/questions', icon: BookOpen },
     { name: 'Students', href: '/admin/students', icon: Users },
+    { name: 'Videos', href: '/admin/videos', icon: MonitorPlay },
   ];
 
   const handleLogout = () => {

@@ -139,6 +139,8 @@ def student(user_id: int, limit: int = 5):
                     "candidates": len(cands), "strong": len(snap.topics) - len(cands)},
         "neighbours": {"k": int(len(nb)), "adaptive": cfg.adaptive, "nearest_distance": round(float(d[nb[0]]), 3) if len(nb) else None,
                        "students": int(len({int(ref.users[i]) for i in nb})),
+                       # Phase 10: the neighbours' user ids (nearest first, unique), for the video KNN boost
+                       "ids": list(dict.fromkeys(int(ref.users[i]) for i in nb)),
                        "slightly_stronger": int(sum(0 <= ref.overall[i] * 100 - snap.overall <= knn.STRONGER_BAND for i in nb))},
         "recommendations": recs,
     }

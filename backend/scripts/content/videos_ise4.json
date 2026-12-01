@@ -1,0 +1,424 @@
+{
+  "verified_at": "2026-11-22T14:53:54.264Z",
+  "verified_with": "YouTube oEmbed (title, channel) + watch page lengthSeconds",
+  "topics": {
+    "40": "Introduction to DBMS and Data Models",
+    "41": "The Relational Model and ER Modelling",
+    "42": "SQL and Relational Algebra",
+    "43": "Normalization",
+    "44": "Transactions and Concurrency Control",
+    "45": "Intelligent Agents",
+    "46": "Problem Solving and Search",
+    "47": "Informed Search and Heuristics",
+    "48": "Knowledge Representation and Logic",
+    "49": "Reasoning under Uncertainty",
+    "50": "Introduction to Machine Learning"
+  },
+  "videos": [
+    {
+      "topic_id": 40,
+      "youtube_id": "6Iu45VZGQDk",
+      "title": "Introduction to Database Management Systems",
+      "channel": "Neso Academy",
+      "duration_sec": 662,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "vuXnRRG-m5M",
+      "title": "Three-Schema Architecture & Data Independence",
+      "channel": "Neso Academy",
+      "duration_sec": 408,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "U5Gg9R-Dc0Q",
+      "title": "File System vs. Database Management System",
+      "channel": "Neso Academy",
+      "duration_sec": 1392,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "X7v0O8yiUuY",
+      "title": "What is Database & Database Management System DBMS | Intro to DBMS",
+      "channel": "Tech Might",
+      "duration_sec": 234,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "wOD02sezmX8",
+      "title": "Basic Concepts of Entity-Relationship Model",
+      "channel": "Neso Academy",
+      "duration_sec": 529,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "l9BRmq7pgZ8",
+      "title": "Exercises based on ER Model Concepts (Part 1)",
+      "channel": "Neso Academy",
+      "duration_sec": 881,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "LowjDtiNlk4",
+      "title": "Entity Relationship Diagrams",
+      "channel": "Decomplexify",
+      "duration_sec": 1232,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "obb7SlUmKQE",
+      "title": "DBMS - Entity Relationship Diagram",
+      "channel": "TutorialsPoint",
+      "duration_sec": 316,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "76v3gRns28U",
+      "title": "Basics of Relational Algebra",
+      "channel": "Neso Academy",
+      "duration_sec": 472,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "VQf0V6Wwbf4",
+      "title": "GROUP BY and HAVING Clause in SQL",
+      "channel": "Neso Academy",
+      "duration_sec": 477,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "h4EQBAzW3m4",
+      "title": "Joins in SQL",
+      "channel": "Neso Academy",
+      "duration_sec": 1447,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "zsjvFFKOm3c",
+      "title": "SQL Explained in 100 Seconds",
+      "channel": "Fireship",
+      "duration_sec": 142,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "J-drts33N8g",
+      "title": "1st, 2nd and 3rd Normal Form (Database Normalisation)",
+      "channel": "Learn Learn Scratch Tutorials",
+      "duration_sec": 701,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "GqOlxf676A0",
+      "title": "Database Normalization:  First, Second, & Third Normal Form",
+      "channel": "CS Concepts",
+      "duration_sec": 814,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "GFQaEYEc8_8",
+      "title": "Learn Database Normalization - 1NF, 2NF, 3NF, 4NF, 5NF",
+      "channel": "Decomplexify",
+      "duration_sec": 1714,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "FzVCGou8SMA",
+      "title": "Learn Database Normalization Fast | 1NF, 2NF, 3NF Explained Simply (2025)",
+      "channel": "DbSchema Database Designer",
+      "duration_sec": 213,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "clPPKgYJC10",
+      "title": "ACID Properties in DBMS With Examples | In-depth Explanation",
+      "channel": "Crack Concepts",
+      "duration_sec": 581,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "rjmSWYZnEgk",
+      "title": "CONFLICT SERIALIZABILITY- A Tabular Form Example",
+      "channel": "Ritu Kapur Classes",
+      "duration_sec": 406,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "pomxJOFVcQs",
+      "title": "Relational Database ACID Transactions (Explained by Example)",
+      "channel": "Hussein Nasser",
+      "duration_sec": 2563,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "GAe5oB742dw",
+      "title": "ACID Properties in Databases With Examples",
+      "channel": "ByteByteGo",
+      "duration_sec": 297,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "fXizBc03D7E",
+      "title": "5 Types of AI Agents: Autonomous Functions & Real-World Applications",
+      "channel": "IBM Technology",
+      "duration_sec": 621,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "xSy2nwae2no",
+      "title": "Wumpus World Example in AI | PEAS Wumpus World Example in Artificial Intelligence Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 490,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "_b8o2DvMdis",
+      "title": "AI - Ch02 - Intelligent Agents",
+      "channel": "Badri Adhikari",
+      "duration_sec": 2084,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "_tRhlB5_25I",
+      "title": "Task Environment in AI | Automated Taxi Driver in Artificial Intelligence by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 354,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "1wu2sojwsyQ",
+      "title": "Breadth First Search - Part 1",
+      "channel": "John Levine",
+      "duration_sec": 496,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "6B0mSyyFE2M",
+      "title": "Breadth-First Search Algorithm Solved Example Advantages and Disadvantages by Dr. Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 436,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "dRMvK76xQJI",
+      "title": "Uniform Cost Search",
+      "channel": "John Levine",
+      "duration_sec": 622,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "HZ5YTanv5QE",
+      "title": "Breadth-first search in 4 minutes",
+      "channel": "Michael Sambol",
+      "duration_sec": 239,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "6TsL96NAZCo",
+      "title": "A* Search",
+      "channel": "John Levine",
+      "duration_sec": 752,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "lusRf5v-TI0",
+      "title": "A* Search | A Star Search algorithm Solved Example in Artificial Intelligence by Magesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 597,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "ySN5Wnu88nE",
+      "title": "A* (A Star) Search Algorithm - Computerphile",
+      "channel": "Computerphile",
+      "duration_sec": 844,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "71CEj4gKDnE",
+      "title": "A* (A Star) Search and Heuristics Intuition in 2 minutes",
+      "channel": "Anish Krishnan",
+      "duration_sec": 128,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "5NGKbiA04Cw",
+      "title": "An Introduction to Propositional Logic",
+      "channel": "Spanning Tree",
+      "duration_sec": 631,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "HcS4lqXxrV4",
+      "title": "Rules of Inference - Definition & Types of Inference Rules",
+      "channel": "Neso Academy",
+      "duration_sec": 463,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "DyDUiY930GQ",
+      "title": "Lecture 6: First Order Logic - Representation",
+      "channel": "URBS-Lab with Ryan Urbanowicz",
+      "duration_sec": 2436,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "ARywou8HLQk",
+      "title": "Introduction to First Order Logic",
+      "channel": "Neso Academy",
+      "duration_sec": 319,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "9wCnvr7Xw4E",
+      "title": "Bayes' Theorem, Clearly Explained!!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "duration_sec": 839,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "hEZjPZ-Ze0A",
+      "title": "1.  Bayesian Belief Network | BBN | Solved Numerical Example | Burglar Alarm System by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 676,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "HZGCoVF3YvM",
+      "title": "Bayes theorem, the geometry of changing beliefs",
+      "channel": "3Blue1Brown",
+      "duration_sec": 911,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "XQoLVl31ZfQ",
+      "title": "Bayes' Theorem - The Simplest Case",
+      "channel": "Dr. Trefor Bazett",
+      "duration_sec": 331,
+      "level": "basic",
+      "kind": "recap"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "1LzdESG6-2E",
+      "title": "The power of Bayesian reasoning | BBC Ideas",
+      "channel": "BBC Ideas",
+      "duration_sec": 295,
+      "level": "basic",
+      "kind": "motivation"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "Gv9_4yMHFhI",
+      "title": "A Gentle Introduction to Machine Learning",
+      "channel": "StatQuest with Josh Starmer",
+      "duration_sec": 765,
+      "level": "basic",
+      "kind": "explainer"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "_L39rN6gz7Y",
+      "title": "Decision and Classification Trees, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "duration_sec": 1088,
+      "level": "intermediate",
+      "kind": "worked_example"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "7ArmBVF2dCs",
+      "title": "Linear Regression, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "duration_sec": 1646,
+      "level": "advanced",
+      "kind": "deep_dive"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "PeMlggyqz0Y",
+      "title": "Machine Learning Explained in 100 Seconds",
+      "channel": "Fireship",
+      "duration_sec": 154,
+      "level": "basic",
+      "kind": "recap"
+    }
+  ]
+}
