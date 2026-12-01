@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import db from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { mlRequest } from './mlService.js';
-import { currentApproach, gatherSignals, buildProfile } from './personalise/personaliseService.js';
+import { gatherSignals, buildProfile } from './personalise/personaliseService.js';
+import { selectApproach } from './personalise/profileRules.js';
 import { rankVideos, whyLine, APPROACH_LABEL, APPROACH_KINDS, LEVELS, minutes } from './videoRanking.js';
 import { youtubeFallback, CACHE_DAYS, fetchDetails } from './youtubeVideos.js';
 import { verifyOembed, parseYoutubeId } from './oembed.js';
 import { classifyVideo } from './videoClassify.js';
+import { isDenied, isShort, isReputable } from './videoSources.js';
 
 // Phase 12: personalised videos. Level comes from the Phase 11 knowledge band, pace from the Phase 11
 // pace signal, style from the student's current approach (all read-only: gatherSignals + buildProfile,
@@ -82,14 +84,22 @@ async function topicVideos(topicId) {
     `SELECT ${VIDEO_COLS} FROM videos
       WHERE topic_id = ? AND approved = 1 AND pace IS NOT NULL
         AND (source <> 'youtube' OR fetched_at > NOW() - INTERVAL ${CACHE_DAYS} DAY)`, [topicId]);
-  return rows.map(parseRow);
+  // Cached YouTube rows must still pass today's source rules (no Shorts, no re-upload channels).
+  return rows.map(parseRow)
+    .filter((v) => v.source !== 'youtube' || (!isShort(v.duration_sec, v.title) && !isDenied(v.channel, v.title)))
+    .map((v) => ({ ...v, reputable: isReputable(v.channel) }));
 }
 
 /** The student's level/pace/style inputs for a topic, read-only. */
 export async function learnerFor(userId, topicId) {
-  const profile = buildProfile(await gatherSignals(userId, topicId));
-  const approach = await currentApproach(userId, topicId);
-  return { band: profile.knowledge.band, knowledge: profile.knowledge, pace: profile.pace.pace, paceReason: profile.pace.reason, approach };
+  const signals = await gatherSignals(userId, topicId);
+  const profile = buildProfile(signals);
+  // The stored approach for this topic; with none yet, the one the Phase 11 selector WOULD pick
+  // (selectApproach is pure, so nothing is written).
+  const [[c]] = await db.query(
+    'SELECT approach FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1', [userId, topicId]);
+  const approach = c?.approach ?? selectApproach(profile, { available: signals.topic.available }).approach;
+  return { band: profile.knowledge.band, knowledge: profile.knowledge, pace: profile.pace.pace, paceReason: profile.pace.reason, approach, approachStored: Boolean(c) };
 }
 
 async function lastCheckFor(userId, topicId) {
@@ -267,7 +277,7 @@ export async function recordFeedback(userId, videoId, body = {}) {
   let approach = null;
   let scoreBefore = null;
   if (watched) {
-    approach = await currentApproach(userId, video.topic_id);
+    approach = (await learnerFor(userId, video.topic_id)).approach;
     const [[m]] = await db.query('SELECT last_topic_test_score FROM topic_mastery WHERE user_id = ? AND topic_id = ?', [userId, video.topic_id]);
     scoreBefore = m?.last_topic_test_score ?? null;
   }

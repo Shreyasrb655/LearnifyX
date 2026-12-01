@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { rankVideos, levelGate, paceGate, whyLine, scoreVideo } from '../src/services/videoRanking.js';
 import { classifyVideo } from '../src/services/videoClassify.js';
 import { parseYoutubeId } from '../src/services/oembed.js';
+import { isDenied, isShort, isReputable } from '../src/services/videoSources.js';
 import { isoDurationSec } from '../src/services/youtubeVideos.js';
 
 let nid = 0;
@@ -135,4 +136,28 @@ test('ISO 8601 durations', () => {
 test('scoreVideo parts add up', () => {
   const r = scoreVideo(vid('basic', 'normal', 'explainer'), { approach: 'worked_example', pace: 'normal', gate: levelGate('weak') });
   assert.equal(r.score, Object.values(r.parts).reduce((a, b) => a + b, 0));
+});
+
+test('fast learners get shorter, denser videos than steady ones', () => {
+  const pool = [vid('basic', 'normal', 'explainer', { duration_sec: 840 }), vid('basic', 'normal', 'explainer', { duration_sec: 700 }),
+    vid('basic', 'normal', 'explainer', { duration_sec: 600 }), vid('basic', 'dense', 'recap', { duration_sec: 200 }),
+    vid('basic', 'normal', 'worked_example', { duration_sec: 300 })];
+  const steady = rankVideos(pool, L('weak', 'normal', 'story')).picks.map((v) => v.id);
+  const fast = rankVideos(pool, L('weak', 'fast', 'story')).picks;
+  assert.notDeepEqual(fast.map((v) => v.id), steady);
+  assert.equal(fast[0].pace, 'dense');
+  const avg = (xs) => xs.reduce((a, v) => a + v.duration_sec, 0) / xs.length;
+  assert.ok(avg(fast) < avg(rankVideos(pool, L('weak', 'normal', 'story')).picks));
+});
+
+test('source rules: Shorts, re-upload channels, reputable list', () => {
+  assert.equal(isShort(90), true);
+  assert.equal(isShort(300, 'Bayes in a minute #shorts'), true);
+  assert.equal(isShort(300, 'Bayes explained'), false);
+  assert.equal(isDenied('KNOWLEDGE TREE'), true);
+  assert.equal(isDenied('Some Channel', 'DBMS full playlist compilation'), true);
+  assert.equal(isDenied('Neso Academy', 'Joins in SQL'), false);
+  assert.equal(isReputable('3Blue1Brown'), true);
+  const yt = [vid('basic', 'normal', 'explainer', { source: 'youtube', reputable: false }), vid('basic', 'normal', 'explainer', { source: 'youtube', reputable: true })];
+  assert.equal(rankVideos(yt, L('weak')).picks[0].reputable, true);
 });

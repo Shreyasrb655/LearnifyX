@@ -1,12 +1,15 @@
 import db from '../config/database.js';
 import { classifyVideo } from './videoClassify.js';
+import { isDenied, isShort } from './videoSources.js';
 
 /**
  * Phase 12 step 3: YouTube Data API fallback, through the SAME gates as the catalogue.
  * When fewer than MIN_MATCHES approved catalogue videos pass a student's level + pace gates, search
  * YouTube once for that (topic, level, pace set), classify every result with videoClassify.js, and
- * cache only the ones that are relevant to the topic, at exactly the gated level and an allowed pace
- * (source='youtube'). Otherwise the student simply sees fewer videos.
+ * cache only the ones that are relevant to the topic (its keywords in the title/description), at
+ * exactly the gated level and an allowed pace, not Shorts (< 2 min or #shorts) and not from a
+ * re-upload/compilation channel (videoSources.js). Reputable channels rank higher. If nothing
+ * passes, the student simply sees fewer videos.
  * A search is reused for CACHE_DAYS, so the API is never called per page load. Missing key, quota or
  * network failure -> catalogue only, silently. The key stays on the server.
  */
@@ -94,6 +97,7 @@ async function searchAndCache(topicId, topicName, level, paces, key) {
       duration_sec: isoDurationSec(v.contentDetails?.duration), description: decode(v.snippet?.description),
     };
     if (!row.title || !row.channel) continue;
+    if (isShort(row.duration_sec, row.title, row.description) || isDenied(row.channel, row.title)) continue; // no Shorts, no re-uploads
     const k = classifyVideo(row, topicId);
     if (!k.relevant || k.level !== level || !paces.includes(k.pace)) continue; // same gates as the catalogue
     // Never overwrite a catalogue row with the same id; refresh a cached YouTube row.

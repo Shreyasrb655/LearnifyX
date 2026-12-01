@@ -40,7 +40,7 @@ export default function SteveSuggests({ topicId, state }) {
           </li>
         ))}
       </ul>
-      {open && <VideoModal video={open} context="results" onClose={close} />}
+      {open && <VideoModal video={open} context="results" onClose={close} topicId={topicId} />}
     </section>
   );
 }

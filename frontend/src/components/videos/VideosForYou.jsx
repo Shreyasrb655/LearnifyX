@@ -86,7 +86,7 @@ export default function VideosForYou({ topicId, steve = false, className = '' })
         </ul>
       )}
 
-      {open && <VideoModal video={open} context="topic" onClose={close} />}
+      {open && <VideoModal video={open} context="topic" onClose={close} topicId={topicId} />}
     </section>
   );
 }

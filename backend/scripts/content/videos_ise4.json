@@ -140,7 +140,7 @@
         "Tables, rows and columns"
       ],
       "misconception_id": "sql.where_having",
-      "reason": "concepts: select_where, group_having; level basic (basic 3.5, intermediate 0, advanced 0.5; title: \"beginner\"; under 4 min); pace normal (2 concepts in 4 min, no speed words; 0.53 concepts/min); kind explainer; targets sql.where_having",
+      "reason": "concepts: select_where, group_having; level basic (basic 3.5, intermediate 0, advanced 0; title: \"beginner\"; under 4 min); pace normal (2 concepts in 4 min, no speed words; 0.53 concepts/min); kind explainer; targets sql.where_having",
       "source_ref": "v2:group:5"
     },
     {
@@ -233,7 +233,7 @@
         "SELECT, FROM and WHERE",
         "Primary and foreign keys"
       ],
-      "reason": "concepts: group_having; level intermediate (basic 0, intermediate 0, advanced 0); pace normal (1 concept in 8 min, no speed words; 0.13 concepts/min); kind explainer",
+      "reason": "concepts: group_having; level intermediate (basic 0, intermediate 0, advanced -2; syllabus lecture channel (Neso Academy)); pace normal (1 concept in 8 min, no speed words; 0.13 concepts/min); kind explainer",
       "source_ref": "v2:group:1"
     },
     {
@@ -252,7 +252,7 @@
         "SELECT, FROM and WHERE",
         "Primary and foreign keys"
       ],
-      "reason": "concepts: joins; level intermediate (basic 2, intermediate 2.5, advanced 1; title: \"introduction\" \"example\"); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind worked_example",
+      "reason": "concepts: joins; level intermediate (basic 2, intermediate 2.5, advanced -1.5; title: \"introduction\" \"example\"; syllabus lecture channel (Gate Smashers)); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind worked_example",
       "source_ref": "v2:joins:16"
     },
     {
@@ -349,7 +349,7 @@
         "Joins and GROUP BY",
         "Set notation (relational algebra)"
       ],
-      "reason": "concepts: relational_algebra; level advanced (basic 1, intermediate 0, advanced 5.5; 81 min long, university channel (CMU Database Group), advanced concept); pace normal (1 concept in 81 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "reason": "concepts: relational_algebra; level advanced (basic 1, intermediate 0, advanced 4; 81 min long, university channel (CMU Database Group), advanced concept); pace normal (1 concept in 81 min, no speed words; 0.01 concepts/min); kind deep_dive",
       "source_ref": "v2:advanced:6"
     },
     {
@@ -369,7 +369,7 @@
         "SELECT, FROM and WHERE",
         "Primary and foreign keys"
       ],
-      "reason": "concepts: set_ops, relational_algebra; level intermediate (basic 0, intermediate 0.5, advanced 2; advanced concept); pace normal (2 concepts in 7 min, no speed words; 0.27 concepts/min); kind explainer",
+      "reason": "concepts: set_ops, relational_algebra; level intermediate (basic 0, intermediate 0.5, advanced -0.5; syllabus lecture channel (Gate Smashers), advanced concept); pace normal (2 concepts in 7 min, no speed words; 0.27 concepts/min); kind explainer",
       "source_ref": "v2:sets:12"
     },
     {
@@ -378,19 +378,17 @@
       "title": "Advanced Aggregate Functions in SQL (GROUP BY, HAVING vs. WHERE)",
       "channel": "Becoming a Data Scientist",
       "duration_sec": 360,
-      "level": "advanced",
+      "level": "intermediate",
       "pace": "slow",
-      "kind": "deep_dive",
+      "kind": "explainer",
       "concepts": [
         "group_having"
       ],
       "prerequisites": [
         "SELECT, FROM and WHERE",
-        "Primary and foreign keys",
-        "Joins and GROUP BY",
-        "Set notation (relational algebra)"
+        "Primary and foreign keys"
       ],
-      "reason": "concepts: group_having; level advanced (basic 0.5, intermediate 1, advanced 2.5; title: \"advanced\"); pace slow (\"step-by-step\", 1 concept over 6 min; 0.17 concepts/min); kind deep_dive",
+      "reason": "concepts: group_having; level intermediate (basic 0.5, intermediate 1, advanced 2.5; title: \"advanced\"); pace slow (\"step-by-step\", 1 concept over 6 min; 0.17 concepts/min); kind explainer",
       "source_ref": "v2:group:2"
     },
     {
@@ -412,8 +410,29 @@
         "Joins and GROUP BY",
         "Set notation (relational algebra)"
       ],
-      "reason": "concepts: select_where, joins; level advanced (basic 0.5, intermediate 7, advanced 4.5; title: \"complex\" \"practice\" \"how to\" \"queries\"; 50 min long); pace normal (2 concepts in 50 min, no speed words; 0.04 concepts/min); kind deep_dive",
+      "reason": "concepts: select_where, joins; level advanced (basic 0.5, intermediate 7, advanced 3.5; title: \"complex\" \"practice\" \"how to\" \"queries\"; 50 min long); pace normal (2 concepts in 50 min, no speed words; 0.04 concepts/min); kind deep_dive",
       "source_ref": "v2:order:19"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "5K7x946qvgA",
+      "title": "Independent vs Correlated Subquery | Advanced SQL Tutorial For Beginners",
+      "channel": "Ankit Bansal",
+      "duration_sec": 835,
+      "level": "advanced",
+      "pace": "slow",
+      "kind": "deep_dive",
+      "concepts": [
+        "subqueries"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys",
+        "Joins and GROUP BY",
+        "Set notation (relational algebra)"
+      ],
+      "reason": "concepts: subqueries; level advanced (basic 4, intermediate 5, advanced 5; title: \"beginner\" \"beginners\" \"advanced\" \"correlated\" \"tutorial\" \"query\"); pace slow (\"for beginners\" \"beginner\", 1 concept over 14 min; 0.07 concepts/min); kind deep_dive",
+      "source_ref": "v3:advanced2:4"
     },
     {
       "topic_id": 43,
@@ -761,7 +780,7 @@
       "prerequisites": [
         "Conditional probability P(A | B)"
       ],
-      "reason": "concepts: bayes_rule; level intermediate (basic 0, intermediate 5, advanced 1; title: \"example\" \"examples\"); pace normal (1 concept in 7 min, no speed words; 0.14 concepts/min); kind worked_example",
+      "reason": "concepts: bayes_rule; level intermediate (basic 0, intermediate 5, advanced -1.5; title: \"example\" \"examples\"; syllabus lecture channel (Gate Smashers)); pace normal (1 concept in 7 min, no speed words; 0.14 concepts/min); kind worked_example",
       "source_ref": "v2:basic:12"
     },
     {
@@ -836,7 +855,7 @@
       "prerequisites": [
         "Conditional probability P(A | B)"
       ],
-      "reason": "concepts: networks; level intermediate (basic 0, intermediate 7, advanced 0; title: \"example\" \"solved\" \"numerical\"); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind worked_example",
+      "reason": "concepts: networks; level intermediate (basic 0, intermediate 7, advanced -2; title: \"example\" \"solved\" \"numerical\"; syllabus lecture channel (Mahesh Huddar)); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind worked_example",
       "source_ref": "v2:networks:17"
     },
     {
@@ -876,7 +895,7 @@
         "Probability distributions",
         "Some calculus (integrals)"
       ],
-      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 6; title: \"inference\"; 30 min long, advanced concept); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 4.5; title: \"inference\"; 30 min long, advanced concept); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
       "source_ref": "v2:advanced:0"
     },
     {
@@ -896,7 +915,7 @@
         "Probability distributions",
         "Some calculus (integrals)"
       ],
-      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 8; title: \"statistics\"; 78 min long, university channel (MIT OpenCourseWare), advanced concept); pace normal (1 concept in 78 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 6; title: \"bayesian statistics\"; 78 min long, university channel (MIT OpenCourseWare), advanced concept); pace normal (1 concept in 78 min, no speed words; 0.01 concepts/min); kind deep_dive",
       "source_ref": "v2:advanced:4"
     },
     {
@@ -905,8 +924,44 @@
       "title": "The better way to do statistics | Bayesian #1",
       "channel": "Very Normal",
       "duration_sec": 1045,
-      "level": "advanced",
+      "level": "intermediate",
       "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "inference"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "reason": "concepts: inference; level intermediate (basic 0.5, intermediate 0, advanced 1.5; advanced concept); pace slow (\"gentle\", 1 concept over 17 min; 0.06 concepts/min); kind explainer",
+      "source_ref": "v2:basic:17"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "WOYylyjkq_g",
+      "title": "Lec-14: BAYES' Theorem | Probability and Statistics | Most Important Topic",
+      "channel": "Gate Smashers",
+      "duration_sec": 1774,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "bayes_rule"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "reason": "concepts: bayes_rule; level intermediate (basic 0, intermediate 0.5, advanced -0.5; 30 min long, syllabus lecture channel (Gate Smashers)); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v2:basic:15"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "LK40Xtsgx-g",
+      "title": "Week 6: Lecture 54: Bayesian Estimation",
+      "channel": "NPTEL IIT Bombay",
+      "duration_sec": 2426,
+      "level": "advanced",
+      "pace": "normal",
       "kind": "deep_dive",
       "concepts": [
         "inference"
@@ -916,28 +971,68 @@
         "Probability distributions",
         "Some calculus (integrals)"
       ],
-      "reason": "concepts: inference; level advanced (basic 0.5, intermediate 0, advanced 3.5; title: \"statistics\"; advanced concept); pace slow (\"gentle\", 1 concept over 17 min; 0.06 concepts/min); kind deep_dive",
-      "source_ref": "v2:basic:17"
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 6.5; title: \"estimation\"; 40 min long, university channel (NPTEL IIT Bombay), advanced concept); pace normal (1 concept in 40 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v2:advanced:14"
     },
     {
       "topic_id": 49,
-      "youtube_id": "WOYylyjkq_g",
-      "title": "Lec-14: BAYES' Theorem | Probability and Statistics | Most Important Topic",
-      "channel": "Gate Smashers",
-      "duration_sec": 1774,
+      "youtube_id": "1jDBM9UM9xk",
+      "title": "21. Bayesian Statistical Inference I",
+      "channel": "MIT OpenCourseWare",
+      "duration_sec": 2930,
       "level": "advanced",
       "pace": "normal",
       "kind": "deep_dive",
       "concepts": [
-        "bayes_rule"
+        "overview"
       ],
       "prerequisites": [
         "Conditional probability P(A | B)",
         "Probability distributions",
         "Some calculus (integrals)"
       ],
-      "reason": "concepts: bayes_rule; level advanced (basic 0, intermediate 0.5, advanced 5; title: \"statistics\"; 30 min long); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
-      "source_ref": "v2:basic:15"
+      "reason": "concepts: overview; level advanced (basic 0, intermediate 0, advanced 5; title: \"inference\"; 49 min long, university channel (MIT OpenCourseWare)); pace normal (1 concept in 49 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v2:advanced:2"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "wPI9WOfpZbM",
+      "title": "Bayes Rule for Classification - Intro to Machine Learning",
+      "channel": "Udacity",
+      "duration_sec": 130,
+      "level": "basic",
+      "pace": "dense",
+      "kind": "explainer",
+      "concepts": [
+        "bayes_rule"
+      ],
+      "prerequisites": [
+        "Fractions and percentages",
+        "What a probability is"
+      ],
+      "reason": "concepts: bayes_rule; level basic (basic 6, intermediate 0, advanced 0; title: \"intro\" \"intro to\"; under 4 min); pace dense (under 3 min; 0.46 concepts/min); kind explainer",
+      "source_ref": "v3:quick:16"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "uq1wJ8mwD54",
+      "title": "What is Bayes’ Theorem – Laugh & Learn",
+      "channel": "TBS Education",
+      "duration_sec": 235,
+      "level": "basic",
+      "pace": "dense",
+      "kind": "explainer",
+      "concepts": [
+        "bayes_rule",
+        "updating",
+        "inference"
+      ],
+      "prerequisites": [
+        "Fractions and percentages",
+        "What a probability is"
+      ],
+      "reason": "concepts: bayes_rule, updating, inference; level basic (basic 3.5, intermediate 0, advanced 1.5; title: \"what is\"; under 4 min, advanced concept); pace dense (3 concepts in 4 min; 0.77 concepts/min); kind explainer",
+      "source_ref": "v3:quick:3"
     },
     {
       "topic_id": 50,

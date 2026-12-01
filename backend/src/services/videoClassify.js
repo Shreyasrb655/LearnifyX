@@ -20,6 +20,7 @@ export const TOPIC_LEXICON = {
       group_having: ['group by', 'having', 'aggregate', 'count(', 'avg(', 'sum('],
       clause_order: ['order of execution', 'execution order', 'logical order', 'order by'],
       relational_algebra: ['relational algebra', 'projection', 'selection operator', 'natural join'],
+      subqueries: ['subquery', 'subqueries', 'nested quer', 'correlated'],
     },
     topicWords: ['sql', 'query', 'queries', 'database', 'dbms', 'mysql', 'relational algebra', 'postgres'],
     misconceptions: {
@@ -57,8 +58,12 @@ export const TOPIC_LEXICON = {
 
 const BASIC_SIGNALS = ['beginner', 'beginners', 'introduction', 'intro ', 'intro to', 'basics', 'basic ', 'what is', 'simplest',
   'simple', 'for dummies', '101', 'explained simply', 'easy', 'clearly explained', 'start here', 'from scratch', 'in 100 seconds'];
-const ADVANCED_SIGNALS = ['lecture', 'advanced', 'inference', 'derivation', 'proof', 'theory', 'estimation', 'statistics',
-  'graduate', 'in depth', 'in-depth', 'deep dive', 'geometry', 'optimization', 'conjugate', 'complex', 'mit opencourseware', 'nptel'];
+// No bare 'lecture' or 'statistics': a numbered syllabus lecture ("Lec-14 ... Probability and Statistics")
+// is standard course material, not advanced.
+const ADVANCED_SIGNALS = ['advanced', 'inference', 'derivation', 'proof', 'theory', 'estimation', 'bayesian statistics',
+  'graduate', 'in depth', 'in-depth', 'deep dive', 'optimization', 'conjugate', 'complex', 'correlated', 'mit opencourseware', 'nptel'];
+// Channels whose numbered lectures follow the university syllabus: their videos default to intermediate.
+const SYLLABUS_CHANNELS = ['gate smashers', 'neso academy', "jenny's lectures cs it", 'mahesh huddar', 'knowledge gate'];
 const INTERMEDIATE_SIGNALS = ['example', 'examples', 'solved', 'numerical', 'problem', 'problems', 'practice', 'how to', 'exercise',
   'interview', 'step by step', 'tutorial', 'query', 'queries', 'false positive'];
 const UNIVERSITY_CHANNELS = ['mit opencourseware', 'nptel', 'stanford', 'harvard', 'cmu', 'iit', 'nptel iit', 'berkeley'];
@@ -108,12 +113,13 @@ export function classifyVideo(v, topicId) {
   let adv = score(ADVANCED_SIGNALS);
   const mid = score(INTERMEDIATE_SIGNALS);
   const notes = [];
-  if (min >= 25) { adv += 2; notes.push(`${Math.round(min)} min long`); }
+  if (min >= 25) { adv += 1; notes.push(`${Math.round(min)} min long`); }
+  if (has(channel, SYLLABUS_CHANNELS).length) { adv -= 2; notes.push(`syllabus lecture channel (${v.channel})`); }
   if (min > 0 && min < 4) { basic += 1; notes.push('under 4 min'); }
   if (has(channel, UNIVERSITY_CHANNELS).length) { adv += 2; notes.push(`university channel (${v.channel})`); }
   if (concepts.includes('inference') || concepts.includes('relational_algebra')) { adv += 1; notes.push('advanced concept'); }
   let level = 'intermediate';
-  if (title.includes('advanced') || (adv >= 3 && adv > basic)) level = 'advanced';
+  if (adv >= 3 && adv > basic) level = 'advanced';
   else if (basic >= 2 && basic > adv && basic >= mid) level = 'basic';
   const lvWords = uniq([...has(title, BASIC_SIGNALS).map((w) => `"${w.trim()}"`), ...has(title, ADVANCED_SIGNALS).map((w) => `"${w.trim()}"`), ...has(title, INTERMEDIATE_SIGNALS).map((w) => `"${w.trim()}"`)]);
   why.push(`level ${level} (basic ${basic}, intermediate ${mid}, advanced ${adv}${lvWords.length ? `; title: ${lvWords.join(' ')}` : ''}${notes.length ? `; ${notes.join(', ')}` : ''})`);

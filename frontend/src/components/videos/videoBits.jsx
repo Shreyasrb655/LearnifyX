@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpen, Compass, GraduationCap, MonitorPlay, Swords, ThumbsDown, ThumbsUp, X, Zap } from 'lucide-react';
 import { videoService } from '../../services/videoService';
+import { topicVars } from '../scene/topicTheme';
 
 // Phase 12 shared video pieces: the approach chip, the in-app player modal (youtube-nocookie) with
 // thumbs up/down and watch logging, and a hook that loads a student's picks for a topic.
@@ -134,7 +136,7 @@ function UnderstandingCheck({ video, onDone }) {
  * Closing after a 30 s+ watch shows the 2-question understanding check first.
  * context: topic | complete | results. onClose() re-ranks the list.
  */
-export function VideoModal({ video, context, onClose }) {
+export function VideoModal({ video, context, onClose, topicId }) {
   const closeRef = useRef(null);
   const [helpful, setHelpful] = useState(video.myFeedback?.helpful ?? null);
   const [watchedNow, setWatchedNow] = useState(false);
@@ -167,8 +169,9 @@ export function VideoModal({ video, context, onClose }) {
     videoService.feedback(video.id, { helpful: yes }).catch(() => {});
   };
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={video.title}
+  // Portalled to <body>: inside the row's stacking context the backdrop could not cover the docked Steve bar.
+  return createPortal(
+    <div className="scene-surface scene-vibrant fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6" style={topicId ? topicVars(topicId) : undefined} role="dialog" aria-modal="true" aria-label={video.title}
       data-testid="video-modal" data-watched={watchedNow ? '1' : '0'} data-phase={phase}>
       <button type="button" aria-label="Close video" className="absolute inset-0 bg-scene-scrim/70 cursor-default" onClick={requestClose} tabIndex={-1} />
       <div className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto scene-card edge-result">
@@ -208,6 +211,7 @@ export function VideoModal({ video, context, onClose }) {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

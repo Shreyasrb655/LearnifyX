@@ -19,6 +19,7 @@ const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] :
 const topics = arg('--topics', '42,49').split(',').map(Number);
 const out = arg('--out', 'node_modules/.cache/kt/p12/candidates2.json');
 const per = Number(arg('--per', '25'));
+const onlyTags = arg('--tags', null)?.split(',');
 
 // Searches per topic, aimed at each level and at the topic's concepts and misconceptions. duration =
 // the API's bucket (short < 4 min, medium 4-20 min, long > 20 min, any).
@@ -30,6 +31,7 @@ export const QUERIES = {
     { tag: 'sets', q: 'SQL UNION INTERSECT EXCEPT explained', duration: 'any' },
     { tag: 'order', q: 'SQL query order of execution', duration: 'any' },
     { tag: 'advanced', q: 'relational algebra and SQL lecture', duration: 'long' },
+    { tag: 'advanced2', q: 'advanced SQL correlated subqueries lecture', duration: 'any' },
   ],
   49: [
     { tag: 'basic', q: "Bayes' theorem for beginners", duration: 'any' },
@@ -38,6 +40,7 @@ export const QUERIES = {
     { tag: 'base_rate', q: 'base rate fallacy false positives Bayes', duration: 'any' },
     { tag: 'advanced', q: 'Bayesian inference lecture', duration: 'long' },
     { tag: 'networks', q: 'Bayesian networks naive Bayes explained', duration: 'any' },
+    { tag: 'quick', q: "Bayes theorem explained quickly", duration: 'short' },
   ],
 };
 
@@ -57,7 +60,7 @@ for (const topicId of topics) {
   const qs = QUERIES[topicId];
   if (!qs) { console.error(`no queries for topic ${topicId}`); continue; }
   result.topics[topicId] = [];
-  for (const q of qs) {
+  for (const q of qs.filter((x) => !onlyTags || onlyTags.includes(x.tag))) {
     const params = { part: 'snippet', type: 'video', maxResults: String(per), q: q.q, safeSearch: 'strict', relevanceLanguage: 'en', videoEmbeddable: 'true' };
     if (q.duration !== 'any') params.videoDuration = q.duration;
     const s = await api('search', params);

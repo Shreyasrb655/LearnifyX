@@ -12,8 +12,9 @@
  *  then score:
  *  c. STYLE from the approach: +3 its first kind, +2 its second kind.
  *     level: +4 the student's own level, +5 a step-up level, 0 an allowed lower level.
- *     pace:  slow learners +1 under 10 min / -1 over, +1 one concept / -1 three or more;
- *            +1 when the video's pace equals the learner's (slow-slow, fast-dense).
+ *     pace:  slow learners +1 under 10 min / -1 over, +1 one concept / -1 three or more, +1 a slow video;
+ *            fast learners +1 a dense video, +1 a recap/worked example under 8 min, up to +1 for
+ *            shorter, -1 over 15 min.
  *  d. MISCONCEPTION: +20 when the video targets a misconception that fired for this student on this
  *     topic (it still had to pass a and b), unless they marked it not helpful.
  *     After a FAILED check: the failed video -4, other explainers at that level +2.
@@ -93,12 +94,19 @@ export function scoreVideo(v, ctx) {
     const n = conceptCount(v);
     parts.pace += n <= 1 ? 1 : n >= 3 ? -1 : 0;
     if (v.pace === 'slow') parts.pace += 1;
-  } else if (pace === 'fast' && v.pace === 'dense') parts.pace += 1;
+  } else if (pace === 'fast') {
+    // Fast learners: shorter and denser first.
+    if (v.pace === 'dense') parts.pace += 1;
+    if (['recap', 'worked_example'].includes(v.kind) && v.duration_sec != null && v.duration_sec < 480) parts.pace += 1;
+    if (v.duration_sec != null) parts.pace += 1 - Math.min(v.duration_sec, 1200) / 1200 - (v.duration_sec > 900 ? 1 : 0);
+  }
   parts.check = 0;
   if (lastCheck && !lastCheck.passed) {
     if (v.id === lastCheck.videoId) parts.check -= 4;
     else if (v.kind === 'explainer' && v.level === lastCheck.level) parts.check += 2;
   }
+  // A YouTube result from a channel outside the reputable list ranks a little lower.
+  parts.source = v.source === 'youtube' && v.reputable === false ? -1 : 0;
   parts.knn = knn ? Math.min(3, knn.helpful || 0) - 0.5 * (knn.notHelpful || 0) : 0;
   parts.penalty = 0;
   if (mine?.helpful === 0) parts.penalty -= 6;

@@ -16,7 +16,7 @@ export default function WatchOption({ topicId }) {
         className="scene-tool tone-amber inline-flex items-center gap-1.5 rounded-full border-2 border-scene-frontier/60 px-3.5 py-1.5 text-left text-sm font-semibold text-scene-ink">
         <MonitorPlay className="h-4 w-4 shrink-0" /> Watch: {v.title}{v.minutes ? ` (${v.minutes} min)` : ''}
       </button>
-      {open && <VideoModal video={v} context="complete" onClose={close} />}
+      {open && <VideoModal video={v} context="complete" onClose={close} topicId={topicId} />}
     </>
   );
 }
