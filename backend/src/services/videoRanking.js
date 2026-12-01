@@ -118,12 +118,17 @@ export function rankVideos(videos, learner, { fired = new Set(), feedback = new 
     .filter((v) => passesGates(v, gate, paces))
     .map((v) => ({ ...v, ...scoreVideo(v, { approach: learner.approach, pace: learner.pace, gate, fired, mine: feedback.get(v.id), knn: knn.get(v.id), lastCheck }) }))
     .sort((a, b) => b.score - a.score || yt(a) - yt(b) || (a.duration_sec ?? 1e9) - (b.duration_sec ?? 1e9) || a.id - b.id);
+  // A step up after a passed check is one video, first; the rest stay at the student's level.
+  const up = scored.filter((v) => v.level === gate.stepUp).slice(0, 1);
+  const rest = scored.filter((v) => v.level !== gate.stepUp);
   let picks;
-  if (learner.band === 'developing') {
+  if (up.length) picks = [...up, ...(learner.band === 'developing' ? rest.filter((v) => v.level !== 'basic').slice(0, 1).concat(rest.filter((v) => v.level === 'basic').slice(0, 1)) : rest)].slice(0, n);
+  else if (learner.band === 'developing') {
     // Slots 1-2: intermediate (or a step-up); slot 3: the best remaining, basic allowed.
     picks = scored.filter((v) => v.level !== 'basic').slice(0, Math.min(2, n));
     if (picks.length === 2 && n > 2) picks.push(...scored.filter((v) => !picks.includes(v)).slice(0, n - 2));
   } else picks = scored.slice(0, n);
+  if (learner.band === 'developing' && up.length && picks.length > 1 && picks[1].level === 'basic') picks.splice(1, 1); // basic only in slot 3
   // (A developing learner's basic video can only be the 3rd pick; with fewer intermediates, fewer show.)
   return { picks, gate, paces, passed: scored.length, gated: scored };
 }
@@ -157,7 +162,7 @@ export function whyLine(v, learner, topicShort, { knn, neighbours = 0, misconcep
   const pace = PACE_PHRASE[learner.pace];
   let line = `${bandPhrase(learner.knowledge, topicShort)}${pace ? ` and ${pace}` : ''}, so this is ${what}.`;
   if (v.parts?.misconception > 0 && misconceptionLabel) line = `You hit "${misconceptionLabel}" in the lesson, so this is ${what} that clears it up.`;
-  else if (gate?.stepUp && v.level === gate.stepUp) line = `You passed the check on your last video, so this steps up to ${v.level}: ${body}.`;
+  else if (gate?.stepUp && v.level === gate.stepUp) line = `You passed the check on your last video, so this one steps up a level: ${what}.`;
   else if (lastCheck && !lastCheck.passed && v.parts?.check > 0) line = `The last video didn't click, so here's a different ${v.level} explanation${len ? ` (${len} min)` : ''}.`;
   const kinds = APPROACH_KINDS[learner.approach] || APPROACH_KINDS.discovery;
   if (kinds.includes(v.kind)) line += ` It suits your ${APPROACH_LABEL[learner.approach] || 'Discovery'} approach.`;
