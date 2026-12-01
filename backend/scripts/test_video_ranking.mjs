@@ -67,6 +67,8 @@ test('why-line names the approach, length and neighbours', () => {
   const [v] = rankVideos(V, 'worked_example');
   assert.equal(whyLine(v, 'worked_example', 'Bayes', { knn: { helpful: 3 }, neighbours: 7 }),
     'Your approach for Bayes is Worked examples, so this explains it step by step (7 min). 3 of 7 similar learners found it helpful.');
+  const other = rankVideos(V, 'problem_first').find((x) => x.kind === 'recap');
+  assert.equal(whyLine(other, 'problem_first', 'Bayes'), 'Also for Bayes: this is a quick recap (5 min).');
   const [m] = rankVideos(V, 'story', { fired: new Set(['bayes.inverse']) });
   assert.match(whyLine(m, 'story', 'Bayes', { misconceptionLabel: 'Confusing P(A|B) with P(B|A)' }), /^You hit "Confusing/);
 });

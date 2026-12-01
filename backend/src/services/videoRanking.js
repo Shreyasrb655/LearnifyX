@@ -101,8 +101,11 @@ export function whyLine(v, approach, topicShort, { knn, neighbours = 0, misconce
   let line;
   if (v.parts?.misconception > 0 && misconceptionLabel) {
     line = `You hit "${misconceptionLabel}" in the lesson, so this clears that up${len}.`;
-  } else {
+  } else if (rulesFor(approach).kinds.includes(v.kind)) {
     line = `Your approach for ${topicShort} is ${APPROACH_LABEL[approach] || APPROACH_LABEL.discovery}, so this ${KIND_PHRASE[v.kind] || KIND_PHRASE.explainer}${len}.`;
+  } else {
+    // Not the approach's own kind: say what it is without claiming the approach picked it.
+    line = `Also for ${topicShort}: this ${KIND_PHRASE[v.kind] || KIND_PHRASE.explainer}${len}.`;
   }
   if (knn?.helpful > 0 && neighbours > 0) line += ` ${knn.helpful} of ${neighbours} similar learners found it helpful.`;
   return line;
