@@ -9,52 +9,9 @@
  * title, description, duration and channel. An admin can override level and pace.
  */
 
-// Per topic: concepts (id -> phrases that show it), misconception phrases, and prerequisites by level.
-export const TOPIC_LEXICON = {
-  42: {
-    concepts: {
-      keys: ['primary key', 'foreign key', 'keys in dbms', 'candidate key'],
-      select_where: ['select', 'where clause', 'where ', 'filter', 'comparison operator'],
-      joins: ['join', 'joins', 'cartesian', 'cross join', 'inner join', 'left join', 'outer join'],
-      set_ops: ['union', 'intersect', 'except', 'minus', 'set operation'],
-      group_having: ['group by', 'having', 'aggregate', 'count(', 'avg(', 'sum('],
-      clause_order: ['order of execution', 'execution order', 'logical order', 'order by'],
-      relational_algebra: ['relational algebra', 'projection', 'selection operator', 'natural join'],
-      subqueries: ['subquery', 'subqueries', 'nested quer', 'correlated'],
-    },
-    topicWords: ['sql', 'query', 'queries', 'database', 'dbms', 'mysql', 'relational algebra', 'postgres'],
-    misconceptions: {
-      'sql.where_having': ['where vs having', 'where and having', 'having vs where', 'having and where'],
-      'sql.join_no_on': ['cartesian', 'cross join', 'missing join condition'],
-    },
-    prerequisites: {
-      basic: ['Tables, rows and columns'],
-      intermediate: ['SELECT, FROM and WHERE', 'Primary and foreign keys'],
-      advanced: ['Joins and GROUP BY', 'Set notation (relational algebra)'],
-    },
-  },
-  49: {
-    concepts: {
-      conditional: ['conditional probability', 'p(a|b)', 'p(a | b)', 'given that'],
-      bayes_rule: ["bayes' theorem", 'bayes theorem', 'bayes rule', "bayes' rule", 'posterior', 'prior', 'likelihood'],
-      base_rate: ['base rate', 'prevalence', 'rare disease'],
-      testing: ['false positive', 'false negative', 'medical test', 'test positive', 'screening', 'covid'],
-      updating: ['update', 'updating', 'beliefs', 'evidence', 'second test'],
-      inference: ['bayesian inference', 'bayesian statistics', 'estimation', 'conjugate', 'prior distribution', 'posterior distribution'],
-      networks: ['belief network', 'bayesian network', 'naive bayes'],
-    },
-    topicWords: ['bayes', 'bayesian', 'probability', 'uncertainty', 'conditional'],
-    misconceptions: {
-      'bayes.inverse': ['false positive', 'p(a|b) vs p(b|a)', 'confusion of the inverse', 'inverse fallacy'],
-      'bayes.base_rate': ['base rate', 'bayesian trap', 'base-rate', 'medical test paradox'],
-    },
-    prerequisites: {
-      basic: ['Fractions and percentages', 'What a probability is'],
-      intermediate: ['Conditional probability P(A | B)'],
-      advanced: ['Probability distributions', 'Some calculus (integrals)'],
-    },
-  },
-};
+import { TOPIC_LEXICON } from './videoLexicon.js';
+
+export { TOPIC_LEXICON };
 
 const BASIC_SIGNALS = ['beginner', 'beginners', 'introduction', 'intro ', 'intro to', 'basics', 'basic ', 'what is', 'simplest',
   'simple', 'for dummies', '101', 'explained simply', 'easy', 'clearly explained', 'start here', 'from scratch', 'in 100 seconds'];
@@ -66,7 +23,7 @@ const ADVANCED_SIGNALS = ['advanced', 'inference', 'derivation', 'proof', 'theor
 const SYLLABUS_CHANNELS = ['gate smashers', 'neso academy', "jenny's lectures cs it", 'mahesh huddar', 'knowledge gate'];
 const INTERMEDIATE_SIGNALS = ['example', 'examples', 'solved', 'numerical', 'problem', 'problems', 'practice', 'how to', 'exercise',
   'interview', 'step by step', 'tutorial', 'query', 'queries', 'false positive'];
-const UNIVERSITY_CHANNELS = ['mit opencourseware', 'nptel', 'stanford', 'harvard', 'cmu', 'iit', 'nptel iit', 'berkeley'];
+const UNIVERSITY_CHANNELS = ['mit opencourseware', 'nptel', 'stanford', 'harvard', 'cmu', 'iit', 'berkeley', 'cs 188', 'ghislain fourny'];
 
 const SLOW_SIGNALS = ['step by step', 'step-by-step', 'for beginners', 'absolute beginners', 'simplest', 'slowly', 'explained simply',
   'easy', 'from scratch', 'eli5', 'gentle', 'clearly explained', 'beginner'];
@@ -117,10 +74,17 @@ export function classifyVideo(v, topicId) {
   if (has(channel, SYLLABUS_CHANNELS).length) { adv -= 2; notes.push(`syllabus lecture channel (${v.channel})`); }
   if (min > 0 && min < 4) { basic += 1; notes.push('under 4 min'); }
   if (has(channel, UNIVERSITY_CHANNELS).length) { adv += 2; notes.push(`university channel (${v.channel})`); }
-  if (concepts.includes('inference') || concepts.includes('relational_algebra')) { adv += 1; notes.push('advanced concept'); }
+  // Topic-relative level: some concepts are first ideas, others the harder end of the syllabus (title only).
+  const titleConceptIds = Object.entries(lex.concepts).filter(([, words]) => has(title, words).length).map(([id]) => id);
+  const advC = titleConceptIds.filter((c) => (lex.advancedConcepts || []).includes(c));
+  const basC = titleConceptIds.filter((c) => (lex.basicConcepts || []).includes(c));
+  if (advC.length) { adv += 2; notes.push(`advanced concept: ${advC.join(', ')}`); }
+  else if (basC.length) { basic += 2; notes.push(`first-idea concept: ${basC.join(', ')}`); }
   let level = 'intermediate';
   if (adv >= 3 && adv > basic) level = 'advanced';
   else if (basic >= 2 && basic > adv && basic >= mid) level = 'basic';
+  // A 40-minute+ lecture is not a first video, whatever its title says.
+  if (level === 'basic' && min >= 40) { level = 'intermediate'; notes.push('over 40 min, so not basic'); }
   const lvWords = uniq([...has(title, BASIC_SIGNALS).map((w) => `"${w.trim()}"`), ...has(title, ADVANCED_SIGNALS).map((w) => `"${w.trim()}"`), ...has(title, INTERMEDIATE_SIGNALS).map((w) => `"${w.trim()}"`)]);
   why.push(`level ${level} (basic ${basic}, intermediate ${mid}, advanced ${adv}${lvWords.length ? `; title: ${lvWords.join(' ')}` : ''}${notes.length ? `; ${notes.join(', ')}` : ''})`);
 

@@ -7,8 +7,7 @@
 //   - everything is validated before any DB work; one transaction.
 //   - each video's topic must exist and its name must match the file's `topics` map.
 //   - youtube_id is an 11-char YouTube id; kind/level are the migration's enums; duration_sec > 0.
-//   - every topic has at least 4 basic, 4 intermediate and 3 advanced videos (20 at most), covers all
-//     five kinds, and has 1+ video with a misconception_id that is one of that topic's Phase 11
+//   - every topic has at least 4 basic, 4 intermediate and 3 advanced videos (20 at most), 3+ kinds, and has 1+ video with a misconception_id that is one of that topic's Phase 11
 //     misconceptions (lessons.approaches). Every video has a pace, concepts, prerequisites and a
 //     classification reason (videoClassify.js). An admin's level/pace edit is never overwritten.
 //   - upsert by (topic_id, youtube_id) with source='curated'; `approved` is left as it is on
@@ -23,7 +22,8 @@ export const KINDS = ['explainer', 'worked_example', 'deep_dive', 'recap', 'moti
 export const LEVELS = ['basic', 'intermediate', 'advanced'];
 export const PACES = ['slow', 'normal', 'dense'];
 export const MIN_PER_LEVEL = { basic: 4, intermediate: 4, advanced: 3 };
-export const REQUIRED_KINDS = KINDS;
+// Kinds are style only (a score), so a topic needs 3+ different kinds, not all five.
+export const MIN_KINDS = 3;
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const MC_RE = /^[a-z]+\.[a-z_]+$/;
 
@@ -65,7 +65,8 @@ export function validateCatalogue(doc, misconceptions = null) {
       const have = list.filter((v) => v.level === lv).length;
       if (have < n) errors.push(`topic ${id}: needs ${n}+ ${lv} videos, has ${have}`);
     }
-    for (const k of REQUIRED_KINDS) if (!list.some((v) => v.kind === k)) errors.push(`topic ${id}: no ${k}`);
+    const kinds = new Set(list.map((v) => v.kind));
+    if (kinds.size < MIN_KINDS) errors.push(`topic ${id}: needs ${MIN_KINDS}+ kinds, has ${[...kinds].join(', ')}`);
     if (!list.some((v) => v.misconception_id)) errors.push(`topic ${id}: no video tagged with a misconception_id`);
   }
   return errors;

@@ -12,7 +12,10 @@ export const REPUTABLE = [
   'krista king', 'ashley hodgson', 'very normal', 'luke barousse', 'techtfq', 'ankit bansal', 'kudvenkat', 'stanford cs221',
   'mit 6.034', 'cs50', 'sentdex', 'deeplearningai', 'google for developers', 'john levine', 'abdul bari', 'william fiset',
   'reducible', 'simplilearn', 'edureka!', 'intellipaat', 'great learning', 'tutorialspoint', 'geeksforgeeks',
-  'studytonight', 'udacity', 'tbs education', 'education 4u', 'easy engineering classes', 'knowledge gate', 'sundeep saradhi kanthety',
+  'studytonight', 'sudhakar atchala', '5 minutes engineering', 'nptelhrd', 'nptel iit delhi', 'nptel-courses', 'knowledgegate by sanchit sir',
+  'dave churchill', 'cs 188 (artificial intelligence) at uc berkeley', 'trevtutor', 'krish naik', 'dr. daniel soper', "ghislain fourny's lectures",
+  'geeksforgeeks gate english', 'lucid software', 'apna college', 'udacity', 'kilian weinberger', 'caltech', 'stanford',
+  'bytebytego', 'hussein nasser', 'be a better dev', 'sebastian lague', 'tbs education', 'education 4u', 'easy engineering classes', 'knowledge gate', 'sundeep saradhi kanthety',
 ];
 
 // Re-upload / compilation channels (seen in the fallback: KNOWLEDGE TREE re-uploads IIT lectures).
@@ -31,3 +34,7 @@ export function isDenied(channel, title = '') {
 export function isShort(durationSec, title = '', description = '') {
   return (durationSec != null && durationSec < 120) || /#shorts?\b/i.test(`${title} ${description}`);
 }
+
+// English only: titles that say they are in another language.
+const OTHER_LANGUAGES = ['hindi', 'tamil', 'telugu', 'kannada', 'malayalam', 'bangla', 'bengali', 'marathi', 'urdu', 'gujarati', 'in arabic', 'español', 'espanol'];
+export const isNonEnglish = (title = '') => OTHER_LANGUAGES.some((w) => String(title).toLowerCase().includes(w));

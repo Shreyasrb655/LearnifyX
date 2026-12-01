@@ -1,6 +1,6 @@
 import db from '../config/database.js';
 import { classifyVideo } from './videoClassify.js';
-import { isDenied, isShort } from './videoSources.js';
+import { isDenied, isShort, isNonEnglish } from './videoSources.js';
 
 /**
  * Phase 12 step 3: YouTube Data API fallback, through the SAME gates as the catalogue.
@@ -97,7 +97,7 @@ async function searchAndCache(topicId, topicName, level, paces, key) {
       duration_sec: isoDurationSec(v.contentDetails?.duration), description: decode(v.snippet?.description),
     };
     if (!row.title || !row.channel) continue;
-    if (isShort(row.duration_sec, row.title, row.description) || isDenied(row.channel, row.title)) continue; // no Shorts, no re-uploads
+    if (isShort(row.duration_sec, row.title, row.description) || isDenied(row.channel, row.title) || isNonEnglish(row.title)) continue; // no Shorts, re-uploads or other languages
     const k = classifyVideo(row, topicId);
     if (!k.relevant || k.level !== level || !paces.includes(k.pace)) continue; // same gates as the catalogue
     // Never overwrite a catalogue row with the same id; refresh a cached YouTube row.

@@ -17,66 +17,245 @@
   "videos": [
     {
       "topic_id": 40,
-      "youtube_id": "6Iu45VZGQDk",
-      "title": "Introduction to Database Management Systems",
-      "channel": "Neso Academy",
-      "duration_sec": 662,
+      "youtube_id": "Le92WgLdAnM",
+      "title": "File System vs DBMS || Drawbacks of File Management Systems",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 709,
       "level": "basic",
-      "kind": "explainer"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "dbms_vs_files",
+        "dbms_general"
+      ],
+      "prerequisites": [
+        "Files and folders",
+        "What a table of data looks like"
+      ],
+      "misconception_id": "db.copies",
+      "reason": "concepts: dbms_vs_files, dbms_general; level basic (basic 2, intermediate 0, advanced 0; first-idea concept: dbms_vs_files); pace normal (2 concepts in 12 min, no speed words; 0.17 concepts/min); kind explainer; targets db.copies",
+      "source_ref": "v9:files:0"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "lDtl3xN-wm8",
+      "title": "#9 Operators in Relational Model | Introduction to Database Systems",
+      "channel": "NPTEL-NOC IITM",
+      "duration_sec": 2397,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "data_models",
+        "dbms_overview",
+        "dbms_general"
+      ],
+      "prerequisites": [
+        "Files and folders",
+        "What a table of data looks like"
+      ],
+      "reason": "concepts: data_models, dbms_overview, dbms_general; level basic (basic 4.5, intermediate 1, advanced 4; title: \"introduction\"; 40 min long, university channel (NPTEL-NOC IITM), first-idea concept: dbms_overview); pace normal (3 concepts in 40 min, no speed words; 0.08 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:1"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "3EJlovevfcA",
+      "title": "Lec-2: Introduction to DBMS (Database Management System) With Real life examples | What is DBMS",
+      "channel": "Gate Smashers",
+      "duration_sec": 720,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "worked_example",
+      "concepts": [
+        "dbms_overview",
+        "dbms_general"
+      ],
+      "prerequisites": [
+        "Files and folders",
+        "What a table of data looks like"
+      ],
+      "reason": "concepts: dbms_overview, dbms_general; level basic (basic 7, intermediate 5, advanced -2; title: \"introduction\" \"what is\" \"example\" \"examples\"; syllabus lecture channel (Gate Smashers), first-idea concept: dbms_overview); pace slow (\"simplest\" \"easy\" \"beginner\", 2 concepts over 12 min; 0.17 concepts/min); kind worked_example",
+      "source_ref": "v9:basic:1"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "OwQoj3GJfNY",
+      "title": "Introduction to Data Models",
+      "channel": "Neso Academy",
+      "duration_sec": 984,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "data_models"
+      ],
+      "prerequisites": [
+        "Files and folders",
+        "What a table of data looks like"
+      ],
+      "reason": "concepts: data_models; level basic (basic 2.5, intermediate 0.5, advanced -2; title: \"introduction\"; syllabus lecture channel (Neso Academy)); pace normal (1 concept in 16 min, no speed words; 0.06 concepts/min); kind explainer",
+      "source_ref": "v9:models:0"
     },
     {
       "topic_id": 40,
       "youtube_id": "vuXnRRG-m5M",
       "title": "Three-Schema Architecture & Data Independence",
       "channel": "Neso Academy",
-      "duration_sec": 408,
+      "duration_sec": 409,
       "level": "intermediate",
-      "kind": "worked_example"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "schema_levels",
+        "independence"
+      ],
+      "prerequisites": [
+        "What a DBMS does"
+      ],
+      "misconception_id": "db.levels",
+      "reason": "concepts: schema_levels, independence; level intermediate (basic 0, intermediate 0, advanced -2; syllabus lecture channel (Neso Academy)); pace normal (2 concepts in 7 min, no speed words; 0.29 concepts/min); kind explainer; targets db.levels",
+      "source_ref": "v9:schema:0"
     },
     {
       "topic_id": 40,
-      "youtube_id": "U5Gg9R-Dc0Q",
-      "title": "File System vs. Database Management System",
-      "channel": "Neso Academy",
-      "duration_sec": 1392,
-      "level": "advanced",
-      "kind": "deep_dive"
+      "youtube_id": "5fs1ldO6B5c",
+      "title": "Lec-6: Three Schema Architecture | Three Level of Abstraction | Database Management System",
+      "channel": "Gate Smashers",
+      "duration_sec": 925,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "schema_levels",
+        "dbms_general"
+      ],
+      "prerequisites": [
+        "What a DBMS does"
+      ],
+      "misconception_id": "db.levels",
+      "reason": "concepts: schema_levels, dbms_general; level intermediate (basic 1, intermediate 1, advanced -2; syllabus lecture channel (Gate Smashers)); pace normal (2 concepts in 15 min, no speed words; 0.13 concepts/min); kind explainer; targets db.levels",
+      "source_ref": "v9:schema:1"
     },
     {
       "topic_id": 40,
-      "youtube_id": "X7v0O8yiUuY",
-      "title": "What is Database & Database Management System DBMS | Intro to DBMS",
-      "channel": "Tech Might",
-      "duration_sec": 234,
-      "level": "basic",
-      "kind": "recap"
-    },
-    {
-      "topic_id": 41,
-      "youtube_id": "wOD02sezmX8",
-      "title": "Basic Concepts of Entity-Relationship Model",
-      "channel": "Neso Academy",
-      "duration_sec": 529,
-      "level": "basic",
-      "kind": "explainer"
-    },
-    {
-      "topic_id": 41,
-      "youtube_id": "l9BRmq7pgZ8",
-      "title": "Exercises based on ER Model Concepts (Part 1)",
-      "channel": "Neso Academy",
-      "duration_sec": 881,
+      "youtube_id": "9sVRzsupaBM",
+      "title": "Data Models in DBMS || Data Base Management System",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 896,
       "level": "intermediate",
-      "kind": "worked_example"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "data_models",
+        "dbms_general"
+      ],
+      "prerequisites": [
+        "What a DBMS does"
+      ],
+      "reason": "concepts: data_models, dbms_general; level intermediate (basic 0, intermediate 0, advanced 0); pace normal (2 concepts in 15 min, no speed words; 0.13 concepts/min); kind explainer",
+      "source_ref": "v9:models:1"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "sEaYXwmsLw0",
+      "title": "#1 Introduction to Database Systems",
+      "channel": "NPTEL-NOC IITM",
+      "duration_sec": 2574,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "dbms_overview",
+        "dbms_general"
+      ],
+      "prerequisites": [
+        "What a DBMS does"
+      ],
+      "reason": "concepts: dbms_overview, dbms_general; level intermediate (basic 4.5, intermediate 0, advanced 3.5; title: \"introduction\"; 43 min long, university channel (NPTEL-NOC IITM), first-idea concept: dbms_overview, over 40 min, so not basic); pace normal (2 concepts in 43 min, no speed words; 0.05 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:1"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "Co12LqzGpTA",
+      "title": "#3 RDBMS Architecture | Introduction to Database Systems",
+      "channel": "NPTEL-NOC IITM",
+      "duration_sec": 2499,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "dbms_overview",
+        "dbms_general",
+        "architecture"
+      ],
+      "prerequisites": [
+        "What a DBMS does",
+        "Schemas and data models",
+        "Basic set theory"
+      ],
+      "reason": "concepts: dbms_overview, dbms_general, architecture; level advanced (basic 2.5, intermediate 0.5, advanced 5.5; title: \"introduction\"; 42 min long, university channel (NPTEL-NOC IITM), advanced concept: architecture); pace normal (3 concepts in 42 min, no speed words; 0.07 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:8"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "WwW_2fiynuw",
+      "title": "Lecture -42 Case Study - Part 2 Database Design",
+      "channel": "nptelhrd",
+      "duration_sec": 3516,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "dbms_general"
+      ],
+      "prerequisites": [
+        "What a DBMS does",
+        "Schemas and data models",
+        "Basic set theory"
+      ],
+      "reason": "concepts: dbms_general; level advanced (basic 0, intermediate 0, advanced 3.5; 59 min long, university channel (nptelhrd)); pace normal (1 concept in 59 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:11"
+    },
+    {
+      "topic_id": 40,
+      "youtube_id": "nc1yivH1Yac",
+      "title": "Lecture - 4 Relational Model",
+      "channel": "nptelhrd",
+      "duration_sec": 3249,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "data_models"
+      ],
+      "prerequisites": [
+        "What a DBMS does",
+        "Schemas and data models",
+        "Basic set theory"
+      ],
+      "reason": "concepts: data_models; level advanced (basic 0, intermediate 0, advanced 3.5; 54 min long, university channel (nptelhrd)); pace normal (1 concept in 54 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:12"
     },
     {
       "topic_id": 41,
-      "youtube_id": "LowjDtiNlk4",
-      "title": "Entity Relationship Diagrams",
-      "channel": "Decomplexify",
-      "duration_sec": 1232,
-      "level": "advanced",
-      "kind": "deep_dive"
+      "youtube_id": "hktyW5Lp0Vo",
+      "title": "Entity Relationship Diagram (ERD) Tutorial - Part 2: Primary keys, foreign keys, and bridge tables",
+      "channel": "Lucid Software",
+      "duration_sec": 884,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "er_basics",
+        "relationships",
+        "keys"
+      ],
+      "prerequisites": [
+        "What a table is"
+      ],
+      "misconception_id": "er.fk_place",
+      "reason": "concepts: er_basics, relationships, keys; level basic (basic 3, intermediate 2.5, advanced 1; title: \"tutorial\"; first-idea concept: er_basics); pace normal (3 concepts in 15 min, no speed words; 0.20 concepts/min); kind explainer; targets er.fk_place",
+      "source_ref": "v9:basic:16"
     },
     {
       "topic_id": 41,
@@ -85,7 +264,197 @@
       "channel": "TutorialsPoint",
       "duration_sec": 316,
       "level": "basic",
-      "kind": "recap"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "er_basics",
+        "relationships"
+      ],
+      "prerequisites": [
+        "What a table is"
+      ],
+      "reason": "concepts: er_basics, relationships; level basic (basic 2, intermediate 0.5, advanced 0; first-idea concept: er_basics); pace normal (2 concepts in 5 min, no speed words; 0.38 concepts/min); kind explainer",
+      "source_ref": "v9:basic:0"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "xsg9BDiwiJE",
+      "title": "Entity Relationship Diagram (ERD) Tutorial - Part 1",
+      "channel": "Lucid Software",
+      "duration_sec": 370,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "er_basics",
+        "relationships"
+      ],
+      "prerequisites": [
+        "What a table is"
+      ],
+      "reason": "concepts: er_basics, relationships; level basic (basic 3, intermediate 3, advanced 0; title: \"tutorial\"; first-idea concept: er_basics); pace slow (\"from scratch\", 2 concepts over 6 min; 0.32 concepts/min); kind explainer",
+      "source_ref": "v9:basic:1"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "rorft23glC0",
+      "title": "Entity-Relationship (ER) Diagram",
+      "channel": "Neso Academy",
+      "duration_sec": 1037,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "er_basics",
+        "relationships"
+      ],
+      "prerequisites": [
+        "What a table is"
+      ],
+      "reason": "concepts: er_basics, relationships; level basic (basic 2, intermediate 0.5, advanced -2; syllabus lecture channel (Neso Academy), first-idea concept: er_basics); pace normal (2 concepts in 17 min, no speed words; 0.12 concepts/min); kind explainer",
+      "source_ref": "v9:basic:2"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "MjwaP18s0Xs",
+      "title": "Lec 3: Super Key | Candidate Key | Primary Key | Types of keys in DBMS",
+      "channel": "Jenny's Lectures CS IT",
+      "duration_sec": 2155,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "keys"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns",
+        "Primary keys"
+      ],
+      "misconception_id": "er.superkey",
+      "reason": "concepts: keys; level intermediate (basic 0, intermediate 1, advanced -1; 36 min long, syllabus lecture channel (Jenny's Lectures CS IT)); pace normal (1 concept in 36 min, no speed words; 0.03 concepts/min); kind deep_dive; targets er.superkey",
+      "source_ref": "v9:keys:0"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "YTJdBA9wZro",
+      "title": "Lec-8: Integrity Constraints in Database with Examples",
+      "channel": "Gate Smashers",
+      "duration_sec": 434,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "relational_model"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns",
+        "Primary keys"
+      ],
+      "reason": "concepts: relational_model; level intermediate (basic 0, intermediate 4.5, advanced -1.5; title: \"example\" \"examples\"; syllabus lecture channel (Gate Smashers)); pace normal (1 concept in 7 min, no speed words; 0.14 concepts/min); kind worked_example",
+      "source_ref": "v9:relational:0"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "5TU7zH0Z8ps",
+      "title": "#4 Introduction to ER Model | Introduction to Database Systems",
+      "channel": "NPTEL-NOC IITM",
+      "duration_sec": 2490,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "er_basics"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns",
+        "Primary keys"
+      ],
+      "reason": "concepts: er_basics; level intermediate (basic 4.5, intermediate 0.5, advanced 3.5; title: \"introduction\"; 42 min long, university channel (NPTEL-NOC IITM), first-idea concept: er_basics, over 40 min, so not basic); pace normal (1 concept in 42 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:0"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "mMxjKFiIKxs",
+      "title": "Lec-9: What is CANDIDATE KEY  and PRIMARY key | Full Concept |  Most suitable examples | DBMS",
+      "channel": "Gate Smashers",
+      "duration_sec": 312,
+      "level": "intermediate",
+      "pace": "slow",
+      "kind": "worked_example",
+      "concepts": [
+        "keys"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns",
+        "Primary keys"
+      ],
+      "misconception_id": "er.superkey",
+      "reason": "concepts: keys; level intermediate (basic 3, intermediate 5, advanced -1.5; title: \"what is\" \"example\" \"examples\"; syllabus lecture channel (Gate Smashers)); pace slow (\"easy\" \"beginner\", 1 concept over 5 min; 0.19 concepts/min); kind worked_example; targets er.superkey",
+      "source_ref": "v9:keys:1"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "balW7pT7qP0",
+      "title": "#12 Convert ER-Model to a Relational Model | Introduction to Database Systems",
+      "channel": "NPTEL-NOC IITM",
+      "duration_sec": 2709,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "relational_model",
+        "er_to_tables"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns",
+        "Primary keys",
+        "Keys and constraints",
+        "Mapping ER diagrams to tables"
+      ],
+      "reason": "concepts: relational_model, er_to_tables; level advanced (basic 2.5, intermediate 0.5, advanced 5.5; title: \"introduction\"; 45 min long, university channel (NPTEL-NOC IITM), advanced concept: er_to_tables); pace normal (2 concepts in 45 min, no speed words; 0.04 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:6"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "WwW_2fiynuw",
+      "title": "Lecture -42 Case Study - Part 2 Database Design",
+      "channel": "nptelhrd",
+      "duration_sec": 3516,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "overview"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns",
+        "Primary keys",
+        "Keys and constraints",
+        "Mapping ER diagrams to tables"
+      ],
+      "reason": "concepts: overview; level advanced (basic 0, intermediate 0, advanced 3.5; 59 min long, university channel (nptelhrd)); pace normal (1 concept in 59 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:9"
+    },
+    {
+      "topic_id": 41,
+      "youtube_id": "R787B4dPK4g",
+      "title": "24 - DBMS - III",
+      "channel": "nptelhrd",
+      "duration_sec": 2787,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "eer"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns",
+        "Primary keys",
+        "Keys and constraints",
+        "Mapping ER diagrams to tables"
+      ],
+      "reason": "concepts: eer; level advanced (basic 0, intermediate 0, advanced 3.5; 46 min long, university channel (nptelhrd)); pace normal (1 concept in 46 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:13"
     },
     {
       "topic_id": 42,
@@ -102,7 +471,7 @@
       "prerequisites": [
         "Tables, rows and columns"
       ],
-      "reason": "concepts: select_where; level basic (basic 6.5, intermediate 2.5, advanced 0; title: \"beginner\" \"beginners\" \"basics\" \"tutorial\"); pace slow (\"for beginners\" \"beginner\", 1 concept over 6 min; 0.16 concepts/min); kind explainer",
+      "reason": "concepts: select_where; level basic (basic 8.5, intermediate 2.5, advanced 0; title: \"beginner\" \"beginners\" \"basics\" \"tutorial\"; first-idea concept: select_where); pace slow (\"for beginners\" \"beginner\", 1 concept over 6 min; 0.16 concepts/min); kind explainer",
       "source_ref": "v2:basic:5"
     },
     {
@@ -140,7 +509,7 @@
         "Tables, rows and columns"
       ],
       "misconception_id": "sql.where_having",
-      "reason": "concepts: select_where, group_having; level basic (basic 3.5, intermediate 0, advanced 0; title: \"beginner\"; under 4 min); pace normal (2 concepts in 4 min, no speed words; 0.53 concepts/min); kind explainer; targets sql.where_having",
+      "reason": "concepts: select_where, group_having; level basic (basic 5.5, intermediate 0, advanced 0; title: \"beginner\"; under 4 min, first-idea concept: select_where); pace normal (2 concepts in 4 min, no speed words; 0.53 concepts/min); kind explainer; targets sql.where_having",
       "source_ref": "v2:group:5"
     },
     {
@@ -349,7 +718,7 @@
         "Joins and GROUP BY",
         "Set notation (relational algebra)"
       ],
-      "reason": "concepts: relational_algebra; level advanced (basic 1, intermediate 0, advanced 4; 81 min long, university channel (CMU Database Group), advanced concept); pace normal (1 concept in 81 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "reason": "concepts: relational_algebra; level advanced (basic 1, intermediate 0, advanced 5; 81 min long, university channel (CMU Database Group), advanced concept: relational_algebra); pace normal (1 concept in 81 min, no speed words; 0.01 concepts/min); kind deep_dive",
       "source_ref": "v2:advanced:6"
     },
     {
@@ -369,7 +738,7 @@
         "SELECT, FROM and WHERE",
         "Primary and foreign keys"
       ],
-      "reason": "concepts: set_ops, relational_algebra; level intermediate (basic 0, intermediate 0.5, advanced -0.5; syllabus lecture channel (Gate Smashers), advanced concept); pace normal (2 concepts in 7 min, no speed words; 0.27 concepts/min); kind explainer",
+      "reason": "concepts: set_ops, relational_algebra; level intermediate (basic 0, intermediate 0.5, advanced 0.5; syllabus lecture channel (Gate Smashers), advanced concept: relational_algebra); pace normal (2 concepts in 7 min, no speed words; 0.27 concepts/min); kind explainer",
       "source_ref": "v2:sets:12"
     },
     {
@@ -431,26 +800,26 @@
         "Joins and GROUP BY",
         "Set notation (relational algebra)"
       ],
-      "reason": "concepts: subqueries; level advanced (basic 4, intermediate 5, advanced 5; title: \"beginner\" \"beginners\" \"advanced\" \"correlated\" \"tutorial\" \"query\"); pace slow (\"for beginners\" \"beginner\", 1 concept over 14 min; 0.07 concepts/min); kind deep_dive",
+      "reason": "concepts: subqueries; level advanced (basic 4, intermediate 5, advanced 7; title: \"beginner\" \"beginners\" \"advanced\" \"correlated\" \"tutorial\" \"query\"; advanced concept: subqueries); pace slow (\"for beginners\" \"beginner\", 1 concept over 14 min; 0.07 concepts/min); kind deep_dive",
       "source_ref": "v3:advanced2:4"
     },
     {
       "topic_id": 43,
-      "youtube_id": "J-drts33N8g",
-      "title": "1st, 2nd and 3rd Normal Form (Database Normalisation)",
-      "channel": "Learn Learn Scratch Tutorials",
-      "duration_sec": 701,
+      "youtube_id": "bSdvM_0hzgc",
+      "title": "Lec-26: Finding Closure of Functional dependency in DBMS | Easiest & Simplest way",
+      "channel": "Gate Smashers",
+      "duration_sec": 1066,
       "level": "basic",
-      "kind": "explainer"
-    },
-    {
-      "topic_id": 43,
-      "youtube_id": "GqOlxf676A0",
-      "title": "Database Normalization:  First, Second, & Third Normal Form",
-      "channel": "CS Concepts",
-      "duration_sec": 814,
-      "level": "intermediate",
-      "kind": "worked_example"
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "fd"
+      ],
+      "prerequisites": [
+        "Tables and primary keys"
+      ],
+      "reason": "concepts: fd; level basic (basic 4.5, intermediate 1, advanced -1.5; title: \"simplest\" \"simple\"; syllabus lecture channel (Gate Smashers)); pace slow (\"simplest\", 1 concept over 18 min; 0.06 concepts/min); kind explainer",
+      "source_ref": "v9:fd:0"
     },
     {
       "topic_id": 43,
@@ -458,44 +827,308 @@
       "title": "Learn Database Normalization - 1NF, 2NF, 3NF, 4NF, 5NF",
       "channel": "Decomplexify",
       "duration_sec": 1714,
-      "level": "advanced",
-      "kind": "deep_dive"
+      "level": "basic",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "nf1",
+        "nf2",
+        "nf3"
+      ],
+      "prerequisites": [
+        "Tables and primary keys"
+      ],
+      "misconception_id": "nf.list_cell",
+      "reason": "concepts: nf1, nf2, nf3; level basic (basic 3, intermediate 1, advanced 2; 29 min long, first-idea concept: nf1); pace normal (3 concepts in 29 min, no speed words; 0.11 concepts/min); kind deep_dive; targets nf.list_cell",
+      "source_ref": "v9:basic:0"
     },
     {
       "topic_id": 43,
-      "youtube_id": "FzVCGou8SMA",
-      "title": "Learn Database Normalization Fast | 1NF, 2NF, 3NF Explained Simply (2025)",
-      "channel": "DbSchema Database Designer",
-      "duration_sec": 213,
+      "youtube_id": "5GDTIUVlHB8",
+      "title": "Lec-24: Introduction to Normalization | Insertion, Deletion & Updation Anomaly",
+      "channel": "Gate Smashers",
+      "duration_sec": 771,
       "level": "basic",
-      "kind": "recap"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "anomalies"
+      ],
+      "prerequisites": [
+        "Tables and primary keys"
+      ],
+      "reason": "concepts: anomalies; level basic (basic 4, intermediate 0.5, advanced -1.5; title: \"introduction\"; syllabus lecture channel (Gate Smashers), first-idea concept: anomalies); pace normal (1 concept in 13 min, no speed words; 0.08 concepts/min); kind explainer",
+      "source_ref": "v9:basic:4"
     },
     {
-      "topic_id": 44,
-      "youtube_id": "clPPKgYJC10",
-      "title": "ACID Properties in DBMS With Examples | In-depth Explanation",
-      "channel": "Crack Concepts",
-      "duration_sec": 581,
+      "topic_id": 43,
+      "youtube_id": "ABwD8IYByfk",
+      "title": "What is Normalization in SQL? | Database Normalization Forms - 1NF, 2NF, 3NF, BCNF | Edureka",
+      "channel": "edureka!",
+      "duration_sec": 764,
       "level": "basic",
-      "kind": "explainer"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "nf1",
+        "nf2",
+        "nf3",
+        "bcnf"
+      ],
+      "prerequisites": [
+        "Tables and primary keys"
+      ],
+      "misconception_id": "nf.list_cell",
+      "reason": "concepts: nf1, nf2, nf3, bcnf; level basic (basic 3, intermediate 1, advanced 2; title: \"what is\"; advanced concept: bcnf); pace normal (4 concepts in 13 min, no speed words; 0.31 concepts/min); kind explainer; targets nf.list_cell",
+      "source_ref": "v9:basic:5"
     },
     {
-      "topic_id": 44,
-      "youtube_id": "rjmSWYZnEgk",
-      "title": "CONFLICT SERIALIZABILITY- A Tabular Form Example",
-      "channel": "Ritu Kapur Classes",
-      "duration_sec": 406,
+      "topic_id": 43,
+      "youtube_id": "EGEwkad_llA",
+      "title": "Lec-33: All Normal Forms with Real life examples | 1NF 2NF 3NF BCNF 4NF 5NF | All in One",
+      "channel": "Gate Smashers",
+      "duration_sec": 675,
       "level": "intermediate",
-      "kind": "worked_example"
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "nf1",
+        "nf2",
+        "nf3",
+        "bcnf"
+      ],
+      "prerequisites": [
+        "Primary keys",
+        "Functional dependencies"
+      ],
+      "misconception_id": "nf.list_cell",
+      "reason": "concepts: nf1, nf2, nf3, bcnf; level intermediate (basic 0, intermediate 4.5, advanced 0.5; title: \"example\" \"examples\"; syllabus lecture channel (Gate Smashers), advanced concept: bcnf); pace normal (4 concepts in 11 min, no speed words; 0.36 concepts/min); kind worked_example; targets nf.list_cell",
+      "source_ref": "v9:basic:2"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "rBPQ5fg_kiY",
+      "title": "Complete guide to Database Normalization in SQL",
+      "channel": "techTFQ",
+      "duration_sec": 2451,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "anomalies",
+        "nf1",
+        "nf2",
+        "nf3"
+      ],
+      "prerequisites": [
+        "Primary keys",
+        "Functional dependencies"
+      ],
+      "reason": "concepts: anomalies, nf1, nf2, nf3; level intermediate (basic 1, intermediate 1, advanced 1; 41 min long); pace normal (4 concepts in 41 min, no speed words; 0.10 concepts/min); kind deep_dive",
+      "source_ref": "v9:basic:8"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "R2Z-DgZ6QFQ",
+      "title": "Lec 12: Third Normal Form in DBMS | 3NF with example | Normalization in DBMS",
+      "channel": "Jenny's Lectures CS IT",
+      "duration_sec": 1425,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "nf3"
+      ],
+      "prerequisites": [
+        "Primary keys",
+        "Functional dependencies"
+      ],
+      "misconception_id": "nf.wrong_key",
+      "reason": "concepts: nf3; level intermediate (basic 0.5, intermediate 3, advanced -2; title: \"example\"; syllabus lecture channel (Jenny's Lectures CS IT)); pace normal (1 concept in 24 min, no speed words; 0.04 concepts/min); kind worked_example; targets nf.wrong_key",
+      "source_ref": "v9:bcnf:2"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "dgYJmclPsEQ",
+      "title": "DBMS - Problem-1 To check Whether a Decomposition is Lossless",
+      "channel": "TutorialsPoint",
+      "duration_sec": 286,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "decomposition"
+      ],
+      "prerequisites": [
+        "Primary keys",
+        "Functional dependencies"
+      ],
+      "reason": "concepts: decomposition; level intermediate (basic 0, intermediate 3, advanced 2; title: \"problem\"; advanced concept: decomposition); pace normal (1 concept in 5 min, no speed words; 0.21 concepts/min); kind worked_example",
+      "source_ref": "v9:decomposition:1"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "Ijx6p_29aAQ",
+      "title": "L53: Practice Questions on Dependency Preserving Decomposition of a Relation in DBMS",
+      "channel": "Easy Engineering Classes",
+      "duration_sec": 2015,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "decomposition"
+      ],
+      "prerequisites": [
+        "Primary keys",
+        "Functional dependencies",
+        "Functional dependencies and closures",
+        "Candidate keys"
+      ],
+      "reason": "concepts: decomposition; level advanced (basic 0, intermediate 3, advanced 3; title: \"practice\"; 34 min long, advanced concept: decomposition); pace normal (1 concept in 34 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v9:decomposition:12"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "fu_K4rg2UGc",
+      "title": "6. Database Design Theory (4/5) - Information Systems for Engineers - ETH Zurich - Fall 2025",
+      "channel": "Ghislain Fourny's lectures",
+      "duration_sec": 2652,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "overview"
+      ],
+      "prerequisites": [
+        "Primary keys",
+        "Functional dependencies",
+        "Functional dependencies and closures",
+        "Candidate keys"
+      ],
+      "reason": "concepts: overview; level advanced (basic 0, intermediate 0, advanced 5; title: \"theory\"; 44 min long, university channel (Ghislain Fourny's lectures)); pace normal (1 concept in 44 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:14"
+    },
+    {
+      "topic_id": 43,
+      "youtube_id": "zoLX8oFnB_Q",
+      "title": "6. Database design theory (2/5) - Information Systems for Engineers - ETH Zurich - Fall 2024",
+      "channel": "Ghislain Fourny's lectures",
+      "duration_sec": 2624,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "overview"
+      ],
+      "prerequisites": [
+        "Primary keys",
+        "Functional dependencies",
+        "Functional dependencies and closures",
+        "Candidate keys"
+      ],
+      "reason": "concepts: overview; level advanced (basic 0, intermediate 0, advanced 5; title: \"theory\"; 44 min long, university channel (Ghislain Fourny's lectures)); pace normal (1 concept in 44 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:16"
     },
     {
       "topic_id": 44,
-      "youtube_id": "pomxJOFVcQs",
-      "title": "Relational Database ACID Transactions (Explained by Example)",
-      "channel": "Hussein Nasser",
-      "duration_sec": 2563,
-      "level": "advanced",
-      "kind": "deep_dive"
+      "youtube_id": "-GS0OxFJsYQ",
+      "title": "Lec-88: ACID Properties of a Transaction | Database Management System",
+      "channel": "Gate Smashers",
+      "duration_sec": 838,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "acid",
+        "transaction_basics"
+      ],
+      "prerequisites": [
+        "What a database update is"
+      ],
+      "misconception_id": "txn.partial_commit",
+      "reason": "concepts: acid, transaction_basics; level basic (basic 2, intermediate 0.5, advanced -1.5; syllabus lecture channel (Gate Smashers), first-idea concept: acid); pace normal (2 concepts in 14 min, no speed words; 0.14 concepts/min); kind explainer; targets txn.partial_commit",
+      "source_ref": "v9:basic:1"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "wHUOeXbZCYA",
+      "title": "What is a Database Transaction? Be ACID compliant!",
+      "channel": "Be A Better Dev",
+      "duration_sec": 586,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "acid",
+        "transaction_basics"
+      ],
+      "prerequisites": [
+        "What a database update is"
+      ],
+      "misconception_id": "txn.partial_commit",
+      "reason": "concepts: acid, transaction_basics; level basic (basic 4, intermediate 0, advanced 0; title: \"what is\"; first-idea concept: acid); pace normal (2 concepts in 10 min, no speed words; 0.20 concepts/min); kind explainer; targets txn.partial_commit",
+      "source_ref": "v9:basic:9"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "NJw2ydSXEVo",
+      "title": "ACID Properties of a Transaction ||  Database Management System || DBMS",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 786,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "acid",
+        "transaction_basics"
+      ],
+      "prerequisites": [
+        "What a database update is"
+      ],
+      "misconception_id": "txn.partial_commit",
+      "reason": "concepts: acid, transaction_basics; level basic (basic 2, intermediate 0, advanced 0; first-idea concept: acid); pace normal (2 concepts in 13 min, no speed words; 0.15 concepts/min); kind explainer; targets txn.partial_commit",
+      "source_ref": "v9:basic:10"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "qMBQCDTVROc",
+      "title": "8.3 ACID Properties Of Transaction In DBMS",
+      "channel": "KnowledgeGATE by Sanchit Sir",
+      "duration_sec": 900,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "acid",
+        "transaction_basics"
+      ],
+      "prerequisites": [
+        "What a database update is"
+      ],
+      "misconception_id": "txn.partial_commit",
+      "reason": "concepts: acid, transaction_basics; level basic (basic 2, intermediate 0.5, advanced 0.5; first-idea concept: acid); pace normal (2 concepts in 15 min, no speed words; 0.13 concepts/min); kind explainer; targets txn.partial_commit",
+      "source_ref": "v9:basic:20"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "zv0ba0Iok1Y",
+      "title": "Lec-98: Conflict Serializability | Precedence Graph | Transaction | DBMS",
+      "channel": "Gate Smashers",
+      "duration_sec": 738,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "transaction_basics",
+        "serializability"
+      ],
+      "prerequisites": [
+        "Reads and writes in a transaction",
+        "ACID"
+      ],
+      "misconception_id": "txn.interleave_safe",
+      "reason": "concepts: transaction_basics, serializability; level intermediate (basic 0, intermediate 0.5, advanced 0.5; syllabus lecture channel (Gate Smashers), advanced concept: serializability); pace normal (2 concepts in 12 min, no speed words; 0.16 concepts/min); kind explainer; targets txn.interleave_safe",
+      "source_ref": "v9:serial:0"
     },
     {
       "topic_id": 44,
@@ -503,98 +1136,557 @@
       "title": "ACID Properties in Databases With Examples",
       "channel": "ByteByteGo",
       "duration_sec": 297,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "acid"
+      ],
+      "prerequisites": [
+        "Reads and writes in a transaction",
+        "ACID"
+      ],
+      "misconception_id": "txn.partial_commit",
+      "reason": "concepts: acid; level intermediate (basic 2, intermediate 4.5, advanced 0; title: \"example\" \"examples\"; first-idea concept: acid); pace normal (1 concept in 5 min, no speed words; 0.20 concepts/min); kind worked_example; targets txn.partial_commit",
+      "source_ref": "v9:basic:0"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "oP8yLMjmszE",
+      "title": "Lec-91: All Concurrency Problems | Dirty Read | Incorrect Summary | Lost Update | Phantom Read",
+      "channel": "Gate Smashers",
+      "duration_sec": 297,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "recap",
+      "concepts": [
+        "concurrency_problems"
+      ],
+      "prerequisites": [
+        "Reads and writes in a transaction",
+        "ACID"
+      ],
+      "misconception_id": "txn.interleave_safe",
+      "reason": "concepts: concurrency_problems; level intermediate (basic 0, intermediate 4.5, advanced -1.5; title: \"problem\" \"problems\"; syllabus lecture channel (Gate Smashers)); pace normal (1 concept in 5 min, no speed words; 0.20 concepts/min); kind recap; targets txn.interleave_safe",
+      "source_ref": "v9:problems:0"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "z8Yqn91akV8",
+      "title": "Lec-104: Strict 2PL, Rigorous 2PL and Conservative 2PLSchedule | 2 Phase Locking in DBMS",
+      "channel": "Gate Smashers",
+      "duration_sec": 690,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "schedules",
+        "locking"
+      ],
+      "prerequisites": [
+        "Reads and writes in a transaction",
+        "ACID"
+      ],
+      "reason": "concepts: schedules, locking; level intermediate (basic 0, intermediate 0.5, advanced 0.5; syllabus lecture channel (Gate Smashers), advanced concept: locking); pace normal (2 concepts in 12 min, no speed words; 0.17 concepts/min); kind explainer",
+      "source_ref": "v9:locking:4"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "EeVDvQLKU0E",
+      "title": "Lecture - 19 Foundation for Concurrency Control",
+      "channel": "nptelhrd",
+      "duration_sec": 3465,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "overview"
+      ],
+      "prerequisites": [
+        "Reads and writes in a transaction",
+        "ACID",
+        "Schedules and conflicts",
+        "Locks"
+      ],
+      "reason": "concepts: overview; level advanced (basic 0, intermediate 0, advanced 3.5; 58 min long, university channel (nptelhrd)); pace normal (1 concept in 58 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:9"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "pGSwasYOv0o",
+      "title": "Lecture - 26 Concurrency Control for Distributed Transaction",
+      "channel": "nptelhrd",
+      "duration_sec": 3503,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "transaction_basics"
+      ],
+      "prerequisites": [
+        "Reads and writes in a transaction",
+        "ACID",
+        "Schedules and conflicts",
+        "Locks"
+      ],
+      "reason": "concepts: transaction_basics; level advanced (basic 0, intermediate 0, advanced 3.5; 58 min long, university channel (nptelhrd)); pace normal (1 concept in 58 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:7"
+    },
+    {
+      "topic_id": 44,
+      "youtube_id": "DyYO3yaA1wc",
+      "title": "CMU Advanced Database Systems - 02 Transaction Models & In-Memory Concurrency Control (Spring 2019)",
+      "channel": "CMU Database Group",
+      "duration_sec": 6050,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "transaction_basics"
+      ],
+      "prerequisites": [
+        "Reads and writes in a transaction",
+        "ACID",
+        "Schedules and conflicts",
+        "Locks"
+      ],
+      "reason": "concepts: transaction_basics; level advanced (basic 0, intermediate 0, advanced 5.5; title: \"advanced\"; 101 min long, university channel (CMU Database Group)); pace normal (1 concept in 101 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:10"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "te84Cbggl7g",
+      "title": "Simple Reflex Agent in AI | Types of Agents in AI Agents in Artificial Intelligence by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 335,
       "level": "basic",
-      "kind": "recap"
+      "pace": "dense",
+      "kind": "explainer",
+      "concepts": [
+        "agent_basics",
+        "agent_general",
+        "agent_types"
+      ],
+      "prerequisites": [
+        "What AI is about"
+      ],
+      "misconception_id": "agent.reflex_done",
+      "reason": "concepts: agent_basics, agent_general, agent_types; level basic (basic 4.5, intermediate 0.5, advanced -2; title: \"simple\"; syllabus lecture channel (Mahesh Huddar), first-idea concept: agent_basics); pace dense (3 concepts in 6 min; 0.54 concepts/min); kind explainer; targets agent.reflex_done",
+      "source_ref": "v9:types:9"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "rWh9cK0ycuw",
+      "title": "AI agents Types | Part-1/2 | Simple & Model based reflex | Lec - 06 | Bhanu Priya",
+      "channel": "Education 4u",
+      "duration_sec": 609,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "agent_general",
+        "agent_types"
+      ],
+      "prerequisites": [
+        "What AI is about"
+      ],
+      "misconception_id": "agent.reflex_done",
+      "reason": "concepts: agent_general, agent_types; level basic (basic 2.5, intermediate 0, advanced 0; title: \"simple\"); pace normal (2 concepts in 10 min, no speed words; 0.20 concepts/min); kind explainer; targets agent.reflex_done",
+      "source_ref": "v9:types:5"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "ER9QomwqFmQ",
+      "title": "Structure of Agents in AI | Table-driven AI Agent in  Artificial Intelligence by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 386,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "agent_basics",
+        "agent_general"
+      ],
+      "prerequisites": [
+        "What AI is about"
+      ],
+      "reason": "concepts: agent_basics, agent_general; level basic (basic 3, intermediate 0, advanced -2; syllabus lecture channel (Mahesh Huddar), first-idea concept: agent_basics); pace normal (2 concepts in 6 min, no speed words; 0.31 concepts/min); kind explainer",
+      "source_ref": "v9:basic:8"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "2iHaSVEadiI",
+      "title": "Agents in AI | Part-1/2 | AI | Artificial Intelligence | Lec - 04 | Bhanu Priya",
+      "channel": "Education 4u",
+      "duration_sec": 740,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "agent_basics",
+        "agent_general"
+      ],
+      "prerequisites": [
+        "What AI is about"
+      ],
+      "reason": "concepts: agent_basics, agent_general; level basic (basic 2.5, intermediate 0, advanced 0.5; first-idea concept: agent_basics); pace normal (2 concepts in 12 min, no speed words; 0.16 concepts/min); kind explainer",
+      "source_ref": "v9:basic:9"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "n9rwoA-36iY",
+      "title": "L7: PEAS in Artificial Intelligence | Grouping of AI Agents with Example of Self Driving Car | AI",
+      "channel": "Easy Engineering Classes",
+      "duration_sec": 375,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "agent_general",
+        "peas"
+      ],
+      "prerequisites": [
+        "Agents, percepts and actions"
+      ],
+      "misconception_id": "agent.peas",
+      "reason": "concepts: agent_general, peas; level intermediate (basic 0, intermediate 2.5, advanced 0; title: \"example\"); pace normal (2 concepts in 6 min, no speed words; 0.32 concepts/min); kind worked_example; targets agent.peas",
+      "source_ref": "v9:peas:5"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "sVgEMI-cb34",
+      "title": "COMP3200 - Intro to Artificial Intelligence - Lecture 02 - Agents & Environments",
+      "channel": "Dave Churchill",
+      "duration_sec": 4641,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "agent_general",
+        "environments"
+      ],
+      "prerequisites": [
+        "Agents, percepts and actions"
+      ],
+      "reason": "concepts: agent_general, environments; level intermediate (basic 5, intermediate 1, advanced 1; title: \"intro\" \"intro to\"; 77 min long, over 40 min, so not basic); pace normal (2 concepts in 77 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:8"
     },
     {
       "topic_id": 45,
       "youtube_id": "fXizBc03D7E",
       "title": "5 Types of AI Agents: Autonomous Functions & Real-World Applications",
       "channel": "IBM Technology",
-      "duration_sec": 621,
-      "level": "basic",
-      "kind": "explainer"
-    },
-    {
-      "topic_id": 45,
-      "youtube_id": "xSy2nwae2no",
-      "title": "Wumpus World Example in AI | PEAS Wumpus World Example in Artificial Intelligence Mahesh Huddar",
-      "channel": "Mahesh Huddar",
-      "duration_sec": 490,
-      "level": "intermediate",
-      "kind": "worked_example"
-    },
-    {
-      "topic_id": 45,
-      "youtube_id": "_b8o2DvMdis",
-      "title": "AI - Ch02 - Intelligent Agents",
-      "channel": "Badri Adhikari",
-      "duration_sec": 2084,
-      "level": "advanced",
-      "kind": "deep_dive"
-    },
-    {
-      "topic_id": 45,
-      "youtube_id": "_tRhlB5_25I",
-      "title": "Task Environment in AI | Automated Taxi Driver in Artificial Intelligence by Mahesh Huddar",
-      "channel": "Mahesh Huddar",
-      "duration_sec": 354,
-      "level": "basic",
-      "kind": "recap"
-    },
-    {
-      "topic_id": 46,
-      "youtube_id": "1wu2sojwsyQ",
-      "title": "Breadth First Search - Part 1",
-      "channel": "John Levine",
-      "duration_sec": 496,
-      "level": "basic",
-      "kind": "explainer"
-    },
-    {
-      "topic_id": 46,
-      "youtube_id": "6B0mSyyFE2M",
-      "title": "Breadth-First Search Algorithm Solved Example Advantages and Disadvantages by Dr. Mahesh Huddar",
-      "channel": "Mahesh Huddar",
-      "duration_sec": 436,
-      "level": "intermediate",
-      "kind": "worked_example"
-    },
-    {
-      "topic_id": 46,
-      "youtube_id": "dRMvK76xQJI",
-      "title": "Uniform Cost Search",
-      "channel": "John Levine",
       "duration_sec": 622,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "motivation",
+      "concepts": [
+        "agent_general"
+      ],
+      "prerequisites": [
+        "Agents, percepts and actions"
+      ],
+      "reason": "concepts: agent_general; level intermediate (basic 1, intermediate 0, advanced 0.5); pace normal (1 concept in 10 min, no speed words; 0.10 concepts/min); kind motivation",
+      "source_ref": "v9:basic:12"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "BkedAnQfJ_U",
+      "title": "Lec-28: Introduction to Intelligent Agents and their types with Example in Artificial Intelligence",
+      "channel": "Gate Smashers",
+      "duration_sec": 670,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "agent_general"
+      ],
+      "prerequisites": [
+        "Agents, percepts and actions"
+      ],
+      "reason": "concepts: agent_general; level intermediate (basic 2, intermediate 2.5, advanced -1.5; title: \"introduction\" \"example\"; syllabus lecture channel (Gate Smashers)); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind worked_example",
+      "source_ref": "v9:basic:0"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "omsuTsOmvsc",
+      "title": "Self-Improving Artificial Intelligence",
+      "channel": "Stanford",
+      "duration_sec": 4140,
       "level": "advanced",
-      "kind": "deep_dive"
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "overview"
+      ],
+      "prerequisites": [
+        "Agents, percepts and actions",
+        "Agent types and task environments"
+      ],
+      "reason": "concepts: overview; level advanced (basic 0, intermediate 0, advanced 3; 69 min long, university channel (Stanford)); pace normal (1 concept in 69 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:19"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "bwxFtV-LE-8",
+      "title": "Introduction: Definition of AI Rational Agent View of AI | Week 1 lecture 8 | by Prof. Mausam",
+      "channel": "NPTEL-COURSES",
+      "duration_sec": 1563,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "agent_general"
+      ],
+      "prerequisites": [
+        "Agents, percepts and actions",
+        "Agent types and task environments"
+      ],
+      "reason": "concepts: agent_general; level advanced (basic 2.5, intermediate 1, advanced 4; title: \"introduction\"; 26 min long, university channel (NPTEL-COURSES)); pace normal (1 concept in 26 min, no speed words; 0.04 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:0"
+    },
+    {
+      "topic_id": 45,
+      "youtube_id": "dVxpNCG2X4E",
+      "title": "Introduction: Definition of AI Rational Agent View of AI",
+      "channel": "NPTEL IIT Delhi",
+      "duration_sec": 1563,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "agent_general"
+      ],
+      "prerequisites": [
+        "Agents, percepts and actions",
+        "Agent types and task environments"
+      ],
+      "reason": "concepts: agent_general; level advanced (basic 2, intermediate 0, advanced 3; title: \"introduction\"; 26 min long, university channel (NPTEL IIT Delhi)); pace normal (1 concept in 26 min, no speed words; 0.04 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:1"
     },
     {
       "topic_id": 46,
-      "youtube_id": "HZ5YTanv5QE",
-      "title": "Breadth-first search in 4 minutes",
-      "channel": "Michael Sambol",
-      "duration_sec": 239,
+      "youtube_id": "qul0f79gxGs",
+      "title": "Lec-7: Breadth First Search (BFS) with example | Uninformed Search | Artificial Intelligence",
+      "channel": "Gate Smashers",
+      "duration_sec": 777,
       "level": "basic",
-      "kind": "recap"
+      "pace": "slow",
+      "kind": "worked_example",
+      "concepts": [
+        "bfs",
+        "uninformed"
+      ],
+      "prerequisites": [
+        "Graphs: nodes and edges"
+      ],
+      "misconception_id": "search.order",
+      "reason": "concepts: bfs, uninformed; level basic (basic 3, intermediate 3, advanced -1.5; title: \"example\"; syllabus lecture channel (Gate Smashers), first-idea concept: bfs, uninformed); pace slow (\"step-by-step\" \"easy\", 2 concepts over 13 min; 0.15 concepts/min); kind worked_example; targets search.order",
+      "source_ref": "v9:basic:0"
     },
     {
-      "topic_id": 47,
-      "youtube_id": "6TsL96NAZCo",
-      "title": "A* Search",
-      "channel": "John Levine",
-      "duration_sec": 752,
+      "topic_id": 46,
+      "youtube_id": "w5Xawyfrf0s",
+      "title": "Introduction to Uniform Cost Search (UCS) | Artificial Intelligence",
+      "channel": "Gate Smashers",
+      "duration_sec": 641,
       "level": "basic",
-      "kind": "explainer"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "ucs"
+      ],
+      "prerequisites": [
+        "Graphs: nodes and edges"
+      ],
+      "misconception_id": "search.fewest",
+      "reason": "concepts: ucs; level basic (basic 2, intermediate 0.5, advanced -1.5; title: \"introduction\"; syllabus lecture channel (Gate Smashers)); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind explainer; targets search.fewest",
+      "source_ref": "v9:ucs:0"
     },
     {
-      "topic_id": 47,
-      "youtube_id": "lusRf5v-TI0",
-      "title": "A* Search | A Star Search algorithm Solved Example in Artificial Intelligence by Magesh Huddar",
-      "channel": "Mahesh Huddar",
-      "duration_sec": 597,
+      "topic_id": 46,
+      "youtube_id": "XB2vTcscQHs",
+      "title": "Breadth First Search (BFS) with example || Uninformed Search || Artificial Intelligence",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 653,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "bfs",
+        "uninformed"
+      ],
+      "prerequisites": [
+        "Graphs: nodes and edges"
+      ],
+      "misconception_id": "search.order",
+      "reason": "concepts: bfs, uninformed; level basic (basic 2, intermediate 2, advanced 0; title: \"example\"; first-idea concept: bfs, uninformed); pace normal (2 concepts in 11 min, no speed words; 0.18 concepts/min); kind worked_example; targets search.order",
+      "source_ref": "v9:basic:1"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "E5jVBqe59EE",
+      "title": "Lec-4: What is State Space Search | Introduction to Problem Solving in Artificial Intelligence",
+      "channel": "Gate Smashers",
+      "duration_sec": 647,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "worked_example",
+      "concepts": [
+        "problem_formulation"
+      ],
+      "prerequisites": [
+        "Graphs: nodes and edges"
+      ],
+      "reason": "concepts: problem_formulation; level basic (basic 7, intermediate 3, advanced -1.5; title: \"introduction\" \"what is\" \"problem\"; syllabus lecture channel (Gate Smashers), first-idea concept: problem_formulation); pace slow (\"for beginners\" \"beginner\", 1 concept over 11 min; 0.09 concepts/min); kind worked_example",
+      "source_ref": "v9:formulation:0"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "WbzNRTTrX0g",
+      "title": "Search - Lecture 0 - CS50's Introduction to Artificial Intelligence with Python 2020",
+      "channel": "CS50",
+      "duration_sec": 6570,
       "level": "intermediate",
-      "kind": "worked_example"
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "bfs",
+        "dfs",
+        "uninformed"
+      ],
+      "prerequisites": [
+        "Queues and stacks",
+        "State spaces"
+      ],
+      "reason": "concepts: bfs, dfs, uninformed; level intermediate (basic 2.5, intermediate 1, advanced 2; title: \"introduction\"; 110 min long, over 40 min, so not basic); pace normal (3 concepts in 110 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:2"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "0VS62q8U2iA",
+      "title": "State Space Search to represent problem in Artificial Intelligence by Dr. Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 443,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "problem_formulation"
+      ],
+      "prerequisites": [
+        "Queues and stacks",
+        "State spaces"
+      ],
+      "reason": "concepts: problem_formulation; level intermediate (basic 2, intermediate 2.5, advanced -2; title: \"problem\"; syllabus lecture channel (Mahesh Huddar), first-idea concept: problem_formulation); pace normal (1 concept in 7 min, no speed words; 0.14 concepts/min); kind worked_example",
+      "source_ref": "v9:formulation:1"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "0-vP781wblQ",
+      "title": "Lec-13: Iterative Deepening Depth-First Search (IDDFS) | Artificial Intelligence",
+      "channel": "Gate Smashers",
+      "duration_sec": 311,
+      "level": "intermediate",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "dfs"
+      ],
+      "prerequisites": [
+        "Queues and stacks",
+        "State spaces"
+      ],
+      "misconception_id": "search.order",
+      "reason": "concepts: dfs; level intermediate (basic 0, intermediate 0.5, advanced -1.5; syllabus lecture channel (Gate Smashers)); pace slow (\"step-by-step\", 1 concept over 5 min; 0.19 concepts/min); kind explainer; targets search.order",
+      "source_ref": "v9:compare:0"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "xkcR8-NEI1g",
+      "title": "Uniform Cost Search UCS Algorithm Solved Example in Artificial Intelligence by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 336,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "ucs"
+      ],
+      "prerequisites": [
+        "Queues and stacks",
+        "State spaces"
+      ],
+      "misconception_id": "search.fewest",
+      "reason": "concepts: ucs; level intermediate (basic 0, intermediate 5, advanced -2; title: \"example\" \"solved\"; syllabus lecture channel (Mahesh Huddar)); pace normal (1 concept in 6 min, no speed words; 0.18 concepts/min); kind worked_example; targets search.fewest",
+      "source_ref": "v9:ucs:1"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "PU6VQbV49_g",
+      "title": "[CS188 SP24] LEC02 - Search: State Spaces, Uninformed Search",
+      "channel": "CS 188 (Artificial Intelligence) at UC Berkeley",
+      "duration_sec": 4817,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "problem_formulation",
+        "uninformed"
+      ],
+      "prerequisites": [
+        "Queues and stacks",
+        "State spaces",
+        "Big-O complexity",
+        "BFS, DFS and UCS"
+      ],
+      "reason": "concepts: problem_formulation, uninformed; level advanced (basic 2.5, intermediate 0, advanced 3; 80 min long, university channel (CS 188 (Artificial Intelligence) at UC Berkeley), first-idea concept: problem_formulation, uninformed); pace normal (2 concepts in 80 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:7"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "ayP0KCeBK_U",
+      "title": "Lecture - 4 Uninformed Search",
+      "channel": "nptelhrd",
+      "duration_sec": 3598,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "uninformed"
+      ],
+      "prerequisites": [
+        "Queues and stacks",
+        "State spaces",
+        "Big-O complexity",
+        "BFS, DFS and UCS"
+      ],
+      "reason": "concepts: uninformed; level advanced (basic 2, intermediate 0, advanced 3.5; 60 min long, university channel (nptelhrd), first-idea concept: uninformed); pace normal (1 concept in 60 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:10"
+    },
+    {
+      "topic_id": 46,
+      "youtube_id": "_Ky9w2zF8JM",
+      "title": "Lec-9: Time & Space Complexity of BFS and DFS | Artificial Intelligence",
+      "channel": "Gate Smashers",
+      "duration_sec": 478,
+      "level": "advanced",
+      "pace": "dense",
+      "kind": "deep_dive",
+      "concepts": [
+        "bfs",
+        "dfs",
+        "complexity"
+      ],
+      "prerequisites": [
+        "Queues and stacks",
+        "State spaces",
+        "Big-O complexity",
+        "BFS, DFS and UCS"
+      ],
+      "misconception_id": "search.order",
+      "reason": "concepts: bfs, dfs, complexity; level advanced (basic 0, intermediate 0.5, advanced 3; title: \"complex\"; syllabus lecture channel (Gate Smashers), advanced concept: complexity); pace dense (3 concepts in 8 min; 0.38 concepts/min); kind deep_dive; targets search.order",
+      "source_ref": "v9:basic:13"
     },
     {
       "topic_id": 47,
@@ -602,53 +1694,437 @@
       "title": "A* (A Star) Search Algorithm - Computerphile",
       "channel": "Computerphile",
       "duration_sec": 844,
-      "level": "advanced",
-      "kind": "deep_dive"
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "astar"
+      ],
+      "prerequisites": [
+        "Searching a graph"
+      ],
+      "reason": "concepts: astar; level basic (basic 2, intermediate 0, advanced 0; first-idea concept: astar); pace normal (1 concept in 14 min, no speed words; 0.07 concepts/min); kind explainer",
+      "source_ref": "v9:basic:0"
     },
     {
       "topic_id": 47,
-      "youtube_id": "71CEj4gKDnE",
-      "title": "A* (A Star) Search and Heuristics Intuition in 2 minutes",
-      "channel": "Anish Krishnan",
-      "duration_sec": 128,
+      "youtube_id": "3jBH7uTegQ4",
+      "title": "A* algorithm in AI (artificial intelligence) with example || A Star algorithm || Informed search",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 861,
       "level": "basic",
-      "kind": "recap"
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "astar"
+      ],
+      "prerequisites": [
+        "Searching a graph"
+      ],
+      "reason": "concepts: astar; level basic (basic 2, intermediate 2, advanced 0; title: \"example\"; first-idea concept: astar); pace normal (1 concept in 14 min, no speed words; 0.07 concepts/min); kind worked_example",
+      "source_ref": "v9:basic:1"
     },
     {
-      "topic_id": 48,
-      "youtube_id": "5NGKbiA04Cw",
-      "title": "An Introduction to Propositional Logic",
-      "channel": "Spanning Tree",
-      "duration_sec": 631,
+      "topic_id": 47,
+      "youtube_id": "7ffDUDjwz5E",
+      "title": "Lec-11: Best First Search Algorithm | How it Works | All Imp Points(Pros & Cons)",
+      "channel": "Gate Smashers",
+      "duration_sec": 881,
       "level": "basic",
-      "kind": "explainer"
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "greedy"
+      ],
+      "prerequisites": [
+        "Searching a graph"
+      ],
+      "misconception_id": "inf.greedy",
+      "reason": "concepts: greedy; level basic (basic 3, intermediate 0.5, advanced -1.5; syllabus lecture channel (Gate Smashers), first-idea concept: greedy); pace slow (\"step-by-step\" \"beginner\", 1 concept over 15 min; 0.07 concepts/min); kind explainer; targets inf.greedy",
+      "source_ref": "v9:greedy:9"
     },
     {
-      "topic_id": 48,
-      "youtube_id": "HcS4lqXxrV4",
-      "title": "Rules of Inference - Definition & Types of Inference Rules",
-      "channel": "Neso Academy",
-      "duration_sec": 463,
+      "topic_id": 47,
+      "youtube_id": "deT2kSJQKEI",
+      "title": "Hill Climbing Algorithm in Artificial Intelligence | Simple Hill Climbing | Limitations  Hill climbi",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 459,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "local_search"
+      ],
+      "prerequisites": [
+        "Searching a graph"
+      ],
+      "reason": "concepts: local_search; level basic (basic 2, intermediate 0, advanced 0; title: \"simple\"); pace normal (1 concept in 8 min, no speed words; 0.13 concepts/min); kind explainer",
+      "source_ref": "v9:local:6"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "U2SuQNMPtZU",
+      "title": "Greedy Best-First Search Solved Example | Informed Search & Heuristics | Artificial Intelligence",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 284,
       "level": "intermediate",
-      "kind": "worked_example"
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "heuristics",
+        "greedy"
+      ],
+      "prerequisites": [
+        "BFS and uniform-cost search",
+        "Path costs"
+      ],
+      "misconception_id": "inf.greedy",
+      "reason": "concepts: heuristics, greedy; level intermediate (basic 2, intermediate 4, advanced 0; title: \"example\" \"solved\"; first-idea concept: heuristics, greedy); pace normal (2 concepts in 5 min, no speed words; 0.42 concepts/min); kind worked_example; targets inf.greedy",
+      "source_ref": "v9:greedy:1"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "3SiWtAnUROs",
+      "title": "Lec-19: Hill Climbing Algorithm in Artificial Intelligence with Real Life Examples| Heuristic Search",
+      "channel": "Gate Smashers",
+      "duration_sec": 614,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "heuristics",
+        "local_search"
+      ],
+      "prerequisites": [
+        "BFS and uniform-cost search",
+        "Path costs"
+      ],
+      "reason": "concepts: heuristics, local_search; level intermediate (basic 2, intermediate 4.5, advanced -1.5; title: \"example\" \"examples\"; syllabus lecture channel (Gate Smashers), first-idea concept: heuristics); pace normal (2 concepts in 10 min, no speed words; 0.20 concepts/min); kind worked_example",
+      "source_ref": "v9:local:0"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "i4MA_hFkKDg",
+      "title": "BFS algorithm example | informed search | AI | Lec-19 | Bhanu Priya",
+      "channel": "Education 4u",
+      "duration_sec": 485,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "overview"
+      ],
+      "prerequisites": [
+        "BFS and uniform-cost search",
+        "Path costs"
+      ],
+      "reason": "concepts: overview; level intermediate (basic 0, intermediate 2.5, advanced 0; title: \"example\"); pace normal (1 concept in 8 min, no speed words; 0.12 concepts/min); kind worked_example",
+      "source_ref": "v9:greedy:19"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "GVvN0ikNekw",
+      "title": "#1. Greedy best first search algorithm Solved Example in Artificial Intelligence by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 296,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "greedy"
+      ],
+      "prerequisites": [
+        "BFS and uniform-cost search",
+        "Path costs"
+      ],
+      "misconception_id": "inf.greedy",
+      "reason": "concepts: greedy; level intermediate (basic 2, intermediate 5, advanced -2; title: \"example\" \"solved\"; syllabus lecture channel (Mahesh Huddar), first-idea concept: greedy); pace normal (1 concept in 5 min, no speed words; 0.20 concepts/min); kind worked_example; targets inf.greedy",
+      "source_ref": "v9:greedy:0"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "kQVcw6cuFpE",
+      "title": "Informed Search: Admissible Heuristics and Domain Relaxation Part-6 | Week 3 lecture 6 |",
+      "channel": "NPTEL-COURSES",
+      "duration_sec": 1842,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "heuristics",
+        "admissible"
+      ],
+      "prerequisites": [
+        "BFS and uniform-cost search",
+        "Path costs",
+        "A* search",
+        "Proofs about optimality"
+      ],
+      "misconception_id": "inf.admissible",
+      "reason": "concepts: heuristics, admissible; level advanced (basic 0.5, intermediate 1, advanced 6; 31 min long, university channel (NPTEL-COURSES), advanced concept: admissible); pace normal (2 concepts in 31 min, no speed words; 0.07 concepts/min); kind deep_dive; targets inf.admissible",
+      "source_ref": "v9:advanced:8"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "zRFZwAUQT8U",
+      "title": "[CS188 SP24] LEC03 - Search: Informed Search, A*, Heuristics",
+      "channel": "CS 188 (Artificial Intelligence) at UC Berkeley",
+      "duration_sec": 4459,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "heuristics",
+        "astar"
+      ],
+      "prerequisites": [
+        "BFS and uniform-cost search",
+        "Path costs",
+        "A* search",
+        "Proofs about optimality"
+      ],
+      "reason": "concepts: heuristics, astar; level advanced (basic 2.5, intermediate 0, advanced 3; 74 min long, university channel (CS 188 (Artificial Intelligence) at UC Berkeley), first-idea concept: heuristics, astar); pace normal (2 concepts in 74 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:2"
+    },
+    {
+      "topic_id": 47,
+      "youtube_id": "9xYZYzP1P04",
+      "title": "Informed Search: Pattern Database Heuristics Part-7 | Week 3 lecture 7 | by Prof. Mausam",
+      "channel": "NPTEL-COURSES",
+      "duration_sec": 1292,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "heuristics"
+      ],
+      "prerequisites": [
+        "BFS and uniform-cost search",
+        "Path costs",
+        "A* search",
+        "Proofs about optimality"
+      ],
+      "reason": "concepts: heuristics; level advanced (basic 2.5, intermediate 1, advanced 3; university channel (NPTEL-COURSES), first-idea concept: heuristics); pace normal (1 concept in 22 min, no speed words; 0.05 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:3"
     },
     {
       "topic_id": 48,
-      "youtube_id": "DyDUiY930GQ",
-      "title": "Lecture 6: First Order Logic - Representation",
-      "channel": "URBS-Lab with Ryan Urbanowicz",
-      "duration_sec": 2436,
-      "level": "advanced",
-      "kind": "deep_dive"
+      "youtube_id": "6490tKrGEic",
+      "title": "Lec-27: Propositional Logic in Artificial Intelligence | Knowledge Representation | All Imp Points",
+      "channel": "Gate Smashers",
+      "duration_sec": 740,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "propositional",
+        "knowledge_rep"
+      ],
+      "prerequisites": [
+        "True and false statements"
+      ],
+      "reason": "concepts: propositional, knowledge_rep; level basic (basic 2, intermediate 0.5, advanced -1.5; syllabus lecture channel (Gate Smashers), first-idea concept: propositional); pace normal (2 concepts in 12 min, no speed words; 0.16 concepts/min); kind explainer",
+      "source_ref": "v9:basic:2"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "7mulE-zramc",
+      "title": "Intro to Truth Tables |  Negation, Conjunction, and Disjunction",
+      "channel": "Dr. Trefor Bazett",
+      "duration_sec": 353,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "propositional"
+      ],
+      "prerequisites": [
+        "True and false statements"
+      ],
+      "misconception_id": "logic.false_if",
+      "reason": "concepts: propositional; level basic (basic 6, intermediate 0, advanced 0.5; title: \"intro\" \"intro to\"; first-idea concept: propositional); pace normal (1 concept in 6 min, no speed words; 0.17 concepts/min); kind explainer; targets logic.false_if",
+      "source_ref": "v9:basic:6"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "itrXYg41-V0",
+      "title": "INTRODUCTION to PROPOSITIONAL LOGIC - DISCRETE MATHEMATICS",
+      "channel": "TrevTutor",
+      "duration_sec": 662,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "propositional"
+      ],
+      "prerequisites": [
+        "True and false statements"
+      ],
+      "reason": "concepts: propositional; level basic (basic 4.5, intermediate 1, advanced 0.5; title: \"introduction\"; first-idea concept: propositional); pace slow (\"easy\", 1 concept over 11 min; 0.09 concepts/min); kind explainer",
+      "source_ref": "v9:basic:14"
     },
     {
       "topic_id": 48,
       "youtube_id": "ARywou8HLQk",
       "title": "Introduction to First Order Logic",
       "channel": "Neso Academy",
-      "duration_sec": 319,
+      "duration_sec": 320,
       "level": "basic",
-      "kind": "recap"
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "fol"
+      ],
+      "prerequisites": [
+        "True and false statements"
+      ],
+      "misconception_id": "logic.quant_conn",
+      "reason": "concepts: fol; level basic (basic 2.5, intermediate 1, advanced -2; title: \"introduction\"; syllabus lecture channel (Neso Academy)); pace normal (1 concept in 5 min, no speed words; 0.19 concepts/min); kind explainer; targets logic.quant_conn",
+      "source_ref": "v9:fol:14"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "rbtr4VnjA2c",
+      "title": "16. Proof by Forward Chaining First Order Logic Solved Example Artificial Intelligence Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 329,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "fol",
+        "inference"
+      ],
+      "prerequisites": [
+        "Truth tables",
+        "AND, OR, NOT"
+      ],
+      "misconception_id": "logic.quant_conn",
+      "reason": "concepts: fol, inference; level intermediate (basic 0, intermediate 5, advanced 2.5; title: \"proof\" \"example\" \"solved\"; syllabus lecture channel (Mahesh Huddar), advanced concept: inference); pace normal (2 concepts in 5 min, no speed words; 0.36 concepts/min); kind worked_example; targets logic.quant_conn",
+      "source_ref": "v9:inference:0"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "tACXuzfXzSI",
+      "title": "Logical Operators − Implication (Part 1)",
+      "channel": "Neso Academy",
+      "duration_sec": 618,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "implication"
+      ],
+      "prerequisites": [
+        "Truth tables",
+        "AND, OR, NOT"
+      ],
+      "misconception_id": "logic.false_if",
+      "reason": "concepts: implication; level intermediate (basic 0, intermediate 1, advanced -2; syllabus lecture channel (Neso Academy)); pace normal (1 concept in 10 min, no speed words; 0.10 concepts/min); kind explainer; targets logic.false_if",
+      "source_ref": "v9:implication:3"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "GJpezCUMOxA",
+      "title": "Universal and Existential Quantifiers,  ∀ \"For All\" and ∃ \"There Exists\"",
+      "channel": "Dr. Trefor Bazett",
+      "duration_sec": 572,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "quantifiers"
+      ],
+      "prerequisites": [
+        "Truth tables",
+        "AND, OR, NOT"
+      ],
+      "misconception_id": "logic.quant_conn",
+      "reason": "concepts: quantifiers; level intermediate (basic 0, intermediate 0, advanced 0); pace normal (1 concept in 10 min, no speed words; 0.10 concepts/min); kind explainer; targets logic.quant_conn",
+      "source_ref": "v9:fol:2"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "HhRe_YvsHdU",
+      "title": "Forward Chaining and Backward Chaining in Artificial Intelligence | Propositional Logic | AI",
+      "channel": "Sudhakar Atchala",
+      "duration_sec": 573,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "propositional",
+        "inference"
+      ],
+      "prerequisites": [
+        "Truth tables",
+        "AND, OR, NOT"
+      ],
+      "reason": "concepts: propositional, inference; level intermediate (basic 0, intermediate 0, advanced 2; advanced concept: inference); pace normal (2 concepts in 10 min, no speed words; 0.21 concepts/min); kind explainer",
+      "source_ref": "v9:inference:1"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "5eZP5Wd5ftc",
+      "title": "Logic in AI : Different Knowledge Representation systems - Part 1 | Week 7 lecture 1 |",
+      "channel": "NPTEL-COURSES",
+      "duration_sec": 1575,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "knowledge_rep"
+      ],
+      "prerequisites": [
+        "Truth tables",
+        "AND, OR, NOT",
+        "Propositional and first-order logic",
+        "Proof by resolution"
+      ],
+      "reason": "concepts: knowledge_rep; level advanced (basic 0.5, intermediate 1, advanced 4; 26 min long, university channel (NPTEL-COURSES)); pace normal (1 concept in 26 min, no speed words; 0.04 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:0"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "QQwBLv9LarI",
+      "title": "Logic in AI : Different Knowledge Representation systems - Part 1",
+      "channel": "NPTEL IIT Delhi",
+      "duration_sec": 1575,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "knowledge_rep"
+      ],
+      "prerequisites": [
+        "Truth tables",
+        "AND, OR, NOT",
+        "Propositional and first-order logic",
+        "Proof by resolution"
+      ],
+      "reason": "concepts: knowledge_rep; level advanced (basic 0, intermediate 0, advanced 3; 26 min long, university channel (NPTEL IIT Delhi)); pace normal (1 concept in 26 min, no speed words; 0.04 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:1"
+    },
+    {
+      "topic_id": 48,
+      "youtube_id": "oG6FyY2r9G0",
+      "title": "7. Layered Knowledge Representations",
+      "channel": "MIT OpenCourseWare",
+      "duration_sec": 6584,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "knowledge_rep"
+      ],
+      "prerequisites": [
+        "Truth tables",
+        "AND, OR, NOT",
+        "Propositional and first-order logic",
+        "Proof by resolution"
+      ],
+      "reason": "concepts: knowledge_rep; level advanced (basic 0, intermediate 0, advanced 3; 110 min long, university channel (MIT OpenCourseWare)); pace normal (1 concept in 110 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "source_ref": "v9:advanced:2"
     },
     {
       "topic_id": 49,
@@ -724,7 +2200,7 @@
         "Fractions and percentages",
         "What a probability is"
       ],
-      "reason": "concepts: conditional, inference; level basic (basic 2.5, intermediate 0.5, advanced 1.5; title: \"clearly explained\"; advanced concept); pace slow (\"clearly explained\", 2 concepts over 11 min; 0.18 concepts/min); kind explainer",
+      "reason": "concepts: conditional, inference; level basic (basic 2.5, intermediate 0.5, advanced 0.5; title: \"clearly explained\"); pace slow (\"clearly explained\", 2 concepts over 11 min; 0.18 concepts/min); kind explainer",
       "source_ref": "v2:conditional:3"
     },
     {
@@ -817,7 +2293,7 @@
       "prerequisites": [
         "Conditional probability P(A | B)"
       ],
-      "reason": "concepts: testing, inference; level intermediate (basic 1, intermediate 0, advanced 2; advanced concept); pace normal (2 concepts in 5 min, no speed words; 0.41 concepts/min); kind motivation",
+      "reason": "concepts: testing, inference; level intermediate (basic 1, intermediate 0, advanced 1); pace normal (2 concepts in 5 min, no speed words; 0.41 concepts/min); kind motivation",
       "source_ref": "v2:basic:6"
     },
     {
@@ -875,7 +2351,7 @@
         "Conditional probability P(A | B)"
       ],
       "misconception_id": "bayes.base_rate",
-      "reason": "concepts: bayes_rule, inference; level intermediate (basic 0, intermediate 1, advanced 2; advanced concept); pace normal (2 concepts in 11 min, no speed words; 0.19 concepts/min); kind motivation; targets bayes.base_rate",
+      "reason": "concepts: bayes_rule, inference; level intermediate (basic 0, intermediate 1, advanced 1); pace normal (2 concepts in 11 min, no speed words; 0.19 concepts/min); kind motivation; targets bayes.base_rate",
       "source_ref": "v1:explainer:3"
     },
     {
@@ -895,7 +2371,7 @@
         "Probability distributions",
         "Some calculus (integrals)"
       ],
-      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 4.5; title: \"inference\"; 30 min long, advanced concept); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 5.5; title: \"inference\"; 30 min long, advanced concept: inference); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
       "source_ref": "v2:advanced:0"
     },
     {
@@ -915,7 +2391,7 @@
         "Probability distributions",
         "Some calculus (integrals)"
       ],
-      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 6; title: \"bayesian statistics\"; 78 min long, university channel (MIT OpenCourseWare), advanced concept); pace normal (1 concept in 78 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 7; title: \"bayesian statistics\"; 78 min long, university channel (MIT OpenCourseWare), advanced concept: inference); pace normal (1 concept in 78 min, no speed words; 0.01 concepts/min); kind deep_dive",
       "source_ref": "v2:advanced:4"
     },
     {
@@ -933,7 +2409,7 @@
       "prerequisites": [
         "Conditional probability P(A | B)"
       ],
-      "reason": "concepts: inference; level intermediate (basic 0.5, intermediate 0, advanced 1.5; advanced concept); pace slow (\"gentle\", 1 concept over 17 min; 0.06 concepts/min); kind explainer",
+      "reason": "concepts: inference; level intermediate (basic 0.5, intermediate 0, advanced 0.5); pace slow (\"gentle\", 1 concept over 17 min; 0.06 concepts/min); kind explainer",
       "source_ref": "v2:basic:17"
     },
     {
@@ -971,7 +2447,7 @@
         "Probability distributions",
         "Some calculus (integrals)"
       ],
-      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 6.5; title: \"estimation\"; 40 min long, university channel (NPTEL IIT Bombay), advanced concept); pace normal (1 concept in 40 min, no speed words; 0.02 concepts/min); kind deep_dive",
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 7.5; title: \"estimation\"; 40 min long, university channel (NPTEL IIT Bombay), advanced concept: inference); pace normal (1 concept in 40 min, no speed words; 0.02 concepts/min); kind deep_dive",
       "source_ref": "v2:advanced:14"
     },
     {
@@ -1031,44 +2507,227 @@
         "Fractions and percentages",
         "What a probability is"
       ],
-      "reason": "concepts: bayes_rule, updating, inference; level basic (basic 3.5, intermediate 0, advanced 1.5; title: \"what is\"; under 4 min, advanced concept); pace dense (3 concepts in 4 min; 0.77 concepts/min); kind explainer",
+      "reason": "concepts: bayes_rule, updating, inference; level basic (basic 3.5, intermediate 0, advanced 0.5; title: \"what is\"; under 4 min); pace dense (3 concepts in 4 min; 0.77 concepts/min); kind explainer",
       "source_ref": "v3:quick:3"
-    },
-    {
-      "topic_id": 50,
-      "youtube_id": "Gv9_4yMHFhI",
-      "title": "A Gentle Introduction to Machine Learning",
-      "channel": "StatQuest with Josh Starmer",
-      "duration_sec": 765,
-      "level": "basic",
-      "kind": "explainer"
-    },
-    {
-      "topic_id": 50,
-      "youtube_id": "_L39rN6gz7Y",
-      "title": "Decision and Classification Trees, Clearly Explained!!!",
-      "channel": "StatQuest with Josh Starmer",
-      "duration_sec": 1088,
-      "level": "intermediate",
-      "kind": "worked_example"
-    },
-    {
-      "topic_id": 50,
-      "youtube_id": "7ArmBVF2dCs",
-      "title": "Linear Regression, Clearly Explained!!!",
-      "channel": "StatQuest with Josh Starmer",
-      "duration_sec": 1646,
-      "level": "advanced",
-      "kind": "deep_dive"
     },
     {
       "topic_id": 50,
       "youtube_id": "PeMlggyqz0Y",
       "title": "Machine Learning Explained in 100 Seconds",
       "channel": "Fireship",
-      "duration_sec": 154,
+      "duration_sec": 155,
       "level": "basic",
-      "kind": "recap"
+      "pace": "dense",
+      "kind": "recap",
+      "concepts": [
+        "ml_basics"
+      ],
+      "prerequisites": [
+        "Reading a table of data"
+      ],
+      "reason": "concepts: ml_basics; level basic (basic 6, intermediate 0.5, advanced 0; title: \"in 100 seconds\"; under 4 min, first-idea concept: ml_basics); pace dense (title: \"in 100 seconds\" \"seconds\" \"in 100 seconds\"; under 3 min; 0.39 concepts/min); kind recap",
+      "source_ref": "v9:basic:1"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "ukzFI9rgwfU",
+      "title": "Machine Learning | What Is Machine Learning? | Introduction To Machine Learning | 2026 | Simplilearn",
+      "channel": "Simplilearn",
+      "duration_sec": 472,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "ml_basics"
+      ],
+      "prerequisites": [
+        "Reading a table of data"
+      ],
+      "reason": "concepts: ml_basics; level basic (basic 7, intermediate 1, advanced 0.5; title: \"introduction\" \"what is\"; first-idea concept: ml_basics); pace normal (1 concept in 8 min, no speed words; 0.13 concepts/min); kind explainer",
+      "source_ref": "v9:basic:0"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "qYNweeDHiyU",
+      "title": "AI, Machine Learning, Deep Learning and Generative AI Explained",
+      "channel": "IBM Technology",
+      "duration_sec": 601,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "ml_basics"
+      ],
+      "prerequisites": [
+        "Reading a table of data"
+      ],
+      "reason": "concepts: ml_basics; level basic (basic 2, intermediate 0, advanced 0.5; first-idea concept: ml_basics); pace normal (1 concept in 10 min, no speed words; 0.10 concepts/min); kind explainer",
+      "source_ref": "v9:basic:3"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "G7fPB4OHkys",
+      "title": "Machine Learning Tutorial | Machine Learning Basics | Machine Learning Algorithms | Simplilearn",
+      "channel": "Simplilearn",
+      "duration_sec": 2092,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "deep_dive",
+      "concepts": [
+        "ml_basics"
+      ],
+      "prerequisites": [
+        "Reading a table of data"
+      ],
+      "reason": "concepts: ml_basics; level basic (basic 5, intermediate 2.5, advanced 1.5; title: \"basics\" \"tutorial\"; 35 min long, first-idea concept: ml_basics); pace slow (\"for beginners\" \"from scratch\" \"beginner\", 1 concept over 35 min; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v9:basic:7"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "gkNccYwtAbU",
+      "title": "Confusion Matrix for Multiclass Classification Precision Recall  Weighted F1 Score  by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 502,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "supervised",
+        "evaluation"
+      ],
+      "prerequisites": [
+        "Features and labels",
+        "Training vs testing data"
+      ],
+      "misconception_id": "ml.accuracy",
+      "reason": "concepts: supervised, evaluation; level intermediate (basic 0, intermediate 0.5, advanced -2; syllabus lecture channel (Mahesh Huddar)); pace normal (2 concepts in 8 min, no speed words; 0.24 concepts/min); kind explainer; targets ml.accuracy",
+      "source_ref": "v9:metrics:6"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "fM8XdC1EweU",
+      "title": "Lec-23: Supervised vs Unsupervised learning with real life example",
+      "channel": "Gate Smashers",
+      "duration_sec": 451,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "supervised",
+        "unsupervised"
+      ],
+      "prerequisites": [
+        "Features and labels",
+        "Training vs testing data"
+      ],
+      "reason": "concepts: supervised, unsupervised; level intermediate (basic 0.5, intermediate 3, advanced -2; title: \"example\"; syllabus lecture channel (Gate Smashers)); pace normal (2 concepts in 8 min, no speed words; 0.27 concepts/min); kind worked_example",
+      "source_ref": "v9:supervised:0"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "_CGTbkHwUHQ",
+      "title": "Confusion Matrix Solved Example Accuracy Precision Recall F1 Score Prevalence by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 350,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "evaluation"
+      ],
+      "prerequisites": [
+        "Features and labels",
+        "Training vs testing data"
+      ],
+      "misconception_id": "ml.accuracy",
+      "reason": "concepts: evaluation; level intermediate (basic 0, intermediate 5, advanced -2; title: \"example\" \"solved\"; syllabus lecture channel (Mahesh Huddar)); pace normal (1 concept in 6 min, no speed words; 0.17 concepts/min); kind worked_example; targets ml.accuracy",
+      "source_ref": "v9:metrics:0"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "W01tIRP_Rqs",
+      "title": "Supervised vs. Unsupervised Learning",
+      "channel": "IBM Technology",
+      "duration_sec": 428,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "supervised",
+        "unsupervised"
+      ],
+      "prerequisites": [
+        "Features and labels",
+        "Training vs testing data"
+      ],
+      "reason": "concepts: supervised, unsupervised; level intermediate (basic 0, intermediate 0, advanced 0); pace normal (2 concepts in 7 min, no speed words; 0.28 concepts/min); kind explainer",
+      "source_ref": "v9:supervised:1"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "zUJbRO0Wavo",
+      "title": "Machine Learning Lecture 19 \"Bias Variance Decomposition\" -Cornell CS4780 SP17",
+      "channel": "Kilian Weinberger",
+      "duration_sec": 3073,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "ml_basics",
+        "generalisation",
+        "model_selection"
+      ],
+      "prerequisites": [
+        "Features and labels",
+        "Training vs testing data",
+        "Basic statistics",
+        "Model evaluation metrics"
+      ],
+      "misconception_id": "ml.train_score",
+      "reason": "concepts: ml_basics, generalisation, model_selection; level advanced (basic 0, intermediate 0, advanced 3; 51 min long, advanced concept: model_selection); pace normal (3 concepts in 51 min, no speed words; 0.06 concepts/min); kind deep_dive; targets ml.train_score",
+      "source_ref": "v9:uni:0"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "zrEyxfl2-a8",
+      "title": "Lecture 08 - Bias-Variance Tradeoff",
+      "channel": "caltech",
+      "duration_sec": 4611,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "model_selection"
+      ],
+      "prerequisites": [
+        "Features and labels",
+        "Training vs testing data",
+        "Basic statistics",
+        "Model evaluation metrics"
+      ],
+      "reason": "concepts: model_selection; level advanced (basic 0, intermediate 0, advanced 3; 77 min long, advanced concept: model_selection); pace normal (1 concept in 77 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:1"
+    },
+    {
+      "topic_id": 50,
+      "youtube_id": "tojaGtMPo5U",
+      "title": "Lecture 9 | Machine Learning (Stanford)",
+      "channel": "Stanford",
+      "duration_sec": 4459,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "ml_basics"
+      ],
+      "prerequisites": [
+        "Features and labels",
+        "Training vs testing data",
+        "Basic statistics",
+        "Model evaluation metrics"
+      ],
+      "reason": "concepts: ml_basics; level advanced (basic 2.5, intermediate 0, advanced 3.5; 74 min long, university channel (Stanford), first-idea concept: ml_basics); pace normal (1 concept in 74 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "source_ref": "v9:uni:2"
     }
   ]
 }

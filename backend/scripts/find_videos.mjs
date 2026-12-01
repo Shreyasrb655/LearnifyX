@@ -24,6 +24,73 @@ const onlyTags = arg('--tags', null)?.split(',');
 // Searches per topic, aimed at each level and at the topic's concepts and misconceptions. duration =
 // the API's bucket (short < 4 min, medium 4-20 min, long > 20 min, any).
 export const QUERIES = {
+  40: [
+    { tag: 'uni', q: 'NPTEL database systems lecture data models architecture', duration: 'long' },
+    { tag: 'basic', q: 'introduction to DBMS for beginners database management system', duration: 'any' },
+    { tag: 'files', q: 'file system vs DBMS advantages of database', duration: 'any' },
+    { tag: 'schema', q: 'three schema architecture data independence DBMS', duration: 'any' },
+    { tag: 'models', q: 'data models in DBMS explained', duration: 'any' },
+    { tag: 'advanced', q: 'database systems lecture introduction data models', duration: 'long' },
+  ],
+  41: [
+    { tag: 'uni', q: 'NPTEL lecture entity relationship model enhanced ER', duration: 'long' },
+    { tag: 'basic', q: 'ER diagram tutorial for beginners entity relationship', duration: 'any' },
+    { tag: 'keys', q: 'super key candidate key primary key foreign key DBMS', duration: 'any' },
+    { tag: 'mapping', q: 'convert ER diagram to relational tables', duration: 'any' },
+    { tag: 'relational', q: 'relational model integrity constraints DBMS', duration: 'any' },
+    { tag: 'advanced', q: 'entity relationship model lecture database design', duration: 'long' },
+  ],
+  43: [
+    { tag: 'basic', q: 'database normalization explained 1NF 2NF 3NF', duration: 'any' },
+    { tag: 'fd', q: 'functional dependency closure DBMS', duration: 'any' },
+    { tag: 'bcnf', q: 'BCNF third normal form examples', duration: 'any' },
+    { tag: 'decomposition', q: 'lossless decomposition dependency preserving minimal cover', duration: 'any' },
+    { tag: 'advanced', q: 'normalization functional dependencies lecture database design theory', duration: 'long' },
+  ],
+  44: [
+    { tag: 'basic', q: 'ACID properties transactions DBMS explained', duration: 'any' },
+    { tag: 'serial', q: 'conflict serializability precedence graph', duration: 'any' },
+    { tag: 'problems', q: 'concurrency problems lost update dirty read', duration: 'any' },
+    { tag: 'locking', q: 'two phase locking deadlock DBMS', duration: 'any' },
+    { tag: 'advanced', q: 'concurrency control transactions lecture', duration: 'long' },
+  ],
+  45: [
+    { tag: 'uni', q: 'lecture intelligent agents Russell Norvig chapter 2', duration: 'long' },
+    { tag: 'basic', q: 'intelligent agents in artificial intelligence explained', duration: 'any' },
+    { tag: 'peas', q: 'PEAS description agent environment AI', duration: 'any' },
+    { tag: 'types', q: 'types of agents simple reflex model based goal based utility', duration: 'any' },
+    { tag: 'env', q: 'task environment properties observable deterministic AI', duration: 'any' },
+    { tag: 'advanced', q: 'rational agents lecture artificial intelligence', duration: 'long' },
+  ],
+  46: [
+    { tag: 'basic', q: 'BFS DFS explained artificial intelligence search', duration: 'any' },
+    { tag: 'formulation', q: 'problem formulation state space search AI', duration: 'any' },
+    { tag: 'ucs', q: 'uniform cost search example', duration: 'any' },
+    { tag: 'compare', q: 'uninformed search strategies comparison iterative deepening', duration: 'any' },
+    { tag: 'advanced', q: 'uninformed search lecture artificial intelligence', duration: 'long' },
+  ],
+  47: [
+    { tag: 'basic', q: 'A star search algorithm explained', duration: 'any' },
+    { tag: 'greedy', q: 'greedy best first search example', duration: 'any' },
+    { tag: 'admissible', q: 'admissible consistent heuristic A star', duration: 'any' },
+    { tag: 'local', q: 'hill climbing simulated annealing AI', duration: 'any' },
+    { tag: 'advanced', q: 'informed search heuristics lecture', duration: 'long' },
+  ],
+  48: [
+    { tag: 'basic', q: 'propositional logic introduction truth tables', duration: 'any' },
+    { tag: 'fol', q: 'first order logic quantifiers translating English', duration: 'any' },
+    { tag: 'implication', q: 'implication truth table if then explained', duration: 'any' },
+    { tag: 'inference', q: 'resolution forward chaining backward chaining AI', duration: 'any' },
+    { tag: 'advanced', q: 'knowledge representation logic lecture artificial intelligence', duration: 'long' },
+  ],
+  50: [
+    { tag: 'uni', q: 'Stanford machine learning lecture bias variance', duration: 'long' },
+    { tag: 'basic', q: 'what is machine learning introduction for beginners', duration: 'any' },
+    { tag: 'supervised', q: 'supervised vs unsupervised learning explained', duration: 'any' },
+    { tag: 'overfit', q: 'overfitting underfitting train test split', duration: 'any' },
+    { tag: 'metrics', q: 'accuracy precision recall confusion matrix', duration: 'any' },
+    { tag: 'advanced', q: 'machine learning lecture introduction course', duration: 'long' },
+  ],
   42: [
     { tag: 'basic', q: 'SQL for beginners SELECT WHERE explained', duration: 'medium' },
     { tag: 'joins', q: 'SQL joins explained inner left cross join', duration: 'any' },
