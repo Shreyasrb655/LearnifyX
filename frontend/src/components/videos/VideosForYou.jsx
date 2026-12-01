@@ -7,6 +7,8 @@ import { ApproachChip, FromYouTube, VideoModal, fmtDuration, useVideoPicks } fro
 // Phase 12: "Videos for you" on the topic page - three videos picked for the student's current
 // Phase 11 approach on this topic, each with a why-line. Opens the in-app player.
 
+const KIND_LABEL = { explainer: 'Explainer', worked_example: 'Worked example', deep_dive: 'Deep dive', recap: 'Recap', motivation: 'Real world' };
+
 function VideoCard({ v, approach, label, onOpen }) {
   return (
     <li className="scene-card edge-result overflow-hidden flex flex-col" data-testid="video-card" data-video-id={v.id}
@@ -31,8 +33,12 @@ function VideoCard({ v, approach, label, onOpen }) {
             <span className="inline-flex items-center gap-1 rounded-full bg-scene-frontier-fill px-2.5 py-0.5 text-xs font-extrabold text-scene-frontier-ink" data-testid="misconception-chip">
               <Lightbulb className="h-3.5 w-3.5" /> Fixes a mix-up
             </span>
-          ) : (
+          ) : v.fitsApproach ? (
             <ApproachChip approach={approach} label={label} />
+          ) : (
+            <span className="inline-flex items-center rounded-full border border-scene-line bg-white px-2.5 py-0.5 text-xs font-bold text-scene-ink" data-testid="kind-chip">
+              {KIND_LABEL[v.kind] ?? 'Video'}
+            </span>
           )}
           {v.myFeedback?.watched && <span className="text-xs font-semibold text-scene-ink-soft">Watched</span>}
         </div>

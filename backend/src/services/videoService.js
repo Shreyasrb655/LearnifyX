@@ -2,7 +2,7 @@ import db from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { mlRequest } from './mlService.js';
 import { currentApproach } from './personalise/personaliseService.js';
-import { rankVideos, whyLine, APPROACH_LABEL, minutes } from './videoRanking.js';
+import { rankVideos, whyLine, APPROACH_LABEL, APPROACH_RULES, minutes } from './videoRanking.js';
 import { youtubeFallback, CACHE_DAYS, fetchDetails } from './youtubeVideos.js';
 import { verifyOembed, parseYoutubeId } from './oembed.js';
 
@@ -117,6 +117,7 @@ export async function videosForStudent(userId, topicId, { limit = SHOW } = {}) {
       score: v.score,
       parts: v.parts,
       forMisconception: v.parts.misconception > 0,
+      fitsApproach: (APPROACH_RULES[approach] || APPROACH_RULES.discovery).kinds.includes(v.kind),
       whyLine: whyLine(v, approach, topic.short, {
         knn: knn.get(v.id), neighbours: neighbourIds.length,
         misconceptionLabel: topic.misconceptions[v.misconception_id]?.label,
