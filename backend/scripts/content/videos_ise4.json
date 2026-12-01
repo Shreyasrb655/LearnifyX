@@ -1,6 +1,6 @@
 {
   "verified_at": "2026-12-01T13:01:43.097Z",
-  "verified_with": "Phase 12: YouTube Data API search.list (safeSearch strict, relevanceLanguage en, videoEmbeddable) + videos.list (duration, embeddable, public) + oEmbed (title, channel). Topics 42 and 49; others are the Phase 10 entries until rollout.",
+  "verified_with": "Phase 12: YouTube Data API search.list (safeSearch strict, relevanceLanguage en, videoEmbeddable) + videos.list (duration, description, embeddable, public) + oEmbed (title, channel); classified by src/services/videoClassify.js. Topics 42 and 49; others are the Phase 10 entries until rollout.",
   "topics": {
     "40": "Introduction to DBMS and Data Models",
     "41": "The Relational Model and ER Modelling",
@@ -89,48 +89,39 @@
     },
     {
       "topic_id": 42,
+      "youtube_id": "PyYgERKq25I",
+      "title": "SQL Basics Tutorial For Beginners | Select + From Statements | 2/4",
+      "channel": "Alex The Analyst",
+      "duration_sec": 374,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "select_where"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns"
+      ],
+      "reason": "concepts: select_where; level basic (basic 6.5, intermediate 2.5, advanced 0; title: \"beginner\" \"beginners\" \"basics\" \"tutorial\"); pace slow (\"for beginners\" \"beginner\", 1 concept over 6 min; 0.16 concepts/min); kind explainer",
+      "source_ref": "v2:basic:5"
+    },
+    {
+      "topic_id": 42,
       "youtube_id": "FjxtntY5sO0",
       "title": "How to Join Tables in SQL | Clearly Explained | Beginners Start Here!",
       "channel": "Maven Analytics",
       "duration_sec": 466,
       "level": "basic",
-      "kind": "explainer"
-    },
-    {
-      "topic_id": 42,
-      "youtube_id": "VQf0V6Wwbf4",
-      "title": "GROUP BY and HAVING Clause in SQL",
-      "channel": "Neso Academy",
-      "duration_sec": 477,
-      "level": "intermediate",
-      "kind": "worked_example"
-    },
-    {
-      "topic_id": 42,
-      "youtube_id": "h4EQBAzW3m4",
-      "title": "Joins in SQL",
-      "channel": "Neso Academy",
-      "duration_sec": 1448,
-      "level": "advanced",
-      "kind": "deep_dive"
-    },
-    {
-      "topic_id": 42,
-      "youtube_id": "zsjvFFKOm3c",
-      "title": "SQL Explained in 100 Seconds",
-      "channel": "Fireship",
-      "duration_sec": 143,
-      "level": "basic",
-      "kind": "recap"
-    },
-    {
-      "topic_id": 42,
-      "youtube_id": "kptvgGQ2nSY",
-      "title": "5 Ways SQL is Used In The Data Industry",
-      "channel": "codebasics",
-      "duration_sec": 506,
-      "level": "basic",
-      "kind": "motivation"
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "joins"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns"
+      ],
+      "reason": "concepts: joins; level basic (basic 8.5, intermediate 3, advanced 0.5; title: \"beginner\" \"beginners\" \"clearly explained\" \"start here\" \"how to\"); pace slow (\"step by step\" \"clearly explained\" \"beginner\", 1 concept over 8 min; 0.13 concepts/min); kind explainer",
+      "source_ref": "v2:basic:20"
     },
     {
       "topic_id": 42,
@@ -139,8 +130,290 @@
       "channel": "Alex The Analyst",
       "duration_sec": 226,
       "level": "basic",
+      "pace": "normal",
       "kind": "explainer",
-      "misconception_id": "sql.where_having"
+      "concepts": [
+        "select_where",
+        "group_having"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns"
+      ],
+      "misconception_id": "sql.where_having",
+      "reason": "concepts: select_where, group_having; level basic (basic 3.5, intermediate 0, advanced 0.5; title: \"beginner\"; under 4 min); pace normal (2 concepts in 4 min, no speed words; 0.53 concepts/min); kind explainer; targets sql.where_having",
+      "source_ref": "v2:group:5"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "su-fxrvKTCk",
+      "title": "MySQL UNIONS are easy",
+      "channel": "Bro Code",
+      "duration_sec": 254,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "set_ops"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns"
+      ],
+      "reason": "concepts: set_ops; level basic (basic 2, intermediate 1, advanced 0; title: \"easy\"); pace slow (\"easy\", 1 concept over 4 min; 0.24 concepts/min); kind explainer",
+      "source_ref": "v2:sets:3"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "nCEBDNA3FZw",
+      "title": "Learn SQL: Order of Operations vs Execution",
+      "channel": "Maven Analytics",
+      "duration_sec": 237,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "select_where",
+        "clause_order"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: select_where, clause_order; level intermediate (basic 1.5, intermediate 1, advanced 0.5; under 4 min); pace normal (2 concepts in 4 min, no speed words; 0.51 concepts/min); kind explainer",
+      "source_ref": "v2:order:3"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "jcoJuc5e3RE",
+      "title": "Basic Aggregate Functions in SQL (COUNT, SUM, AVG, MAX, and MIN)",
+      "channel": "Becoming a Data Scientist",
+      "duration_sec": 344,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "group_having"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns"
+      ],
+      "reason": "concepts: group_having; level basic (basic 2.5, intermediate 1, advanced 0.5; title: \"basic\"); pace slow (\"step-by-step\", 1 concept over 6 min; 0.17 concepts/min); kind explainer",
+      "source_ref": "v2:group:17"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "zsjvFFKOm3c",
+      "title": "SQL Explained in 100 Seconds",
+      "channel": "Fireship",
+      "duration_sec": 143,
+      "level": "basic",
+      "pace": "dense",
+      "kind": "recap",
+      "concepts": [
+        "keys"
+      ],
+      "prerequisites": [
+        "Tables, rows and columns"
+      ],
+      "reason": "concepts: keys; level basic (basic 3.5, intermediate 0.5, advanced 0; title: \"in 100 seconds\"; under 4 min); pace dense (title: \"in 100 seconds\" \"seconds\" \"in 100 seconds\"; under 3 min; 0.42 concepts/min); kind recap",
+      "source_ref": "v1:recap:0"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "VQf0V6Wwbf4",
+      "title": "GROUP BY and HAVING Clause in SQL",
+      "channel": "Neso Academy",
+      "duration_sec": 477,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "group_having"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: group_having; level intermediate (basic 0, intermediate 0, advanced 0); pace normal (1 concept in 8 min, no speed words; 0.13 concepts/min); kind explainer",
+      "source_ref": "v2:group:1"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "zYH-e6tUYbw",
+      "title": "Lec-43: Introduction to Joins and its types | Need of Joins with example | DBMS",
+      "channel": "Gate Smashers",
+      "duration_sec": 641,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "joins"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: joins; level intermediate (basic 2, intermediate 2.5, advanced 1; title: \"introduction\" \"example\"); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind worked_example",
+      "source_ref": "v2:joins:16"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "0Yu9-OZEv7A",
+      "title": "Difference between union intersect and except in sql server",
+      "channel": "kudvenkat",
+      "duration_sec": 230,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "set_ops"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: set_ops; level intermediate (basic 1, intermediate 1, advanced 0; under 4 min); pace normal (1 concept in 4 min, no speed words; 0.26 concepts/min); kind explainer",
+      "source_ref": "v2:sets:10"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "uEmAvzuA7u8",
+      "title": "SQL Order of Execution (Logical Explanation) | Namaste SQL | Ankit Bansal",
+      "channel": "Ankit Bansal",
+      "duration_sec": 928,
+      "level": "intermediate",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "clause_order"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: clause_order; level intermediate (basic 1, intermediate 1, advanced 0); pace slow (\"easy\", 1 concept over 15 min; 0.06 concepts/min); kind explainer",
+      "source_ref": "v2:order:2"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "G3lJAxg1cy8",
+      "title": "Learn MySQL joins in 5 minutes!",
+      "channel": "Bro Code",
+      "duration_sec": 304,
+      "level": "intermediate",
+      "pace": "dense",
+      "kind": "recap",
+      "concepts": [
+        "joins"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: joins; level intermediate (basic 0.5, intermediate 0.5, advanced 0); pace dense (title: \"in 5 minutes\" \"in 5 minutes\"; 0.20 concepts/min); kind recap",
+      "source_ref": "v2:joins:0"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "kptvgGQ2nSY",
+      "title": "5 Ways SQL is Used In The Data Industry",
+      "channel": "codebasics",
+      "duration_sec": 506,
+      "level": "intermediate",
+      "pace": "slow",
+      "kind": "motivation",
+      "concepts": [
+        "overview"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: overview; level intermediate (basic 1, intermediate 0.5, advanced 0); pace slow (\"beginner\", 1 concept over 8 min; 0.12 concepts/min); kind motivation",
+      "source_ref": "v1:motivation:1"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "RdZSrD4DUvs",
+      "title": "CMU Database Systems - 02 Relational Algebra (Fall 2017)",
+      "channel": "CMU Database Group",
+      "duration_sec": 4876,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "relational_algebra"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys",
+        "Joins and GROUP BY",
+        "Set notation (relational algebra)"
+      ],
+      "reason": "concepts: relational_algebra; level advanced (basic 1, intermediate 0, advanced 5.5; 81 min long, university channel (CMU Database Group), advanced concept); pace normal (1 concept in 81 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "source_ref": "v2:advanced:6"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "b0zitqncxP8",
+      "title": "Lec-55: Union Operation in Relational Algebra | Database Management System",
+      "channel": "Gate Smashers",
+      "duration_sec": 440,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "set_ops",
+        "relational_algebra"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys"
+      ],
+      "reason": "concepts: set_ops, relational_algebra; level intermediate (basic 0, intermediate 0.5, advanced 2; advanced concept); pace normal (2 concepts in 7 min, no speed words; 0.27 concepts/min); kind explainer",
+      "source_ref": "v2:sets:12"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "nNrgRVIzeHg",
+      "title": "Advanced Aggregate Functions in SQL (GROUP BY, HAVING vs. WHERE)",
+      "channel": "Becoming a Data Scientist",
+      "duration_sec": 360,
+      "level": "advanced",
+      "pace": "slow",
+      "kind": "deep_dive",
+      "concepts": [
+        "group_having"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys",
+        "Joins and GROUP BY",
+        "Set notation (relational algebra)"
+      ],
+      "reason": "concepts: group_having; level advanced (basic 0.5, intermediate 1, advanced 2.5; title: \"advanced\"); pace slow (\"step-by-step\", 1 concept over 6 min; 0.17 concepts/min); kind deep_dive",
+      "source_ref": "v2:group:2"
+    },
+    {
+      "topic_id": 42,
+      "youtube_id": "FNYdBLwZ6cE",
+      "title": "Learn how to write SQL Queries(Practice Complex SQL Queries)",
+      "channel": "techTFQ",
+      "duration_sec": 2996,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "select_where",
+        "joins"
+      ],
+      "prerequisites": [
+        "SELECT, FROM and WHERE",
+        "Primary and foreign keys",
+        "Joins and GROUP BY",
+        "Set notation (relational algebra)"
+      ],
+      "reason": "concepts: select_where, joins; level advanced (basic 0.5, intermediate 7, advanced 4.5; title: \"complex\" \"practice\" \"how to\" \"queries\"; 50 min long); pace normal (2 concepts in 50 min, no speed words; 0.04 concepts/min); kind deep_dive",
+      "source_ref": "v2:order:19"
     },
     {
       "topic_id": 43,
@@ -365,26 +638,75 @@
       "channel": "Dr. Trefor Bazett",
       "duration_sec": 331,
       "level": "basic",
-      "kind": "explainer"
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "bayes_rule"
+      ],
+      "prerequisites": [
+        "Fractions and percentages",
+        "What a probability is"
+      ],
+      "reason": "concepts: bayes_rule; level basic (basic 4.5, intermediate 1, advanced 0; title: \"simplest\" \"simple\"); pace slow (\"simplest\" \"easy\", 1 concept over 6 min; 0.18 concepts/min); kind explainer",
+      "source_ref": "v2:basic:1"
     },
     {
       "topic_id": 49,
-      "youtube_id": "VuskwsIW02M",
-      "title": "False Positives & Negatives | Using Bayes' Theorem to Estimate Probabilities",
+      "youtube_id": "ibINrxJLvlM",
+      "title": "Intro to Conditional Probability",
       "channel": "Dr. Trefor Bazett",
-      "duration_sec": 838,
-      "level": "intermediate",
-      "kind": "worked_example",
-      "misconception_id": "bayes.inverse"
+      "duration_sec": 374,
+      "level": "basic",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "conditional"
+      ],
+      "prerequisites": [
+        "Fractions and percentages",
+        "What a probability is"
+      ],
+      "reason": "concepts: conditional; level basic (basic 4.5, intermediate 0.5, advanced 0; title: \"intro\" \"intro to\"); pace normal (1 concept in 6 min, no speed words; 0.16 concepts/min); kind explainer",
+      "source_ref": "v2:conditional:2"
     },
     {
       "topic_id": 49,
-      "youtube_id": "HZGCoVF3YvM",
-      "title": "Bayes theorem, the geometry of changing beliefs",
-      "channel": "3Blue1Brown",
-      "duration_sec": 911,
-      "level": "advanced",
-      "kind": "deep_dive"
+      "youtube_id": "9wCnvr7Xw4E",
+      "title": "Bayes' Theorem, Clearly Explained!!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "duration_sec": 840,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "bayes_rule"
+      ],
+      "prerequisites": [
+        "Fractions and percentages",
+        "What a probability is"
+      ],
+      "reason": "concepts: bayes_rule; level basic (basic 2.5, intermediate 0, advanced 0.5; title: \"clearly explained\"); pace slow (\"step-by-step\" \"clearly explained\", 1 concept over 14 min; 0.07 concepts/min); kind explainer",
+      "source_ref": "v2:basic:8"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "_IgyaD7vOOA",
+      "title": "Conditional Probabilities, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "duration_sec": 656,
+      "level": "basic",
+      "pace": "slow",
+      "kind": "explainer",
+      "concepts": [
+        "conditional",
+        "inference"
+      ],
+      "prerequisites": [
+        "Fractions and percentages",
+        "What a probability is"
+      ],
+      "reason": "concepts: conditional, inference; level basic (basic 2.5, intermediate 0.5, advanced 1.5; title: \"clearly explained\"; advanced concept); pace slow (\"clearly explained\", 2 concepts over 11 min; 0.18 concepts/min); kind explainer",
+      "source_ref": "v2:conditional:3"
     },
     {
       "topic_id": 49,
@@ -392,8 +714,73 @@
       "title": "The quick proof of Bayes' theorem",
       "channel": "3Blue1Brown",
       "duration_sec": 228,
-      "level": "basic",
-      "kind": "recap"
+      "level": "intermediate",
+      "pace": "dense",
+      "kind": "recap",
+      "concepts": [
+        "bayes_rule"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "reason": "concepts: bayes_rule; level intermediate (basic 1, intermediate 0, advanced 2; title: \"proof\"; under 4 min); pace dense (title: \"quick\"; 0.26 concepts/min); kind recap",
+      "source_ref": "v1:recap:1"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "HaYbxQC61pw",
+      "title": "Bayes' Theorem Example: Surprising False Positives",
+      "channel": "Dr. Trefor Bazett",
+      "duration_sec": 757,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "bayes_rule",
+        "testing"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "misconception_id": "bayes.inverse",
+      "reason": "concepts: bayes_rule, testing; level intermediate (basic 0, intermediate 4.5, advanced 0; title: \"example\" \"false positive\"); pace normal (2 concepts in 13 min, no speed words; 0.16 concepts/min); kind worked_example; targets bayes.inverse",
+      "source_ref": "v2:base_rate:13"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "SktJqrYereQ",
+      "title": "Lec-48: Bayes Theorem & Total Probability with Examples",
+      "channel": "Gate Smashers",
+      "duration_sec": 436,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "bayes_rule"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "reason": "concepts: bayes_rule; level intermediate (basic 0, intermediate 5, advanced 1; title: \"example\" \"examples\"); pace normal (1 concept in 7 min, no speed words; 0.14 concepts/min); kind worked_example",
+      "source_ref": "v2:basic:12"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "by3_weGwnMg",
+      "title": "Conditional Probability Explained: Visual Intuition",
+      "channel": "Harvard Online",
+      "duration_sec": 274,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "conditional"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "reason": "concepts: conditional; level intermediate (basic 0, intermediate 0, advanced 2; university channel (Harvard Online)); pace normal (1 concept in 5 min, no speed words; 0.22 concepts/min); kind explainer",
+      "source_ref": "v2:conditional:13"
     },
     {
       "topic_id": 49,
@@ -401,8 +788,56 @@
       "title": "The power of Bayesian reasoning | BBC Ideas",
       "channel": "BBC Ideas",
       "duration_sec": 296,
-      "level": "basic",
-      "kind": "motivation"
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "motivation",
+      "concepts": [
+        "testing",
+        "inference"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "reason": "concepts: testing, inference; level intermediate (basic 1, intermediate 0, advanced 2; advanced concept); pace normal (2 concepts in 5 min, no speed words; 0.41 concepts/min); kind motivation",
+      "source_ref": "v2:basic:6"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "lG4VkPoG3ko",
+      "title": "The medical test paradox, and redesigning Bayes' rule",
+      "channel": "3Blue1Brown",
+      "duration_sec": 1274,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "explainer",
+      "concepts": [
+        "bayes_rule",
+        "testing"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "misconception_id": "bayes.base_rate",
+      "reason": "concepts: bayes_rule, testing; level intermediate (basic 0, intermediate 0.5, advanced 0); pace normal (2 concepts in 21 min, no speed words; 0.09 concepts/min); kind explainer; targets bayes.base_rate",
+      "source_ref": "v2:base_rate:16"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "hEZjPZ-Ze0A",
+      "title": "1.  Bayesian Belief Network | BBN | Solved Numerical Example | Burglar Alarm System by Mahesh Huddar",
+      "channel": "Mahesh Huddar",
+      "duration_sec": 676,
+      "level": "intermediate",
+      "pace": "normal",
+      "kind": "worked_example",
+      "concepts": [
+        "networks"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "reason": "concepts: networks; level intermediate (basic 0, intermediate 7, advanced 0; title: \"example\" \"solved\" \"numerical\"); pace normal (1 concept in 11 min, no speed words; 0.09 concepts/min); kind worked_example",
+      "source_ref": "v2:networks:17"
     },
     {
       "topic_id": 49,
@@ -411,8 +846,98 @@
       "channel": "Veritasium",
       "duration_sec": 637,
       "level": "intermediate",
-      "kind": "explainer",
-      "misconception_id": "bayes.base_rate"
+      "pace": "normal",
+      "kind": "motivation",
+      "concepts": [
+        "bayes_rule",
+        "inference"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)"
+      ],
+      "misconception_id": "bayes.base_rate",
+      "reason": "concepts: bayes_rule, inference; level intermediate (basic 0, intermediate 1, advanced 2; advanced concept); pace normal (2 concepts in 11 min, no speed words; 0.19 concepts/min); kind motivation; targets bayes.base_rate",
+      "source_ref": "v1:explainer:3"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "XCEpIBqKogo",
+      "title": "Bayesian Inference: Overview",
+      "channel": "Steve Brunton",
+      "duration_sec": 1816,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "inference"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)",
+        "Probability distributions",
+        "Some calculus (integrals)"
+      ],
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 6; title: \"inference\"; 30 min long, advanced concept); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v2:advanced:0"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "bFZ-0FH5hfs",
+      "title": "17. Bayesian Statistics",
+      "channel": "MIT OpenCourseWare",
+      "duration_sec": 4685,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "inference"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)",
+        "Probability distributions",
+        "Some calculus (integrals)"
+      ],
+      "reason": "concepts: inference; level advanced (basic 0, intermediate 0, advanced 8; title: \"statistics\"; 78 min long, university channel (MIT OpenCourseWare), advanced concept); pace normal (1 concept in 78 min, no speed words; 0.01 concepts/min); kind deep_dive",
+      "source_ref": "v2:advanced:4"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "3jP4H0kjtng",
+      "title": "The better way to do statistics | Bayesian #1",
+      "channel": "Very Normal",
+      "duration_sec": 1045,
+      "level": "advanced",
+      "pace": "slow",
+      "kind": "deep_dive",
+      "concepts": [
+        "inference"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)",
+        "Probability distributions",
+        "Some calculus (integrals)"
+      ],
+      "reason": "concepts: inference; level advanced (basic 0.5, intermediate 0, advanced 3.5; title: \"statistics\"; advanced concept); pace slow (\"gentle\", 1 concept over 17 min; 0.06 concepts/min); kind deep_dive",
+      "source_ref": "v2:basic:17"
+    },
+    {
+      "topic_id": 49,
+      "youtube_id": "WOYylyjkq_g",
+      "title": "Lec-14: BAYES' Theorem | Probability and Statistics | Most Important Topic",
+      "channel": "Gate Smashers",
+      "duration_sec": 1774,
+      "level": "advanced",
+      "pace": "normal",
+      "kind": "deep_dive",
+      "concepts": [
+        "bayes_rule"
+      ],
+      "prerequisites": [
+        "Conditional probability P(A | B)",
+        "Probability distributions",
+        "Some calculus (integrals)"
+      ],
+      "reason": "concepts: bayes_rule; level advanced (basic 0, intermediate 0.5, advanced 5; title: \"statistics\"; 30 min long); pace normal (1 concept in 30 min, no speed words; 0.03 concepts/min); kind deep_dive",
+      "source_ref": "v2:basic:15"
     },
     {
       "topic_id": 50,

@@ -7,8 +7,10 @@
 //   - everything is validated before any DB work; one transaction.
 //   - each video's topic must exist and its name must match the file's `topics` map.
 //   - youtube_id is an 11-char YouTube id; kind/level are the migration's enums; duration_sec > 0.
-//   - every topic has 4-6 videos, covers all five kinds, and has 1+ video with a misconception_id
-//     that is one of that topic's Phase 11 misconceptions (lessons.approaches).
+//   - every topic has at least 4 basic, 4 intermediate and 3 advanced videos (20 at most), covers all
+//     five kinds, and has 1+ video with a misconception_id that is one of that topic's Phase 11
+//     misconceptions (lessons.approaches). Every video has a pace, concepts, prerequisites and a
+//     classification reason (videoClassify.js). An admin's level/pace edit is never overwritten.
 //   - upsert by (topic_id, youtube_id) with source='curated'; `approved` is left as it is on
 //     existing rows (an admin may have removed one), new rows are approved. Curated rows of a loaded
 //     topic that are no longer in the file are set approved=0 (kept, reversible).
@@ -19,6 +21,8 @@ import { verifyOembed } from '../src/services/oembed.js';
 
 export const KINDS = ['explainer', 'worked_example', 'deep_dive', 'recap', 'motivation'];
 export const LEVELS = ['basic', 'intermediate', 'advanced'];
+export const PACES = ['slow', 'normal', 'dense'];
+export const MIN_PER_LEVEL = { basic: 4, intermediate: 4, advanced: 3 };
 export const REQUIRED_KINDS = KINDS;
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const MC_RE = /^[a-z]+\.[a-z_]+$/;
@@ -35,6 +39,10 @@ export function validateCatalogue(doc, misconceptions = null) {
     if (!ID_RE.test(v.youtube_id || '')) errors.push(`${at}: bad youtube_id`);
     if (!KINDS.includes(v.kind)) errors.push(`${at}: bad kind ${v.kind}`);
     if (!LEVELS.includes(v.level)) errors.push(`${at}: bad level ${v.level}`);
+    if (!PACES.includes(v.pace)) errors.push(`${at}: bad pace ${v.pace}`);
+    if (!Array.isArray(v.concepts) || !v.concepts.length) errors.push(`${at}: no concepts`);
+    if (!Array.isArray(v.prerequisites)) errors.push(`${at}: prerequisites must be a list`);
+    if (!v.reason?.trim()) errors.push(`${at}: no classification reason`);
     if (!(Number.isInteger(v.duration_sec) && v.duration_sec > 0)) errors.push(`${at}: duration_sec must be a positive integer`);
     if (!v.title?.trim() || v.title.length > 255) errors.push(`${at}: title missing or too long`);
     if (!v.channel?.trim() || v.channel.length > 255) errors.push(`${at}: channel missing or too long`);
@@ -52,7 +60,11 @@ export function validateCatalogue(doc, misconceptions = null) {
   });
   for (const id of Object.keys(doc.topics)) {
     const list = byTopic.get(Number(id)) || [];
-    if (list.length < 4 || list.length > 6) errors.push(`topic ${id}: needs 4-6 videos, has ${list.length}`);
+    if (list.length > 20) errors.push(`topic ${id}: at most 20 videos, has ${list.length}`);
+    for (const [lv, n] of Object.entries(MIN_PER_LEVEL)) {
+      const have = list.filter((v) => v.level === lv).length;
+      if (have < n) errors.push(`topic ${id}: needs ${n}+ ${lv} videos, has ${have}`);
+    }
     for (const k of REQUIRED_KINDS) if (!list.some((v) => v.kind === k)) errors.push(`topic ${id}: no ${k}`);
     if (!list.some((v) => v.misconception_id)) errors.push(`topic ${id}: no video tagged with a misconception_id`);
   }
@@ -120,11 +132,16 @@ async function main() {
     const [[before]] = await conn.query("SELECT COUNT(*) AS n FROM videos WHERE source = 'curated'");
     for (const v of doc.videos) {
       await conn.query(
-        `INSERT INTO videos (topic_id, youtube_id, title, channel, duration_sec, level, kind, misconception_id, source, approved, fetched_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'curated', 1, NOW())
+        `INSERT INTO videos (topic_id, youtube_id, title, channel, duration_sec, level, pace, kind, misconception_id,
+           concepts, prerequisites, class_reason, classified_by, source, approved, fetched_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rules', 'curated', 1, NOW())
          ON DUPLICATE KEY UPDATE title = VALUES(title), channel = VALUES(channel), duration_sec = VALUES(duration_sec),
-           level = VALUES(level), kind = VALUES(kind), misconception_id = VALUES(misconception_id), source = 'curated'`,
-        [v.topic_id, v.youtube_id, v.title, v.channel, v.duration_sec, v.level, v.kind, v.misconception_id ?? null]);
+           level = IF(classified_by = 'admin', level, VALUES(level)), pace = IF(classified_by = 'admin', pace, VALUES(pace)),
+           kind = VALUES(kind), misconception_id = VALUES(misconception_id), concepts = VALUES(concepts),
+           prerequisites = VALUES(prerequisites), class_reason = IF(classified_by = 'admin', class_reason, VALUES(class_reason)),
+           source = 'curated'`,
+        [v.topic_id, v.youtube_id, v.title, v.channel, v.duration_sec, v.level, v.pace, v.kind, v.misconception_id ?? null,
+          JSON.stringify(v.concepts), JSON.stringify(v.prerequisites), v.reason]);
     }
     for (const topicId of topicIds) {
       const keep = doc.videos.filter((v) => v.topic_id === topicId).map((v) => v.youtube_id);

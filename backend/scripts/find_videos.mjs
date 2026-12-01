@@ -8,6 +8,7 @@ import 'dotenv/config';
 import { writeFileSync } from 'node:fs';
 import { isoDurationSec } from '../src/services/youtubeVideos.js';
 import { verifyOembed } from '../src/services/oembed.js';
+import { classifyVideo } from '../src/services/videoClassify.js';
 
 const API = 'https://www.googleapis.com/youtube/v3';
 const key = (process.env.YOUTUBE_API_KEY || '').trim();
@@ -16,29 +17,27 @@ if (!key) { console.error('YOUTUBE_API_KEY is not set in backend/.env'); process
 const args = process.argv.slice(2);
 const arg = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const topics = arg('--topics', '42,49').split(',').map(Number);
-const out = arg('--out', 'node_modules/.cache/kt/p12/candidates.json');
-const per = Number(arg('--per', '8'));
+const out = arg('--out', 'node_modules/.cache/kt/p12/candidates2.json');
+const per = Number(arg('--per', '25'));
 
-// Searches per topic: one per kind, plus one per Phase 11 misconception. duration = the API's bucket
-// (short < 4 min, medium 4-20 min, long > 20 min, any).
+// Searches per topic, aimed at each level and at the topic's concepts and misconceptions. duration =
+// the API's bucket (short < 4 min, medium 4-20 min, long > 20 min, any).
 export const QUERIES = {
   42: [
-    { tag: 'explainer', q: 'SQL SELECT WHERE JOIN tutorial for beginners', duration: 'medium' },
-    { tag: 'worked_example', q: 'SQL GROUP BY HAVING worked example query', duration: 'medium' },
-    { tag: 'deep_dive', q: 'SQL joins and relational algebra lecture', duration: 'long' },
-    { tag: 'recap', q: 'SQL explained quickly', duration: 'short' },
-    { tag: 'motivation', q: 'why learn SQL real world uses', duration: 'medium' },
-    { tag: 'mc:sql.where_having', q: 'difference between WHERE and HAVING in SQL', duration: 'any' },
-    { tag: 'mc:sql.join_no_on', q: 'SQL cross join cartesian product missing join condition', duration: 'any' },
+    { tag: 'basic', q: 'SQL for beginners SELECT WHERE explained', duration: 'medium' },
+    { tag: 'joins', q: 'SQL joins explained inner left cross join', duration: 'any' },
+    { tag: 'group', q: 'SQL GROUP BY HAVING examples', duration: 'any' },
+    { tag: 'sets', q: 'SQL UNION INTERSECT EXCEPT explained', duration: 'any' },
+    { tag: 'order', q: 'SQL query order of execution', duration: 'any' },
+    { tag: 'advanced', q: 'relational algebra and SQL lecture', duration: 'long' },
   ],
   49: [
-    { tag: 'explainer', q: "Bayes' theorem explained", duration: 'medium' },
-    { tag: 'worked_example', q: "Bayes theorem medical test example solved", duration: 'medium' },
-    { tag: 'deep_dive', q: 'Bayesian reasoning probability lecture', duration: 'long' },
-    { tag: 'recap', q: "Bayes theorem in 5 minutes", duration: 'short' },
-    { tag: 'motivation', q: 'Bayesian thinking real world', duration: 'medium' },
-    { tag: 'mc:bayes.inverse', q: 'confusion of the inverse P(A|B) vs P(B|A)', duration: 'any' },
-    { tag: 'mc:bayes.base_rate', q: 'base rate fallacy explained', duration: 'any' },
+    { tag: 'basic', q: "Bayes' theorem for beginners", duration: 'any' },
+    { tag: 'conditional', q: 'conditional probability explained', duration: 'any' },
+    { tag: 'examples', q: "Bayes theorem solved examples", duration: 'medium' },
+    { tag: 'base_rate', q: 'base rate fallacy false positives Bayes', duration: 'any' },
+    { tag: 'advanced', q: 'Bayesian inference lecture', duration: 'long' },
+    { tag: 'networks', q: 'Bayesian networks naive Bayes explained', duration: 'any' },
   ],
 };
 
@@ -75,8 +74,9 @@ for (const topicId of topics) {
       if (lang && !/^en/i.test(lang)) continue;
       const o = await verifyOembed(id);
       if (!o.ok) continue;
-      cands.push({ rank, youtube_id: id, title: o.title, channel: o.channel, duration_sec: isoDurationSec(v.contentDetails?.duration),
-        api_title: decode(v.snippet?.title), lang, views_hint: null });
+      const base = { youtube_id: id, title: o.title, channel: o.channel, duration_sec: isoDurationSec(v.contentDetails?.duration),
+        description: decode(v.snippet?.description).slice(0, 1500) };
+      cands.push({ rank, ...base, lang, classification: classifyVideo(base, topicId) });
     }
     result.topics[topicId].push({ tag: q.tag, q: q.q, candidates: cands });
     console.log(`topic ${topicId} ${q.tag}: ${cands.length} verified of ${ids.length}`);
