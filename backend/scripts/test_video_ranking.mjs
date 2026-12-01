@@ -82,6 +82,8 @@ test('passed check allows one level up; failed check keeps the level and favours
   assert.equal(levelGate('weak', { passed: true, level: 'basic' }).stepUp, 'intermediate');
   assert.equal(levelGate('weak', { passed: false, level: 'basic' }).stepUp, null);
   assert.equal(levelGate('strong', { passed: true, level: 'advanced' }).stepUp, null);
+  assert.equal(levelGate('weak', { passed: true, level: 'intermediate' }).stepUp, 'intermediate');
+  assert.equal(levelGate('weak', { passed: false, level: 'intermediate' }).stepUp, null);
   const up = rankVideos(V, L('weak'), { lastCheck: { passed: true, level: 'basic', videoId: 2 } });
   assert.equal(up.picks[0].level, 'intermediate');
   assert.ok(up.picks.slice(1).every((v) => v.level === 'basic'), 'only one step-up video');

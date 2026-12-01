@@ -60,7 +60,9 @@ export function levelGate(band, lastCheck = null) {
   else if (band === 'developing') { primary = 'intermediate'; lower = 'basic'; }
   else primary = 'basic'; // weak, or not measured yet
   let stepUp = null;
-  if (lastCheck?.passed && lastCheck.level === primary) stepUp = LEVELS[LEVELS.indexOf(primary) + 1] ?? null;
+  // Passing at your level (or on the step-up video itself) keeps one level up open; never two.
+  const next = LEVELS[LEVELS.indexOf(primary) + 1] ?? null;
+  if (lastCheck?.passed && (lastCheck.level === primary || lastCheck.level === next)) stepUp = next;
   return { primary, lower, stepUp };
 }
 
