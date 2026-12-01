@@ -96,9 +96,9 @@ function UnderstandingCheck({ video, onDone }) {
                 const r = byId[x.id];
                 const tone = r ? (o.key === r.correctKey ? 'tone-mint ring-2 ring-scene-done' : picked ? 'tone-coral ring-2 ring-scene-wrong' : '') : picked ? 'tone-topic ring-2 ring-scene-accent' : '';
                 return (
-                  <button key={o.key} type="button" role="radio" aria-checked={picked} disabled={Boolean(result)}
-                    onClick={() => setAnswers((a) => ({ ...a, [x.id]: o.key }))} data-testid={`check-option-${x.id}-${o.key}`}
-                    className={`scene-tool px-3 py-1.5 text-left text-sm ${tone}`}>
+                  <button key={o.key} type="button" role="radio" aria-checked={picked} aria-disabled={Boolean(result)}
+                    onClick={() => !result && setAnswers((a) => ({ ...a, [x.id]: o.key }))} data-testid={`check-option-${x.id}-${o.key}`}
+                    className={`scene-tool px-3 py-1.5 text-left text-sm ${tone} ${result ? 'pointer-events-none' : ''}`}>
                     {o.text}
                   </button>
                 );

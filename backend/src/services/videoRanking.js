@@ -160,7 +160,9 @@ export function whyLine(v, learner, topicShort, { knn, neighbours = 0, misconcep
   const body = `${v.level} ${len ? `${len}-minute ` : ''}${PACE_ADJ[v.pace] ?? ''}${KIND_NOUN[v.kind] || 'video'}`;
   const what = `${v.level === 'basic' ? 'a' : 'an'} ${body}`;
   const pace = PACE_PHRASE[learner.pace];
-  let line = `${bandPhrase(learner.knowledge, topicShort)}${pace ? ` and ${pace}` : ''}, so this is ${what}.`;
+  let line = learner.knowledge?.band === 'weak' || learner.knowledge?.band === 'developing' || learner.knowledge?.band === 'strong'
+    ? `${bandPhrase(learner.knowledge, topicShort)}${pace ? ` and ${pace}` : ''}, so this is ${what}.`
+    : `${topicShort} isn't measured for you yet${pace ? ` and you ${pace}` : ''}, so I start with ${what}.`;
   if (v.parts?.misconception > 0 && misconceptionLabel) line = `You hit "${misconceptionLabel}" in the lesson, so this is ${what} that clears it up.`;
   else if (gate?.stepUp && v.level === gate.stepUp) line = `You passed the check on your last video, so this one steps up a level: ${what}.`;
   else if (lastCheck && !lastCheck.passed && v.parts?.check > 0) line = `The last video didn't click, so here's a different ${v.level} explanation${len ? ` (${len} min)` : ''}.`;
