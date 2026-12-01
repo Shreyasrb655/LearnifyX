@@ -9,6 +9,7 @@ import { steveEvents } from '../../components/steve/steveBus';
 import { revealsFromResult } from '../../components/steve/steveReveals';
 import { useSteve, useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
 import { isVibrant, topicVars } from '../../components/scene/topicTheme';
+import SteveSuggests from '../../components/videos/SteveSuggests';
 
 const COPY = {
   evaluation: {
@@ -110,6 +111,11 @@ export default function AssessmentPage({ kind }) {
     return () => setEmbedded?.(false);
   }, [hideSteve, setEmbedded]);
 
+  const suggestState = (() => {
+    const st = result?.topics?.find((t) => Number(t.topic_id) === Number(topicId))?.state;
+    return st === 'weak' || st === 'developing' ? st : null;
+  })();
+
   return (
     <div className={`${visual ? 'max-w-5xl' : 'max-w-3xl'} mx-auto space-y-6 ${vibrant ? 'scene-surface scene-vibrant topic-wash rounded-[28px] p-3 sm:p-6' : ''}`}
       style={vibrant ? topicVars(topicId) : undefined} data-theme={vibrant ? 'vibrant' : undefined} data-testid="assessment-page">
@@ -166,6 +172,8 @@ export default function AssessmentPage({ kind }) {
               </Link>
             </div>
           )}
+          {/* Phase 12: a Weak or Developing visual test score gets 1-2 videos from Steve. */}
+          {visual && suggestState && <SteveSuggests topicId={topicId} state={suggestState} />}
           <div className="flex flex-wrap justify-center gap-6">
             {kind === 'topic' && (
               <Link to={`/topics/${topicId}`} className="inline-flex items-center gap-2 text-sm font-medium text-accent-ink hover:underline">

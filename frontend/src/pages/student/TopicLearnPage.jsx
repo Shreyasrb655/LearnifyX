@@ -11,6 +11,7 @@ import LessonFlow from '../../components/lessonFlow/LessonFlow';
 import PersonalisedScene from '../../components/scene/approach/PersonalisedScene';
 import { usableChapters } from '../../components/scene/engine/usableChapters';
 import TopicDetailPage from './TopicDetailPage';
+import VideosForYou from '../../components/videos/VideosForYou';
 
 const fmtScore = (n) => (n == null ? '-' : `${Math.round(Number(n) * 10) / 10}%`);
 
@@ -92,12 +93,23 @@ export default function TopicLearnPage() {
   if (sceneOpens) {
     // Phase 11: the approach (worked examples, discovery, problem first, story, recap and drill) is
     // picked per student; topics without approach content run discovery, the scene as before.
-    return <PersonalisedScene key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />;
+    return (
+      <>
+        <PersonalisedScene key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />
+        {/* Phase 12; below 1024px the scene's Steve dock is fixed to the bottom, so leave room under the last card */}
+        <VideosForYou key={`v${topic.id}`} topicId={topic.id} steve className="max-w-6xl mx-auto mt-6 mb-60 lg:mb-0" />
+      </>
+    );
   }
 
   // Lessons with flow steps open step by step; ?view=classic (and lessons without steps) keep the full page.
   if (lesson.steps?.length > 0 && viewParam !== 'classic') {
-    return <LessonFlow key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />;
+    return (
+      <>
+        <LessonFlow key={topic.id} topic={topic} lesson={lesson} mastery={mastery} test={test} />
+        <VideosForYou key={`v${topic.id}`} topicId={topic.id} steve className="max-w-6xl mx-auto mt-6" />
+      </>
+    );
   }
 
   return (
@@ -189,6 +201,8 @@ export default function TopicLearnPage() {
               </ul>
             </section>
           )}
+
+          <VideosForYou topicId={topic.id} steve />
 
           {test.question_count + (test.visual_question_count ?? 0) > 0 && (
             <div className="bg-card-bg border border-card-border rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

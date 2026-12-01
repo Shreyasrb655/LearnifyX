@@ -22,6 +22,7 @@ import { CHEER_UPS, judgeMove, nextCheerUp, reactionFor } from './engine/reactio
 import { applyActions, chipMisconception, clearMisconception, nextMissionIndex, openTheory, PLAYER_KINDS, specOf, stepKind, trackMisconception } from './approach/approachPlan';
 import { DrillCard, MiniLessonBanner, RecapSummary, StoryFrame, StoryPanels, StoryStrip, WorkedPlayer } from './approach/Players';
 import ApproachBar from './approach/ApproachBar';
+import WatchOption from '../videos/WatchOption';
 
 // The scene lesson: a topic is a list of chapters; each chapter is one interactive scene and 3-5
 // missions (discover -> apply -> twist -> predict). A mission is done when its success condition holds
@@ -1209,7 +1210,7 @@ function practiceFor(approach, chapters) {
   return null;
 }
 
-function PracticeCard({ practice, onPractice }) {
+function PracticeCard({ practice, onPractice, topicId }) {
   return (
     <div className="relative mt-6 rounded-2xl border-2 border-scene-frontier bg-scene-frontier-fill p-4" data-testid="practice">
       <p className="text-sm font-extrabold text-scene-frontier-ink">Before the test · {practice.title}</p>
@@ -1221,6 +1222,8 @@ function PracticeCard({ practice, onPractice }) {
             <RotateCcw className="h-4 w-4 shrink-0" /> {x.label}
           </button>
         ))}
+        {/* Phase 12: the student's top video pick for this topic */}
+        <WatchOption topicId={topicId} />
       </div>
     </div>
   );
@@ -1266,7 +1269,9 @@ function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test,
         })}
       </div>
 
-      {practice && practice.items.length > 0 && <PracticeCard practice={practice} onPractice={onPractice} />}
+      {/* Discovery and story have no practice, so their box only offers the video. */}
+      <PracticeCard practice={practice && practice.items.length > 0 ? practice : { title: 'Watch a video', note: null, items: [] }}
+        onPractice={onPractice} topicId={topic.id} />
 
       <div className="relative mt-7 flex flex-col sm:flex-row flex-wrap gap-3">
         {visualCount > 0 && (
