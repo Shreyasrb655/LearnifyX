@@ -1,24 +1,30 @@
-// Phase 10 curated video loader. Idempotent upsert into `videos` (migration 17).
-// Usage (from backend/): node scripts/load_videos.mjs [scripts/content/videos_ise4.json] [--dry-run] [--verify]
-//   --verify  re-checks every youtube_id through YouTube oEmbed before loading (the title and
-//             channel must still match; an embed-disabled or removed video fails).
+// Phase 12 catalogue loader (first written in Phase 10). Idempotent upsert into `videos` (migrations 17 + 19).
+// Usage (from backend/): node scripts/load_videos.mjs [scripts/content/videos_ise4.json] [--topics 42,49] [--dry-run] [--no-verify]
+//   Every youtube_id is re-checked through YouTube oEmbed before loading (title and channel must
+//   match; an embed-disabled or removed video fails). --no-verify skips that (offline dry runs only).
+//   --topics loads only those topics (the checkpoint loads Bayes and SQL first).
 // Rules:
 //   - everything is validated before any DB work; one transaction.
 //   - each video's topic must exist and its name must match the file's `topics` map.
 //   - youtube_id is an 11-char YouTube id; kind/level are the migration's enums; duration_sec > 0.
-//   - every topic has 3+ videos and covers explainer, worked_example, deep_dive and recap.
+//   - every topic has 4-6 videos, covers all five kinds, and has 1+ video with a misconception_id
+//     that is one of that topic's Phase 11 misconceptions (lessons.approaches).
 //   - upsert by (topic_id, youtube_id) with source='curated'; `approved` is left as it is on
-//     existing rows (an admin may have removed one), new rows are approved.
+//     existing rows (an admin may have removed one), new rows are approved. Curated rows of a loaded
+//     topic that are no longer in the file are set approved=0 (kept, reversible).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pool from '../src/config/database.js';
+import { verifyOembed } from '../src/services/oembed.js';
 
 export const KINDS = ['explainer', 'worked_example', 'deep_dive', 'recap', 'motivation'];
 export const LEVELS = ['basic', 'intermediate', 'advanced'];
-export const REQUIRED_KINDS = ['explainer', 'worked_example', 'deep_dive', 'recap'];
+export const REQUIRED_KINDS = KINDS;
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const MC_RE = /^[a-z]+\.[a-z_]+$/;
 
-export function validateCatalogue(doc) {
+/** misconceptions: { topicId: [ids] } from the lessons; null skips that check. */
+export function validateCatalogue(doc, misconceptions = null) {
   const errors = [];
   if (!doc || !Array.isArray(doc.videos) || typeof doc.topics !== 'object') return ['file needs { topics: {id: name}, videos: [...] }'];
   const seen = new Set();
@@ -32,6 +38,12 @@ export function validateCatalogue(doc) {
     if (!(Number.isInteger(v.duration_sec) && v.duration_sec > 0)) errors.push(`${at}: duration_sec must be a positive integer`);
     if (!v.title?.trim() || v.title.length > 255) errors.push(`${at}: title missing or too long`);
     if (!v.channel?.trim() || v.channel.length > 255) errors.push(`${at}: channel missing or too long`);
+    if (v.misconception_id != null) {
+      if (typeof v.misconception_id !== 'string' || !MC_RE.test(v.misconception_id)) errors.push(`${at}: bad misconception_id`);
+      else if (misconceptions?.[v.topic_id] && !misconceptions[v.topic_id].includes(v.misconception_id)) {
+        errors.push(`${at}: ${v.misconception_id} is not one of topic ${v.topic_id}'s misconceptions (${misconceptions[v.topic_id].join(', ')})`);
+      }
+    }
     const key = `${v.topic_id}:${v.youtube_id}`;
     if (seen.has(key)) errors.push(`${at}: duplicate in topic ${v.topic_id}`);
     seen.add(key);
@@ -40,38 +52,53 @@ export function validateCatalogue(doc) {
   });
   for (const id of Object.keys(doc.topics)) {
     const list = byTopic.get(Number(id)) || [];
-    if (list.length < 3) errors.push(`topic ${id}: needs 3+ videos, has ${list.length}`);
+    if (list.length < 4 || list.length > 6) errors.push(`topic ${id}: needs 4-6 videos, has ${list.length}`);
     for (const k of REQUIRED_KINDS) if (!list.some((v) => v.kind === k)) errors.push(`topic ${id}: no ${k}`);
+    if (!list.some((v) => v.misconception_id)) errors.push(`topic ${id}: no video tagged with a misconception_id`);
   }
   return errors;
 }
 
-async function verifyOembed(v) {
-  const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v.youtube_id}`)}&format=json`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-  if (!res.ok) return `oEmbed ${res.status}`;
-  const j = await res.json();
-  if (j.title !== v.title) return `title changed: "${j.title}"`;
-  if (j.author_name !== v.channel) return `channel changed: "${j.author_name}"`;
+async function checkOembed(v) {
+  const o = await verifyOembed(v.youtube_id);
+  if (!o.ok) return `oEmbed: ${o.reason}`;
+  if (o.title !== v.title) return `title changed: "${o.title}"`;
+  if (o.channel !== v.channel) return `channel changed: "${o.channel}"`;
   return null;
 }
 
 async function main() {
   const args = process.argv.slice(2);
+  const ti = args.indexOf('--topics');
+  const only = ti >= 0 ? args[ti + 1].split(',').map(Number) : null;
+  if (ti >= 0) args.splice(ti, 2);
   const file = args.find((a) => !a.startsWith('--')) || 'scripts/content/videos_ise4.json';
   const dryRun = args.includes('--dry-run');
-  const doc = JSON.parse(readFileSync(path.resolve(file), 'utf8'));
+  const full = JSON.parse(readFileSync(path.resolve(file), 'utf8'));
+  const doc = only
+    ? { ...full, topics: Object.fromEntries(Object.entries(full.topics).filter(([id]) => only.includes(Number(id)))),
+        videos: full.videos.filter((v) => only.includes(v.topic_id)) }
+    : full;
+  const topicIds = Object.keys(doc.topics).map(Number);
+  if (!topicIds.length) { console.error('no topics to load'); process.exitCode = 1; return; }
 
-  const errors = validateCatalogue(doc);
-  const [rows] = await pool.query('SELECT id, name FROM topics WHERE id IN (?)', [Object.keys(doc.topics).map(Number)]);
+  // Each topic's Phase 11 misconception ids, from its published lesson's approaches.
+  const [lessonRows] = await pool.query('SELECT topic_id, approaches FROM lessons WHERE is_published = 1 AND topic_id IN (?)', [topicIds]);
+  const misconceptions = {};
+  for (const r of lessonRows) {
+    const a = typeof r.approaches === 'string' ? JSON.parse(r.approaches) : r.approaches;
+    misconceptions[r.topic_id] = Object.keys(a?.misconceptions ?? {});
+  }
+  const errors = validateCatalogue(doc, misconceptions);
+  const [rows] = await pool.query('SELECT id, name FROM topics WHERE id IN (?)', [topicIds]);
   const names = new Map(rows.map((r) => [r.id, r.name]));
   for (const [id, name] of Object.entries(doc.topics)) {
     if (!names.has(Number(id))) errors.push(`topic ${id} does not exist in the DB`);
     else if (names.get(Number(id)) !== name) errors.push(`topic ${id} is "${names.get(Number(id))}" in the DB, not "${name}"`);
   }
-  if (args.includes('--verify')) {
+  if (!args.includes('--no-verify')) {
     for (const v of doc.videos) {
-      const problem = await verifyOembed(v);
+      const problem = await checkOembed(v);
       if (problem) errors.push(`${v.youtube_id}: ${problem}`);
     }
     console.log(`oEmbed re-checked ${doc.videos.length} videos`);
@@ -93,11 +120,17 @@ async function main() {
     const [[before]] = await conn.query("SELECT COUNT(*) AS n FROM videos WHERE source = 'curated'");
     for (const v of doc.videos) {
       await conn.query(
-        `INSERT INTO videos (topic_id, youtube_id, title, channel, duration_sec, level, kind, source, approved, fetched_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'curated', 1, NOW())
+        `INSERT INTO videos (topic_id, youtube_id, title, channel, duration_sec, level, kind, misconception_id, source, approved, fetched_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'curated', 1, NOW())
          ON DUPLICATE KEY UPDATE title = VALUES(title), channel = VALUES(channel), duration_sec = VALUES(duration_sec),
-           level = VALUES(level), kind = VALUES(kind), source = 'curated'`,
-        [v.topic_id, v.youtube_id, v.title, v.channel, v.duration_sec, v.level, v.kind]);
+           level = VALUES(level), kind = VALUES(kind), misconception_id = VALUES(misconception_id), source = 'curated'`,
+        [v.topic_id, v.youtube_id, v.title, v.channel, v.duration_sec, v.level, v.kind, v.misconception_id ?? null]);
+    }
+    for (const topicId of topicIds) {
+      const keep = doc.videos.filter((v) => v.topic_id === topicId).map((v) => v.youtube_id);
+      const [r] = await conn.query(
+        "UPDATE videos SET approved = 0 WHERE topic_id = ? AND source = 'curated' AND approved = 1 AND youtube_id NOT IN (?)", [topicId, keep]);
+      if (r.affectedRows) console.log(`topic ${topicId}: ${r.affectedRows} older curated video(s) not in the file set to approved=0`);
     }
     const [[after]] = await conn.query("SELECT COUNT(*) AS n FROM videos WHERE source = 'curated'");
     await conn.commit();
@@ -110,6 +143,6 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('load_videos.mjs')) {
+if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/load_videos.mjs')) {
   main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => pool.end());
 }
