@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Plus, Trash2, Undo2 } from 'lucide-react';
 import { videoService } from '../../services/videoService.js';
+import StackTable from '../../components/common/StackTable.jsx';
 
 // Phase 12 admin: the per-topic video catalogue. Each video shows its level, pace, concepts,
 // prerequisites and the classifier's reason; level and pace can be changed here (an admin's choice
@@ -109,7 +110,7 @@ export default function AdminVideosPage() {
         </button>
       </form>
 
-      <div className="overflow-x-auto bg-card-bg border border-card-border rounded-2xl">
+      <StackTable className="overflow-x-auto bg-card-bg border border-card-border rounded-2xl">
         <table className="w-full text-sm">
           <thead className="text-left text-text-muted">
             <tr>
@@ -154,7 +155,7 @@ export default function AdminVideosPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </StackTable>
     </div>
   );
 }

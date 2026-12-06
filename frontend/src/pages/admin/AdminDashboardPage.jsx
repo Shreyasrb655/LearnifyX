@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { adminService } from '../../services/admin.service.js';
 import { Users, BookOpen, Clock, Activity } from 'lucide-react';
+import StackTable from '../../components/common/StackTable.jsx';
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState(null);
@@ -113,7 +114,7 @@ export default function AdminDashboardPage() {
       {/* Active Students */}
       <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Top Active Students</h2>
-        <div className="overflow-x-auto">
+        <StackTable className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
@@ -135,7 +136,7 @@ export default function AdminDashboardPage() {
             </tbody>
           </table>
           {!(trends.active_students?.length) && <p className="text-slate-500 mt-4 text-center">No active students found.</p>}
-        </div>
+        </StackTable>
       </div>
 
     </div>

@@ -8,6 +8,7 @@ import { RiskBadge } from '../../../components/admin/monitor/RiskUI';
 import { useLoad } from '../../../hooks/useLoad';
 import SyntheticToggle from './SyntheticToggle';
 import { useIncludeSynthetic } from './useIncludeSynthetic';
+import StackTable from '../../../components/common/StackTable.jsx';
 
 const PAGE_SIZE = 25;
 
@@ -113,7 +114,7 @@ export default function StudentsPage() {
         </select>
       </div>
 
-      <div className="overflow-x-auto -mx-5 sm:-mx-6">
+      <StackTable className="overflow-x-auto -mx-5 sm:-mx-6" keepHead>
         <table className="w-full text-sm text-left">
           <thead>
             <tr className="border-y border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
@@ -173,7 +174,7 @@ export default function StudentsPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </StackTable>
 
       <div className="flex items-center justify-between mt-4 text-sm text-slate-500 dark:text-slate-400">
         <p>Engagement is the share of the last {data.engagement_window_days} days with a test or a study session. Risk is the early-warning model's probability (#4); hover a badge for its top factors.</p>

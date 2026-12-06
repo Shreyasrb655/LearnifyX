@@ -21,7 +21,7 @@ function NfAtomicScene({ state, derived, dispatch }) {
           <Phone className="h-4 w-4" /> Riya adds a third phone
         </ToolButton>
         {state.split && (
-          <div className="flex items-center gap-1.5 ml-auto">
+          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
             <span className="text-xs font-semibold text-scene-ink-soft">Key:</span>
             {KEY_CHOICES.map((c) => (
               <ToolButton key={c} id={`nf-key-${c}`} active={keyOn(c)} onClick={() => dispatch({ type: 'toggleKeyCol', col: c })} className="!px-2.5 !py-1 text-xs">

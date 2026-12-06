@@ -3,6 +3,7 @@ import { videoService } from '../../../services/videoService';
 import { APPROACH_META } from '../../scene/approach/approachPlan';
 import { useLoad } from '../../../hooks/useLoad';
 import { Panel } from './MonitorUI';
+import StackTable from '../../common/StackTable.jsx';
 
 // Phase 12, admin student detail: the videos this student watched (30 s+) or rated, with the date,
 // whether they found it helpful, the understanding check, and the topic test score before the watch
@@ -28,7 +29,7 @@ export default function VideosWatched({ studentId }) {
       {error && <p className="text-sm text-amber-700 dark:text-amber-300">Couldn't load the videos.</p>}
       {data && data.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No videos watched yet.</p>}
       {data && data.length > 0 && (
-        <div className="overflow-x-auto">
+        <StackTable className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="videos-watched">
             <thead className="text-left text-xs text-slate-500 dark:text-slate-400">
               <tr><th className="py-2 pr-3">Video</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Helpful?</th><th className="py-2 pr-3">Check</th><th className="py-2">Test change</th></tr>
@@ -48,7 +49,7 @@ export default function VideosWatched({ studentId }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </StackTable>
       )}
     </Panel>
   );

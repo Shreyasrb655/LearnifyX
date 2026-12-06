@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, Filter, Info, ShieldAlert } from 'lucide-react';
 import { Panel } from '../../../components/admin/monitor/MonitorUI';
+import StackTable from '../../../components/common/StackTable.jsx';
 
 // Models page blocks for the at-risk early-warning model (#4) and adaptive feature selection (#8).
 // Everything shown comes from the training report (GET /api/ml/atrisk/metrics).
@@ -123,7 +124,7 @@ export function AtRiskModelPanel({ m }) {
       <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-900 dark:text-white">
         {setting === 'full' ? 'Full timeline (features as of the end of the data)' : `Early warning (features from each student's first ${setting} days only, predicting their final status)`}
       </h3>
-      <div className="overflow-x-auto -mx-5 sm:-mx-6">
+      <StackTable className="overflow-x-auto -mx-5 sm:-mx-6">
         <table className="w-full text-sm text-left">
           <thead>
             <tr className="border-y border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -159,7 +160,7 @@ export function AtRiskModelPanel({ m }) {
             </tr>
           </tbody>
         </table>
-      </div>
+      </StackTable>
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Mean ± SD over 15 held-out folds. Click a row for its confusion matrix.</p>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
@@ -222,7 +223,7 @@ export function FeatureSelectionPanel({ m }) {
 
         <div className="lg:col-span-2">
           <p className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Payoff: selected vs all features (same folds)</p>
-          <div className="overflow-x-auto">
+          <StackTable className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead>
                 <tr className="border-y border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -249,7 +250,7 @@ export function FeatureSelectionPanel({ m }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </StackTable>
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             {p.protocol}; {p.folds} folds, k chosen per fold {p.k_per_fold.min}-{p.k_per_fold.max} (mean {p.k_per_fold.mean}).
             Lifts within ±0.005 are shown grey: no real difference.
@@ -258,7 +259,7 @@ export function FeatureSelectionPanel({ m }) {
       </div>
 
       <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-900 dark:text-white">Ranking (all {s.adaptive_k.of} signals)</h3>
-      <div className="overflow-x-auto -mx-5 sm:-mx-6">
+      <StackTable className="overflow-x-auto -mx-5 sm:-mx-6">
         <table className="w-full text-sm text-left">
           <thead>
             <tr className="border-y border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -290,7 +291,7 @@ export function FeatureSelectionPanel({ m }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </StackTable>
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         Ranked on all {m.students} labelled students. "Picked in folds" is how often the signal survived selection inside the {p.folds} training folds: a stability check.
       </p>

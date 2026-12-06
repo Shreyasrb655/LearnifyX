@@ -29,6 +29,7 @@ function useRects(rootRef, ids, active) {
     let last = '';
     const tick = () => {
       const next = Object.fromEntries(ids.map((id) => [id, rectOf(rootRef.current, id)]));
+      next.__rootW = rootRef.current?.clientWidth ?? 0; // Phase 13: rings stay inside this width
       const sig = JSON.stringify(next);
       if (sig !== last) {
         last = sig;
@@ -84,11 +85,16 @@ export default function SceneOverlay({ rootRef, highlight, demo, onDemoDone, ori
       {highlight.map((id) => {
         const r = rects[id];
         if (!r) return null;
+        // Phase 13: keep the ring inside the scene's box, so a full-width target on a phone doesn't
+        // push the page sideways.
+        const rootW = rects.__rootW || Infinity;
+        const left = Math.max(r.x - 6, 0);
+        const right = Math.min(r.x + r.w + 6, rootW);
         return (
           <motion.div key={id} data-testid="scene-highlight" data-for={id} className="absolute rounded-xl border-2 border-scene-frontier scene-pulse"
             initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }}
             transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-            style={{ left: r.x - 6, top: r.y - 6, width: r.w + 12, height: r.h + 12 }} />
+            style={{ left, top: r.y - 6, width: right - left, height: r.h + 12 }} />
         );
       })}
       <AnimatePresence>

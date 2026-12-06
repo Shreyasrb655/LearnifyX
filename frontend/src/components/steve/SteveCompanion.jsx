@@ -26,7 +26,9 @@ const SOFT = 'main h1, main h2, main h3, main p, main li, main td, main img, mai
 // The current page's root inside the layout's scroll panel: outside it are the page gutters.
 const PAGE = '[data-steve-page] > *';
 
-const baseSize = (vw) => (vw >= 1024 ? 120 : 100);
+// Phase 13: smaller on phones, where there are no page gutters to stand in.
+const NARROW = 640;
+const baseSize = (vw) => (vw >= 1024 ? 120 : vw >= NARROW ? 100 : 76);
 const heightOf = (size) => Math.round(size * (148 / 140));
 const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -110,6 +112,14 @@ function edgeSpots(w, h) {
   const maxX = f.right - w - MARGIN;
   const maxY = f.bottom - h - MARGIN;
   const spots = [];
+  if (f.right < NARROW) {
+    // Phones: stay in the bottom band (the page keeps extra bottom padding so content scrolls clear
+    // of him) and the lower right edge, never up by the page title and headings.
+    for (let x = minX; x <= maxX; x += STEP) spots.push({ x, y: maxY });
+    for (let y = Math.max(minY, f.top + (f.bottom - f.top) * 0.55); y <= maxY; y += STEP) spots.push({ x: maxX, y });
+    spots.push({ x: maxX, y: maxY });
+    return spots;
+  }
   for (let x = minX; x <= maxX; x += STEP) spots.push({ x, y: maxY }, { x, y: minY });
   for (let y = minY; y <= maxY; y += STEP) spots.push({ x: maxX, y }, { x: minX, y });
   spots.push({ x: maxX, y: maxY });

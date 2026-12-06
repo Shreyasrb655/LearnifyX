@@ -5,6 +5,7 @@ import { Loading, MonitorError, Panel } from '../../../components/admin/monitor/
 import { useLoad } from '../../../hooks/useLoad';
 import { AtRiskModelPanel, FeatureSelectionPanel } from './RiskModels';
 import { RecoModelPanel } from './RecoModel';
+import StackTable from '../../../components/common/StackTable.jsx';
 
 // Rows of the comparison table, in display order; keys match the training report's variants.
 const VARIANTS = [
@@ -74,7 +75,7 @@ export default function ModelsPage() {
         </div>
 
         <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-900 dark:text-white">Compared with simpler models (same folds)</h3>
-        <div className="overflow-x-auto -mx-5 sm:-mx-6">
+        <StackTable className="overflow-x-auto -mx-5 sm:-mx-6">
           <table className="w-full text-sm text-left">
             <thead>
               <tr className="border-y border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -115,7 +116,7 @@ export default function ModelsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        </StackTable>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Bars show AUC above chance (0.5), relative to the model in use.</p>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">

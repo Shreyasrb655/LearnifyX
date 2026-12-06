@@ -45,7 +45,7 @@ function DbLevelsScene({ state, dispatch }) {
               onClick={() => (held ? place(l.id) : dispatch({ type: 'tapLevel', level: l.id }))}
               className={`w-full text-left rounded-2xl border-2 p-4 transition-colors ${checked ? 'border-scene-frontier bg-scene-frontier/10' : held ? 'border-scene-accent/60 bg-scene-accent/5' : 'border-scene-line bg-scene-panel hover:border-scene-accent/40'}`}
               style={{ marginLeft: `${i * 1.25}rem`, marginRight: `${(2 - i) * 1.25}rem` }}>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <Icon className="h-4 w-4 text-scene-accent-ink" />
                 <span className="font-bold text-scene-ink">{l.name} level</span>
                 <span className="text-xs text-scene-ink-soft">· {l.sub}</span>

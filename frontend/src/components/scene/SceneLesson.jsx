@@ -1033,7 +1033,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         </p>
       </header>
 
-      <div ref={rootRef} className="relative mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div ref={rootRef} className="relative mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         {/* Narrow screens: Steve docks at the bottom as a compact strip, never over the scene. */}
         <section ref={sceneAreaRef} onAnimationEnd={(e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('scene-yay', 'scene-oops'); }}
           className={`relative rounded-scene min-h-[62vh] ${vibrant ? '' : 'bg-scene-panel shadow-scene p-4 sm:p-6'}`} data-testid="scene-area">

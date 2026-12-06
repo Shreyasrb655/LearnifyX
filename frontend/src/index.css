@@ -186,3 +186,28 @@ html:has(.theme-public) {
 .dark .recharts-cartesian-grid-vertical line {
   stroke: #374151 !important;
 }
+/* Phase 13: StackTable (components/common/StackTable.jsx) - tables become cards on phones and
+   tablets (below lg, where the admin sidebar collapses). */
+@media (max-width: 1023px) {
+  .stack-table { overflow-x: visible !important; margin-left: 0 !important; margin-right: 0 !important; }
+  .stack-table table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; width: 100%; }
+  .stack-table thead { display: none; }
+  .stack-table.stack-keep-head thead { display: block; }
+  .stack-table.stack-keep-head thead tr { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.25rem 0.75rem; }
+  .stack-table.stack-keep-head thead th { padding: 0.25rem !important; }
+  .stack-table tbody tr { padding: 0.5rem 0; }
+  .stack-table tbody td {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    padding: 0.3rem 1rem !important; text-align: right; white-space: normal !important; min-width: 0; overflow-wrap: anywhere;
+  }
+  .stack-table tbody td > * { min-width: 0; }
+  .stack-table tbody td::before {
+    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left;
+    font-size: 0.75rem; font-weight: 600; opacity: 0.65;
+  }
+  .stack-table tbody td[data-label=""]::before { content: none; }
+  /* The first cell names the row (student, topic, model): it heads the card. */
+  .stack-table tbody td:first-child { justify-content: flex-start; text-align: left; font-weight: 600; padding-top: 0.5rem !important; }
+  .stack-table tbody td:first-child::before { content: none; }
+  .stack-table tbody td[data-label=""] { justify-content: center; text-align: center; }
+}

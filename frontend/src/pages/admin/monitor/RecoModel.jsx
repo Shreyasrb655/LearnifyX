@@ -1,5 +1,6 @@
 import { CheckCircle2, Info, Route } from 'lucide-react';
 import { Panel } from '../../../components/admin/monitor/MonitorUI';
+import StackTable from '../../../components/common/StackTable.jsx';
 
 // Models page block for the KNN learning-path recommender (#14).
 // Everything shown comes from the held-out evaluation (GET /api/ml/reco/metrics).
@@ -93,7 +94,7 @@ export function RecoModelPanel({ m }) {
       </div>
 
       <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-900 dark:text-white">Compared on the same snapshots</h3>
-      <div className="overflow-x-auto -mx-5 sm:-mx-6">
+      <StackTable className="overflow-x-auto -mx-5 sm:-mx-6">
         <table className="w-full text-sm text-left">
           <thead>
             <tr className="border-y border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -123,7 +124,7 @@ export function RecoModelPanel({ m }) {
             })}
           </tbody>
         </table>
-      </div>
+      </StackTable>
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Every KNN row is tuned by the same nested cross-validation, so no row saw its test students.</p>
 
       <div className="mt-6 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-5">

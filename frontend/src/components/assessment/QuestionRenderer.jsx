@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Square, SquareCheck } from 'lucide-react';
 import VisualQuestion from '../scene/visual/VisualQuestion';
 import { VISUAL_LABELS, hasVisual, displayPrompt } from '../scene/visual/visualKinds';
@@ -84,19 +85,33 @@ function Ordering({ options, value, onChange }) {
     onChange(next);
   };
 
-  const onDragStart = (e, index) => e.dataTransfer.setData('text/plain', String(index));
-  const onDrop = (e, index) => {
-    e.preventDefault();
-    const from = Number(e.dataTransfer.getData('text/plain'));
-    if (Number.isInteger(from)) move(from, index);
+  // Phase 13: pointer events (mouse, touch and pen) instead of HTML5 drag-and-drop, which never
+  // fires on touch screens. The item follows the pointer's row slot; the arrow buttons still work.
+  const [dragKey, setDragKey] = useState(null);
+  const list = useRef(null);
+  const onPointerDown = (e, key) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    setDragKey(key);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
   };
+  const onPointerMove = (e) => {
+    if (!dragKey || !list.current) return;
+    const items = [...list.current.querySelectorAll('[data-order-key]')];
+    const from = order.indexOf(dragKey);
+    const to = items.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (to >= 0 && to !== from) move(from, to);
+  };
+  const end = () => setDragKey(null);
 
   return (
     <div className="space-y-3">
-      <ol className="space-y-2">
+      <ol ref={list} className="space-y-2" onPointerMove={onPointerMove} onPointerUp={end} onPointerCancel={end}>
         {order.map((key, i) => (
-          <li key={key} draggable onDragStart={(e) => onDragStart(e, i)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, i)}
-            className={`flex items-center gap-3 p-3 rounded-xl border-2 bg-app-bg/40 cursor-grab active:cursor-grabbing ${value ? 'border-sage-accent/40' : 'border-card-border'}`}>
+          <li key={key} data-order-key={key} onPointerDown={(e) => onPointerDown(e, key)}
+            className={`touch-none select-none flex items-center gap-3 p-3 rounded-xl border-2 bg-app-bg/40 cursor-grab active:cursor-grabbing ${dragKey === key ? 'border-sage-accent shadow-lg' : value ? 'border-sage-accent/40' : 'border-card-border'}`}>
             <GripVertical className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
             <span className="w-6 text-sm font-semibold text-accent-ink">{i + 1}.</span>
             <span className="flex-1 text-text-main">{byKey.get(key)?.text ?? key}</span>
