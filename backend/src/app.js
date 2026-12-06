@@ -7,6 +7,9 @@ import routes from './routes/index.js';
 import { isLanOrigin } from './utils/lan.js';
 
 const app = express();
+// The Vite dev proxy (and any local reverse proxy) sends X-Forwarded-For: trust it from loopback
+// only, so req.ip is the real device's address in the devices list.
+app.set('trust proxy', 'loopback');
 
 // ─── Security ────────────────────────────────────────────
 app.use(helmet());

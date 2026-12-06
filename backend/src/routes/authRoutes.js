@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, getMe, forgotPassword, verifyResetToken, resetPassword } from '../controllers/authController.js';
+import { register, login, getMe, forgotPassword, verifyResetToken, resetPassword, listSessions, logout, revokeSession, logoutOthers } from '../controllers/authController.js';
 import {
   registerValidator,
   adminRegisterValidator,
@@ -31,6 +31,11 @@ const runRegisterValidator = catchAsync(async (req, res, next) => {
 router.post('/register', requireAdminCode, runRegisterValidator, validate, register);
 router.post('/login', loginValidator, validate, login);
 router.get('/me', authenticate, getMe);
+// Phase 13 A2: this account's signed-in devices
+router.get('/sessions', authenticate, listSessions);
+router.post('/logout', authenticate, logout);
+router.post('/sessions/logout-others', authenticate, logoutOthers);
+router.delete('/sessions/:sid', authenticate, revokeSession);
 router.post('/forgot-password', forgotPasswordValidator, validate, forgotPassword);
 router.post('/verify-reset-token', verifyResetTokenValidator, validate, verifyResetToken);
 router.post('/reset-password', resetPasswordValidator, validate, resetPassword);

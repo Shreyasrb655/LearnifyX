@@ -44,17 +44,26 @@ export const AuthProvider = ({ children }) => {
     return userObj;
   };
 
-  const logout = () => {
+  // Phase 13: tell the server so this device's session is revoked (best effort), then clear locally.
+  const logout = async () => {
+    try { if (localStorage.getItem('token')) await authService.logout(); } catch { /* already signed out */ }
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
     window.location.href = '/login';
   };
 
+  /** Swaps in a re-issued token for this device (after "Log out all other devices"). */
+  const replaceToken = (next) => {
+    if (!next) return;
+    localStorage.setItem('token', next);
+    setToken(next);
+  };
+
   const isAuthenticated = !!token;
 
   return (
-    <AuthContext.Provider value={{ user, loading, token, isAuthenticated, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, token, isAuthenticated, login, register, logout, replaceToken }}>
       {children}
     </AuthContext.Provider>
   );

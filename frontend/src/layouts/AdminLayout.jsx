@@ -25,8 +25,8 @@ const AdminLayout = () => {
     { name: 'Videos', href: '/admin/videos', icon: MonitorPlay },
   ];
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -67,7 +67,7 @@ const AdminLayout = () => {
           </nav>
 
           <div className="border-t border-slate-800 pt-4 mt-4">
-            <div className="flex items-center gap-3 px-3 py-2 mb-2">
+            <Link to="/admin/profile" onClick={() => setSidebarOpen(false)} data-testid="admin-profile-link" className="flex items-center gap-3 px-3 py-2 mb-2 rounded-lg hover:bg-slate-800">
               <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-white font-bold text-sm">
                 {user?.name?.charAt(0) || 'A'}
               </div>
@@ -75,7 +75,7 @@ const AdminLayout = () => {
                 <p className="text-sm font-medium text-white truncate">{user?.name || 'Administrator'}</p>
                 <p className="text-xs text-slate-400 truncate">{user?.email}</p>
               </div>
-            </div>
+            </Link>
             <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors">
               <LogOut className="w-5 h-5" />
               Sign out

@@ -4,6 +4,7 @@ import { User, Mail, Shield, Save, Loader2, AlertCircle, IdCard, GraduationCap, 
 import api from '../../services/api';
 import { assessmentService } from '../../services/assessmentService';
 import RewardsShowcase from '../../components/rewards/RewardsShowcase';
+import YourDevices from '../../components/account/YourDevices.jsx';
 
 const ProfilePage = () => {
   const [loading, setLoading] = useState(true);
@@ -177,6 +178,8 @@ const ProfilePage = () => {
       </div>
 
       <RewardsShowcase />
+
+      <YourDevices />
 
       {evaluationDone && (
         <p className="text-sm text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1">

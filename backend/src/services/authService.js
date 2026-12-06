@@ -5,6 +5,7 @@ import pool from '../config/database.js';
 import { env } from '../config/environment.js';
 import { ApiError } from '../utils/ApiError.js';
 import { emailService } from './emailService.js';
+import { deviceSessionService } from './deviceSessionService.js';
 
 const SALT_ROUNDS = 12;
 const RESET_TOKEN_TTL_MINUTES = 30;
@@ -26,12 +27,10 @@ async function findLiveReset(token) {
   return resets[0];
 }
 
-function generateToken(user) {
-  return jwt.sign(
-    { id: user.id, email: user.email, role: user.role },
-    env.JWT_SECRET,
-    { expiresIn: env.JWT_EXPIRES_IN }
-  );
+// Phase 13: every token belongs to a recorded device session (see deviceSessionService).
+async function generateToken(user, ctx) {
+  const { token } = await deviceSessionService.issue(user, ctx);
+  return token;
 }
 
 function sanitizeUser(user) {
@@ -48,7 +47,7 @@ const USER_PROFILE_SELECT = `
   WHERE u.id = ?`;
 
 export const authService = {
-  async register({ first_name, last_name, email, password, age, usn, branch, semester, cycle }) {
+  async register({ first_name, last_name, email, password, age, usn, branch, semester, cycle }, ctx = {}) {
     // Check duplicate email
     const [existing] = await pool.execute(
       'SELECT id FROM users WHERE email = ?', [email]
@@ -103,7 +102,7 @@ export const authService = {
       }
 
       const user = users[0];
-      const token = generateToken(user);
+      const token = await generateToken(user, ctx);
 
       return { user, token };
     } catch (error) {
@@ -116,7 +115,7 @@ export const authService = {
 
   // Separate from register so the unvalidated callers of register can never reach the ADMIN role.
   // The access code is checked by requireAdminCode before this runs.
-  async registerAdmin({ first_name, last_name, email, password }) {
+  async registerAdmin({ first_name, last_name, email, password }, ctx = {}) {
     const [existing] = await pool.execute(
       'SELECT id FROM users WHERE email = ?', [email]
     );
@@ -136,10 +135,10 @@ export const authService = {
     const [users] = await pool.execute(USER_PROFILE_SELECT, [result.insertId]);
     const user = users[0];
 
-    return { user, token: generateToken(user) };
+    return { user, token: await generateToken(user, ctx) };
   },
 
-  async login({ email, password }) {
+  async login({ email, password }, ctx = {}) {
     // Find user
     const [users] = await pool.execute(
       'SELECT * FROM users WHERE email = ?', [email]
@@ -156,7 +155,7 @@ export const authService = {
       throw ApiError.unauthorized('Invalid email or password');
     }
 
-    const token = generateToken(user);
+    const token = await generateToken(user, ctx);
 
     return { user: sanitizeUser(user), token };
   },
