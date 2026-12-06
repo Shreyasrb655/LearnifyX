@@ -6,8 +6,8 @@ import { DEP_TARGETS, ENROL_ROWS, KEY_COLS } from './NfPartialScene.logic';
 // Normalization ch2 "2NF": the enrol table with a composite key. Tap the key columns, point each
 // non-key column at the part of the key it depends on, tap the repeated fee, split to 2NF.
 
-const th = 'px-3 py-1.5 text-left font-mono text-xs';
-const td = 'px-3 py-2 font-mono text-sm text-scene-ink';
+const th = 'px-2 sm:px-3 py-1.5 text-left font-mono text-xs';
+const td = 'px-2 sm:px-3 py-2 font-mono text-sm text-scene-ink';
 const COLS = ['usn', 'course_id', 'student_name', 'fee', 'marks'];
 const TARGET_LABEL = { usn: 'usn', course_id: 'course_id', both: 'the whole key' };
 
@@ -38,7 +38,7 @@ function NfPartialScene({ state, derived, dispatch }) {
             <span className="font-mono font-semibold text-scene-ink">enrol</span>
             <span className="text-xs text-scene-ink-soft ml-auto">key = {'{usn, course_id}'} — tap the key columns</span>
           </header>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead>
               <tr className="border-b border-scene-line">
                 {COLS.map((c) => (
@@ -67,7 +67,7 @@ function NfPartialScene({ state, derived, dispatch }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       ) : (
         <div className="grid gap-3 md:grid-cols-3" data-scene-id="split-result">
