@@ -1,18 +1,24 @@
 import app from './src/app.js';
 import { env } from './src/config/environment.js';
 import { testConnection } from './src/config/database.js';
+import { lanAddresses } from './src/utils/lan.js';
 
 async function startServer() {
   // Test database connection
   await testConnection();
 
   // Start listening
-  app.listen(env.PORT, () => {
+  // 0.0.0.0: reachable from other devices on the LAN, not just this machine.
+  app.listen(env.PORT, '0.0.0.0', () => {
     console.log(`\n🚀 LearnifyX API Server`);
     console.log(`   Environment: ${env.NODE_ENV}`);
     console.log(`   Port:        ${env.PORT}`);
     console.log(`   URL:         http://localhost:${env.PORT}`);
-    console.log(`   Health:      http://localhost:${env.PORT}/api/health\n`);
+    console.log(`   Health:      http://localhost:${env.PORT}/api/health`);
+    for (const ip of lanAddresses()) {
+      console.log(`   LAN:         http://${ip}:${env.PORT}  (app for other devices: http://${ip}:5173)`);
+    }
+    console.log('');
   });
 }
 

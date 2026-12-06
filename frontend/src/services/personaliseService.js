@@ -1,8 +1,8 @@
 import api from './api';
+import { API_BASE } from './apiBase';
 
 // Phase 11: learner profile + approach choice for a topic's scene lesson (/api/personalise).
 const base = (topicId) => `/personalise/topics/${topicId}`;
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
 
 export const personaliseService = {
   start: (topicId, { revision = false } = {}) => api.post(`${base(topicId)}/start`, { revision }).then((r) => r.data.data),

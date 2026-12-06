@@ -61,6 +61,26 @@ npm install
 npm run dev
 \\\
 
+### 4. Using the app from other devices on your Wi-Fi (phone, tablet, second laptop)
+Both servers listen on every network interface. The backend prints its LAN address on startup
+(`LAN: http://192.168.x.x:5000 (app for other devices: http://192.168.x.x:5173)`), and Vite prints a
+`Network:` URL. Open that `:5173` URL on the other device. The frontend calls the API by relative
+path (`/api`, `/socket.io`) through the Vite proxy, so the other device only needs to reach port 5173;
+port 5000 is needed only if you call the API directly.
+
+Windows Firewall blocks inbound connections by default. Add the rule once, from an **administrator**
+PowerShell (the app never changes firewall settings itself):
+
+```powershell
+New-NetFirewallRule -DisplayName "LearnifyX dev (5173, 5000)" -Direction Inbound -Protocol TCP -LocalPort 5173,5000 -Action Allow -Profile Private
+```
+
+Keep your Wi-Fi network set to **Private** (Settings > Network & internet > Wi-Fi > your network). To
+remove the rule later: `Remove-NetFirewallRule -DisplayName "LearnifyX dev (5173, 5000)"`.
+
+Outside production, the backend's CORS check also accepts any `localhost` or private-range
+(10.x, 172.16-31.x, 192.168.x) origin, in addition to `CORS_ORIGIN`.
+
 ## Seed Data Accounts
 To log into the platform, use the following pre-seeded accounts:
 

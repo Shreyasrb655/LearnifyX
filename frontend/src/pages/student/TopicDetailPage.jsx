@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router';
 import { FileText, Play, BrainCircuit, RefreshCcw, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import { topicService } from '../../services/topicService.js';
 import api from '../../services/api.js';
+import { API_BASE } from '../../services/apiBase.js';
 
 const TopicDetailPage = () => {
   const { topicId } = useParams();
@@ -42,7 +43,7 @@ const TopicDetailPage = () => {
     const endSession = () => {
       if (sessionId) {
         // Use keepalive for synchronous-like fire-and-forget on unmount
-        fetch(`http://localhost:5000/api/sessions/${sessionId}/end`, {
+        fetch(`${API_BASE}/sessions/${sessionId}/end`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('token')}`,

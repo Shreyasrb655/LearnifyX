@@ -4,6 +4,7 @@ import cors from 'cors';
 import { env } from './config/environment.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import routes from './routes/index.js';
+import { isLanOrigin } from './utils/lan.js';
 
 const app = express();
 
@@ -11,9 +12,16 @@ const app = express();
 app.use(helmet());
 
 // ─── CORS ────────────────────────────────────────────────
-const origins = env.CORS_ORIGIN.split(',').map(o => o.trim());
+// Configured origins, plus (outside production) any localhost / private-LAN origin, so a phone on
+// the same Wi-Fi can use the app. The Vite proxy makes most calls same-origin anyway.
+const origins = env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean);
+export function corsOriginAllowed(origin) {
+  if (!origin) return true; // same-origin / non-browser requests
+  if (origins.includes(origin)) return true;
+  return env.NODE_ENV !== 'production' && isLanOrigin(origin);
+}
 app.use(cors({
-  origin: origins.length === 1 ? origins[0] : origins,
+  origin: (origin, cb) => cb(null, corsOriginAllowed(origin)),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],
