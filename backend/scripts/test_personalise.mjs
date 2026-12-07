@@ -35,11 +35,14 @@ test('knowledge: KT band first, then the topic-test band, else unknown', () => {
 test('knowledge: right after the evaluation, its per-topic score is the starting estimate', () => {
   const ktFew = { knowledge: 63.2, level: 'developing', answers: 2 };
   const strong = knowledgeFrom({ kt: ktFew, mastery: { state: 'unassessed', mastery_score: 0 }, evaluation: { score: 100, answers: 2 }, topicName: 'SQL' });
-  assert.deepEqual([strong.band, strong.score, strong.source], ['strong', 100, 'evaluation']);
+  assert.deepEqual([strong.band, strong.score, strong.source], ['strong', 80, 'evaluation']);
   assert.match(strong.reason, /from your evaluation test/);
   const weak = knowledgeFrom({ kt: { knowledge: 55, level: 'weak', answers: 2 }, mastery: null, evaluation: { score: 0, answers: 2 }, topicName: 'ER' });
-  assert.deepEqual([weak.band, weak.source], ['weak', 'evaluation']);
-  assert.equal(knowledgeFrom({ kt: null, mastery: null, evaluation: { score: 50, answers: 2 }, topicName: 'X' }).band, 'weak');
+  assert.deepEqual([weak.band, weak.score, weak.source], ['weak', 30, 'evaluation']);
+  // Two questions are little evidence: 2/2, 1/2, 0/2 shrink to 80 Strong, 65 Developing, 30 Weak.
+  const half = knowledgeFrom({ kt: null, mastery: null, evaluation: { score: 50, answers: 2 }, topicName: 'X' });
+  assert.deepEqual([half.band, half.score], ['developing', 65]);
+  assert.match(half.reason, /65 \(Developing\), from your evaluation test/);
   // KT takes over once it has seen more than the evaluation's answers; a topic test wins too.
   assert.equal(knowledgeFrom({ kt: { knowledge: 70, level: 'developing', answers: 5 }, mastery: null, evaluation: { score: 100, answers: 2 }, topicName: 'X' }).source, 'kt');
   assert.equal(knowledgeFrom({ kt: null, mastery: { state: 'weak', mastery_score: 40 }, evaluation: { score: 100, answers: 2 }, topicName: 'X' }).source, 'topic_test');

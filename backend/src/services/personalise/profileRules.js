@@ -93,6 +93,19 @@ export function timeShare(ratio) {
 export const bandOf = (score) => (score >= KT_STRONG_FROM ? 'strong' : score >= KT_WEAK_BELOW ? 'developing' : 'weak');
 
 /**
+ * Phase 13 B: the evaluation asks only ~2 questions per topic, so its raw score (0/50/100) is shrunk
+ * toward the middle before it is used as a starting knowledge estimate: 0 -> 30 (Weak),
+ * 50 -> 65 (Developing), 100 -> 80 (Strong), straight lines in between. 50 maps to 65, not 55,
+ * so that half right lands in the Developing band (from KT_WEAK_BELOW = 62).
+ */
+export const EVAL_START_AT = { 0: 30, 50: 65, 100: 80 };
+export function evaluationStart(score) {
+  const s = Math.min(100, Math.max(0, Number(score)));
+  return s <= 50 ? EVAL_START_AT[0] + (EVAL_START_AT[50] - EVAL_START_AT[0]) * (s / 50)
+    : EVAL_START_AT[50] + (EVAL_START_AT[100] - EVAL_START_AT[50]) * ((s - 50) / 50);
+}
+
+/**
  * kt: this topic's row from ml-service /kt/student/:id/state ({ knowledge, level, answers }) or null.
  * mastery: topic_mastery row ({ state, mastery_score }) or null.
  * evaluation: { score, answers } from the onboarding evaluation (topic_mastery.evaluation_score and how
@@ -120,7 +133,7 @@ export function knowledgeFrom({ kt, mastery, topicName, evaluation = null }) {
     return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r0(score)}% (${BAND_LABEL[band]})${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
   }
   if (evalScore !== null) {
-    const score = r1(evalScore);
+    const score = r1(evaluationStart(evalScore));
     const band = bandOf(score);
     return { band, score, source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
   }

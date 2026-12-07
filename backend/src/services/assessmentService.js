@@ -1,5 +1,5 @@
 import pool from '../config/database.js';
-import { bandOf } from './personalise/profileRules.js';
+import { bandOf, evaluationStart } from './personalise/profileRules.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { awardForAttempt } from './rewardService.js';
@@ -620,7 +620,7 @@ export async function getMasteryOverview(userId) {
       evaluation_score: num(r.evaluation_score),
       // Phase 13 B: until a topic test is taken, the evaluation's score is the topic's starting level
       // (the same bands the lesson approach and video picks use). Official mastery is unchanged.
-      starting_level: r.state === 'unassessed' && r.evaluation_score != null ? bandOf(Number(r.evaluation_score)) : null,
+      starting_level: r.state === 'unassessed' && r.evaluation_score != null ? bandOf(evaluationStart(r.evaluation_score)) : null,
       best_topic_test_score: num(r.best_topic_test_score),
       last_topic_test_score: num(r.last_topic_test_score),
       attempts_count: r.attempts_count,

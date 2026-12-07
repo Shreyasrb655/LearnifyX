@@ -25,11 +25,11 @@ function Tables({ p, tapKeys, onTap }) {
               {tappable && <span className="text-xs text-scene-accent-ink">tap rows</span>}
             </header>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-scene-line">
-                    {tappable && <th className="w-10" />}
-                    {t.columns.map((c) => <th key={c} className="px-3 py-1.5 text-left font-mono text-xs text-scene-ink-soft">{c}</th>)}
+                    {tappable && <th className="w-7 sm:w-10" />}
+                    {t.columns.map((c) => <th key={c} className="px-1.5 sm:px-3 py-1.5 text-left font-mono text-xs text-scene-ink-soft break-words">{c}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -41,9 +41,9 @@ function Tables({ p, tapKeys, onTap }) {
                         onClick={tappable ? () => onTap(r.key) : undefined}
                         onKeyDown={tappable ? (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onTap(r.key); } } : undefined}
                         className={`border-b border-scene-line/60 last:border-0 transition-colors ${tappable ? 'cursor-pointer' : ''} ${on ? 'bg-scene-accent/20' : tappable ? 'hover:bg-scene-canvas/60' : ''}`}>
-                        {tappable && <td className="pl-3">{on ? <CheckSquare className="h-4 w-4 text-scene-accent-ink" /> : <Square className="h-4 w-4 text-scene-ink-soft" />}</td>}
+                        {tappable && <td className="pl-2 sm:pl-3">{on ? <CheckSquare className="h-4 w-4 text-scene-accent-ink" /> : <Square className="h-4 w-4 text-scene-ink-soft" />}</td>}
                         {r.cells.map((c, j) => (
-                          <td key={j} className={`px-3 py-2 font-mono ${c === null ? 'text-scene-frontier-ink' : 'text-scene-ink'}`}>{c === null ? 'NULL' : String(c)}</td>
+                          <td key={j} className={`px-1.5 sm:px-3 py-2 font-mono break-words ${c === null ? 'text-scene-frontier-ink' : 'text-scene-ink'}`}>{c === null ? 'NULL' : String(c)}</td>
                         ))}
                       </tr>
                     );

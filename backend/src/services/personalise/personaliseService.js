@@ -3,7 +3,7 @@ import { mlRequest } from '../mlService.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
-  bandOf, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
+  bandOf, evaluationStart, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
 } from './profileRules.js';
 
 // Phase 11 personalisation: gathers a student's signals for one topic, builds the learner profile
@@ -331,7 +331,7 @@ export async function evaluationStarts(userId) {
   const out = new Map();
   for (const r of rows) {
     if (Number(r.answers) > Number(r.eval_answers)) continue;
-    const score = Number(r.evaluation_score);
+    const score = Math.round(evaluationStart(r.evaluation_score) * 10) / 10;
     out.set(Number(r.topic_id), { score, band: bandOf(score) });
   }
   return out;
