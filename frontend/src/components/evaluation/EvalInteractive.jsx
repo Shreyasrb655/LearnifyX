@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, GripVertical, Minus, Plus } from 'lucide-react';
 import { ValueSlider } from '../scene/scenes/sceneUi';
+import VisualQuestion from '../scene/visual/VisualQuestion';
+import { VISUAL_LABELS, hasVisual, displayPrompt } from '../scene/visual/visualKinds';
 
 /**
  * Phase 13 B1: the evaluation's questions drawn as scene interactions. The graded qtype underneath is
@@ -10,6 +12,8 @@ import { ValueSlider } from '../scene/scenes/sceneUi';
  *   ordering   drag-order  drag cards into order      -> ["B","A","C","D"]
  *   numeric    count       step or slide a counter    -> 2
  *   fill_blank fill-gap    type into the sentence     -> "many"
+ * Phase 13 B: a question with a presentation (the evaluation pool's own scene questions) is drawn on the
+ * same scene canvases as the lessons' visual tests (VisualQuestion), answering in the same shapes.
  * Selection uses the topic's colour only. Nothing here can show right or wrong: the browser never
  * gets the answer key.
  */
@@ -24,6 +28,8 @@ const EVAL_KINDS = {
 };
 
 const BLANK = /_{2,}/;
+// "Visual: map this design..." is shown without its prefix, so start the sentence with a capital.
+const capitalise = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
 function Cards({ options, isOn, onTap, role }) {
   return (
@@ -172,9 +178,13 @@ function hasGap(question) {
 /** One evaluation question: its kind chip, the prompt and the interaction. */
 export default function EvalQuestion({ question, value, onChange }) {
   const { qtype, prompt, options = [] } = question;
-  const k = EVAL_KINDS[qtype] ?? { kind: qtype, label: '' };
+  const scene = hasVisual(question);
+  const k = scene
+    ? { kind: `scene_${question.presentation.kind}`, label: VISUAL_LABELS[question.presentation.kind] }
+    : EVAL_KINDS[qtype] ?? { kind: qtype, label: '' };
   let input;
-  switch (qtype) {
+  if (scene) input = <VisualQuestion question={question} value={value} onChange={onChange} />;
+  else switch (qtype) {
     case 'mcq': input = <ClickOne options={options} value={value} onChange={onChange} />; break;
     case 'multi': input = <TapSelect options={options} value={value} onChange={onChange} />; break;
     case 'ordering': input = <DragOrder options={options} value={value} onChange={onChange} />; break;
@@ -187,7 +197,7 @@ export default function EvalQuestion({ question, value, onChange }) {
     <div data-eval-kind={k.kind} data-testid="eval-question">
       <span className="inline-flex rounded-full bg-[color-mix(in_srgb,var(--topic-a)_14%,#fff)] px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-[var(--topic-ink,var(--topic-da))]">{k.label}</span>
       <h2 className={`mt-3 mb-6 text-xl sm:text-2xl font-extrabold leading-relaxed text-scene-ink ${qtype === 'code_output' ? 'whitespace-pre-wrap' : ''}`}>
-        {hasGap(question) ? <GapSentence prompt={prompt} value={value} /> : prompt}
+        {scene ? capitalise(displayPrompt(prompt)) : hasGap(question) ? <GapSentence prompt={prompt} value={value} /> : prompt}
       </h2>
       {input}
     </div>

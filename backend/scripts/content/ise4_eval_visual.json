@@ -1,0 +1,321 @@
+{
+  "pool": "evaluation",
+  "_note": "Phase 13 B: one NEW scene question per topic for the onboarding evaluation (is_evaluation=1), drawn on the same canvases as the lessons' visual tests. Written for the evaluation only; none is copied from a topic's visual test pool. Same graded qtypes; grading unchanged.",
+  "subjects": [
+    {
+      "branch": "ISE",
+      "semester": 4,
+      "subject": "Database Management Systems",
+      "topics": [
+        {
+          "name": "Introduction to DBMS and Data Models",
+          "questions": [
+            {
+              "difficulty": "easy",
+              "qtype": "multi",
+              "prompt": "Visual: before it had a DBMS, the college kept each student's phone number in every office's own file. Tap the rows that contradict each other.",
+              "options": [
+                {"key": "F1", "text": "admissions.csv: Asha, 98450 11111"},
+                {"key": "F2", "text": "hostel.csv: Asha, 98450 22222"},
+                {"key": "F3", "text": "library.csv: Ravi, 99000 33333"},
+                {"key": "F4", "text": "exams.csv: Ravi, 99000 33333"}
+              ],
+              "presentation": {
+                "kind": "tap_rows",
+                "sql": "-- the same facts, stored once per office",
+                "tap_table": "office_files",
+                "tables": [
+                  {"name": "office_files", "columns": ["file", "student", "phone"], "rows": [
+                    {"key": "F1", "cells": ["admissions.csv", "Asha", "98450 11111"]},
+                    {"key": "F2", "cells": ["hostel.csv", "Asha", "98450 22222"]},
+                    {"key": "F3", "cells": ["library.csv", "Ravi", "99000 33333"]},
+                    {"key": "F4", "cells": ["exams.csv", "Ravi", "99000 33333"]}
+                  ]}
+                ]
+              },
+              "correct": ["F1", "F2"],
+              "explanation": "Asha has two different numbers in two files: redundant copies drifted apart. Ravi's copies agree (still redundant, but not yet inconsistent). A DBMS stores the fact once."
+            }
+          ]
+        },
+        {
+          "name": "The Relational Model and ER Modelling",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "numeric",
+              "prompt": "Visual: map this ER design to relational tables. How many tables do you need?",
+              "presentation": {
+                "kind": "count_entry",
+                "sql": "ER design:\n  STUDENT  --(M:N enrols)--  COURSE\n  DEPARTMENT --(1:N offers)--  COURSE",
+                "count_label": "Tables:",
+                "tables": [
+                  {"name": "er_design", "columns": ["element", "type", "cardinality"], "rows": [
+                    {"key": "E1", "cells": ["STUDENT", "entity", "-"]},
+                    {"key": "E2", "cells": ["COURSE", "entity", "-"]},
+                    {"key": "E3", "cells": ["DEPARTMENT", "entity", "-"]},
+                    {"key": "R1", "cells": ["enrols", "relationship", "M:N"]},
+                    {"key": "R2", "cells": ["offers", "relationship", "1:N"]}
+                  ]}
+                ]
+              },
+              "correct": {"value": 4, "tolerance": 0},
+              "explanation": "One table per entity (3), plus a junction table for the M:N 'enrols'. The 1:N 'offers' becomes a department_id foreign key in COURSE, not a table: 4 in all."
+            }
+          ]
+        },
+        {
+          "name": "SQL and Relational Algebra",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "multi",
+              "prompt": "Visual: tap every row this query returns.",
+              "options": [
+                {"key": "O1", "text": "o1, Pune, 750"},
+                {"key": "O2", "text": "o2, Mysuru, 900"},
+                {"key": "O3", "text": "o3, Pune, 300"},
+                {"key": "O4", "text": "o4, Pune, 1200"},
+                {"key": "O5", "text": "o5, Delhi, 500"}
+              ],
+              "presentation": {
+                "kind": "tap_rows",
+                "sql": "SELECT *\nFROM orders\nWHERE city = 'Pune' AND amount > 500;",
+                "tap_table": "orders",
+                "tables": [
+                  {"name": "orders", "columns": ["id", "city", "amount"], "rows": [
+                    {"key": "O1", "cells": ["o1", "Pune", 750]},
+                    {"key": "O2", "cells": ["o2", "Mysuru", 900]},
+                    {"key": "O3", "cells": ["o3", "Pune", 300]},
+                    {"key": "O4", "cells": ["o4", "Pune", 1200]},
+                    {"key": "O5", "cells": ["o5", "Delhi", 500]}
+                  ]}
+                ]
+              },
+              "correct": ["O1", "O4"],
+              "explanation": "Both conditions must hold: city is Pune AND amount is over 500. o1 (750) and o4 (1200) pass; o3 is Pune but only 300; o2 and o5 are other cities."
+            }
+          ]
+        },
+        {
+          "name": "Normalization",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "multi",
+              "prompt": "Visual: this table's key is (student_id, course_id). Tap every column that depends on only PART of the key.",
+              "options": [
+                {"key": "C1", "text": "grade"},
+                {"key": "C2", "text": "student_name"},
+                {"key": "C3", "text": "course_title"},
+                {"key": "C4", "text": "credits"}
+              ],
+              "presentation": {
+                "kind": "tap_rows",
+                "sql": "enrolment(student_id, course_id, grade, student_name, course_title, credits)\n-- what each column depends on:\nstudent_id -> student_name\ncourse_id  -> course_title, credits\n(student_id, course_id) -> grade",
+                "tap_table": "non_key_columns",
+                "tables": [
+                  {"name": "non_key_columns", "columns": ["column"], "rows": [
+                    {"key": "C1", "cells": ["grade"]},
+                    {"key": "C2", "cells": ["student_name"]},
+                    {"key": "C3", "cells": ["course_title"]},
+                    {"key": "C4", "cells": ["credits"]}
+                  ]}
+                ]
+              },
+              "correct": ["C2", "C3", "C4"],
+              "explanation": "student_name needs only student_id; course_title and credits need only course_id. These partial dependencies break 2NF. grade needs the whole key."
+            }
+          ]
+        },
+        {
+          "name": "Transactions and Concurrency Control",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "numeric",
+              "prompt": "Visual: two transactions run interleaved, with no locks, in the order shown. A starts at 100. What is A at the end?",
+              "presentation": {
+                "kind": "count_entry",
+                "sql": "A = 100 before the schedule starts\nT1 adds 50 to A; T2 takes 30 from A",
+                "count_label": "Final A:",
+                "tables": [
+                  {"name": "schedule", "columns": ["step", "T1", "T2"], "rows": [
+                    {"key": "S1", "cells": [1, "read A", ""]},
+                    {"key": "S2", "cells": [2, "", "read A"]},
+                    {"key": "S3", "cells": [3, "A = A + 50; write A", ""]},
+                    {"key": "S4", "cells": [4, "", "A = A - 30; write A"]}
+                  ]}
+                ]
+              },
+              "correct": {"value": 70, "tolerance": 0},
+              "explanation": "Both read 100. T1 writes 150, then T2 writes 100 - 30 = 70 over it: T1's update is lost. A serial run would give 120."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "branch": "ISE",
+      "semester": 4,
+      "subject": "Introduction to Artificial Intelligence",
+      "topics": [
+        {
+          "name": "Intelligent Agents",
+          "questions": [
+            {
+              "difficulty": "easy",
+              "qtype": "multi",
+              "prompt": "Visual: a robot vacuum cleaner. Tap every item that is one of its ACTUATORS.",
+              "options": [
+                {"key": "V1", "text": "Drive wheels"},
+                {"key": "V2", "text": "Bump sensor"},
+                {"key": "V3", "text": "Suction motor"},
+                {"key": "V4", "text": "Dirt detector"},
+                {"key": "V5", "text": "Clean floor in less time"},
+                {"key": "V6", "text": "Living room and furniture"}
+              ],
+              "presentation": {
+                "kind": "tap_rows",
+                "tap_table": "vacuum",
+                "tables": [
+                  {"name": "vacuum", "columns": ["item"], "rows": [
+                    {"key": "V1", "cells": ["Drive wheels"]},
+                    {"key": "V2", "cells": ["Bump sensor"]},
+                    {"key": "V3", "cells": ["Suction motor"]},
+                    {"key": "V4", "cells": ["Dirt detector"]},
+                    {"key": "V5", "cells": ["Clean floor in less time"]},
+                    {"key": "V6", "cells": ["Living room and furniture"]}
+                  ]}
+                ]
+              },
+              "correct": ["V1", "V3"],
+              "explanation": "Actuators act on the world: the wheels move it and the suction motor cleans. Bump and dirt detectors are sensors, a clean floor fast is the performance measure, and the room is the environment."
+            }
+          ]
+        },
+        {
+          "name": "Problem Solving and Search",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "numeric",
+              "prompt": "Visual: breadth-first search finds a path from S to G on this grid (up, down, left, right; # is a wall). How many moves long is it?",
+              "presentation": {
+                "kind": "count_entry",
+                "sql": "grid (row by row):\n  S . . #\n  # # . #\n  . . . G",
+                "count_label": "Moves:",
+                "tables": [
+                  {"name": "grid", "columns": ["row", "col 1", "col 2", "col 3", "col 4"], "rows": [
+                    {"key": "R1", "cells": [1, "S", ".", ".", "#"]},
+                    {"key": "R2", "cells": [2, "#", "#", ".", "#"]},
+                    {"key": "R3", "cells": [3, ".", ".", ".", "G"]}
+                  ]}
+                ]
+              },
+              "correct": {"value": 5, "tolerance": 0},
+              "explanation": "Every step costs the same, so BFS returns the shortest path: right, right, down, down, right = 5 moves."
+            }
+          ]
+        },
+        {
+          "name": "Informed Search and Heuristics",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "numeric",
+              "prompt": "Visual: A* has these four nodes on its frontier. Drag the bar to the f(n) of the node it expands next.",
+              "presentation": {
+                "kind": "having_slider",
+                "sql": "frontier:\n  P  g=2  h=6\n  Q  g=4  h=3\n  R  g=1  h=9\n  T  g=5  h=4",
+                "dots_note": "Each dot is one node's cost so far, g(n). Add its h(n) to get f(n).",
+                "slider": {"min": 0, "max": 12, "step": 1, "format": "plain", "label": "f(n)", "ticks": [0, 3, 6, 9, 12]},
+                "groups": [
+                  {"label": "node P", "values": [2]},
+                  {"label": "node Q", "values": [4]},
+                  {"label": "node R", "values": [1]},
+                  {"label": "node T", "values": [5]}
+                ]
+              },
+              "correct": {"value": 7, "tolerance": 0},
+              "explanation": "A* expands the lowest f = g + h: P 8, Q 7, R 10, T 9. Q goes next, at f = 7, even though R has the smallest g."
+            }
+          ]
+        },
+        {
+          "name": "Knowledge Representation and Logic",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "numeric",
+              "prompt": "Visual: count the rows of this truth table where (P ∨ Q) ∧ ¬R is true.",
+              "presentation": {
+                "kind": "count_entry",
+                "sql": "sentence: (P ∨ Q) ∧ ¬R",
+                "count_label": "Rows where it is true:",
+                "tables": [
+                  {"name": "truth_table", "columns": ["P", "Q", "R"], "rows": [
+                    {"key": "T1", "cells": ["T", "T", "T"]},
+                    {"key": "T2", "cells": ["T", "T", "F"]},
+                    {"key": "T3", "cells": ["T", "F", "T"]},
+                    {"key": "T4", "cells": ["T", "F", "F"]},
+                    {"key": "T5", "cells": ["F", "T", "T"]},
+                    {"key": "T6", "cells": ["F", "T", "F"]},
+                    {"key": "T7", "cells": ["F", "F", "T"]},
+                    {"key": "T8", "cells": ["F", "F", "F"]}
+                  ]}
+                ]
+              },
+              "correct": {"value": 3, "tolerance": 0},
+              "explanation": "R must be false (rows 2, 4, 6, 8) and at least one of P, Q true: rows 2, 4 and 6. Row 8 fails P ∨ Q."
+            }
+          ]
+        },
+        {
+          "name": "Reasoning under Uncertainty",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "numeric",
+              "prompt": "Visual: an inbox of 50 emails. An email contains the word \"prize\". What is the chance it is spam, in percent?",
+              "presentation": {
+                "kind": "count_entry",
+                "sql": "50 emails: 20 spam, 30 not spam\n\"prize\" appears in 12 spam and 3 not-spam emails",
+                "count_label": "P(spam | \"prize\") in %:",
+                "tables": [
+                  {"name": "inbox", "columns": ["group", "emails", "with \"prize\""], "rows": [
+                    {"key": "S", "cells": ["spam", 20, 12]},
+                    {"key": "N", "cells": ["not spam", 30, 3]}
+                  ]}
+                ]
+              },
+              "correct": {"value": 80, "tolerance": 1},
+              "explanation": "Only the 15 emails with \"prize\" count: 12 of them are spam, so 12 / 15 = 80%."
+            }
+          ]
+        },
+        {
+          "name": "Introduction to Machine Learning",
+          "questions": [
+            {
+              "difficulty": "medium",
+              "qtype": "numeric",
+              "prompt": "Visual: predict 'pass' when study hours are MORE than the threshold. Drag the bar to a threshold that gets every student right.",
+              "presentation": {
+                "kind": "having_slider",
+                "dots_note": "Each dot is one student's study hours.",
+                "slider": {"min": 0, "max": 10, "step": 1, "format": "plain", "label": "threshold (hours)", "ticks": [0, 2, 4, 6, 8, 10]},
+                "groups": [
+                  {"label": "passed", "values": [6, 7, 9]},
+                  {"label": "failed", "values": [1, 2, 4]}
+                ]
+              },
+              "correct": {"value": 4.5, "tolerance": 0.5},
+              "explanation": "Any threshold from 4 up to (not including) 6 separates them: more than 4 or 5 hours means pass. At 6 the student who passed with 6 hours would be predicted to fail."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

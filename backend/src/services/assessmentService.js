@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { bandOf } from './personalise/profileRules.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { awardForAttempt } from './rewardService.js';
@@ -103,10 +104,12 @@ const VISUAL_TEST_MAX = 10;
 
 // isEvaluation picks the pool: the evaluation and topic tests never share questions.
 // testPool splits topic tests further: 'standard' = text questions (presentation IS NULL),
-// 'visual' = scene questions (presentation set). The evaluation only ever uses standard questions.
+// 'visual' = scene questions (presentation set). The evaluation pool loads both (Phase 13 B: one scene
+// question per topic, see buildEvaluationBlueprint); its scene questions are its own, never the visual test's.
 async function loadActiveQuestions(conn, topicIds, isEvaluation, testPool = 'standard') {
   if (!topicIds.length) return [];
   const visual = !isEvaluation && testPool === 'visual';
+  const presentationFilter = isEvaluation ? '' : `AND q.presentation IS ${visual ? 'NOT NULL' : 'NULL'}`;
   const [rows] = await conn.query(
     `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.presentation, q.correct, q.explanation,
             t.name AS topic_name, t.order_index, s.id AS subject_id, s.name AS subject_name
@@ -114,7 +117,7 @@ async function loadActiveQuestions(conn, topicIds, isEvaluation, testPool = 'sta
      JOIN topics t ON t.id = q.topic_id
      JOIN subjects s ON s.id = t.subject_id
      WHERE q.is_active = 1 AND q.is_evaluation = ? AND q.topic_id IN (?)
-       AND q.presentation IS ${visual ? 'NOT NULL' : 'NULL'}
+       ${presentationFilter}
      ORDER BY q.id`,
     [isEvaluation ? 1 : 0, topicIds]
   );
@@ -211,10 +214,28 @@ async function evaluationPool(conn, userId) {
 /**
  * Choose the evaluation questions for a user: up to 2 per topic in their branch/semester,
  * max 24, varied qtype/difficulty, deterministic for a given seed (the attempt id).
+ * Phase 13 B: a topic with scene questions in the evaluation pool gets one of them first (drawn like
+ * its lessons), then a text question; topics without one get text questions as before.
  */
 export async function buildEvaluationBlueprint(userId, seed = userId, conn = pool) {
   const { topics, byTopic } = await evaluationPool(conn, userId);
-  return selectQuestions(topics, byTopic, { perTopic: EVAL_PER_TOPIC, max: EVAL_MAX_QUESTIONS, seed });
+  const rand = seededRandom(seed);
+  const ordered = new Map(topics.map((t) => {
+    const qs = byTopic.get(t.id) ?? [];
+    const scene = rankTopicQuestions(qs.filter((q) => q.presentation), rand);
+    const text = rankTopicQuestions(qs.filter((q) => !q.presentation), rand);
+    return [t.id, [...scene.slice(0, 1), ...text, ...scene.slice(1)]];
+  }));
+  // Already ordered per topic, so selectQuestions' round-robin keeps that order (identity ranking).
+  const chosen = new Map(topics.map((t) => [t.id, []]));
+  let total = 0;
+  for (let round = 0; round < EVAL_PER_TOPIC && total < EVAL_MAX_QUESTIONS; round++) {
+    for (const t of topics) {
+      const q = ordered.get(t.id)[round];
+      if (q && total < EVAL_MAX_QUESTIONS) { chosen.get(t.id).push(q); total++; }
+    }
+  }
+  return topics.flatMap((t) => chosen.get(t.id));
 }
 
 export async function buildTopicTestBlueprint(topicId, seed, conn = pool, testPool = 'standard') {
@@ -597,6 +618,9 @@ export async function getMasteryOverview(userId) {
       mastery_score: num(r.mastery_score),
       state: r.state,
       evaluation_score: num(r.evaluation_score),
+      // Phase 13 B: until a topic test is taken, the evaluation's score is the topic's starting level
+      // (the same bands the lesson approach and video picks use). Official mastery is unchanged.
+      starting_level: r.state === 'unassessed' && r.evaluation_score != null ? bandOf(Number(r.evaluation_score)) : null,
       best_topic_test_score: num(r.best_topic_test_score),
       last_topic_test_score: num(r.last_topic_test_score),
       attempts_count: r.attempts_count,

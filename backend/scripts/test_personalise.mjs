@@ -32,6 +32,23 @@ test('knowledge: KT band first, then the topic-test band, else unknown', () => {
   assert.equal(knowledgeFrom({ kt: { level: 'unassessed', knowledge: 55 }, mastery: null, topicName: 'X' }).band, 'unknown');
 });
 
+test('knowledge: right after the evaluation, its per-topic score is the starting estimate', () => {
+  const ktFew = { knowledge: 63.2, level: 'developing', answers: 2 };
+  const strong = knowledgeFrom({ kt: ktFew, mastery: { state: 'unassessed', mastery_score: 0 }, evaluation: { score: 100, answers: 2 }, topicName: 'SQL' });
+  assert.deepEqual([strong.band, strong.score, strong.source], ['strong', 100, 'evaluation']);
+  assert.match(strong.reason, /from your evaluation test/);
+  const weak = knowledgeFrom({ kt: { knowledge: 55, level: 'weak', answers: 2 }, mastery: null, evaluation: { score: 0, answers: 2 }, topicName: 'ER' });
+  assert.deepEqual([weak.band, weak.source], ['weak', 'evaluation']);
+  assert.equal(knowledgeFrom({ kt: null, mastery: null, evaluation: { score: 50, answers: 2 }, topicName: 'X' }).band, 'weak');
+  // KT takes over once it has seen more than the evaluation's answers; a topic test wins too.
+  assert.equal(knowledgeFrom({ kt: { knowledge: 70, level: 'developing', answers: 5 }, mastery: null, evaluation: { score: 100, answers: 2 }, topicName: 'X' }).source, 'kt');
+  assert.equal(knowledgeFrom({ kt: null, mastery: { state: 'weak', mastery_score: 40 }, evaluation: { score: 100, answers: 2 }, topicName: 'X' }).source, 'topic_test');
+  // The approach rules read it like any knowledge band, and say where it came from.
+  const pick = selectApproach({ ...profile(), knowledge: strong, topicName: 'SQL' });
+  assert.equal(pick.approach, 'problem_first');
+  assert.match(pick.reason ?? pick.why ?? JSON.stringify(pick), /from your evaluation test/);
+});
+
 test('pace: ratio to the cohort median (default 45 s when the cohort is small)', () => {
   assert.equal(paceFrom({ own: missions(2, 10000), cohort: {} }).pace, 'unknown');
   assert.equal(paceFrom({ own: missions(4, 20000), cohort: {} }).pace, 'fast');

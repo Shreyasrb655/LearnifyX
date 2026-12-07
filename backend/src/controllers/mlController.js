@@ -1,6 +1,7 @@
 import { mlRequest } from '../services/mlService.js';
 import { cachedMl } from '../services/monitorService.js';
 import { ApiError } from '../utils/ApiError.js';
+import { evaluationStarts } from '../services/personalise/personaliseService.js';
 
 const studentId = (req) => {
   const id = Number(req.params.studentId);
@@ -103,9 +104,37 @@ export const getAtRiskTraining = async (req, res) => {
   res.json({ success: true, data });
 };
 
+const BAND = { weak: 'Weak', developing: 'Developing', strong: 'Strong' };
+
+/**
+ * Phase 13 B: right after the evaluation KT has only seen a couple of answers per topic, so its level
+ * says little. Until a topic test (or more answers) arrives, each topic's level shown with the KNN
+ * roadmap is the evaluation's starting estimate, and a topic the evaluation put at Strong is left off,
+ * as the recommender itself leaves off strong topics. The KNN model and its ranking are unchanged.
+ */
+export function withEvaluationStarts(data, starts, limit) {
+  if (!data || !Array.isArray(data.recommendations) || !starts.size) return data;
+  const recs = [];
+  for (const r of data.recommendations) {
+    const st = starts.get(Number(r.topic_id));
+    if (!st) { recs.push(r); continue; }
+    if (st.band === 'strong') continue;
+    const base = String(r.reason ?? '').replace(/ It is one of your weak topics\.$/, '');
+    recs.push({
+      ...r, knowledge: st.score, level: st.band, level_source: 'evaluation',
+      reason: `${base} Your starting level here is ${BAND[st.band]}, from your evaluation test.`,
+    });
+  }
+  const capped = limit ? recs.slice(0, limit) : recs;
+  return { ...data, recommendations: capped.map((r, i) => ({ ...r, rank: i + 1 })) };
+}
+
 const recommendations = async (id, req, res) => {
-  const data = await mlRequest(`/reco/student/${id}`, { query: { limit: req.query.limit } });
-  res.json({ success: true, data });
+  const limit = Number(req.query.limit) > 0 ? Number(req.query.limit) : null;
+  // Ask for a few more, since evaluation-strong topics may drop out.
+  const data = await mlRequest(`/reco/student/${id}`, { query: { limit: limit ? limit + 6 : undefined } });
+  const starts = await evaluationStarts(id).catch(() => new Map());
+  res.json({ success: true, data: withEvaluationStarts(data, starts, limit) });
 };
 
 /**
@@ -113,8 +142,11 @@ const recommendations = async (id, req, res) => {
  * KNN next-topic recommendations for any student, each with a reason (admin).
  */
 export const getStudentRecommendations = async (req, res) => {
-  const data = await cachedMl(`/reco/student/${studentId(req)}`, { limit: req.query.limit });
-  res.json({ success: true, data });
+  const id = studentId(req);
+  const limit = Number(req.query.limit) > 0 ? Number(req.query.limit) : null;
+  const data = await cachedMl(`/reco/student/${id}`, { limit: limit ? limit + 6 : undefined });
+  const starts = await evaluationStarts(id).catch(() => new Map());
+  res.json({ success: true, data: withEvaluationStarts(data, starts, limit) });
 };
 
 /** GET /api/ml/reco/me: the signed-in student's own next-topic recommendations. */

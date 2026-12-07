@@ -39,7 +39,8 @@
 // scene itself (its triggers are checked against the topic's scene in the same file, or the DB's).
 // Needs the lesson (from this file or the DB). Absent = left as-is.
 // Visual test questions: a topic-pool question may carry `presentation` (see lib/sceneValidation.mjs);
-// it goes into the topic's visual test pool instead of the standard topic test. Never in the evaluation.
+// it goes into the topic's visual test pool instead of the standard topic test. Phase 13 B: the
+// evaluation pool may carry its own scene questions too (written for it, served one per topic).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pool from '../src/config/database.js';
@@ -231,8 +232,7 @@ function validateSubject(s, where) {
       const before = errors.length;
       validateQuestion(q ?? {}, qw, errors);
       if (q?.presentation === undefined || q.presentation === null) return;
-      if (evaluation) errors.push(`${qw}: visual questions (presentation) belong to the topic test, not the evaluation`);
-      else if (errors.length === before) validatePresentation(q, qw, errors);
+      if (errors.length === before) validatePresentation(q, qw, errors);
     });
   });
   return errors;

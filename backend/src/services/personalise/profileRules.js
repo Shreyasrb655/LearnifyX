@@ -78,6 +78,7 @@ export function median(xs) {
 export function knowledgePhrase(k, topicName) {
   if (k.source === 'kt') return `your knowledge estimate for ${topicName} is ${r0(k.score)} (${BAND_LABEL[k.band]})`;
   if (k.source === 'topic_test') return `your test score in ${topicName} is ${r0(k.score)}% (${BAND_LABEL[k.band]})`;
+  if (k.source === 'evaluation') return `your starting knowledge estimate for ${topicName} is ${r0(k.score)} (${BAND_LABEL[k.band]}), from your evaluation test`;
   return `you're new to ${topicName}`;
 }
 
@@ -89,14 +90,26 @@ export function timeShare(ratio) {
   return `about ${Math.round(ratio * 100)}% of the usual time`;
 }
 
-const bandOf = (score) => (score >= KT_STRONG_FROM ? 'strong' : score >= KT_WEAK_BELOW ? 'developing' : 'weak');
+export const bandOf = (score) => (score >= KT_STRONG_FROM ? 'strong' : score >= KT_WEAK_BELOW ? 'developing' : 'weak');
 
 /**
  * kt: this topic's row from ml-service /kt/student/:id/state ({ knowledge, level, answers }) or null.
  * mastery: topic_mastery row ({ state, mastery_score }) or null.
+ * evaluation: { score, answers } from the onboarding evaluation (topic_mastery.evaluation_score and how
+ *   many of its answers were on this topic), or null.
+ *
+ * Phase 13 B: right after the evaluation, a topic's only evidence is its 2 evaluation answers. KT does
+ * see them, but 2 answers barely move it from its prior (2/2 right reads ~63, 1/2 ~55: everyone looks
+ * weak-to-developing). So until KT has seen more than the evaluation's answers on the topic (a lesson
+ * check, a topic test) and there is no topic-test score, the evaluation's per-topic score is the
+ * starting knowledge estimate. Official mastery (topic_mastery.mastery_score) is untouched.
  */
-export function knowledgeFrom({ kt, mastery, topicName }) {
-  if (kt && kt.level && kt.level !== 'unassessed' && Number.isFinite(Number(kt.knowledge))) {
+export function knowledgeFrom({ kt, mastery, topicName, evaluation = null }) {
+  const tested = Boolean(mastery && mastery.state && mastery.state !== 'unassessed');
+  const evalScore = evaluation && evaluation.score != null && Number.isFinite(Number(evaluation.score)) ? Number(evaluation.score) : null;
+  const ktBeyondEval = Boolean(kt) && Number(kt.answers ?? 0) > Number(evaluation?.answers ?? 0);
+  const startFromEval = evalScore !== null && !tested && !ktBeyondEval;
+  if (!startFromEval && kt && kt.level && kt.level !== 'unassessed' && Number.isFinite(Number(kt.knowledge))) {
     const score = r1(kt.knowledge);
     const band = kt.level;
     return { band, score, source: 'kt', reason: `Knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from knowledge tracing` };
@@ -105,6 +118,11 @@ export function knowledgeFrom({ kt, mastery, topicName }) {
     const score = r1(mastery.mastery_score ?? 0);
     const band = mastery.state;
     return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r0(score)}% (${BAND_LABEL[band]})${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
+  }
+  if (evalScore !== null) {
+    const score = r1(evalScore);
+    const band = bandOf(score);
+    return { band, score, source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
   }
   return { band: 'unknown', score: null, source: 'none', reason: `No answers in ${topicName} yet, so your mastery isn't measured` };
 }

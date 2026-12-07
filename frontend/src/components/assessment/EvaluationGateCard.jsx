@@ -8,6 +8,7 @@ import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
 const MAX_LISTED = 6;
 
 const fmtScore = (n) => `${Math.round(Number(n))}%`;
+const STARTING_LABEL = { weak: 'Weak', developing: 'Developing', strong: 'Strong' };
 
 /**
  * Dashboard card for the one-time evaluation, driven by GET /assessments/mastery. Until an
@@ -90,9 +91,11 @@ export default function EvaluationGateCard() {
       {steps.length > 0 ? (
         <ol className="mt-5 space-y-3" aria-label="Roadmap steps">
           {steps.map((t, i) => {
-            const status = t.state === 'unassessed'
-              ? 'Not started'
-              : `${fmtScore(t.mastery_score)} mastery`;
+            const status = t.state !== 'unassessed'
+              ? `${fmtScore(t.mastery_score)} mastery`
+              : t.starting_level
+                ? `Starting level ${STARTING_LABEL[t.starting_level]}, from your evaluation test`
+                : 'Not started';
             return (
               <li key={t.topic_id} className={`flex items-center gap-4 rounded-xl border p-4 ${
                 i === 0 ? 'border-sage-accent/50 bg-sage-accent/5' : 'border-card-border'}`}>

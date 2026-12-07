@@ -1,12 +1,17 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { RecommendationService } from './RecommendationService.js';
+import { bandOf } from '../services/personalise/profileRules.js';
+
+const START_LABEL = { weak: 'Weak', developing: 'Developing', strong: 'Strong' };
 
 export class RuleBasedRecommendationService extends RecommendationService {
   /**
    * Recommends topics from the student's own subjects (branch + semester, or cycle for sem 1-2)
    * that have a published lesson and are not yet assessed or still developing, least progressed
    * first. Weak topics are left out: the dashboard's "Topics to focus on" already lists them.
+   * Phase 13 B: among topics with no topic test yet, the evaluation's starting level orders them
+   * (weakest first) and the reason says so.
    */
   async generateRecommendations(userId) {
     const [[user]] = await pool.execute('SELECT branch, semester, cycle FROM users WHERE id = ?', [userId]);
@@ -24,7 +29,7 @@ export class RuleBasedRecommendationService extends RecommendationService {
 
     const [candidates] = await pool.execute(
       `SELECT t.id AS topic_id, s.name AS subject_name,
-              tm.state, COALESCE(tm.mastery_score, 0) AS mastery_score
+              tm.state, COALESCE(tm.mastery_score, 0) AS mastery_score, tm.evaluation_score
        FROM topics t
        JOIN subjects s ON s.id = t.subject_id
        LEFT JOIN topic_mastery tm ON tm.topic_id = t.id AND tm.user_id = ?
@@ -33,20 +38,23 @@ export class RuleBasedRecommendationService extends RecommendationService {
          AND (tm.state IS NULL OR tm.state IN ('unassessed', 'developing'))
          AND NOT EXISTS (SELECT 1 FROM recommendations d
                          WHERE d.user_id = ? AND d.topic_id = t.id AND d.is_dismissed = 1)
-       ORDER BY mastery_score ASC, s.name, t.order_index, t.id
+       ORDER BY mastery_score ASC, COALESCE(tm.evaluation_score, 101) ASC, s.name, t.order_index, t.id
        LIMIT 6`,
       [userId, user.branch, ...subjectParams, userId]
     );
 
     const recommendations = candidates.map((c, i) => {
       const developing = c.state === 'developing';
+      const start = !developing && c.evaluation_score != null ? bandOf(Number(c.evaluation_score)) : null;
       return {
         user_id: userId,
         topic_id: c.topic_id,
         type: developing ? 'REVIEW' : 'CONTINUE_LEARNING',
         reason: developing
           ? 'Revisit the lesson, then retake the topic test.'
-          : 'Learn the lesson, then take the topic test.',
+          : start
+            ? `Starting level ${START_LABEL[start]}, from your evaluation test. Learn the lesson, then take the topic test.`
+            : 'Learn the lesson, then take the topic test.',
         // Keeps the least-progressed-first order when read back
         priority: candidates.length - i,
       };

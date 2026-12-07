@@ -152,7 +152,8 @@ const PACE_ADJ = { slow: 'step-by-step ', dense: 'fast-paced ', normal: '' };
 export function bandPhrase(knowledge, topicShort) {
   const k = knowledge || {};
   const r = Math.round(Number(k.score));
-  const src = k.source === 'kt' ? `knowledge ${r}` : k.source === 'topic_test' ? `test score ${r}%` : null;
+  const src = k.source === 'kt' ? `knowledge ${r}` : k.source === 'topic_test' ? `test score ${r}%`
+    : k.source === 'evaluation' ? `starting estimate ${r} from your evaluation test` : null;
   if (k.band === 'weak') return `You're still building ${topicShort} (${src}, Weak)`;
   if (k.band === 'developing') return `You're getting there in ${topicShort} (${src}, Developing)`;
   if (k.band === 'strong') return `You're strong in ${topicShort} (${src}, Strong)`;

@@ -3,7 +3,7 @@ import { mlRequest } from '../mlService.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
-  knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
+  bandOf, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
 } from './profileRules.js';
 
 // Phase 11 personalisation: gathers a student's signals for one topic, builds the learner profile
@@ -52,7 +52,14 @@ async function cohortDurations(userId, missionIds) {
 export async function gatherSignals(userId, topicId, opts = {}) {
   const topic = opts.topic ?? await topicRow(topicId);
   const kt = 'kt' in opts ? opts.kt : await ktFor(userId, topicId);
-  const [[mastery]] = await pool.execute('SELECT state, mastery_score FROM topic_mastery WHERE user_id = ? AND topic_id = ?', [userId, topicId]);
+  const [[mastery]] = await pool.execute('SELECT state, mastery_score, evaluation_score FROM topic_mastery WHERE user_id = ? AND topic_id = ?', [userId, topicId]);
+  // Phase 13 B: the evaluation's score on this topic and how many evaluation answers KT has seen here.
+  const [[evalRow]] = await pool.execute(
+    `SELECT COUNT(*) AS n FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
+     WHERE at.user_id = ? AND at.kind = 'evaluation' AND at.status = 'completed' AND a.topic_id = ?`,
+    [userId, topicId],
+  );
+  const evaluation = mastery?.evaluation_score == null ? null : { score: Number(mastery.evaluation_score), answers: Number(evalRow.n) };
 
   // Pace: this topic's finished missions, else all topics.
   const [ownTopic] = await pool.execute(
@@ -123,7 +130,7 @@ export async function gatherSignals(userId, topicId, opts = {}) {
   );
 
   return {
-    topic, kt, mastery: mastery ?? null, own, scope, cohort, mcEvents,
+    topic, kt, mastery: mastery ?? null, evaluation, own, scope, cohort, mcEvents,
     lastActivity, today, now: new Date(act.now_at), activityDays: dayRows.map((r) => r.d), abandoned: Number(ab.n),
     missionStats, episodes: episodesFrom(choices, tests),
   };
@@ -131,7 +138,7 @@ export async function gatherSignals(userId, topicId, opts = {}) {
 
 /** Pure assembly of the profile from gathered signals. */
 export function buildProfile(s) {
-  const knowledge = knowledgeFrom({ kt: s.kt, mastery: s.mastery, topicName: s.topic.name });
+  const knowledge = knowledgeFrom({ kt: s.kt, mastery: s.mastery, evaluation: s.evaluation ?? null, topicName: s.topic.name });
   const pace = paceFrom({ own: s.own, cohort: s.cohort, scope: s.scope, topicName: s.topic.name });
   const misconceptions = misconceptionsFrom(s.mcEvents, s.topic.content?.misconceptions ?? {});
   const engagement = engagementFrom({ lastActivity: s.lastActivity, abandoned: s.abandoned, activityDays: s.activityDays, now: s.now, today: s.today });
@@ -303,4 +310,29 @@ export async function currentApproach(userId, topicId) {
     [userId, topicId],
   );
   return c?.approach ?? 'discovery';
+}
+
+/**
+ * Phase 13 B: topics whose knowledge still starts from the evaluation test, as Map(topic_id ->
+ * { score, band }). Same rule as knowledgeFrom: no topic test yet (state unassessed), an evaluation
+ * score, and KT has seen no answers on the topic beyond the evaluation's.
+ */
+export async function evaluationStarts(userId) {
+  const [rows] = await pool.execute(
+    `SELECT tm.topic_id, tm.evaluation_score,
+            (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
+              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND a.topic_id = tm.topic_id) AS answers,
+            (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
+              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind = 'evaluation' AND a.topic_id = tm.topic_id) AS eval_answers
+       FROM topic_mastery tm
+      WHERE tm.user_id = ? AND tm.state = 'unassessed' AND tm.evaluation_score IS NOT NULL`,
+    [userId],
+  );
+  const out = new Map();
+  for (const r of rows) {
+    if (Number(r.answers) > Number(r.eval_answers)) continue;
+    const score = Number(r.evaluation_score);
+    out.set(Number(r.topic_id), { score, band: bandOf(score) });
+  }
+  return out;
 }
