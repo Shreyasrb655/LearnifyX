@@ -7,6 +7,8 @@ import QuestionRenderer from './QuestionRenderer';
 import SteveHintButton from './SteveHintButton';
 import { hasVisual } from '../scene/visual/visualKinds';
 import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from './assessmentUtils';
+import { useEndedByAdmin, useLiveTest } from '../live/useLiveTest';
+import { LiveTestNotice } from '../live/LiveTestNotice';
 
 /**
  * Runs an evaluation or topic test from the start endpoint's payload:
@@ -87,9 +89,12 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     submitRef.current = submit;
   }, [submit]);
   const onExpire = useCallback(() => submitRef.current(), []);
+  // Phase 13 C: a monitored test (topic visual test) is timed and watched live by admins.
+  const live = useLiveTest({ attempt, index, answers });
+  useEndedByAdmin(live.ended, attemptId, onComplete);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
     startedAt: attempt.started_at,
-    limitSeconds: timeLimitSeconds,
+    limitSeconds: live.limitSeconds ?? timeLimitSeconds,
     onExpire,
     running: !submitting,
   });
@@ -114,7 +119,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
             <p className="font-semibold text-text-main">Question {index + 1} of {questions.length}</p>
           </div>
           <div className={`flex items-center gap-2 font-mono text-lg px-3 py-1 rounded-lg tabular-nums ${lowTime ? 'bg-red-500/15 text-red-400' : 'bg-sage-accent/10 text-accent-ink'}`}
-            aria-label={remainingSeconds === null ? 'Time elapsed' : 'Time remaining'}>
+            aria-label={remainingSeconds === null ? 'Time elapsed' : 'Time remaining'} data-testid="test-timer">
             <Clock className="h-4 w-4" />
             {formatSeconds(remainingSeconds ?? elapsedSeconds)}
           </div>
@@ -127,6 +132,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
           <ProgressBar progress={(answeredCount / questions.length) * 100} color="bg-sage-accent" className="!bg-card-border" />
         )}
         <p className={`text-xs mt-2 ${vibrant ? 'font-semibold text-scene-ink-soft' : 'text-text-muted'}`}>{answeredCount} of {questions.length} answered</p>
+        <LiveTestNotice added={live.addedMinutes} />
         <div className="flex flex-wrap gap-1.5 mt-3" aria-label="Jump to question">
           {questions.map((q, i) => {
             const done = isAnswered(answers[q.question_id]);

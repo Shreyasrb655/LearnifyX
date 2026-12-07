@@ -8,6 +8,8 @@ import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheRe
 import EvalQuestion from './EvalInteractive';
 import EvalCoach from './EvalCoach';
 import { coachLine, IDLE_STEPS } from './coachLines';
+import { useEndedByAdmin, useLiveTest } from '../live/useLiveTest';
+import { LiveTestNotice } from '../live/LiveTestNotice';
 
 /**
  * Phase 13 B: the onboarding evaluation as an interactive, one-question-per-screen test on the vibrant
@@ -170,7 +172,16 @@ export default function EvaluationRunner({ attempt, onComplete }) {
     }
   }, [submitting, flushTime, questions, answers, attemptId, onComplete]);
 
-  const { elapsedSeconds } = useElapsedTimer({ startedAt: attempt.started_at, running: !submitting });
+  // Phase 13 C: admins watch this test live (events only; nothing about answers comes back here).
+  const live = useLiveTest({ attempt, index, answers });
+  const submitRef = useRef(submit);
+  useEffect(() => { submitRef.current = submit; }, [submit]);
+  const onExpire = useCallback(() => submitRef.current(), []);
+  const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
+    startedAt: attempt.started_at, limitSeconds: live.limitSeconds, onExpire, running: !submitting,
+  });
+  useEndedByAdmin(live.ended, attemptId, onComplete);
+  const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
   const unanswered = questions.length - answeredCount;
   const isLast = index === questions.length - 1;
   const finish = () => (unanswered ? setConfirming(true) : submit());
@@ -186,11 +197,13 @@ export default function EvaluationRunner({ attempt, onComplete }) {
             <p className="text-sm font-bold text-scene-ink-soft">{question.subject_name} · {question.topic_name}</p>
             <p className="text-lg font-extrabold text-scene-ink" data-testid="question-count">Question {index + 1} of {questions.length}</p>
           </div>
-          <div className="flex items-center gap-2 rounded-xl bg-scene-line/40 px-3 py-1 font-mono text-lg font-bold tabular-nums text-scene-ink" aria-label="Time elapsed">
-            <Clock className="h-4 w-4" /> {formatSeconds(elapsedSeconds)}
+          <div className={`flex items-center gap-2 rounded-xl px-3 py-1 font-mono text-lg font-bold tabular-nums ${lowTime ? 'bg-scene-frontier-fill text-scene-frontier-ink' : 'bg-scene-line/40 text-scene-ink'}`}
+            aria-label={remainingSeconds === null ? 'Time elapsed' : 'Time remaining'} data-testid="test-timer">
+            <Clock className="h-4 w-4" /> {formatSeconds(remainingSeconds ?? elapsedSeconds)}
           </div>
         </div>
         <SubjectProgress groups={groups} questions={questions} answers={answers} index={index} onJump={goTo} />
+        <LiveTestNotice added={live.addedMinutes} />
       </div>
 
       {!wide && <div className="scene-card px-3 py-2">{coachEl}</div>}

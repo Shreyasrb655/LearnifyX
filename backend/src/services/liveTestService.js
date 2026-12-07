@@ -1,0 +1,280 @@
+import pool from '../config/database.js';
+import { ApiError } from '../utils/ApiError.js';
+import { gradeAnswer } from './grading.js';
+import { assessmentService, isMonitoredTest } from './assessmentService.js';
+
+/**
+ * Phase 13 C: live monitoring of the evaluation and topic visual tests.
+ * Every event is persisted in test_events (so a reload rebuilds the admin view) and pushed to the
+ * admins' Socket.IO room as a fresh card. The latest answer per question sits in test_live_answers:
+ * graded with the unchanged grader for the admin's running score (never sent to the student), and
+ * submitted through the normal submit path when an admin ends a test early.
+ */
+
+export const ADMIN_ROOM = 'admins';
+export const attemptRoom = (id) => `attempt:${id}`;
+export const IDLE_AFTER_SECONDS = 120;
+/** Finished tests stay on the live page this long, so the admin sees the outcome. */
+const KEEP_FINISHED_MINUTES = 30;
+const EVENT_TAIL = 8;
+const MAX_ADD_MINUTES = 60;
+
+let io = null;
+export function attachIo(server) { io = server; }
+
+const json = (v) => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
+export const isAnswered = (v) => !(v == null || v === '' || (Array.isArray(v) && v.length === 0)
+  || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0));
+
+async function attemptRow(attemptId) {
+  const [[a]] = await pool.execute(
+    `SELECT at.*, u.first_name, u.last_name, u.email, t.name AS topic_name, s.name AS topic_subject
+       FROM assessment_attempts at
+       JOIN users u ON u.id = at.user_id
+       LEFT JOIN topics t ON t.id = at.topic_id
+       LEFT JOIN subjects s ON s.id = t.subject_id
+      WHERE at.id = ?`, [attemptId]);
+  return a ?? null;
+}
+
+/** The attempt a student may report on: theirs, monitored, still running. */
+async function ownRunningAttempt(userId, attemptId) {
+  const a = await attemptRow(Number(attemptId));
+  if (!a || a.user_id !== userId) throw ApiError.notFound('Attempt not found');
+  if (!isMonitoredTest(a.kind, a.test_pool)) throw ApiError.badRequest('This test is not monitored');
+  return a;
+}
+
+export async function recordEvent(attempt, type, payload = null, actorId = null) {
+  await pool.execute(
+    'INSERT INTO test_events (attempt_id, user_id, type, payload, actor_id) VALUES (?, ?, ?, ?, ?)',
+    [attempt.id, attempt.user_id, type, payload == null ? null : JSON.stringify(payload), actorId]);
+}
+
+// ---------- the card the admin sees ----------
+
+const online = (attemptId) => Boolean(io?.sockets.adapter.rooms.get(attemptRoom(attemptId))?.size);
+
+const ALERT_TYPES = new Set(['focus_lost', 'idle', 'disconnected']);
+
+/** Builds one live card from the attempt, its events and live answers. */
+export async function buildCard(attemptId) {
+  const a = await attemptRow(attemptId);
+  if (!a) return null;
+  const served = json(a.served_question_ids) ?? [];
+  const [events] = await pool.execute(
+    'SELECT id, type, payload, actor_id, created_at FROM test_events WHERE attempt_id = ? ORDER BY id', [a.id]);
+  const [answers] = await pool.execute(
+    'SELECT question_id, question_index, response, is_correct FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  const [subjects] = served.length ? await pool.query(
+    `SELECT DISTINCT s.name FROM assessment_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
+      WHERE q.id IN (?) ORDER BY s.name`, [served]) : [[]];
+
+  const answered = answers.filter((r) => isAnswered(json(r.response)));
+  const correct = answered.filter((r) => r.is_correct).length;
+  const total = Number(a.total_questions) || served.length;
+
+  // Current state from the event stream.
+  let index = 0; let focus = 'in'; let idle = false; let connected = false; let focusLost = 0; let lastSeen = null;
+  for (const e of events) {
+    const p = json(e.payload) ?? {};
+    if (Number.isInteger(p.index)) index = p.index;
+    switch (e.type) {
+      case 'focus_lost': focus = 'out'; focusLost += 1; break;
+      case 'focus_regained': focus = 'in'; break;
+      case 'idle': idle = true; break;
+      case 'active': idle = false; break;
+      case 'connected': case 'reconnected': connected = true; break;
+      case 'disconnected': connected = false; break;
+      default: break;
+    }
+    lastSeen = e.created_at;
+  }
+  const live = a.status === 'in_progress';
+  // The event stream says what happened; the room says whether a tab is open right now.
+  connected = live && connected && online(a.id);
+  const limit = a.time_limit_seconds == null ? null : Number(a.time_limit_seconds) + Number(a.extra_seconds ?? 0);
+  const endsAt = limit == null ? null : new Date(new Date(a.started_at).getTime() + limit * 1000);
+
+  const alerts = [];
+  if (live && focus === 'out') alerts.push('focus_lost');
+  if (live && idle) alerts.push('idle');
+  if (live && !connected) alerts.push('disconnected');
+  if (live && endsAt && endsAt.getTime() <= Date.now()) alerts.push('time_up');
+
+  const name = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim() || a.email;
+  return {
+    attempt_id: a.id,
+    student: { id: a.user_id, name, email: a.email },
+    test: a.kind === 'evaluation' ? 'Evaluation test' : `Visual test: ${a.topic_name}`,
+    kind: a.kind,
+    test_pool: a.test_pool,
+    subjects: a.kind === 'evaluation' ? subjects.map((r) => r.name) : [a.topic_subject].filter(Boolean),
+    status: live ? 'in_progress' : a.ended_by ? 'ended' : a.status === 'completed' ? 'submitted' : a.status,
+    started_at: a.started_at,
+    completed_at: a.completed_at,
+    ends_at: endsAt,
+    time_limit_seconds: limit,
+    extra_seconds: Number(a.extra_seconds ?? 0),
+    question: { index: Math.min(index, Math.max(0, total - 1)), of: total },
+    answered: answered.length,
+    live_score: {
+      correct,
+      answered: answered.length,
+      pct_of_answered: answered.length ? Math.round((100 * correct) / answered.length) : null,
+      pct_of_total: total ? Math.round((100 * correct) / total) : 0,
+    },
+    final_score: a.score_pct == null ? null : Number(a.score_pct),
+    connected,
+    focus,
+    idle,
+    focus_lost_count: focusLost,
+    alerts,
+    last_event_at: lastSeen,
+    events: events.filter((e) => e.type !== 'viewing').slice(-EVENT_TAIL).reverse().map((e) => ({
+      id: e.id, type: e.type, payload: json(e.payload), actor_id: e.actor_id, at: e.created_at,
+    })),
+  };
+}
+
+async function pushCard(attemptId, cause = null) {
+  if (!io) return;
+  const card = await buildCard(attemptId);
+  if (card) io.to(ADMIN_ROOM).emit('live:card', { card, cause });
+}
+
+/** Records an event and pushes the updated card to admins. Never throws into the caller's request. */
+export async function track(attemptOrId, type, payload = null, actorId = null) {
+  try {
+    const a = typeof attemptOrId === 'object' ? attemptOrId : await attemptRow(Number(attemptOrId));
+    if (!a || !isMonitoredTest(a.kind, a.test_pool)) return;
+    await recordEvent(a, type, payload, actorId);
+    await pushCard(a.id, { type, payload });
+  } catch (err) {
+    console.error('[live] track failed:', err.message);
+  }
+}
+
+/** All cards for the admin page: running monitored tests plus recently finished ones. */
+export async function liveCards() {
+  const [rows] = await pool.execute(
+    `SELECT at.id FROM assessment_attempts at
+      WHERE (at.kind = 'evaluation' OR (at.kind = 'topic' AND at.test_pool = 'visual'))
+        AND (at.status = 'in_progress'
+             -- a running test with activity in the last 2 h that is still inside its time (+30 min grace);
+             -- an abandoned one drops off instead of sitting on the live page for ever
+             AND EXISTS (SELECT 1 FROM test_events e WHERE e.attempt_id = at.id AND e.created_at >= NOW() - INTERVAL 2 HOUR)
+             AND (at.time_limit_seconds IS NULL
+                  OR at.started_at + INTERVAL (at.time_limit_seconds + at.extra_seconds + ? * 60) SECOND > NOW())
+             OR at.completed_at >= NOW() - INTERVAL ? MINUTE AND EXISTS (SELECT 1 FROM test_events e WHERE e.attempt_id = at.id))
+      ORDER BY at.started_at DESC LIMIT 200`, [KEEP_FINISHED_MINUTES, KEEP_FINISHED_MINUTES]);
+  const cards = [];
+  for (const r of rows) {
+    const c = await buildCard(r.id);
+    if (c) cards.push(c);
+  }
+  return cards;
+}
+
+// ---------- student events (from the socket) ----------
+
+export async function canJoin(user, attemptId) {
+  return (await ownRunningAttempt(user.id, attemptId)).status;
+}
+
+export async function joinTest(user, attemptId) {
+  const a = await ownRunningAttempt(user.id, attemptId);
+  if (a.status !== 'in_progress') return { attempt: a, status: a.status };
+  const [[seen]] = await pool.execute(
+    "SELECT COUNT(*) AS n FROM test_events WHERE attempt_id = ? AND type IN ('connected', 'reconnected')", [a.id]);
+  await track(a, seen.n ? 'reconnected' : 'connected');
+  return { attempt: a, status: a.status };
+}
+
+export async function reportAnswer(user, { attemptId, questionId, index, response }) {
+  const a = await ownRunningAttempt(user.id, attemptId);
+  if (a.status !== 'in_progress') return;
+  const served = json(a.served_question_ids) ?? [];
+  const qid = Number(questionId);
+  if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
+  const [[q]] = await pool.execute('SELECT qtype, correct FROM assessment_questions WHERE id = ?', [qid]);
+  let ok = false;
+  try { ok = isAnswered(response) && gradeAnswer(q.qtype, json(q.correct), response).is_correct; } catch { ok = false; }
+  const idx = Number.isInteger(index) ? index : served.indexOf(qid);
+  await pool.execute(
+    `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct) VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct)`,
+    [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), ok ? 1 : 0]);
+  const [[c]] = await pool.execute(
+    'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
+    [a.id]);
+  await track(a, 'answered', { index: idx, answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct) });
+}
+
+/** Moving to a question (no answer change) only updates "question x of n". */
+export async function reportPosition(user, { attemptId, index }) {
+  const a = await ownRunningAttempt(user.id, attemptId);
+  if (a.status !== 'in_progress' || !Number.isInteger(index)) return;
+  await track(a, 'viewing', { index });
+}
+
+const FOCUS = { lost: 'focus_lost', regained: 'focus_regained' };
+export async function reportFocus(user, { attemptId, state, via }) {
+  const a = await ownRunningAttempt(user.id, attemptId);
+  if (a.status !== 'in_progress' || !FOCUS[state]) return;
+  await track(a, FOCUS[state], { via: ['visibility', 'blur'].includes(via) ? via : 'blur' });
+}
+
+export async function reportIdle(user, { attemptId, state, seconds }) {
+  const a = await ownRunningAttempt(user.id, attemptId);
+  if (a.status !== 'in_progress' || !['idle', 'active'].includes(state)) return;
+  await track(a, state, state === 'idle' ? { seconds: Math.max(IDLE_AFTER_SECONDS, Math.round(Number(seconds) || IDLE_AFTER_SECONDS)) } : null);
+}
+
+/** The student's last test socket closed while the test still runs. */
+export async function reportDisconnect(userId, attemptId) {
+  const a = await attemptRow(Number(attemptId));
+  if (!a || a.user_id !== userId || a.status !== 'in_progress') return;
+  if (online(a.id)) return; // another tab of theirs still has it open
+  await track(a, 'disconnected');
+}
+
+// ---------- REST hooks ----------
+
+export async function onStarted(attemptId, resumed) {
+  await track(Number(attemptId), resumed ? 'resumed' : 'started');
+}
+
+export async function onSubmitted(attemptId, result) {
+  await track(Number(attemptId), 'submitted', { score_pct: result?.overall_pct ?? null });
+}
+
+// ---------- admin actions (both logged as events with the admin as actor) ----------
+
+export async function addTime(admin, attemptId, minutes) {
+  const m = Math.round(Number(minutes));
+  if (!Number.isFinite(m) || m < 1 || m > MAX_ADD_MINUTES) throw ApiError.badRequest(`Add between 1 and ${MAX_ADD_MINUTES} minutes`);
+  const a = await attemptRow(Number(attemptId));
+  if (!a || !isMonitoredTest(a.kind, a.test_pool)) throw ApiError.notFound('Test not found');
+  if (a.status !== 'in_progress') throw ApiError.conflict('This test has already finished');
+  if (a.time_limit_seconds == null) throw ApiError.badRequest('This test is not timed');
+  await pool.execute('UPDATE assessment_attempts SET extra_seconds = extra_seconds + ? WHERE id = ?', [m * 60, a.id]);
+  await track(a, 'time_added', { minutes: m, by: admin.email }, admin.id);
+  const card = await buildCard(a.id);
+  io?.to(attemptRoom(a.id)).emit('test:time', { attempt_id: a.id, time_limit_seconds: card.time_limit_seconds, added_minutes: m });
+  return card;
+}
+
+export async function endTest(admin, attemptId) {
+  const a = await attemptRow(Number(attemptId));
+  if (!a || !isMonitoredTest(a.kind, a.test_pool)) throw ApiError.notFound('Test not found');
+  if (a.status !== 'in_progress') throw ApiError.conflict('This test has already finished');
+  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  const answers = rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
+  // The normal submit path grades it (grader unchanged), so mastery/evaluation results stay consistent.
+  const result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
+  await pool.execute("UPDATE assessment_attempts SET ended_by = ?, ended_reason = 'admin_ended' WHERE id = ?", [admin.id, a.id]);
+  await track(a, 'ended_by_admin', { by: admin.email, answered: answers.length, score_pct: result.overall_pct }, admin.id);
+  io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id });
+  return buildCard(a.id);
+}

@@ -167,8 +167,20 @@ async function servedQuestions(conn, attempt) {
   return ids.map((id) => byId.get(id)).filter(Boolean);
 }
 
+/**
+ * Phase 13 C: monitored tests (the evaluation and topic visual tests) are timed so the admin's live
+ * view can show time left and add time. Plain topic tests stay untimed.
+ */
+export const TEST_TIME_LIMITS = Object.freeze({ evaluation: 30 * 60, visual: 15 * 60 });
+export const isMonitoredTest = (kind, testPool) => kind === 'evaluation' || (kind === 'topic' && testPool === 'visual');
+const timeLimitFor = (kind, testPool) => (kind === 'evaluation' ? TEST_TIME_LIMITS.evaluation
+  : isMonitoredTest(kind, testPool) ? TEST_TIME_LIMITS.visual : null);
+
 function attemptPayload(attempt, questions, resumed) {
+  const limit = attempt.time_limit_seconds == null ? null : Number(attempt.time_limit_seconds) + Number(attempt.extra_seconds ?? 0);
   return {
+    monitored: isMonitoredTest(attempt.kind, attempt.test_pool ?? 'standard'),
+    time_limit_seconds: limit,
     attempt_id: attempt.id,
     kind: attempt.kind,
     test_pool: attempt.test_pool ?? 'standard',
@@ -280,8 +292,8 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
     }
 
     const [ins] = await conn.execute(
-      `INSERT INTO assessment_attempts (user_id, kind, test_pool, topic_id, status) VALUES (?, ?, ?, ?, 'in_progress')`,
-      [userId, kind, poolName, topicId]
+      `INSERT INTO assessment_attempts (user_id, kind, test_pool, topic_id, status, time_limit_seconds) VALUES (?, ?, ?, ?, 'in_progress', ?)`,
+      [userId, kind, poolName, topicId, timeLimitFor(kind, poolName)]
     );
     const attemptId = ins.insertId;
     const questions = kind === 'evaluation'

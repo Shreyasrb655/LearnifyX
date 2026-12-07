@@ -1,0 +1,29 @@
+import { io } from 'socket.io-client';
+import { API_BASE } from './apiBase';
+
+/**
+ * Phase 13 C: one Socket.IO connection per page, authenticated with the same JWT as the API.
+ * In dev Vite proxies /socket.io to the backend; with a separately hosted API (VITE_API_BASE_URL)
+ * the socket goes to that API's origin.
+ */
+const socketOrigin = () => {
+  if (/^https?:\/\//.test(API_BASE)) return new URL(API_BASE).origin;
+  return undefined; // same origin
+};
+
+export function openSocket() {
+  return io(socketOrigin(), {
+    path: '/socket.io',
+    auth: (cb) => cb({ token: localStorage.getItem('token') }),
+    transports: ['websocket', 'polling'],
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+  });
+}
+
+/** emit with an ack, as a promise (resolves { ok, ... } or { ok: false } on timeout). */
+export function request(socket, event, payload, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    socket.timeout(timeoutMs).emit(event, payload, (err, res) => resolve(err ? { ok: false, message: 'timeout' } : res));
+  });
+}

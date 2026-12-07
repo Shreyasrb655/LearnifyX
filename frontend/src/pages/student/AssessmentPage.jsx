@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { AlertCircle, ClipboardCheck, Loader2, RotateCw, Sparkles } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
@@ -77,9 +77,10 @@ export default function AssessmentPage({ kind }) {
     }
   };
 
-  const handleComplete = (data, { alreadySubmitted = false } = {}) => {
+  const handleComplete = useCallback((data, { alreadySubmitted = false, endedByAdmin = false } = {}) => {
     setResult(data);
-    setNotice(alreadySubmitted ? 'This test was already submitted.' : '');
+    setNotice(endedByAdmin ? 'Your teacher ended this test. Your answers so far were submitted.'
+      : alreadySubmitted ? 'This test was already submitted.' : '');
     if (!alreadySubmitted && data) {
       steveEvents.onTestComplete(data.overall_pct, { kind: data.kind });
       (data.newly_earned_badges ?? []).forEach((b) => steveEvents.onBadgeEarned(b));
@@ -98,7 +99,7 @@ export default function AssessmentPage({ kind }) {
       });
     }
     setPhase('results');
-  };
+  }, [addToast]);
 
   const copy = COPY[visual ? 'visual' : kind];
   // Phase 8: a vibrant topic's visual test sits wholly on the scene canvas (header, progress, question, nav).
@@ -169,7 +170,7 @@ export default function AssessmentPage({ kind }) {
 
       {phase === 'results' && (
         <>
-          {notice && <p className="text-sm text-text-muted">{notice}</p>}
+          {notice && <p className="text-sm font-semibold text-text-muted" data-testid="result-notice">{notice}</p>}
           {result ? (
             <>
               <AssessmentResults result={result} questions={attempt?.questions} />

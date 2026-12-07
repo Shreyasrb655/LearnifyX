@@ -2,6 +2,8 @@ import app from './src/app.js';
 import { env } from './src/config/environment.js';
 import { testConnection } from './src/config/database.js';
 import { lanAddresses } from './src/utils/lan.js';
+import http from 'node:http';
+import { initSocket } from './src/realtime/socket.js';
 
 async function startServer() {
   // Test database connection
@@ -9,7 +11,10 @@ async function startServer() {
 
   // Start listening
   // 0.0.0.0: reachable from other devices on the LAN, not just this machine.
-  app.listen(env.PORT, '0.0.0.0', () => {
+  // Phase 13 C: one HTTP server for the API and Socket.IO (live test monitoring).
+  const server = http.createServer(app);
+  initSocket(server);
+  server.listen(env.PORT, '0.0.0.0', () => {
     console.log(`\n🚀 LearnifyX API Server`);
     console.log(`   Environment: ${env.NODE_ENV}`);
     console.log(`   Port:        ${env.PORT}`);
