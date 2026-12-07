@@ -65,13 +65,19 @@ export async function buildCard(attemptId) {
   const [events] = await pool.execute(
     'SELECT id, type, payload, actor_id, created_at FROM test_events WHERE attempt_id = ? ORDER BY id', [a.id]);
   const [answers] = await pool.execute(
-    'SELECT question_id, question_index, response, is_correct FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+    'SELECT question_id, question_index, response, is_correct, partial_score FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  // Once a test is graded, its answers come from the graded submission (assessment_answers), so the
+  // answered count, the score and the final score always agree, whatever reached the socket.
+  const [graded] = a.status === 'in_progress' ? [[]] : await pool.execute(
+    'SELECT question_id, position AS question_index, response, is_correct, partial_score FROM assessment_answers WHERE attempt_id = ?', [a.id]);
   const [subjects] = served.length ? await pool.query(
     `SELECT DISTINCT s.name FROM assessment_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
       WHERE q.id IN (?) ORDER BY s.name`, [served]) : [[]];
 
-  const answered = answers.filter((r) => isAnswered(json(r.response)));
+  const rows = a.status === 'in_progress' ? answers : graded;
+  const answered = rows.filter((r) => isAnswered(json(r.response)));
   const correct = answered.filter((r) => r.is_correct).length;
+  const points = answered.reduce((sum, r) => sum + Number(r.partial_score ?? 0), 0);
   const total = Number(a.total_questions) || served.length;
 
   // Current state from the event stream.
@@ -118,11 +124,12 @@ export async function buildCard(attemptId) {
     extra_seconds: Number(a.extra_seconds ?? 0),
     question: { index: Math.min(index, Math.max(0, total - 1)), of: total },
     answered: answered.length,
+    // Same formula as the grader's overall score: partial credit summed over every question served.
     live_score: {
       correct,
       answered: answered.length,
-      pct_of_answered: answered.length ? Math.round((100 * correct) / answered.length) : null,
-      pct_of_total: total ? Math.round((100 * correct) / total) : 0,
+      points: Math.round(points * 1000) / 1000,
+      pct_of_total: total ? Math.round((10000 * points) / total) / 100 : 0,
     },
     final_score: a.score_pct == null ? null : Number(a.score_pct),
     connected,
@@ -198,13 +205,13 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const qid = Number(questionId);
   if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
   const [[q]] = await pool.execute('SELECT qtype, correct FROM assessment_questions WHERE id = ?', [qid]);
-  let ok = false;
-  try { ok = isAnswered(response) && gradeAnswer(q.qtype, json(q.correct), response).is_correct; } catch { ok = false; }
+  let g = { is_correct: false, partial_score: 0 };
+  try { if (isAnswered(response)) g = gradeAnswer(q.qtype, json(q.correct), response); } catch { /* ungradable: counts as wrong */ }
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
   await pool.execute(
-    `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct) VALUES (?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct)`,
-    [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), ok ? 1 : 0]);
+    `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct), partial_score = VALUES(partial_score)`,
+    [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), g.is_correct ? 1 : 0, Math.round(Number(g.partial_score) * 1000) / 1000]);
   const [[c]] = await pool.execute(
     'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
     [a.id]);

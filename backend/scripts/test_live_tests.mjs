@@ -207,6 +207,8 @@ try {
   const ended = await call('POST', `/admin/live-tests/${ev.attempt_id}/end`, { token: adminToken });
   assert.equal(ended.status, 200, JSON.stringify(ended.json));
   assert.equal(ended.json.data.status, 'ended');
+  assert.equal(ended.json.data.answered, 2);
+  assert.equal(ended.json.data.live_score.pct_of_total, ended.json.data.final_score);
   await endedP;
   const [[att]] = await pool.execute('SELECT status, ended_by, correct_count, total_questions FROM assessment_attempts WHERE id = ?', [ev.attempt_id]);
   assert.deepEqual([att.status, att.ended_by], ['completed', admin.json.data.user.id]);
@@ -239,7 +241,11 @@ try {
   assert.equal(sub.status, 200);
   ({ card } = await c);
   assert.equal(card.final_score, Number(sub.json.data.overall_pct));
-  ok('a topic visual test is timed (15 min), monitored, and "submitted" lands on its card');
+  // Submitted over REST with no live answers: the card still counts the graded submission.
+  assert.equal(card.answered, answers.length);
+  assert.equal(card.live_score.pct_of_total, card.final_score);
+  assert.equal(card.live_score.correct, Number(sub.json.data.correct_count ?? card.live_score.correct));
+  ok('a topic visual test is timed (15 min), monitored; once submitted its card counts the graded answers (answered, score = final score)');
 
   const std = (await call('POST', `/assessments/topic/${visualTopic}/start`, { token: B.token, body: {} })).json.data;
   assert.deepEqual([std.monitored, std.time_limit_seconds], [false, null]);

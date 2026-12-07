@@ -38,7 +38,12 @@ CREATE TABLE IF NOT EXISTS test_live_answers (
   question_index INT NOT NULL,
   response LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL CHECK (response IS NULL OR json_valid(response)),
   is_correct TINYINT(1) NOT NULL DEFAULT 0,
+  partial_score DECIMAL(4,3) NOT NULL DEFAULT 0,
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (attempt_id, question_id),
   CONSTRAINT fk_tla_attempt FOREIGN KEY (attempt_id) REFERENCES assessment_attempts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Added before merge: the grader's partial score, so the live score uses the same formula as the final one.
+ALTER TABLE test_live_answers
+  ADD COLUMN IF NOT EXISTS partial_score DECIMAL(4,3) NOT NULL DEFAULT 0 AFTER is_correct;

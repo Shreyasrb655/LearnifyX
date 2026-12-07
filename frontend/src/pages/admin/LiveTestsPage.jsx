@@ -59,6 +59,9 @@ function eventText(e) {
   return base;
 }
 
+// Score as a % of the whole test (partial credit, same formula as the grader), so live and final agree.
+const fmtPct = (v) => `${Math.round(Number(v ?? 0) * 10) / 10}%`;
+
 const timeOf = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** A short two-tone beep, made on the fly (no audio file). */
@@ -126,7 +129,7 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, busy }) {
         <div>
           <dt className="text-xs text-slate-500 dark:text-slate-400">{running ? 'Live score' : 'Final score'}</dt>
           <dd className="font-semibold tabular-nums text-slate-900 dark:text-white" data-testid="live-score">
-            {running ? `${s.correct} right${s.answered ? ` (${s.pct_of_answered}%)` : ''}` : `${card.final_score ?? '-'}%`}
+            {`${fmtPct(running ? s.pct_of_total : (card.final_score ?? s.pct_of_total))} · ${s.correct} right`}
           </dd>
         </div>
       </dl>

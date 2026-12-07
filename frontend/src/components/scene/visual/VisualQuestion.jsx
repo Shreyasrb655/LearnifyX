@@ -131,10 +131,21 @@ function ClauseOrder({ question, value, onChange }) {
   );
 }
 
+const DOT_INSET = 10; // px: dot radius (7) + ring (2) + 1
+
 function HavingSlider({ question, value, onChange }) {
   const p = question.presentation;
   const { min, max, step } = p.slider;
-  const pos = (v) => `${((v - min) / (max - min)) * 100}%`;
+  // The dot tracks share one scale that covers every dot and the slider's range (a dot may lie past
+  // the slider's end, e.g. a salary above the highest threshold), inset by the dot's radius so every
+  // dot, and the threshold line on the same scale, sits fully inside its track at any width.
+  const all = p.groups.flatMap((g) => g.values);
+  const lo = Math.min(min, ...all);
+  const hi = Math.max(max, ...all);
+  const pos = (v) => {
+    const f = hi > lo ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 0.5;
+    return `calc(${DOT_INSET}px + (100% - ${2 * DOT_INSET}px) * ${f})`;
+  };
   // slider.format: 'k' (default, thousands as 52k), 'plain' (whole numbers) or 'percent' (0-100 as 35%).
   const fmtK = {
     plain: (v) => v.toLocaleString('en-US', { maximumFractionDigits: 2 }),
@@ -146,10 +157,10 @@ function HavingSlider({ question, value, onChange }) {
       <div className="rounded-2xl border border-scene-line bg-scene-panel p-4 space-y-3">
         {p.groups.map((g) => (
           <div key={g.label} className="flex items-center gap-3">
-            <span className="w-28 shrink-0 text-sm font-semibold text-scene-ink">{g.label}</span>
-            <div className="relative flex-1 h-8 rounded-lg bg-scene-canvas">
+            <span className="w-24 sm:w-28 shrink-0 text-xs sm:text-sm font-semibold text-scene-ink break-words">{g.label}</span>
+            <div className="relative min-w-0 flex-1 h-8 rounded-lg bg-scene-canvas" data-dot-track>
               {g.values.map((v, i) => (
-                <span key={i} title={v.toLocaleString('en-US')} className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full bg-scene-active ring-2 ring-scene-panel" style={{ left: pos(v) }} />
+                <span key={i} data-dot title={v.toLocaleString('en-US')} className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full bg-scene-active ring-2 ring-scene-panel" style={{ left: pos(v) }} />
               ))}
               {value != null && <span className="absolute top-0 bottom-0 w-0.5 bg-scene-frontier" style={{ left: pos(value) }} />}
             </div>
