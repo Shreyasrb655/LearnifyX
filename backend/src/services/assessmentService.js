@@ -436,6 +436,41 @@ function resultPayload(attempt, overallPct, correctCount, totalQuestions, topics
 const topicOutcomes = (attempt, outcomes) => (attempt.kind === 'topic' ? { answers: outcomes } : {});
 
 /**
+ * Phase 13 B: the evaluation's answers are revealed on its results page (and only there): per served
+ * question, what the student answered, the accepted answer and the explanation. Read back from
+ * assessment_answers after grading; it changes nothing about how the attempt was graded.
+ */
+async function evaluationReview(conn, attemptId) {
+  const [rows] = await conn.execute(
+    `SELECT a.position, a.question_id, a.response, a.is_correct, a.partial_score,
+            q.qtype, q.prompt, q.options, q.correct, q.explanation, t.name AS topic_name, s.name AS subject_name
+     FROM assessment_answers a
+     JOIN assessment_questions q ON q.id = a.question_id
+     JOIN topics t ON t.id = a.topic_id
+     JOIN subjects s ON s.id = t.subject_id
+     WHERE a.attempt_id = ?
+     ORDER BY a.position`,
+    [attemptId]
+  );
+  return rows.map((r) => ({
+    position: r.position,
+    question_id: r.question_id,
+    subject_name: r.subject_name,
+    topic_name: r.topic_name,
+    qtype: r.qtype,
+    prompt: r.prompt,
+    options: parseJson(r.options),
+    response: parseJson(r.response),
+    correct: parseJson(r.correct),
+    explanation: r.explanation ?? null,
+    answered: r.response !== null,
+    is_correct: Boolean(r.is_correct),
+    partial_score: Number(r.partial_score),
+  }));
+}
+const evaluationExtras = async (conn, attempt) => (attempt.kind === 'evaluation' ? { review: await evaluationReview(conn, attempt.id) } : {});
+
+/**
  * Validate ownership + state, grade, close the attempt and update mastery, all in one transaction.
  */
 export async function submitAttempt(userId, attemptId, answers) {
@@ -471,11 +506,13 @@ export async function submitAttempt(userId, attemptId, answers) {
       topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score, prev_best_topic_test_score: m.prev_best_topic_test_score });
     }
     const rewards = await awardForAttempt(conn, userId, { kind: attempt.kind, overallPct: graded.overallPct, topics });
+    const extras = await evaluationExtras(conn, attempt);
     await conn.commit();
 
     return {
       ...resultPayload(attempt, graded.overallPct, graded.correctCount, graded.totalQuestions, topics),
       ...topicOutcomes(attempt, graded.outcomes),
+      ...extras,
       ...rewards,
     };
   } catch (err) {
@@ -532,6 +569,7 @@ export async function getAttemptResult(userId, attemptId) {
     ...resultPayload(attempt, num(attempt.score_pct) ?? 0, attempt.correct_count ?? 0,
       attempt.total_questions ?? rows.reduce((n, r) => n + Number(r.count), 0), topics),
     ...topicOutcomes(attempt, outcomes),
+    ...(await evaluationExtras(pool, attempt)),
   };
 }
 

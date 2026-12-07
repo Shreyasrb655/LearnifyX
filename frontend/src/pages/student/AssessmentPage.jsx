@@ -4,6 +4,8 @@ import { AlertCircle, ClipboardCheck, Loader2, RotateCw, Sparkles } from 'lucide
 import { assessmentService } from '../../services/assessmentService';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import AssessmentResults from '../../components/assessment/AssessmentResults';
+import EvaluationRunner, { EVAL_THEME_TOPIC } from '../../components/evaluation/EvaluationRunner';
+import EvaluationReview from '../../components/evaluation/EvaluationReview';
 import { useToast } from '../../components/ui/Toast';
 import { steveEvents } from '../../components/steve/steveBus';
 import { revealsFromResult } from '../../components/steve/steveReveals';
@@ -14,7 +16,7 @@ import SteveSuggests from '../../components/videos/SteveSuggests';
 const COPY = {
   evaluation: {
     title: 'Evaluation test',
-    blurb: 'A short mixed test across your semester\'s topics. It finds your weak and strong topics so Steve knows where to start. No hints on this one: just answer what you can, it\'s a map, not a grade.',
+    blurb: 'A short mixed test across your semester\'s topics: tap, drag, slide and fill in, one question at a time. It finds your weak and strong topics so Steve knows where to start. Steve keeps you company but gives no hints, and you see how each answer went only at the end: it\'s a map, not a grade.',
   },
   topic: {
     title: 'Topic test',
@@ -100,10 +102,15 @@ export default function AssessmentPage({ kind }) {
 
   const copy = COPY[visual ? 'visual' : kind];
   // Phase 8: a vibrant topic's visual test sits wholly on the scene canvas (header, progress, question, nav).
-  const vibrant = visual && isVibrant(topicId);
+  // Phase 13 B: the evaluation is interactive on the vibrant theme too, in one fixed indigo/sky palette
+  // (EVAL_THEME_TOPIC): no green or red topic colours that could read as right or wrong.
+  const evaluation = kind === 'evaluation';
+  const vibrant = (visual && isVibrant(topicId)) || evaluation;
+  const themeTopic = evaluation ? EVAL_THEME_TOPIC : topicId;
   // B2: on a vibrant visual test the wandering Steve stays off the page until results (his hints live
   // in the question card), so he can never sit on the title band or the questions at any width.
   const setEmbedded = useSteve()?.setEmbedded;
+  // The evaluation has its own calm Steve beside the question (EvalCoach), so the wandering one hides too.
   const hideSteve = vibrant && phase !== 'results';
   useEffect(() => {
     if (!hideSteve) return undefined;
@@ -117,8 +124,8 @@ export default function AssessmentPage({ kind }) {
   })();
 
   return (
-    <div className={`${visual ? 'max-w-5xl' : 'max-w-3xl'} mx-auto space-y-6 ${vibrant ? 'scene-surface scene-vibrant topic-wash rounded-[28px] p-3 sm:p-6' : ''}`}
-      style={vibrant ? topicVars(topicId) : undefined} data-theme={vibrant ? 'vibrant' : undefined} data-testid="assessment-page">
+    <div className={`${visual || evaluation ? 'max-w-5xl' : 'max-w-3xl'} mx-auto space-y-6 ${vibrant ? 'scene-surface scene-vibrant topic-wash rounded-[28px] p-3 sm:p-6' : ''}`}
+      style={vibrant ? topicVars(themeTopic) : undefined} data-theme={vibrant ? 'vibrant' : undefined} data-testid="assessment-page">
       <div className={`flex items-center gap-3 ${vibrant ? 'topic-band rounded-scene shadow-scene px-5 py-4' : ''}`} data-testid="test-title">
         <ClipboardCheck className={`h-7 w-7 ${vibrant ? 'text-white' : 'text-accent-ink'}`} />
         <div>
@@ -154,7 +161,9 @@ export default function AssessmentPage({ kind }) {
           {attempt.resumed && (
             <p className="text-sm font-semibold text-accent-ink">Welcome back - your test is resumed where you left it.</p>
           )}
-          <AssessmentRunner attempt={attempt} onComplete={handleComplete} vibrant={vibrant} />
+          {evaluation
+            ? <EvaluationRunner attempt={attempt} onComplete={handleComplete} />
+            : <AssessmentRunner attempt={attempt} onComplete={handleComplete} vibrant={vibrant} />}
         </>
       )}
 
@@ -162,7 +171,10 @@ export default function AssessmentPage({ kind }) {
         <>
           {notice && <p className="text-sm text-text-muted">{notice}</p>}
           {result ? (
-            <AssessmentResults result={result} questions={attempt?.questions} />
+            <>
+              <AssessmentResults result={result} questions={attempt?.questions} />
+              {result.review?.length > 0 && <EvaluationReview review={result.review} />}
+            </>
           ) : (
             <div className="bg-card-bg border border-card-border rounded-2xl p-6 text-center">
               <p className="text-text-main font-medium">Your answers for this test are already in.</p>
