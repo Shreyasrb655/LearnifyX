@@ -31,8 +31,12 @@ export function describeUserAgent(ua) {
   if (!browser && !os) {
     // Scripts and tools (curl, node) still get a recognisable label.
     const tool = s.split(/[\s/]/)[0].slice(0, 40);
-    return { label: tool || 'Unknown device', type: 'unknown' };
+    return { label: tool ? `Script or app (${tool})` : 'Unknown device', type: 'unknown' };
   }
-  const label = browser && os ? `${browser} on ${os}` : (browser || os);
+  // "Chrome on Android phone", "Safari on iPad", "Edge on Windows computer".
+  const kind = type === 'mobile' && os === 'Android' ? ' phone'
+    : type === 'tablet' && os === 'Android' ? ' tablet'
+      : type === 'desktop' && os && !['macOS', 'ChromeOS'].includes(os) ? ' computer' : '';
+  const label = browser && os ? `${browser} on ${os}${kind}` : (browser || os);
   return { label, type };
 }

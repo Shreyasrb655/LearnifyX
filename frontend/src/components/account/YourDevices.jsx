@@ -114,7 +114,7 @@ export default function YourDevices() {
                 <p className="font-semibold text-text-main break-words">{s.device_label}</p>
                 {s.current && <span className="inline-block mt-0.5 text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-sage-accent/15 text-accent-ink">This device</span>}
                 <p className="text-xs text-text-muted break-words mt-0.5">
-                  {s.ip || 'Unknown IP'} · {s.current ? 'Active now' : timeAgo(s.last_active_at)} · signed in {new Date(s.created_at).toLocaleDateString()}
+                  {s.ip === 'localhost' ? 'This computer' : s.ip ? `IP ${s.ip}` : 'Unknown IP'} · {s.current ? 'Active now' : timeAgo(s.last_active_at)} · signed in {new Date(s.created_at).toLocaleDateString()}
                 </p>
               </div>
               <button

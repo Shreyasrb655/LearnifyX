@@ -69,8 +69,10 @@ export default function AdminDashboardPage() {
         <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Active Sessions</p>
+              {/* Counts topic study sessions started today (learning_sessions), not signed-in devices. */}
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Study sessions today</p>
               <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{overview.active_sessions_today || 0}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Topic study sessions started today</p>
             </div>
             <div className="p-3 bg-orange-50 dark:bg-orange-900/20 text-orange-600 rounded-lg"><Clock className="w-6 h-6" /></div>
           </div>

@@ -81,13 +81,17 @@ export const deviceSessionService = {
 
   async list(userId, currentSid) {
     const [rows] = await pool.execute(
-      `SELECT id, device_label, device_type, ip, created_at, last_active_at
+      `SELECT id, device_label, device_type, user_agent, ip, created_at, last_active_at
          FROM user_sessions
         WHERE user_id = ? AND revoked_at IS NULL AND expires_at > NOW()
         ORDER BY last_active_at DESC`,
       [userId]
     );
-    return rows.map((r) => ({ ...r, current: r.id === currentSid }));
+    // Labels are re-derived from the stored User-Agent, so older rows get today's wording too.
+    return rows.map(({ user_agent, ...r }) => {
+      const fresh = user_agent ? describeUserAgent(user_agent) : null;
+      return { ...r, device_label: fresh?.label ?? r.device_label, device_type: fresh?.type ?? r.device_type, current: r.id === currentSid };
+    });
   },
 
   async revoke(userId, sid, reason = 'logout') {

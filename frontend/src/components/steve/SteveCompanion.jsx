@@ -370,6 +370,32 @@ export default function SteveCompanion() {
     fitBubble(lessonGeo);
   }, [lessonGeo, bubbleId, fitBubble]);
 
+  // Phase 13: on phones the floating bubble may not cover a control or heading. It is measured
+  // before it paints; if it would, it waits behind a chip on Steve until tapped. Re-checked when
+  // he moves or the page scrolls, since content slides under a fixed bubble.
+  const floatBubbleRef = useRef(null);
+  const [phoneFit, setPhoneFit] = useState({ id: null, collapsed: false, expanded: false });
+  const checkPhoneBubble = useCallback(() => {
+    const el = floatBubbleRef.current;
+    const id = bubbleIdRef.current;
+    if (!el || !id || window.innerWidth >= NARROW) return;
+    const b = el.getBoundingClientRect();
+    const rects = obstacles(rootRef.current, `${AVOID}, main h1, main h2, main h3`);
+    const covers = overlap({ left: b.left, right: b.right, top: b.top, bottom: b.bottom }, rects) > 0;
+    setPhoneFit((prev) => {
+      if (prev.id === id && (prev.expanded || prev.collapsed === covers)) return prev;
+      return { id, collapsed: covers, expanded: prev.id === id && prev.expanded };
+    });
+  }, []);
+  useLayoutEffect(() => { checkPhoneBubble(); }, [bubbleId, pos, checkPhoneBubble]);
+  useEffect(() => {
+    const on = () => checkPhoneBubble();
+    window.addEventListener('scroll', on, true);
+    window.addEventListener('resize', on);
+    const poll = setInterval(on, 400);
+    return () => { window.removeEventListener('scroll', on, true); window.removeEventListener('resize', on); clearInterval(poll); };
+  }, [checkPhoneBubble]);
+
   // A scene lesson has its own Steve in the page (SteveProvider.embedded).
   if (!steve || steve.embedded) return null;
   const { mood, pose, poseKey, bubble, dismissBubble, runAction, panelOpen, openPanel, closePanel, topic } = steve;
@@ -489,6 +515,9 @@ export default function SteveCompanion() {
   // Bubble opens toward the middle of the screen: below him near the top, leftward on the right side.
   const bubbleBelow = pos.y < 150;
   const bubbleLeftAligned = pos.x + w / 2 < window.innerWidth / 2;
+  const phone = window.innerWidth < NARROW;
+  const phoneHidden = phone && bubble && phoneFit.id === bubble.id && phoneFit.collapsed && !phoneFit.expanded;
+  const phoneUnmeasured = phone && bubble && phoneFit.id !== bubble.id;
 
   return (
     <div ref={rootRef} className="fixed z-40 left-0 top-0 pointer-events-none"
@@ -498,8 +527,9 @@ export default function SteveCompanion() {
         transition: glideMs ? `transform ${glideMs}ms cubic-bezier(0.45, 0, 0.2, 1)` : 'none',
       }}>
       {bubble && (
-        <div role="status" aria-live="polite" key={bubble.id}
-          className={`steve-bubble pointer-events-auto absolute w-max max-w-[15rem] rounded-2xl border border-card-border bg-card-bg px-3.5 py-2.5 text-sm text-text-main shadow-xl shadow-black/30 ${
+        <div ref={floatBubbleRef} role="status" aria-live="polite" key={bubble.id} data-steve-bubble={phoneHidden ? 'collapsed' : 'open'}
+          style={phoneHidden || phoneUnmeasured ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
+          className={`steve-bubble pointer-events-auto absolute w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-2xl border border-card-border bg-card-bg px-3.5 py-2.5 text-sm text-text-main shadow-xl shadow-black/30 ${
             bubbleLeftAligned ? 'left-0' : 'right-0'} ${
             bubbleBelow ? `top-full mt-2 ${bubbleLeftAligned ? 'rounded-tl-sm' : 'rounded-tr-sm'}` : `bottom-full mb-2 ${bubbleLeftAligned ? 'rounded-bl-sm' : 'rounded-br-sm'}`}`}>
           {bubbleBody}
@@ -524,6 +554,13 @@ export default function SteveCompanion() {
         className="pointer-events-auto absolute -top-1 -left-2 h-9 w-9 rounded-full bg-gradient-to-br from-sage-accent to-accent-2 text-white flex items-center justify-center shadow-lg shadow-black/30 ring-2 ring-app-bg hover:brightness-110">
         <MessageCircle className="h-4 w-4" />
       </button>
+      {phoneHidden && (
+        <button type="button" data-steve-chip onClick={() => setPhoneFit({ id: bubble.id, collapsed: false, expanded: true })}
+          aria-label="Show Steve's message" title="Steve has something to say"
+          className="pointer-events-auto absolute -top-2 -right-1 h-6 w-6 rounded-full bg-sage-accent text-white flex items-center justify-center ring-2 ring-app-bg animate-pulse">
+          <MessageCircle className="h-3.5 w-3.5" />
+        </button>
+      )}
     </div>
   );
 }

@@ -33,10 +33,11 @@ async function call(method, path, { token, body, ua } = {}) {
 }
 
 // ── pure helpers ──
-assert.deepEqual(describeUserAgent(UA_PHONE), { label: 'Chrome on Android', type: 'mobile' });
-assert.deepEqual(describeUserAgent(UA_LAPTOP), { label: 'Chrome on Windows', type: 'desktop' });
+assert.deepEqual(describeUserAgent(UA_PHONE), { label: 'Chrome on Android phone', type: 'mobile' });
+assert.deepEqual(describeUserAgent(UA_LAPTOP), { label: 'Chrome on Windows computer', type: 'desktop' });
 assert.deepEqual(describeUserAgent(UA_IPAD), { label: 'Safari on iPad', type: 'tablet' });
 assert.equal(describeUserAgent('').type, 'unknown');
+assert.equal(describeUserAgent('node').label, 'Script or app (node)');
 ok('user-agent labels');
 assert.ok(isLanOrigin('http://192.168.1.3:5173'));
 assert.ok(isLanOrigin('http://10.0.0.7:5173'));
@@ -68,9 +69,9 @@ let list = await call('GET', '/auth/sessions', { token: tPhone });
 assert.equal(list.status, 200);
 assert.equal(list.json.data.length, 3);
 const labels = list.json.data.map((s) => s.device_label).sort();
-assert.deepEqual(labels, ['Chrome on Android', 'Chrome on Windows', 'Safari on iPad']);
+assert.deepEqual(labels, ['Chrome on Android phone', 'Chrome on Windows computer', 'Safari on iPad']);
 assert.equal(list.json.data.filter((s) => s.current).length, 1);
-assert.equal(list.json.data.find((s) => s.current).device_label, 'Chrome on Android');
+assert.equal(list.json.data.find((s) => s.current).device_label, 'Chrome on Android phone');
 assert.ok(list.json.data.every((s) => s.ip && s.last_active_at));
 ok('three devices listed with label, IP, last active; current flagged');
 
