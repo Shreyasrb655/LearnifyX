@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { BookOpen, Check, Crown, Map, Medal, Play, Users } from 'lucide-react';
+import { BookOpen, Check, Crown, Info, Map, Medal, Play, Users } from 'lucide-react';
 import { TopicIcon } from './topicIcons';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
@@ -92,6 +92,11 @@ export default function PathDashboard({ greeting, d, stats }) {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] xl:items-start">
         <div className="min-w-0 space-y-6">
+          {d.gateNotice && (
+            <p className="game-card flex items-start gap-2 p-4 text-sm font-semibold text-text-main" role="status" data-testid="no-eval-notice">
+              <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {d.gateNotice}
+            </p>
+          )}
           {!d.evalDone ? <EvaluationHero /> : <TodayLesson d={d} />}
           {!wide && video}
           {d.subjects.map((s, i) => <Unit key={s.id} unit={s} index={i} nextId={d.evalDone ? d.next?.topic_id : null} />)}

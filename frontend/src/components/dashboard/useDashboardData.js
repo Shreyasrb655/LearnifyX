@@ -1,3 +1,4 @@
+import { useEvaluationGate } from '../evaluation/evaluationGateContext';
 import { useEffect, useState } from 'react';
 import { knowledgeService } from '../../services/knowledgeService';
 import { rewardService } from '../../services/rewardService';
@@ -18,6 +19,7 @@ const UP_NEXT = 6;
 // and rewards (GET /rewards). Every per-topic number is the knowledge estimate.
 // reco/rewards: undefined = loading, null = unavailable.
 export function useDashboardData(mastery, k) {
+  const gate = useEvaluationGate().status;
   const [reco, setReco] = useState(undefined);
   const [rewards, setRewards] = useState(undefined);
 
@@ -32,7 +34,9 @@ export function useDashboardData(mastery, k) {
     return () => { alive = false; };
   }, []);
 
-  const evalDone = (mastery?.tests_completed?.evaluation ?? 0) > 0;
+  // eval-gate: students exempted for their history, and those whose branch/semester has no
+  // evaluation yet, get their path as if they had taken it (the gate let them through).
+  const evalDone = (mastery?.tests_completed?.evaluation ?? 0) > 0 || gate?.reason === 'exempt' || gate?.reason === 'no_content';
   const subjects = (mastery?.subjects ?? []).map((s) => {
     const topics = [...s.topics]
       .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
@@ -66,6 +70,7 @@ export function useDashboardData(mastery, k) {
   return {
     loading: reco === undefined,
     evalDone,
+    gateNotice: gate?.reason === 'no_content' ? gate.notice : null,
     subjects,
     topics: all,
     upNext,
