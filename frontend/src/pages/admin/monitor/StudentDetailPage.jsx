@@ -7,7 +7,7 @@ import { RiskBadge, RiskFactors } from '../../../components/admin/monitor/RiskUI
 import KnowledgeChart from '../../../components/knowledge/KnowledgeChart';
 import TopicsToStrengthen from '../../../components/knowledge/TopicsToStrengthen';
 import { KnowledgeSummary, TopicLevels } from '../../../components/knowledge/KnowledgeState';
-import { daysAgo, fmtKnowledge, levelOf, shortDate } from '../../../components/knowledge/knowledgeUtils';
+import { daysAgo, fmtKnowledge, levelOf, overallKnowledge, shortDate } from '../../../components/knowledge/knowledgeUtils';
 import { useLoad } from '../../../hooks/useLoad';
 import LearningApproach from '../../../components/admin/monitor/LearningApproach';
 import VideosWatched from '../../../components/admin/monitor/VideosWatched';
@@ -102,7 +102,7 @@ export default function StudentDetailPage() {
   const { stats, kt, trajectory, ktError, risk, riskError, reco, recoError } = data;
 
   const bands = kt?.bands;
-  const overall = kt?.overall?.knowledge ?? null;
+  const overall = kt ? overallKnowledge(kt.topics) : null; // same measure as the student's own pages
   const hours = Math.floor(stats.study_minutes / 60);
 
   return (
@@ -180,6 +180,7 @@ export default function StudentDetailPage() {
         <Panel title="Knowledge over time" subtitle="Pick a topic to highlight it">
           <KnowledgeChart
             trajectory={trajectory}
+            current={kt?.topics ?? null}
             tone="admin"
             initialTopicId={(kt?.to_strengthen.find((t) => t.answers >= 5) ?? kt?.to_strengthen[0])?.topic_id ?? null}
             weakBelow={bands?.weak_below ?? 62}

@@ -34,28 +34,13 @@ const HIGHLIGHTS = [
 
 const ROTATE_MS = 4500;
 
-// Slow-drifting blurred shapes behind the brand panel.
-function FloatingShapes({ still }) {
-  const shapes = [
-    { className: 'w-80 h-80 -top-20 -left-24 bg-sage-accent/25', x: [0, 30, 0], y: [0, 24, 0], d: 18 },
-    { className: 'w-72 h-72 bottom-0 -right-20 bg-accent-2/25', x: [0, -24, 0], y: [0, -30, 0], d: 22 },
-    { className: 'w-40 h-40 top-1/2 left-1/3 bg-accent-2/10', x: [0, 18, 0], y: [0, -16, 0], d: 16 },
-  ];
-  return shapes.map((s, i) => (
-    <motion.div
-      key={i}
-      aria-hidden="true"
-      className={`absolute rounded-full blur-3xl pointer-events-none ${s.className}`}
-      animate={still ? undefined : { x: s.x, y: s.y }}
-      transition={{ duration: s.d, repeat: Infinity, ease: 'easeInOut' }}
-    />
-  ));
+// Logo links home since auth pages have no top nav. On the gradient panel the word is white.
+function Brand({ compact = false }) {
+  return <Logo size={compact ? 'sm' : 'lg'} to="/" wordmarkClassName="!text-white" />;
 }
 
-// Logo links home since auth pages have no top nav.
-function Brand({ compact = false }) {
-  return <Logo size={compact ? 'sm' : 'lg'} to="/" />;
-}
+// The panel's gradient: the Search lesson's deep violet -> sky pair (white text is AA on it).
+const PANEL_TOPIC = 46;
 
 // Static mock of a progress card, clearly labelled as a sample.
 function SamplePreview() {
@@ -76,6 +61,8 @@ function SamplePreview() {
   );
 }
 
+// Phase 15 Part 2: the brand panel is a topic-gradient panel, and the four highlights are a
+// learning path: coins in lesson topic colours joined by a dashed trail, the current one lit up.
 function BrandPanel() {
   const reduceMotion = useReducedMotion();
   const [active, setActive] = useState(0);
@@ -87,52 +74,54 @@ function BrandPanel() {
   }, [reduceMotion]);
 
   return (
-    <aside className="hidden lg:block relative overflow-clip bg-sidebar-bg border-r border-card-border">
-      <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-60 pointer-events-none" />
-      <FloatingShapes still={reduceMotion} />
+    <aside className="game-grad hidden lg:block relative overflow-clip" style={topicVars(PANEL_TOPIC)}>
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none bg-[radial-gradient(90%_70%_at_100%_0%,rgb(255_255_255/0.16),transparent_60%)]" />
+      <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-25 pointer-events-none" />
       <div className="sticky top-0 min-h-screen flex flex-col justify-center gap-9 px-12 xl:px-16 py-12">
         <div>
           <div className="flex items-center justify-between gap-6 max-w-md">
             <Brand />
-            <SteveCharacter mood="happy" size={84} className="shrink-0" />
+            <SteveCharacter mood="happy" size={96} className="shrink-0 drop-shadow-xl" />
           </div>
-          <h2 className="mt-6 text-5xl xl:text-6xl font-black text-text-main leading-[1.02] tracking-tight">
+          <h2 className="mt-6 text-5xl xl:text-6xl font-black text-white leading-[1.02] tracking-tight">
             Learn smarter,<br />
-            <span className="bg-gradient-to-r from-sage-accent to-accent-2 bg-clip-text text-transparent">not longer.</span>
+            <span className="underline decoration-yellow-300 decoration-[6px] underline-offset-[10px]">not longer.</span>
           </h2>
-          <p className="mt-5 max-w-md text-lg text-text-muted leading-relaxed">
+          <p className="mt-6 max-w-md text-lg text-white leading-relaxed">
             Study plans that adapt to you, quizzes that show what to revise, and progress you can actually see.
           </p>
         </div>
 
-        <ul className="space-y-1 max-w-md">
+        <ol className="relative space-y-2 max-w-md">
+          {/* the trail between the coins */}
+          <span aria-hidden="true" className="absolute left-[1.95rem] top-6 bottom-6 border-l-4 border-dashed border-white/45" />
           {HIGHLIGHTS.map((h, i) => {
             const Icon = h.icon;
-            const on = !reduceMotion && i === active;
+            const on = reduceMotion || i === active;
             return (
-              <li key={h.title} className="game-surface relative" style={topicVars(HIGHLIGHT_TOPICS[i])}>
+              <li key={h.title} className="relative" style={topicVars(HIGHLIGHT_TOPICS[i])}>
                 <AnimatePresence>
-                  {on && (
+                  {!reduceMotion && i === active && (
                     <motion.div
                       layoutId="highlight-bg"
-                      className="game-card absolute inset-0 shadow-lg shadow-black/20"
+                      className="absolute inset-0 rounded-2xl bg-black/25"
                       transition={{ type: 'spring', stiffness: 260, damping: 30 }}
                     />
                   )}
                 </AnimatePresence>
                 <div className="relative flex gap-4 px-3.5 py-3">
-                  <span className={`path-node shrink-0 h-11 w-11 !border-b-4 transition-colors duration-500 ${on || reduceMotion ? 'game-grad' : 'bg-card-bg text-accent-ink'}`}>
+                  <span className={`path-node shrink-0 h-12 w-12 !border-b-4 transition-colors duration-500 ${on ? 'game-grad ring-4 ring-white/80' : 'bg-white text-slate-700'}`}>
                     <Icon className="h-5 w-5" />
                   </span>
                   <div>
-                    <p className="font-extrabold text-text-main">{h.title}</p>
-                    <p className={`text-sm leading-relaxed transition-colors duration-500 ${on || reduceMotion ? 'text-text-muted' : 'text-text-muted/70'}`}>{h.body}</p>
+                    <p className="font-extrabold text-white">{h.title}</p>
+                    <p className="text-sm leading-relaxed text-white">{h.body}</p>
                   </div>
                 </div>
               </li>
             );
           })}
-        </ul>
+        </ol>
 
         <div className="max-w-xs hidden [@media(min-height:1000px)]:block">
           <SamplePreview />
@@ -152,16 +141,22 @@ export function AuthCard({ title, subtitle, children, footerText, footerLinkText
         <div aria-hidden="true" className="absolute -top-24 right-0 w-72 h-72 rounded-full bg-accent-2/15 blur-3xl pointer-events-none" />
         <div aria-hidden="true" className="absolute -bottom-32 -left-24 w-80 h-80 rounded-full bg-sage-accent/10 blur-3xl pointer-events-none" />
         <div aria-hidden="true" className="absolute top-1/2 right-[-6rem] w-56 h-56 rounded-full bg-sage-accent/[0.07] blur-3xl pointer-events-none" />
-        {/* Mobile / tablet: brand panel collapses to a slim tagline strip */}
-        <div className="lg:hidden relative w-full max-w-md mb-5">
-          <Brand compact />
-          <p className="mt-3 text-2xl font-black text-text-main leading-[1.05] tracking-tight">
-            Learn smarter,{' '}
-            <span className="bg-gradient-to-r from-sage-accent to-accent-2 bg-clip-text text-transparent">not longer.</span>
-          </p>
+        {/* Mobile / tablet: the brand panel collapses to a gradient strip with Steve */}
+        <div className="lg:hidden game-hero relative w-full max-w-md mb-5 px-4 py-4" style={topicVars(PANEL_TOPIC)}>
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <Brand compact />
+              <p className="mt-3 text-2xl font-black text-white leading-[1.1] tracking-tight">
+                Learn smarter,{' '}
+                <span className="underline decoration-yellow-300 decoration-4 underline-offset-[6px]">not longer.</span>
+              </p>
+            </div>
+            <SteveCharacter mood="happy" size={64} className="shrink-0" />
+          </div>
         </div>
 
-        <div className="auth-scope game-card relative w-full max-w-md min-w-0 p-5 sm:p-8 shadow-2xl shadow-black/40">
+        <div className="auth-scope game-card relative w-full max-w-md min-w-0 overflow-hidden p-5 pt-7 sm:p-8 sm:pt-10 shadow-2xl shadow-black/40">
+          <span aria-hidden="true" className="game-grad-bright absolute inset-x-0 top-0 h-2" style={topicVars(PANEL_TOPIC)} />
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">{title}</h1>
             {subtitle && <p className="mt-2 text-sm text-text-muted">{subtitle}</p>}

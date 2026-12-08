@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { AlertCircle, ArrowLeft, BookOpen, Check, ClipboardCheck, RefreshCcw, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BookOpen, Check, ClipboardCheck, RefreshCcw } from 'lucide-react';
+import { TopicIcon } from '../../components/dashboard/topicIcons';
 import { subjectService } from '../../services/subjectService';
 import { loadMyKnowledge, summarizeKnowledge, topicKnowledge } from '../../components/knowledge/useMyKnowledge';
 import { LEVEL_STYLES } from '../../components/knowledge/knowledgeUtils';
@@ -138,8 +139,7 @@ function TopicRow({ topic }) {
           <Ring value={fresh ? 0 : topic.knowledge} size={60} stroke={5}>
             <span className={`path-node h-12 w-12 !border-b-4 ${fresh ? 'bg-card-border' : 'game-grad'}`}>
               {topic.level === 'strong' ? <Check className="h-6 w-6 text-white" strokeWidth={3} aria-hidden="true" />
-                : fresh ? <BookOpen className="h-5 w-5 text-text-muted" aria-hidden="true" />
-                  : <Sparkles className="h-5 w-5 text-white" aria-hidden="true" />}
+                : <TopicIcon topicId={topic.id} className={`h-5 w-5 ${fresh ? 'text-text-muted' : 'text-white'}`} aria-hidden="true" />}
             </span>
           </Ring>
           <div className="min-w-0">

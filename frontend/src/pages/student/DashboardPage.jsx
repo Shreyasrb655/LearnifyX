@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { Activity, AlertCircle, Award, BookOpen, ChevronRight, Clock, RefreshCcw, Target } from 'lucide-react';
 import { BarChart, Bar, CartesianGrid, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import api from '../../services/api.js';
 import { assessmentService } from '../../services/assessmentService';
 import { useAuth } from '../../hooks/useAuth';
 import PathDashboard from '../../components/dashboard/PathDashboard';
-import TodayDashboard from '../../components/dashboard/TodayDashboard';
 import { knowledgeLabel, useDashboardData } from '../../components/dashboard/useDashboardData';
 import { loadMyKnowledge, topicKnowledge } from '../../components/knowledge/useMyKnowledge';
 import { fmtKnowledge } from '../../components/knowledge/knowledgeUtils';
@@ -14,7 +13,6 @@ import { fmtKnowledge } from '../../components/knowledge/knowledgeUtils';
 // Phase 15 Part 2: the dashboard is direction A, the learning path (chosen 2026-12-08). Every
 // per-topic number here is the knowledge estimate ("Knowledge 54 · Weak"); topic-test scores live
 // on the Progress report ("Test score"), except the score of each recent test below, labelled so.
-// ?dir=b still shows direction B for comparison until the redesign is reviewed.
 
 const LEVEL_COLORS = { strong: 'var(--color-positive)', developing: '#FACC15', weak: '#F87171' };
 
@@ -27,23 +25,13 @@ const formatDuration = (seconds) => {
 
 const attemptLabel = (a) => (a.kind === 'evaluation' ? 'Evaluation' : a.topic_name ?? 'Topic test');
 
-function Direction({ dir, mastery, k, greeting, stats }) {
+function Dashboard({ mastery, k, greeting, stats }) {
   const d = useDashboardData(mastery, k);
-  if (dir === 'b') {
-    return (
-      <div className="space-y-8">
-        <TodayDashboard greeting={greeting} d={d} />
-        {stats}
-      </div>
-    );
-  }
   return <PathDashboard greeting={greeting} d={d} stats={stats} />;
 }
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [params] = useSearchParams();
-  const dir = params.get('dir') === 'b' ? 'b' : 'a';
   const [state, setState] = useState({ status: 'loading', data: null });
   const [attempt, setAttempt] = useState(0);
 
@@ -154,7 +142,7 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
-      <Direction dir={dir} mastery={data.mastery} k={data.k} greeting={greeting}
+      <Dashboard mastery={data.mastery} k={data.k} greeting={greeting}
         stats={<DashboardStats data={data} onDismiss={handleDismiss} />} />
     </div>
   );
@@ -169,7 +157,7 @@ function DashboardStats({ data, onDismiss }) {
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-4">
         <MetricCard title="Knowledge" value={m.knowledge === null ? '—' : fmtKnowledge(m.knowledge)}
-          hint={m.started ? `Average over your ${m.topicCount} topics` : 'Starts with your first test'}
+          hint={m.started ? `Average over the ${m.started} topics you have started` : 'Starts with your first test'}
           icon={<Activity />} tone="from-pub-blue to-pub-violet" />
         <MetricCard title="Strong topics" value={m.strong === null ? '—' : `${m.strong}/${m.topicCount}`}
           hint={`Knowledge ${data.k?.bands?.strong_from ?? 80} and above`} icon={<Target />} tone="from-cyan-600 to-teal-700" />

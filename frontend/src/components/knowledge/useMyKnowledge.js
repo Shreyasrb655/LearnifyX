@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { knowledgeService } from '../../services/knowledgeService';
+import { overallKnowledge } from './knowledgeUtils';
 
 // Phase 15 Part 2: one number per topic outside the Progress report = the knowledge estimate from
 // knowledge tracing (GET /ml/kt/me/state), shown as "Knowledge 54 · Weak". Topic-test scores are
@@ -19,7 +20,7 @@ export function loadMyKnowledge() {
     pending = knowledgeService.myState()
       .then((s) => ({
         byTopic: new Map(s.topics.map((t) => [Number(t.topic_id), t])),
-        overall: s.overall?.knowledge ?? null,
+        overall: overallKnowledge(s.topics),
         summary: s.summary,
         bands: s.bands,
         topics: s.topics,
@@ -47,7 +48,8 @@ export function topicKnowledge(k, topicId) {
   return { knowledge: t.knowledge, level: t.level };
 }
 
-/** A subject's topics (ids in `id` or `topic_id`) summarised by knowledge: average over started topics. */
+/** A subject's topics (ids in `id` or `topic_id`) summarised by knowledge: average over started topics
+ * (floored like every knowledge number, see fmtKnowledge). */
 export function summarizeKnowledge(topics, k) {
   const rows = topics.map((t) => topicKnowledge(k, t.id ?? t.topic_id));
   const started = rows.filter((r) => r.knowledge != null);
@@ -55,7 +57,7 @@ export function summarizeKnowledge(topics, k) {
   return {
     topicCount: topics.length,
     started: started.length,
-    avg: started.length ? Math.round(started.reduce((n, r) => n + r.knowledge, 0) / started.length) : null,
+    avg: started.length ? Math.floor(started.reduce((n, r) => n + r.knowledge, 0) / started.length) : null,
     weak: count('weak'),
     developing: count('developing'),
     strong: count('strong'),

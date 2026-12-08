@@ -74,7 +74,7 @@ function ChartTooltip({ active, payload, topicName }) {
         <p style={{ color: SELECTED }}>{topicName}: {Math.floor(row.selected)}</p>
       )}
       {row.overall !== null && row.overall !== undefined && (
-        <p style={{ color: OVERALL }}>Overall level: {Math.floor(row.overall)}</p>
+        <p style={{ color: OVERALL }}>Overall knowledge: {Math.floor(row.overall)}</p>
       )}
     </div>
   );
@@ -100,20 +100,47 @@ const endLabel = (lastIndex, dy, name, color) => function EndLabel({ x, y, index
 
 const PLOT_PX = 250; // about the plot height inside the h-72 chart, for pushing the end labels apart
 
-export default function KnowledgeChart({ trajectory, initialTopicId = null, tone = 'student', weakBelow = 62 }) {
+/**
+ * Phase 15: one overall measure. `current` is the knowledge state's topic list (GET kt state) for the
+ * same student. The overall line is the average of the started topics' lines (overallKnowledge, the
+ * number the page header shows), and the last ("now") point of every line is the state's own value,
+ * so the line ends exactly at the header's number and each topic's line at its card's number.
+ */
+export default function KnowledgeChart({ trajectory, current = null, initialTopicId = null, tone = 'student', weakBelow = 62 }) {
+  const traj = useMemo(() => {
+    if (!trajectory) return trajectory;
+    const now = new Map((current ?? []).map((t) => [Number(t.topic_id), t]));
+    const last = trajectory.times.length - 1;
+    const topicsIn = trajectory.topics.map((t) => {
+      const c = now.get(Number(t.topic_id));
+      if (!c || last < 0 || t.values[last] == null || c.knowledge == null) return t;
+      const values = [...t.values];
+      values[last] = c.knowledge;
+      return { ...t, values };
+    });
+    // Started = answered at least once (a topic with only a study session has a line but no estimate).
+    const counted = current
+      ? topicsIn.filter((t) => now.get(Number(t.topic_id))?.level !== 'unassessed')
+      : topicsIn;
+    const overall = trajectory.times.map((_, i) => {
+      const vals = counted.map((t) => t.values[i]).filter((v) => v !== null && v !== undefined);
+      return vals.length ? vals.reduce((n, v) => n + v, 0) / vals.length : null;
+    });
+    return { ...trajectory, topics: topicsIn, overall };
+  }, [trajectory, current]);
   const topics = useMemo(
-    () => (trajectory?.topics ?? []).filter((t) => t.values.some((v) => v !== null)),
-    [trajectory]
+    () => (traj?.topics ?? []).filter((t) => t.values.some((v) => v !== null)),
+    [traj]
   );
   const [picked, setPicked] = useState(null);
   const fallback = topics.find((t) => t.topic_id === initialTopicId) ?? topics[0];
   const selected = topics.find((t) => t.topic_id === picked) ?? fallback;
 
   const rows = useMemo(() => {
-    if (!trajectory) return [];
-    const base = trajectory.times.map((iso, i) => ({
+    if (!traj) return [];
+    const base = traj.times.map((iso, i) => ({
       x: new Date(iso).getTime(),
-      overall: trajectory.overall?.[i] ?? null,
+      overall: traj.overall?.[i] ?? null,
       selected: selected ? selected.values[i] : null,
     }));
     if (!selected || !base.length) return base;
@@ -133,7 +160,7 @@ export default function KnowledgeChart({ trajectory, initialTopicId = null, tone
         return { x: e.at, overall, selected: e.knowledge, event: e.label };
       });
     return [...base, ...extra].sort((p, q) => p.x - q.x);
-  }, [trajectory, selected]);
+  }, [traj, selected]);
 
   // y-axis: from 10 under the lowest value shown (rounded down to a ten) up to 100.
   const yMin = useMemo(() => {
@@ -240,7 +267,7 @@ export default function KnowledgeChart({ trajectory, initialTopicId = null, tone
       <div className={`mt-4 grid gap-1.5 text-xs leading-relaxed ${chip.note}`}>
         <p className="flex items-start gap-2">
           <span className="mt-2 h-0.5 w-5 shrink-0 border-t-2 border-dashed" style={{ borderColor: OVERALL }} />
-          <span><strong style={{ color: OVERALL }}>Overall level:</strong> moves with every answer, across all topics</span>
+          <span><strong style={{ color: OVERALL }}>Overall knowledge:</strong> the average of {tone === 'admin' ? 'the student’s' : 'your'} started topics, the same number as overall knowledge above</span>
         </p>
         <p className="flex items-start gap-2">
           <span className="mt-2 h-0.5 w-5 shrink-0" style={{ backgroundColor: SELECTED }} />

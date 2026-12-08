@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { knowledgeService } from '../../services/knowledgeService';
 import { rewardService } from '../../services/rewardService';
 import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
-import { topicKnowledge } from '../knowledge/useMyKnowledge';
+import { summarizeKnowledge, topicKnowledge } from '../knowledge/useMyKnowledge';
 
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
@@ -37,15 +37,8 @@ export function useDashboardData(mastery, k) {
     const topics = [...s.topics]
       .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
       .map((t) => ({ ...t, ...topicKnowledge(k, t.topic_id) }));
-    const known = topics.filter((t) => t.knowledge != null);
-    return {
-      id: s.subject_id,
-      name: s.subject,
-      topics,
-      practised: known.length,
-      strong: topics.filter((t) => t.level === 'strong').length,
-      avg: known.length ? Math.round(known.reduce((n, t) => n + t.knowledge, 0) / known.length) : null,
-    };
+    const sum = summarizeKnowledge(topics, k); // same average as the Subjects pages
+    return { id: s.subject_id, name: s.subject, topics, practised: sum.started, strong: sum.strong, avg: sum.avg };
   });
   const all = subjects.flatMap((s) => s.topics.map((t) => ({ ...t, subject: s.name, subject_id: s.id })));
 
@@ -53,8 +46,11 @@ export function useDashboardData(mastery, k) {
   // ones not started yet).
   let upNext = [];
   if (reco) {
+    // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway
+    // so the roadmap, path nodes and today's lesson can never disagree.
     upNext = reco.recommendations.slice(0, UP_NEXT).map((r) => ({
-      topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, level: r.level, knowledge: r.knowledge, reason: r.reason,
+      topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, reason: r.reason,
+      ...(k ? topicKnowledge(k, r.topic_id) : { level: r.level, knowledge: r.knowledge }),
     }));
   } else if (reco === null) {
     upNext = all

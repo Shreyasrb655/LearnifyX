@@ -8,7 +8,7 @@ import { Ring } from '../../components/dashboard/gameBits';
 import KnowledgeChart from '../../components/knowledge/KnowledgeChart';
 import TopicsToStrengthen from '../../components/knowledge/TopicsToStrengthen';
 import { KnowledgeSummary, TopicLevels } from '../../components/knowledge/KnowledgeState';
-import { LEVEL_STYLES, fmtKnowledge, levelOf } from '../../components/knowledge/knowledgeUtils';
+import { LEVEL_STYLES, fmtKnowledge, levelOf, overallKnowledge } from '../../components/knowledge/knowledgeUtils';
 import { useLoad } from '../../hooks/useLoad';
 
 const card = 'game-card p-5 sm:p-6';
@@ -60,7 +60,7 @@ export default function ProgressPage() {
   }
 
   const bands = state.bands;
-  const overall = state.overall?.knowledge ?? null;
+  const overall = overallKnowledge(state.topics); // the same measure as the chart's overall line
   const overallLevel = levelOf(overall, bands);
   const started = state.answers > 0;
 
@@ -103,7 +103,7 @@ export default function ProgressPage() {
             </div>
           </div>
           <p className="mt-3 text-xs text-text-muted">
-            Your average chance of answering a medium question right, across your {state.topics.length} topics.
+            Your average chance of answering a medium question right, across the {state.topics.filter((t) => t.level !== 'unassessed').length} topics you have started.
           </p>
         </div>
         <div className={`${card} lg:col-span-2`}>
@@ -138,6 +138,7 @@ export default function ProgressPage() {
         </p>
         <KnowledgeChart
           trajectory={trajectory}
+          current={state.topics}
           initialTopicId={state.topics.find((t) => t.level !== 'unassessed')?.topic_id ?? null /* weakest first */}
           weakBelow={bands.weak_below}
         />

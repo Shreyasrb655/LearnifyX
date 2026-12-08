@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { BookOpen, Check, Crown, Map, Medal, Play, Sparkles, Users } from 'lucide-react';
+import { BookOpen, Check, Crown, Map, Medal, Play, Users } from 'lucide-react';
+import { TopicIcon } from './topicIcons';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
 import { EvaluationHero, LevelPill, NextVideo, QuestList, Ring, StatChips, StreakCard, UpNextList, XpRing } from './gameBits';
@@ -186,8 +187,7 @@ function PathNode({ t, offset, current }) {
           <span className={`path-node ${current ? 'game-glow' : ''} ${fresh ? 'bg-card-border' : 'game-grad'}`} style={{ width: size, height: size }}>
             {strong ? <Check className="h-9 w-9 text-white" strokeWidth={3} aria-hidden="true" />
               : current ? <Play className="h-9 w-9 translate-x-0.5 text-white" fill="currentColor" aria-hidden="true" />
-                : fresh ? <BookOpen className="h-8 w-8 text-text-muted" aria-hidden="true" />
-                  : <Sparkles className="h-8 w-8 text-white" aria-hidden="true" />}
+                : <TopicIcon topicId={t.topic_id} className={`h-8 w-8 ${fresh ? 'text-text-muted' : 'text-white'}`} aria-hidden="true" />}
           </span>
         </Ring>
       </Link>

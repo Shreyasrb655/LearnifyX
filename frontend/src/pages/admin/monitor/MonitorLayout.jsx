@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { BarChart3, FlaskConical, Users } from 'lucide-react';
+import { Activity, BarChart3, FlaskConical, Users } from 'lucide-react';
+import { PageHero } from '../../../components/admin/AdminGame';
 
 // The monitoring hub's shell: one header and a sub-nav; each section is a child route.
 const sections = [
@@ -13,30 +14,25 @@ export default function MonitorLayout() {
   const { search } = useLocation();
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Student monitoring</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            What each student knows, how engaged they are, and how the models behind it perform.
-          </p>
-        </div>
-        <nav className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start" aria-label="Monitoring sections">
+      <PageHero icon={Activity} tone="ocean" title="Student monitoring"
+        subtitle="What each student knows, how engaged they are, and how the models behind it perform.">
+        <nav className="inline-flex flex-wrap gap-1 p-1 rounded-2xl bg-black/25" aria-label="Monitoring sections">
           {sections.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={{ pathname: to, search }}
               end={end}
-              className={({ isActive }) => `inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              className={({ isActive }) => `inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm font-extrabold transition-colors ${
                 isActive
-                  ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-white text-teal-900 border-b-[3px] border-black/25'
+                  : 'text-white hover:bg-white/15'
               }`}
             >
               <Icon className="w-4 h-4" /> {label}
             </NavLink>
           ))}
         </nav>
-      </div>
+      </PageHero>
       <Outlet />
     </div>
   );

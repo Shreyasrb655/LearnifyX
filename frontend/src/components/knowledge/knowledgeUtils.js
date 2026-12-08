@@ -28,6 +28,17 @@ export function levelOf(value, bands) {
 // Floor, not round: the bands start at whole numbers (62, 80), so 61.9 must read 61 to match its "weak" label.
 export const fmtKnowledge = (v) => (v === null || v === undefined ? '—' : `${Math.floor(v)}`);
 
+/**
+ * Overall knowledge: the average knowledge over the topics the student has started (answered at
+ * least one question on). Phase 15: every overall number (dashboard, Progress report header and its
+ * chart line, admin student page) is this one measure, so they always agree. Unrounded; show it
+ * with fmtKnowledge. null before any topic is started.
+ */
+export function overallKnowledge(topics) {
+  const started = (topics ?? []).filter((t) => t.level !== 'unassessed' && t.knowledge != null);
+  return started.length ? started.reduce((n, t) => n + t.knowledge, 0) / started.length : null;
+}
+
 /** "today", "yesterday", "5 days ago" (null -> "never"). */
 export function daysAgo(value) {
   if (!value) return 'never';

@@ -1,44 +1,23 @@
 import { Clock } from 'lucide-react';
 import { LEVEL_STYLES } from '../../knowledge/knowledgeUtils';
+import { GradTile, Section } from '../AdminGame';
 
 // Small building blocks shared by the admin monitoring hub (Overview / Students / Models).
 
-export function Panel({ title, subtitle, action, children, className = '' }) {
+// Phase 15 Part 2: Panel and Kpi take the game look from AdminGame.jsx (chunky section card with a
+// gradient icon header; KPI tiles on topic gradients), so every monitoring page follows.
+export function Panel({ title, subtitle, action, icon, tone, children, className = '' }) {
   return (
-    <section className={`bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 ${className}`}>
-      {(title || action) && (
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div>
-            {title && <h2 className="text-base font-bold text-slate-900 dark:text-white">{title}</h2>}
-            {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
-          </div>
-          {action}
-        </div>
-      )}
+    <Section title={title} subtitle={subtitle} action={action} icon={icon} tone={tone} className={className}>
       {children}
-    </section>
+    </Section>
   );
 }
 
-export function Kpi({ label, value, hint, icon: Icon, accent = 'blue' }) {
-  const tint = {
-    blue: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
-    violet: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300',
-    red: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300',
-    cyan: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
-  }[accent];
-  return (
-    <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
-          <p className="text-3xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">{value}</p>
-        </div>
-        {Icon && <div className={`p-2.5 rounded-lg ${tint}`}><Icon className="w-5 h-5" /></div>}
-      </div>
-      {hint && <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">{hint}</p>}
-    </div>
-  );
+const ACCENT_TONE = { blue: 'blue', violet: 'violet', red: 'red', cyan: 'teal', green: 'green', amber: 'amber', pink: 'pink' };
+
+export function Kpi({ label, value, hint, icon, accent = 'blue', to, testid }) {
+  return <GradTile label={label} value={value} hint={hint} icon={icon} tone={ACCENT_TONE[accent] ?? 'blue'} to={to} testid={testid} />;
 }
 
 /** A clearly-labelled slot for a feature that isn't built yet. Never shows made-up data. */

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Check, MonitorPlay, Plus, Trash2, Undo2 } from 'lucide-react';
+import { PageHero } from '../../components/admin/AdminGame.jsx';
+import { topicVars } from '../../components/scene/topicTheme';
 import { videoService } from '../../services/videoService.js';
 import StackTable from '../../components/common/StackTable.jsx';
 
@@ -62,15 +64,14 @@ export default function AdminVideosPage() {
 
   return (
     <div className="space-y-6" data-testid="admin-videos">
-      <div>
-        <h1 className="text-2xl font-bold text-text-main">Videos</h1>
-        <p className="text-sm text-text-muted">Per-topic catalogue. Students only get videos at their level and pace; change a video's level or pace here if the classifier got it wrong.</p>
-      </div>
+      <PageHero icon={MonitorPlay} tone="red" title="Videos"
+        subtitle="Per-topic catalogue. Students only get videos at their level and pace; change a video's level or pace here if the classifier got it wrong." />
 
       <div className="flex flex-wrap items-center gap-2">
         {topics.map((t) => (
           <button key={t.id} type="button" onClick={() => setTopicId(t.id)}
-            className={`rounded-full px-3 py-1 text-sm font-medium ${t.id === topicId ? 'bg-sage-accent text-btn-primary-text' : 'bg-card-bg border border-card-border text-text-main'}`}>
+            style={t.id === topicId ? topicVars(t.id) : undefined}
+            className={`rounded-full px-3 py-1 text-sm font-bold ${t.id === topicId ? 'game-grad border-b-[3px] border-black/30' : 'bg-card-bg border-2 border-card-border text-text-main'}`}>
             {t.name} <span className="opacity-75">({t.approved}/{t.total})</span>
           </button>
         ))}

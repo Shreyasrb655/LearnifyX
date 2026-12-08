@@ -100,15 +100,26 @@ const LandingPage = () => {
             <p className="text-sm font-bold uppercase tracking-widest text-accent-ink">How it works</p>
             <h2 className="mt-3 text-4xl sm:text-5xl font-black text-text-main tracking-tight leading-[1.05]">From sign-up to your own study path.</h2>
           </motion.div>
-          <ol className="game-surface grid md:grid-cols-3 gap-6">
+          {/* Phase 15 Part 2: the steps are a learning path. Coins in lesson topic colours sit on a
+              dashed trail (down the left on phones, across the top from md), each with its card. */}
+          <ol className="game-surface relative grid gap-6 md:grid-cols-3 md:gap-8">
+            <span aria-hidden="true" className="absolute left-[1.85rem] top-8 bottom-8 border-l-4 border-dashed border-card-border md:hidden" />
+            <span aria-hidden="true" className="absolute hidden md:block left-[16%] right-[16%] top-[2.1rem] border-t-4 border-dashed border-card-border" />
             {STEPS.map((step, i) => (
-              <motion.li key={step.title} {...fadeUp(i * 0.12, true)} style={topicVars(STEP_TOPICS[i])} className="game-card relative flex gap-4 p-6 transition-colors hover:border-accent-2/50">
-                <span className="path-node game-grad shrink-0 h-14 w-14 text-xl font-black">
-                  {i + 1}
+              <motion.li key={step.title} {...fadeUp(i * 0.12, true)} style={topicVars(STEP_TOPICS[i])}
+                className="relative flex gap-4 md:flex-col md:items-center md:gap-5">
+                <span className="relative block shrink-0">
+                  {i === 0 && (
+                    // .path-tag sets position: relative, so an outer span does the placing
+                    <span className="absolute -top-9 left-1/2 -translate-x-1/2 hidden md:block">
+                      <span className="path-tag block px-2.5 py-0.5 text-xs uppercase tracking-wider">Start</span>
+                    </span>
+                  )}
+                  <span className={`path-node game-grad h-[3.75rem] w-[3.75rem] text-2xl font-black ${i === 0 ? 'game-glow' : ''}`}>{i + 1}</span>
                 </span>
-                <div>
-                  <h3 className="font-extrabold text-text-main flex items-center gap-2">
-                    <step.icon className="w-4 h-4 text-accent-ink" />
+                <div className="game-card min-w-0 flex-1 p-5 md:w-full md:text-center">
+                  <h3 className="font-extrabold text-text-main flex items-center gap-2 md:justify-center">
+                    <step.icon className="w-4 h-4 text-accent-ink" aria-hidden="true" />
                     {step.title}
                   </h3>
                   <p className="mt-1 text-sm text-text-muted leading-relaxed">{step.description}</p>

@@ -1,4 +1,5 @@
-import { Shield } from 'lucide-react';
+import { Shield, UserCog } from 'lucide-react';
+import { PageHero } from '../../components/admin/AdminGame.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import YourDevices from '../../components/account/YourDevices.jsx';
 
@@ -7,18 +8,15 @@ export default function AdminProfilePage() {
   const { user } = useAuth();
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Profile</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">Your administrator account</p>
-      </div>
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 sm:p-6 flex items-center gap-4">
-        <div className="w-14 h-14 rounded-full bg-brand-600 text-white flex items-center justify-center text-xl font-bold shrink-0">
+      <PageHero icon={UserCog} tone="violet" title="Profile" subtitle="Your administrator account" />
+      <div className="admin-card p-5 sm:p-6 flex items-center gap-4">
+        <div className="path-node game-grad w-14 h-14 text-xl font-black shrink-0">
           {user?.name?.charAt(0) || 'A'}
         </div>
         <div className="min-w-0">
           <p className="text-lg font-bold text-slate-900 dark:text-white truncate">{user?.name}</p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 truncate">{user?.email}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-1"><Shield className="w-3.5 h-3.5" /> Administrator</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 truncate">{user?.email}</p>
+          <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-500/20 dark:text-violet-100"><Shield className="w-3.5 h-3.5" /> Administrator</p>
         </div>
       </div>
       <YourDevices />
