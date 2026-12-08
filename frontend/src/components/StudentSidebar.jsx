@@ -37,9 +37,9 @@ export function StudentSidebar({ isOpen, setIsOpen }) {
                 key={item.name}
                 to={item.path}
                 onClick={() => setIsOpen(false)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all group ${isActive ? 'bg-sage-accent/10 text-accent-ink border-l-2 border-sage-accent' : 'text-text-muted hover:bg-card-bg hover:text-text-main'}`}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all group ${isActive ? 'game-surface game-grad font-extrabold border-b-4 border-black/30' : 'text-text-muted hover:bg-card-bg hover:text-text-main'}`}
               >
-                <item.icon className={`h-5 w-5 ${isActive ? 'text-accent-ink' : 'group-hover:text-text-main transition-colors'}`} />
+                <item.icon className={`h-5 w-5 ${isActive ? 'text-white' : 'group-hover:text-text-main transition-colors'}`} />
                 <span className="font-medium">{item.name}</span>
                 {isActive && <ChevronRight className="h-4 w-4 ml-auto opacity-50" />}
               </Link>

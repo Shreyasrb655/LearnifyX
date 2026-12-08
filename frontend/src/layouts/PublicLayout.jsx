@@ -23,7 +23,7 @@ const PublicLayout = () => {
                   Sign in
                 </Link>
                 {/* Phase 15: the short label keeps the bar on one line on narrow phones with large text */}
-                <Link to="/register" className="whitespace-nowrap text-sm font-bold text-white px-3 sm:px-4 py-2 rounded-lg bg-gradient-to-r from-sage-accent to-accent-2 shadow-md shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-px">
+                <Link to="/register" className="game-surface game-btn whitespace-nowrap !min-h-0 !px-3 sm:!px-4 !py-1.5 text-sm">
                   <span className="hidden min-[360px]:inline">Create account</span>
                   <span className="min-[360px]:hidden">Sign up</span>
                 </Link>

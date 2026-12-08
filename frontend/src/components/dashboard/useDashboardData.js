@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react';
 import { knowledgeService } from '../../services/knowledgeService';
 import { rewardService } from '../../services/rewardService';
-import { LEVEL_STYLES } from '../knowledge/knowledgeUtils';
+import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
+import { topicKnowledge } from '../knowledge/useMyKnowledge';
 
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
+/** "Knowledge 54 · Weak", or "Not started" before any answers on the topic. */
+export const knowledgeLabel = (knowledge, level) =>
+  level === 'unassessed' || knowledge == null ? 'Not started' : `Knowledge ${fmtKnowledge(knowledge)} · ${levelStyle(level).label}`;
+
 const UP_NEXT = 6;
 
-// Phase 15 Part 2: what the redesigned dashboards show, from data the old dashboard already used:
-// GET /assessments/mastery (passed in), the KNN roadmap (GET /ml/reco/me) and rewards (GET /rewards).
-// Nothing new is computed on the server. reco/rewards: undefined = loading, null = unavailable.
-export function useDashboardData(mastery) {
+// Phase 15 Part 2: what the dashboard shows, from data the old dashboard already used:
+// GET /assessments/mastery (passed in, for the subjects, topics and the evaluation gate), the
+// knowledge estimate per topic (passed in, see useMyKnowledge), the KNN roadmap (GET /ml/reco/me)
+// and rewards (GET /rewards). Every per-topic number is the knowledge estimate.
+// reco/rewards: undefined = loading, null = unavailable.
+export function useDashboardData(mastery, k) {
   const [reco, setReco] = useState(undefined);
   const [rewards, setRewards] = useState(undefined);
 
@@ -27,36 +34,36 @@ export function useDashboardData(mastery) {
 
   const evalDone = (mastery?.tests_completed?.evaluation ?? 0) > 0;
   const subjects = (mastery?.subjects ?? []).map((s) => {
-    const topics = [...s.topics].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
-    const assessed = topics.filter((t) => t.state !== 'unassessed');
+    const topics = [...s.topics]
+      .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
+      .map((t) => ({ ...t, ...topicKnowledge(k, t.topic_id) }));
+    const known = topics.filter((t) => t.knowledge != null);
     return {
       id: s.subject_id,
       name: s.subject,
       topics,
-      practised: assessed.length,
-      strong: topics.filter((t) => t.state === 'strong').length,
-      avg: assessed.length ? Math.round(assessed.reduce((n, t) => n + t.mastery_score, 0) / assessed.length) : null,
+      practised: known.length,
+      strong: topics.filter((t) => t.level === 'strong').length,
+      avg: known.length ? Math.round(known.reduce((n, t) => n + t.knowledge, 0) / known.length) : null,
     };
   });
   const all = subjects.flatMap((s) => s.topics.map((t) => ({ ...t, subject: s.name, subject_id: s.id })));
 
-  // Up next: the KNN roadmap when it answered, else the diagnostic roadmap (the same rule as the
-  // roadmap card: not-yet-strong topics, weakest evaluation score first).
+  // Up next: the KNN roadmap when it answered, else the weakest topics by knowledge (then the
+  // ones not started yet).
   let upNext = [];
   if (reco) {
     upNext = reco.recommendations.slice(0, UP_NEXT).map((r) => ({
       topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, level: r.level, knowledge: r.knowledge, reason: r.reason,
     }));
   } else if (reco === null) {
-    const diag = (t) => t.evaluation_score ?? Infinity;
     upNext = all
-      .filter((t) => t.state !== 'strong' && (t.evaluation_score !== null || t.state !== 'unassessed'))
-      .sort((a, b) => diag(a) - diag(b) || a.mastery_score - b.mastery_score)
+      .filter((t) => t.level !== 'strong')
+      .sort((a, b) => (a.knowledge ?? 101) - (b.knowledge ?? 101))
       .slice(0, UP_NEXT)
       .map((t) => ({
-        topic_id: t.topic_id, name: t.name, subject: t.subject,
-        level: t.state === 'unassessed' ? 'unassessed' : t.state, knowledge: t.state === 'unassessed' ? null : t.mastery_score,
-        reason: 'Your weakest topic from the evaluation, so it comes first.',
+        topic_id: t.topic_id, name: t.name, subject: t.subject, level: t.level, knowledge: t.knowledge,
+        reason: t.knowledge == null ? 'You have not started this topic yet.' : 'One of your weakest topics right now, so it comes first.',
       }));
   }
 

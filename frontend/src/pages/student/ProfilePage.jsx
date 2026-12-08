@@ -77,7 +77,7 @@ const ProfilePage = () => {
     return (
       <div className="max-w-3xl mx-auto space-y-8">
         <div className="h-8 w-48 bg-card-bg animate-pulse rounded-lg mb-8" />
-        <div className="bg-card-bg rounded-3xl p-8 border border-card-border space-y-8">
+        <div className="game-card p-8 space-y-8">
           <div className="flex items-center gap-6 border-b border-card-border pb-8">
             <div className="w-24 h-24 bg-card-border animate-pulse rounded-full" />
             <div className="h-8 w-48 bg-card-border animate-pulse rounded-lg" />
@@ -91,26 +91,26 @@ const ProfilePage = () => {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
+    <div className="game-surface max-w-3xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
       <div>
-        <h1 className="text-3xl font-extrabold text-text-main tracking-tight">My Profile</h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">My Profile</h1>
         <p className="text-text-muted mt-1">Manage your personal information</p>
       </div>
 
-      <div className="bg-card-bg border border-card-border rounded-3xl overflow-hidden shadow-sm">
-        <div className="p-8 flex items-center gap-6 border-b border-card-border">
-          <div className="w-24 h-24 bg-sage-accent/10 text-accent-ink rounded-full flex items-center justify-center text-3xl font-bold shadow-inner">
+      <div className="game-card overflow-hidden">
+        <div className="game-grad p-5 sm:p-8 flex flex-wrap items-center gap-4 sm:gap-6">
+          <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 bg-white text-pub-violet rounded-full flex items-center justify-center text-3xl font-black border-b-4 border-black/25">
             {profile.firstName.charAt(0)}{profile.lastName.charAt(0)}
           </div>
-          <div>
-            <h2 className="text-2xl font-bold text-text-main">{profile.firstName} {profile.lastName}</h2>
-            <span className="text-sm font-medium text-text-muted flex items-center gap-1.5 mt-1.5">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-black text-white">{profile.firstName} {profile.lastName}</h2>
+            <span className="text-sm font-semibold text-white flex items-center gap-1.5 mt-1.5">
               <Shield className="w-4 h-4" /> Student Account
             </span>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 space-y-8">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-2">
               <label className="text-sm font-semibold text-text-main">First Name</label>
@@ -168,7 +168,7 @@ const ProfilePage = () => {
           <div className="flex justify-end pt-4">
             <button 
               type="submit" disabled={saving}
-              className="flex items-center gap-2 px-6 py-3 bg-btn-primary text-btn-primary-text font-bold rounded-full hover:bg-btn-primary/90 disabled:opacity-70 transition-all shadow-sm"
+              className="game-btn disabled:opacity-70"
             >
               {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
               Save Changes

@@ -3,6 +3,11 @@ import { Link } from 'react-router';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Sparkles, Target, TrendingUp, GraduationCap } from 'lucide-react';
 import Logo from './Logo.jsx';
+import SteveCharacter from '../steve/SteveCharacter.jsx';
+import { topicVars } from '../scene/topicTheme';
+
+// Phase 15 Part 2: the highlight icons are path-node coins in lesson topic colours.
+const HIGHLIGHT_TOPICS = [42, 49, 43, 47];
 
 const HIGHLIGHTS = [
   {
@@ -55,7 +60,7 @@ function Brand({ compact = false }) {
 // Static mock of a progress card, clearly labelled as a sample.
 function SamplePreview() {
   return (
-    <div className="relative rounded-2xl border border-card-border bg-card-bg/80 backdrop-blur p-5 shadow-xl shadow-black/30">
+    <div className="game-card relative p-5 shadow-xl shadow-black/30">
       <span className="absolute top-3 right-3 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-app-bg/70 text-text-muted border border-card-border">
         Sample
       </span>
@@ -87,8 +92,11 @@ function BrandPanel() {
       <FloatingShapes still={reduceMotion} />
       <div className="sticky top-0 min-h-screen flex flex-col justify-center gap-9 px-12 xl:px-16 py-12">
         <div>
-          <Brand />
-          <h2 className="mt-8 text-5xl xl:text-6xl font-black text-text-main leading-[1.02] tracking-tight">
+          <div className="flex items-center justify-between gap-6 max-w-md">
+            <Brand />
+            <SteveCharacter mood="happy" size={84} className="shrink-0" />
+          </div>
+          <h2 className="mt-6 text-5xl xl:text-6xl font-black text-text-main leading-[1.02] tracking-tight">
             Learn smarter,<br />
             <span className="bg-gradient-to-r from-sage-accent to-accent-2 bg-clip-text text-transparent">not longer.</span>
           </h2>
@@ -102,22 +110,22 @@ function BrandPanel() {
             const Icon = h.icon;
             const on = !reduceMotion && i === active;
             return (
-              <li key={h.title} className="relative">
+              <li key={h.title} className="game-surface relative" style={topicVars(HIGHLIGHT_TOPICS[i])}>
                 <AnimatePresence>
                   {on && (
                     <motion.div
                       layoutId="highlight-bg"
-                      className="absolute inset-0 rounded-2xl bg-card-bg/90 border border-accent-2/40 shadow-lg shadow-black/20"
+                      className="game-card absolute inset-0 shadow-lg shadow-black/20"
                       transition={{ type: 'spring', stiffness: 260, damping: 30 }}
                     />
                   )}
                 </AnimatePresence>
                 <div className="relative flex gap-4 px-3.5 py-3">
-                  <span className={`shrink-0 h-10 w-10 rounded-xl flex items-center justify-center transition-colors duration-500 ${on ? 'bg-gradient-to-br from-sage-accent to-accent-2 text-white' : 'bg-card-bg text-accent-ink border border-card-border'}`}>
+                  <span className={`path-node shrink-0 h-11 w-11 !border-b-4 transition-colors duration-500 ${on || reduceMotion ? 'game-grad' : 'bg-card-bg text-accent-ink'}`}>
                     <Icon className="h-5 w-5" />
                   </span>
                   <div>
-                    <p className="font-semibold text-text-main">{h.title}</p>
+                    <p className="font-extrabold text-text-main">{h.title}</p>
                     <p className={`text-sm leading-relaxed transition-colors duration-500 ${on || reduceMotion ? 'text-text-muted' : 'text-text-muted/70'}`}>{h.body}</p>
                   </div>
                 </div>
@@ -153,9 +161,9 @@ export function AuthCard({ title, subtitle, children, footerText, footerLinkText
           </p>
         </div>
 
-        <div className="auth-scope relative w-full max-w-md min-w-0 bg-card-bg border border-card-border p-5 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 ring-1 ring-white/5">
+        <div className="auth-scope game-card relative w-full max-w-md min-w-0 p-5 sm:p-8 shadow-2xl shadow-black/40">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-text-main tracking-tight">{title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">{title}</h1>
             {subtitle && <p className="mt-2 text-sm text-text-muted">{subtitle}</p>}
           </div>
 

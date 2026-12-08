@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import SteveCharacter from '../steve/SteveCharacter.jsx';
 import {
-  BookOpen, Bot, ChevronLeft, ChevronRight, Flame, Lightbulb, Medal, Sparkles, Target, Trophy,
+  BookOpen, ChevronLeft, ChevronRight, Flame, Lightbulb, Medal, Sparkles, Target, Trophy,
 } from 'lucide-react';
 
 const AUTO_ADVANCE_MS = 6500;
@@ -21,7 +22,7 @@ function VisualCard({ children }) {
   return (
     <div className="relative mx-auto w-full max-w-sm">
       <div aria-hidden="true" className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-sage-accent/30 to-accent-2/30 blur-2xl" />
-      <div className="relative rounded-3xl border border-card-border bg-card-bg p-5 sm:p-6 shadow-2xl shadow-black/40 ring-1 ring-white/5">
+      <div className="game-card relative p-5 sm:p-6 shadow-2xl shadow-black/40">
         <SampleTag />
         {children}
       </div>
@@ -43,12 +44,12 @@ function SyllabusVisual() {
           { name: 'Database Management Systems', pct: 68 },
           { name: 'Artificial Intelligence', pct: 42 },
         ].map((s) => (
-          <div key={s.name} className="rounded-xl border border-card-border bg-app-bg/60 px-3 py-3">
+          <div key={s.name} className="rounded-2xl border-2 border-card-border bg-app-bg/60 px-3 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-text-main">
               <BookOpen className="h-4 w-4 shrink-0 text-accent-2" />
               <span className="truncate">{s.name}</span>
             </div>
-            <div className="mt-2 h-1.5 rounded-full bg-app-bg overflow-hidden">
+            <div className="mt-2 h-2.5 rounded-full bg-app-bg overflow-hidden">
               <div className="h-full rounded-full bg-gradient-to-r from-sage-accent to-accent-2" style={{ width: `${s.pct}%` }} />
             </div>
           </div>
@@ -62,9 +63,7 @@ function SteveVisual() {
   return (
     <VisualCard>
       <div className="flex items-center gap-2.5">
-        <span className="h-9 w-9 rounded-full flex items-center justify-center bg-gradient-to-br from-sage-accent to-accent-2">
-          <Bot className="h-5 w-5 text-white" />
-        </span>
+        <SteveCharacter mood="happy" size={44} className="shrink-0" />
         <div>
           <p className="text-sm font-extrabold text-text-main">Steve</p>
           <p className="text-xs text-text-muted">Normalization · DBMS</p>
@@ -102,7 +101,7 @@ function GapsVisual() {
               <span className="text-text-main font-semibold">{t.name}</span>
               <span className={t.strong ? 'text-positive font-bold' : 'text-accent-2 font-bold'}>{t.strong ? 'Strong' : 'Focus'}</span>
             </div>
-            <div className="mt-1.5 h-1.5 rounded-full bg-app-bg overflow-hidden">
+            <div className="mt-1.5 h-2.5 rounded-full bg-app-bg overflow-hidden">
               <div className={`h-full rounded-full ${t.strong ? 'bg-positive' : 'bg-accent-2'}`} style={{ width: `${t.pct}%` }} />
             </div>
           </div>
@@ -128,7 +127,7 @@ function RewardsVisual() {
         <div className="flex justify-between text-xs text-text-muted">
           <span>XP</span><span className="font-semibold text-text-main">1,840 / 2,000</span>
         </div>
-        <div className="mt-1.5 h-2 rounded-full bg-app-bg overflow-hidden">
+        <div className="mt-1.5 h-3 rounded-full bg-app-bg overflow-hidden">
           <div className="h-full w-[92%] rounded-full bg-gradient-to-r from-sage-accent to-accent-2" />
         </div>
       </div>
@@ -139,7 +138,7 @@ function RewardsVisual() {
           { label: 'Topic master', icon: Trophy },
           { label: 'New Steve skin', icon: Sparkles },
         ].map((b) => (
-          <div key={b.label} className="flex flex-col items-center gap-1.5 rounded-xl border border-card-border bg-app-bg/60 px-2 py-3 text-center">
+          <div key={b.label} className="flex flex-col items-center gap-1.5 rounded-2xl border-2 border-card-border bg-app-bg/60 px-2 py-3 text-center">
             <b.icon className="h-5 w-5 text-accent-2" />
             <span className="text-[11px] font-semibold leading-tight text-text-main">{b.label}</span>
           </div>
@@ -205,7 +204,7 @@ const LandingSlides = () => {
     else if (info.offset.x > SWIPE_THRESHOLD) prev();
   };
 
-  const arrowClass = 'h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full border border-card-border bg-card-bg/70 backdrop-blur text-text-main hover:border-sage-accent/60 hover:bg-card-bg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-accent';
+  const arrowClass = 'h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full border-2 border-b-4 border-card-border bg-card-bg/70 backdrop-blur text-text-main hover:border-sage-accent/60 hover:bg-card-bg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-accent';
 
   return (
     <div

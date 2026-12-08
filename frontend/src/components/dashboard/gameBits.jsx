@@ -1,19 +1,19 @@
 import { useCallback, useId, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, ClipboardCheck, Clock, Flame, Lock, Medal, Play, Sparkles, Star, Target } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, Clock, Flame, Lock, Medal, Play, Sparkles, Star } from 'lucide-react';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
 import { VideoModal, fmtDuration, useVideoPicks } from '../videos/videoBits';
-import { fmtKnowledge } from '../knowledge/knowledgeUtils';
-import { levelStyle } from './useDashboardData';
+import { knowledgeLabel, levelStyle } from './useDashboardData';
 
 // Phase 15 Part 2: shared pieces of the two dashboard directions (A learning path, B today feed).
 
-export function LevelPill({ level, knowledge, label }) {
-  const s = levelStyle(level);
+/** The one number per topic: "Knowledge 54 · Weak" (or "Not started"). */
+export function LevelPill({ level, knowledge }) {
+  const s = levelStyle(knowledge == null ? 'unassessed' : level);
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${s.pill}`}>
-      {label ?? s.label}{level !== 'unassessed' && knowledge != null ? ` · ${fmtKnowledge(knowledge)}%` : ''}
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${s.pill}`}>
+      {knowledgeLabel(knowledge, level)}
     </span>
   );
 }
@@ -179,16 +179,16 @@ export function NextVideo({ topicId, topicName }) {
   const v = data?.videos?.[0];
   if (status === 'error' || (status === 'ready' && !v)) return null;
   return (
-    <section className="game-card overflow-hidden" style={topicVars(topicId)} aria-labelledby="next-video">
+    <section className="@container game-card overflow-hidden" style={topicVars(topicId)} aria-labelledby="next-video">
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <h2 id="next-video" className="text-lg font-extrabold text-text-main">Video for you</h2>
-        <span className="text-xs text-text-muted">{topicName}</span>
+        <span className="min-w-0 text-right text-xs text-text-muted">{topicName}</span>
       </div>
       {!v ? (
         <div className="m-4 aspect-video rounded-2xl bg-app-bg motion-safe:animate-pulse" />
       ) : (
-        <div className="p-4 flex flex-col gap-3 @container">
-          <button type="button" onClick={() => setOpen(v)} className="group relative block w-full overflow-hidden rounded-2xl text-left" aria-label={`Play ${v.title}`}>
+        <div className="p-4 flex flex-col gap-3 @lg:flex-row @lg:items-start @lg:gap-4">
+          <button type="button" onClick={() => setOpen(v)} className="group relative block w-full shrink-0 overflow-hidden rounded-2xl text-left @lg:w-[48%]" aria-label={`Play ${v.title}`}>
             <img src={v.thumbnail} alt="" loading="lazy" className="w-full object-cover" style={{ aspectRatio: '16 / 9' }} />
             <span className="absolute inset-0 grid place-items-center">
               <span className="grid h-14 w-14 place-items-center rounded-full bg-black/60 text-white transition-transform group-hover:scale-110 motion-reduce:transition-none">
@@ -214,7 +214,7 @@ export function NextVideo({ topicId, topicName }) {
 }
 
 /** "Next up" rows after the first topic. */
-export function UpNextList({ items, start = 1 }) {
+export function UpNextList({ items, start = 1, reasons = false }) {
   const rest = items.slice(start);
   if (!rest.length) return null;
   return (
@@ -228,20 +228,12 @@ export function UpNextList({ items, start = 1 }) {
               <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
                 {t.subject} <LevelPill level={t.level} knowledge={t.knowledge} />
               </span>
+              {reasons && t.reason && <span className="mt-1 block text-xs text-text-muted">{t.reason}</span>}
             </span>
             <ArrowRight className="h-5 w-5 shrink-0 text-text-muted group-hover:text-text-main" aria-hidden="true" />
           </Link>
         </li>
       ))}
     </ol>
-  );
-}
-
-export function StrongCount({ topics }) {
-  const n = topics.filter((t) => t.state === 'strong').length;
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-bold text-positive">
-      <Target className="h-3.5 w-3.5" aria-hidden="true" /> {n} strong
-    </span>
   );
 }

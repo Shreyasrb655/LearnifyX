@@ -99,3 +99,52 @@
   transform: translateX(-50%) rotate(45deg);
   border-radius: 2px;
 }
+
+/* Public auth forms: the gradient buttons (submit, Next) get the same chunky 3D edge, and the
+   outlined Back / choice buttons a thicker border, without touching each page's markup. */
+.theme-public .auth-scope :is(button[type="submit"], .btn-gradient) {
+  border: 0;
+  border-bottom: 4px solid color-mix(in srgb, var(--color-pub-violet) 55%, #000);
+  border-radius: 1rem;
+  font-weight: 800;
+}
+.theme-public .auth-scope :is(button[type="submit"], .btn-gradient):not(:disabled):active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+  margin-bottom: 2px;
+}
+.theme-public .auth-scope button.border-card-border:is(.rounded-full, .rounded-2xl) {
+  border-width: 2px 2px 4px;
+  border-radius: 1rem;
+  font-weight: 700;
+}
+
+/* Admin pages (AdminLayout adds .admin-game): the same chunky cards and 3D gradient buttons,
+   applied to the shared card / button patterns so every admin page follows without rewriting
+   each table. Works in the admin light and dark modes (colours stay the page's own). */
+.admin-game main :is(div, section, form).border.rounded-2xl {
+  border-width: 2px 2px 5px;
+  border-radius: 1.5rem;
+}
+.admin-game main :is(div, section, li).border.rounded-xl {
+  border-width: 2px 2px 4px;
+}
+.admin-game .bg-brand-600 {
+  background-image: linear-gradient(90deg, #2563eb, #7c3aed);
+  border-bottom: 4px solid #3b1f8a;
+  border-radius: 0.9rem;
+  font-weight: 800;
+  transition: transform 80ms ease-out, border-bottom-width 80ms ease-out, filter 150ms ease-out;
+}
+.admin-game .bg-brand-600:hover { filter: brightness(1.08); }
+.admin-game :is(button, a).bg-brand-600:not(:disabled):active { transform: translateY(2px); border-bottom-width: 2px; }
+.admin-game main h1 { font-weight: 900; letter-spacing: -0.01em; }
+.admin-game main h1:not(.flex)::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 6px;
+  margin-top: 0.5rem;
+  border-radius: 9999px;
+  background-image: linear-gradient(90deg, #3b82f6, #8b5cf6);
+}

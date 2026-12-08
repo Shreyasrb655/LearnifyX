@@ -76,7 +76,7 @@ export default function YourDevices() {
   const others = (sessions || []).filter((s) => !s.current).length;
 
   return (
-    <section data-testid="your-devices" className="bg-card-bg border border-card-border rounded-3xl overflow-hidden shadow-sm">
+    <section data-testid="your-devices" className="game-card overflow-hidden">
       <div className="p-5 sm:p-8 border-b border-card-border flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-bold text-text-main flex items-center gap-2">

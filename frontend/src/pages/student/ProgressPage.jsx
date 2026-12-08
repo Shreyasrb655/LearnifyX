@@ -2,13 +2,16 @@ import { useCallback } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, ArrowRight, RefreshCcw, Sparkles } from 'lucide-react';
 import { knowledgeService } from '../../services/knowledgeService';
+import { assessmentService } from '../../services/assessmentService';
+import TestScores from '../../components/knowledge/TestScores';
+import { Ring } from '../../components/dashboard/gameBits';
 import KnowledgeChart from '../../components/knowledge/KnowledgeChart';
 import TopicsToStrengthen from '../../components/knowledge/TopicsToStrengthen';
 import { KnowledgeSummary, TopicLevels } from '../../components/knowledge/KnowledgeState';
 import { LEVEL_STYLES, fmtKnowledge, levelOf } from '../../components/knowledge/knowledgeUtils';
 import { useLoad } from '../../hooks/useLoad';
 
-const card = 'bg-card-bg border border-card-border rounded-2xl p-6';
+const card = 'game-card p-5 sm:p-6';
 
 /**
  * Progress Report: the student's knowledge dashboard, from the knowledge-tracing model.
@@ -16,11 +19,16 @@ const card = 'bg-card-bg border border-card-border rounded-2xl p-6';
  */
 export default function ProgressPage() {
   const load = useCallback(
-    () => Promise.all([knowledgeService.myState(), knowledgeService.myTrajectory()]),
+    () => Promise.all([
+      knowledgeService.myState(),
+      knowledgeService.myTrajectory(),
+      // Test scores are a second section; the report still works without them.
+      assessmentService.getMastery().then((res) => res.data).catch(() => null),
+    ]),
     []
   );
   const { data, error: failure, loading, reload } = useLoad(load);
-  const [state, trajectory] = data ?? [];
+  const [state, trajectory, mastery] = data ?? [];
   const error = failure && (failure.response?.status === 503
     ? 'Your knowledge report is temporarily unavailable. Please try again in a moment.'
     : 'Failed to load your progress report.');
@@ -57,9 +65,9 @@ export default function ProgressPage() {
   const started = state.answers > 0;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4">
+    <div className="game-surface max-w-7xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4">
       <div>
-        <h1 className="text-3xl font-extrabold text-text-main tracking-tight">Progress Report</h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">Progress Report</h1>
         <p className="text-text-muted mt-1">
           What you know, topic by topic. It updates after every topic test and study session.
         </p>
@@ -74,7 +82,7 @@ export default function ProgressPage() {
               Take a topic test and this page will show where you stand on each topic and what to strengthen next.
             </p>
           </div>
-          <Link to="/subjects" className="btn-gradient inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white">
+          <Link to="/subjects" className="game-btn text-sm">
             Browse subjects <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -82,19 +90,24 @@ export default function ProgressPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className={`${card} flex flex-col justify-center`}>
-          <p className="text-sm font-medium text-text-muted">Overall knowledge</p>
-          <p className="mt-1 text-5xl font-extrabold text-text-main tabular-nums">
-            {fmtKnowledge(overall)}<span className="text-xl font-semibold text-text-muted">{overall !== null ? '/100' : ''}</span>
-          </p>
-          <span className={`mt-3 self-start px-2.5 py-0.5 rounded-full text-xs font-semibold ${LEVEL_STYLES.student[overallLevel].pill}`}>
-            {LEVEL_STYLES.student[overallLevel].label}
-          </span>
+          <p className="text-sm font-bold text-text-muted">Overall knowledge</p>
+          <div className="mt-2 flex items-center gap-4">
+            <Ring value={overall ?? 0} size={104} stroke={10} label={overall === null ? 'No knowledge estimate yet' : `Overall knowledge ${fmtKnowledge(overall)} of 100`}>
+              <span className="text-3xl font-black text-text-main tabular-nums">{fmtKnowledge(overall)}</span>
+            </Ring>
+            <div className="min-w-0">
+              <p className="text-sm text-text-muted">{overall !== null ? 'out of 100' : ''}</p>
+              <span className={`mt-1 inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${LEVEL_STYLES.student[overallLevel].pill}`}>
+                {LEVEL_STYLES.student[overallLevel].label}
+              </span>
+            </div>
+          </div>
           <p className="mt-3 text-xs text-text-muted">
             Your average chance of answering a medium question right, across your {state.topics.length} topics.
           </p>
         </div>
         <div className={`${card} lg:col-span-2`}>
-          <h2 className="text-lg font-semibold text-text-main mb-4">Your topics at a glance</h2>
+          <h2 className="text-lg font-extrabold text-text-main mb-4">Your topics at a glance</h2>
           <KnowledgeSummary summary={state.summary} />
           <p className="mt-4 text-xs text-text-muted">
             Strong is {bands.strong_from} and above. Weak is below {bands.weak_below}: the topics where practice pays off most.
@@ -105,7 +118,7 @@ export default function ProgressPage() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         <section className={`${card} lg:col-span-3`}>
           <div className="flex items-baseline justify-between mb-4">
-            <h2 className="text-lg font-semibold text-text-main">Topics to strengthen</h2>
+            <h2 className="text-lg font-extrabold text-text-main">Topics to strengthen</h2>
             <span className="text-xs text-text-muted">weakest first</span>
           </div>
           {started
@@ -113,13 +126,13 @@ export default function ProgressPage() {
             : <p className="text-sm text-text-muted py-6 text-center">Appears after your first topic test.</p>}
         </section>
         <section className={`${card} lg:col-span-2`}>
-          <h2 className="text-lg font-semibold text-text-main mb-2">All topics</h2>
+          <h2 className="text-lg font-extrabold text-text-main mb-2">All topics</h2>
           <TopicLevels topics={state.topics} bars={false} />
         </section>
       </div>
 
       <section className={card}>
-        <h2 className="text-lg font-semibold text-text-main">Your knowledge over time</h2>
+        <h2 className="text-lg font-extrabold text-text-main">Your knowledge over time</h2>
         <p className="text-sm text-text-muted mb-4">
           Pick a topic to highlight it. The shaded band is the weak range, below {bands.weak_below}.
         </p>
@@ -129,6 +142,8 @@ export default function ProgressPage() {
           weakBelow={bands.weak_below}
         />
       </section>
+
+      {mastery && <TestScores mastery={mastery} />}
     </div>
   );
 }

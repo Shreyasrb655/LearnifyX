@@ -32,7 +32,7 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex font-sans transition-colors duration-200">
+    <div className="admin-game min-h-screen bg-slate-50 dark:bg-slate-900 flex font-sans transition-colors duration-200">
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 bg-slate-900/80 backdrop-blur-sm lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}

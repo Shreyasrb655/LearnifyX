@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { knowledgeService } from '../../services/knowledgeService';
+
+// Phase 15 Part 2: one number per topic outside the Progress report = the knowledge estimate from
+// knowledge tracing (GET /ml/kt/me/state), shown as "Knowledge 54 · Weak". Topic-test scores are
+// only shown on the Progress report, labelled "Test score".
+//
+// Returns undefined while loading, null when the model is unavailable, else
+// { byTopic: Map(topic_id -> { knowledge, level, answers }), overall, summary, bands, topics }.
+// One request per page load is shared by every component that asks.
+
+let pending = null;
+let pendingAt = 0;
+const FRESH_MS = 15000;
+
+export function loadMyKnowledge() {
+  if (!pending || Date.now() - pendingAt > FRESH_MS) {
+    pendingAt = Date.now();
+    pending = knowledgeService.myState()
+      .then((s) => ({
+        byTopic: new Map(s.topics.map((t) => [Number(t.topic_id), t])),
+        overall: s.overall?.knowledge ?? null,
+        summary: s.summary,
+        bands: s.bands,
+        topics: s.topics,
+        answers: s.answers,
+      }))
+      .catch(() => null);
+  }
+  return pending;
+}
+
+export function useMyKnowledge() {
+  const [k, setK] = useState(undefined);
+  useEffect(() => {
+    let alive = true;
+    loadMyKnowledge().then((r) => { if (alive) setK(r); });
+    return () => { alive = false; };
+  }, []);
+  return k;
+}
+
+/** The knowledge entry for a topic, or a not-started one. */
+export function topicKnowledge(k, topicId) {
+  const t = k?.byTopic.get(Number(topicId));
+  if (!t || t.level === 'unassessed' || t.knowledge == null) return { knowledge: null, level: 'unassessed' };
+  return { knowledge: t.knowledge, level: t.level };
+}
+
+/** A subject's topics (ids in `id` or `topic_id`) summarised by knowledge: average over started topics. */
+export function summarizeKnowledge(topics, k) {
+  const rows = topics.map((t) => topicKnowledge(k, t.id ?? t.topic_id));
+  const started = rows.filter((r) => r.knowledge != null);
+  const count = (level) => rows.filter((r) => r.level === level).length;
+  return {
+    topicCount: topics.length,
+    started: started.length,
+    avg: started.length ? Math.round(started.reduce((n, r) => n + r.knowledge, 0) / started.length) : null,
+    weak: count('weak'),
+    developing: count('developing'),
+    strong: count('strong'),
+  };
+}

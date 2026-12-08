@@ -3,6 +3,11 @@ import { Link } from 'react-router';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, GraduationCap, ListChecks, TrendingUp } from 'lucide-react';
 import LandingSlides from '../../components/landing/LandingSlides.jsx';
+import SteveCharacter from '../../components/steve/SteveCharacter.jsx';
+import { topicVars } from '../../components/scene/topicTheme';
+
+// Phase 15 Part 2: the three steps wear lesson topic colours (SQL, Bayes, ML), like path nodes.
+const STEP_TOPICS = [42, 49, 50];
 
 const STEPS = [
   {
@@ -95,15 +100,15 @@ const LandingPage = () => {
             <p className="text-sm font-bold uppercase tracking-widest text-accent-ink">How it works</p>
             <h2 className="mt-3 text-4xl sm:text-5xl font-black text-text-main tracking-tight leading-[1.05]">From sign-up to your own study path.</h2>
           </motion.div>
-          <ol className="grid md:grid-cols-3 gap-6">
+          <ol className="game-surface grid md:grid-cols-3 gap-6">
             {STEPS.map((step, i) => (
-              <motion.li key={step.title} {...fadeUp(i * 0.12, true)} className="relative flex gap-4 p-6 rounded-2xl border border-card-border bg-card-bg/70 backdrop-blur transition-colors hover:border-accent-2/50">
-                <span className="shrink-0 h-10 w-10 rounded-full flex items-center justify-center text-sm font-black text-white bg-gradient-to-br from-sage-accent to-accent-2">
+              <motion.li key={step.title} {...fadeUp(i * 0.12, true)} style={topicVars(STEP_TOPICS[i])} className="game-card relative flex gap-4 p-6 transition-colors hover:border-accent-2/50">
+                <span className="path-node game-grad shrink-0 h-14 w-14 text-xl font-black">
                   {i + 1}
                 </span>
                 <div>
                   <h3 className="font-extrabold text-text-main flex items-center gap-2">
-                    <step.icon className="w-4 h-4 text-accent-2" />
+                    <step.icon className="w-4 h-4 text-accent-ink" />
                     {step.title}
                   </h3>
                   <p className="mt-1 text-sm text-text-muted leading-relaxed">{step.description}</p>
@@ -118,28 +123,27 @@ const LandingPage = () => {
       <section className="px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
         <motion.div
           {...fadeUp(0, true)}
-          className="relative max-w-5xl mx-auto overflow-hidden rounded-3xl p-[1px] bg-gradient-to-r from-sage-accent to-accent-2"
+          className="game-surface game-hero relative max-w-5xl mx-auto"
         >
-          <div className="relative rounded-[calc(1.5rem-1px)] bg-card-bg px-6 py-12 sm:px-12 sm:py-16 text-center overflow-hidden">
-            <div aria-hidden="true" className="absolute inset-0 bg-dot-grid opacity-40" />
-            <div aria-hidden="true" className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full bg-accent-2/25 blur-3xl" />
-            <h2 className="relative text-3xl sm:text-5xl font-black text-text-main tracking-tight leading-[1.05]">
-              Your semester, <span className="bg-gradient-to-r from-sage-accent to-accent-2 bg-clip-text text-transparent">sorted.</span>
+          <div className="relative px-6 py-12 sm:px-12 sm:py-16 text-center">
+            <SteveCharacter mood="happy" size={96} className="mx-auto mb-4" />
+            <h2 className="relative text-3xl sm:text-5xl font-black text-white tracking-tight leading-[1.05]">
+              Your semester, <span className="underline decoration-yellow-300 decoration-[6px] underline-offset-[10px]">sorted.</span>
             </h2>
-            <p className="relative mt-4 max-w-xl mx-auto text-lg text-text-muted">
+            <p className="relative mt-5 max-w-xl mx-auto text-lg text-white">
               Create your free account and get your subjects, quizzes and progress in one place.
             </p>
             <div className="relative mt-8 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-stretch sm:items-center">
               <Link
                 to="/register"
-                className="group inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-bold text-white rounded-xl bg-gradient-to-r from-sage-accent to-accent-2 shadow-lg shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-0.5"
+                className="game-btn game-btn-light group !px-8 !py-4 text-base"
               >
                 Create account
                 <ArrowRight className="w-5 h-5 transition-transform motion-safe:group-hover:translate-x-1" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center px-8 py-4 text-base font-semibold text-text-main rounded-xl border border-card-border bg-app-bg/60 hover:bg-app-bg hover:border-sage-accent/50 transition-colors"
+                className="inline-flex items-center justify-center px-8 py-4 text-base font-bold text-white rounded-2xl border-2 border-b-4 border-white/70 hover:bg-white/10 transition-colors"
               >
                 Sign in
               </Link>

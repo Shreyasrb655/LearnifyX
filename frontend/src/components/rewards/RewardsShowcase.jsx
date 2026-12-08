@@ -43,7 +43,7 @@ export default function RewardsShowcase() {
   if (!rewards) {
     return error
       ? <p className="text-sm text-red-400">{error}</p>
-      : <div className="h-64 bg-card-bg border border-card-border rounded-3xl animate-pulse" />;
+      : <div className="h-64 game-card animate-pulse" />;
   }
 
   const { level } = rewards;
@@ -55,7 +55,7 @@ export default function RewardsShowcase() {
   return (
     <div className="space-y-8">
       {/* Hero: equipped Steve, level, XP journey */}
-      <section className="relative overflow-hidden bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
+      <section className="relative overflow-hidden game-card p-6 sm:p-8">
         <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-accent-2/15 blur-3xl" />
         <div className="relative flex flex-col sm:flex-row sm:items-center gap-6">
           <div className={`shrink-0 self-center rounded-3xl p-3 ${equipped.look.tint}`}>
@@ -96,7 +96,7 @@ export default function RewardsShowcase() {
       </section>
 
       {/* Quests */}
-      <section className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
+      <section className="game-card p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4 mb-1">
           <h2 className="flex items-center gap-2 text-xl font-bold text-text-main">
             <Target className="h-5 w-5 text-positive" /> Quests
@@ -106,7 +106,7 @@ export default function RewardsShowcase() {
         <p className="text-sm text-text-muted mb-5">Goals that fill up as you learn. Each pays out once.</p>
         <ul className="space-y-3">
           {quests.map((q) => (
-            <li key={q.key} className={`rounded-2xl border p-4 ${q.completed ? 'border-positive/40 bg-positive/5' : 'border-card-border'}`}>
+            <li key={q.key} className={`rounded-2xl border-2 p-4 ${q.completed ? 'border-positive/40 bg-positive/5' : 'border-card-border'}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 font-semibold text-sm text-text-main">
@@ -128,7 +128,7 @@ export default function RewardsShowcase() {
       </section>
 
       {/* Skins */}
-      <section className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
+      <section className="game-card p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4 mb-1">
           <h2 className="flex items-center gap-2 text-xl font-bold text-text-main">
             <Sparkles className="h-5 w-5 text-accent-ink" /> Steve's look
@@ -145,7 +145,7 @@ export default function RewardsShowcase() {
               <li key={s.key}>
                 <button type="button" onClick={() => pick(s)} disabled={!s.unlocked || saving !== null}
                   aria-pressed={s.selected} aria-label={`${label}, ${kind}${s.unlocked ? '' : `, locked: unlocks at level ${s.level_required}`}`}
-                  className={`w-full text-left rounded-2xl border p-4 transition-colors ${s.selected ? 'border-sage-accent ring-1 ring-sage-accent' : 'border-card-border'} ${s.unlocked ? 'hover:border-sage-accent/50' : 'cursor-not-allowed'}`}>
+                  className={`w-full text-left rounded-2xl border-2 p-4 transition-colors ${s.selected ? 'border-sage-accent ring-1 ring-sage-accent' : 'border-card-border'} ${s.unlocked ? 'hover:border-sage-accent/50' : 'cursor-not-allowed'}`}>
                   <div className={`relative h-24 rounded-xl flex items-center justify-center mb-3 ${look.tint}`}>
                     <SteveCharacter skin={s.key} mood={s.selected ? 'wave' : 'idle'} size={68}
                       className={s.unlocked ? '' : 'grayscale opacity-40'} />
@@ -169,7 +169,7 @@ export default function RewardsShowcase() {
       </section>
 
       {/* Badges */}
-      <section className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
+      <section className="game-card p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4 mb-6">
           <h2 className="flex items-center gap-2 text-xl font-bold text-text-main">
             <Medal className="h-5 w-5 text-yellow-400" /> Badges
@@ -179,7 +179,7 @@ export default function RewardsShowcase() {
         <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {rewards.badges.map((b) => (
             <li key={b.key}
-              className={`rounded-2xl border p-4 ${b.earned ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-card-border opacity-60'}`}>
+              className={`rounded-2xl border-2 p-4 ${b.earned ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-card-border opacity-60'}`}>
               <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-3 ${b.earned ? 'bg-yellow-500/15' : 'bg-card-border'}`}>
                 {b.earned ? <Medal className="h-5 w-5 text-yellow-400" /> : <Lock className="h-4 w-4 text-text-muted" />}
               </div>
