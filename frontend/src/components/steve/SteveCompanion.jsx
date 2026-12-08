@@ -112,20 +112,13 @@ function frame() {
 function edgeSpots(w, h) {
   const f = frame();
   const minX = f.left + MARGIN;
-  const minY = f.top + MARGIN;
   const maxX = f.right - w - MARGIN;
-  const maxY = f.bottom - h - MARGIN;
+  const maxY = Math.max(f.top + MARGIN, f.bottom - h - MARGIN);
+  // Phase 15: he only walks along the bottom band. Every page keeps that much bottom padding
+  // (StudentLayout), so at the end of a page nothing is under him; up the sides he would stand
+  // on cards mid-page.
   const spots = [];
-  if (f.right < NARROW) {
-    // Phones: stay in the bottom band (the page keeps extra bottom padding so content scrolls clear
-    // of him) and the lower right edge, never up by the page title and headings.
-    for (let x = minX; x <= maxX; x += STEP) spots.push({ x, y: maxY });
-    for (let y = Math.max(minY, f.top + (f.bottom - f.top) * 0.55); y <= maxY; y += STEP) spots.push({ x: maxX, y });
-    spots.push({ x: maxX, y: maxY });
-    return spots;
-  }
-  for (let x = minX; x <= maxX; x += STEP) spots.push({ x, y: maxY }, { x, y: minY });
-  for (let y = minY; y <= maxY; y += STEP) spots.push({ x: maxX, y }, { x: minX, y });
+  for (let x = minX; x <= maxX; x += STEP) spots.push({ x, y: maxY });
   spots.push({ x: maxX, y: maxY });
   return spots;
 }
