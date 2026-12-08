@@ -119,7 +119,7 @@ export async function gatherSignals(userId, topicId, opts = {}) {
   const missionStats = Object.fromEntries(stats.map((r) => [r.approach, { completed: Number(r.completed), abandoned: Number(r.abandoned) }]));
   const [choices] = await pool.execute(
     `SELECT c.topic_id, tp.name AS topic_name, c.approach, c.mastery_at_choice,
-            JSON_VALUE(c.profile, '$.knowledge.score') AS profile_score, c.created_at
+            NULLIF(JSON_UNQUOTE(JSON_EXTRACT(c.profile, '$.knowledge.score')), 'null') AS profile_score, c.created_at
      FROM approach_choices c JOIN topics tp ON tp.id = c.topic_id WHERE c.user_id = ? ORDER BY c.created_at, c.id`,
     [userId],
   );
@@ -187,11 +187,12 @@ export async function computeProfile(userId, topicId, opts = {}) {
   return { profile, topic: s.topic, mastery: s.mastery };
 }
 
+// JSON fields are read with JSON_UNQUOTE(JSON_EXTRACT(...)), not JSON_VALUE: TiDB has no JSON_VALUE.
 const slim = (p) => ({ knowledge: p.knowledge, pace: { pace: p.pace.pace, ratio: p.pace.ratio, wrongPerMission: p.pace.wrongPerMission }, engagement: p.engagement });
 
 async function lastChoice(userId, topicId) {
   const [[c]] = await pool.execute(
-    `SELECT approach, source, rule, reason, created_at, JSON_VALUE(profile, '$.knowledge.band') AS band,
+    `SELECT approach, source, rule, reason, created_at, NULLIF(JSON_UNQUOTE(JSON_EXTRACT(profile, '$.knowledge.band')), 'null') AS band,
             (SELECT COUNT(*) FROM assessment_attempts a WHERE a.user_id = c.user_id AND a.topic_id = c.topic_id AND a.kind = 'topic'
                AND a.status = 'completed' AND a.completed_at >= c.created_at) AS tests_since
      FROM approach_choices c WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,

@@ -319,9 +319,13 @@ export async function adminVideoTopics() {
 export async function adminVideosForTopic(topicId) {
   const topic = await topicInfo(topicId);
   const [rows] = await db.query(
-    `SELECT v.*, SUM(f.helpful = 1) AS helpful, SUM(f.helpful = 0) AS not_helpful, SUM(f.watched_at IS NOT NULL) AS watched
-       FROM videos v LEFT JOIN video_feedback f ON f.video_id = v.id
-      WHERE v.topic_id = ? GROUP BY v.id
+    // Feedback is aggregated in a derived table (not "v.* ... GROUP BY v.id"), so it also passes
+    // ONLY_FULL_GROUP_BY on servers that don't infer functional dependence. No feedback: helpful NULL, watched 0, as before.
+    `SELECT v.*, fa.helpful, fa.not_helpful, COALESCE(fa.watched, 0) AS watched
+       FROM videos v
+       LEFT JOIN (SELECT video_id, SUM(helpful = 1) AS helpful, SUM(helpful = 0) AS not_helpful, SUM(watched_at IS NOT NULL) AS watched
+                    FROM video_feedback GROUP BY video_id) fa ON fa.video_id = v.id
+      WHERE v.topic_id = ?
       ORDER BY FIELD(v.source, 'curated', 'admin', 'youtube'), FIELD(v.kind, 'explainer','worked_example','deep_dive','recap','motivation'), v.id`, [topicId]);
   const [effects] = await db.query(
     `SELECT f.video_id, f.score_before, ${AFTER_SQL} AS score_after

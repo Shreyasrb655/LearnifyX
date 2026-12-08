@@ -28,6 +28,31 @@ const pool = mysql.createPool({
   connectTimeout: 10000,
 });
 
+// Phase 14: remember the SQL *template* (placeholders, no values) on a failed query, so the
+// production error log can show which statement failed without leaking parameter values.
+// mysql2's own err.sql has the values filled in, so it is never logged.
+function tagSqlErrors(target) {
+  for (const method of ['query', 'execute']) {
+    const original = target[method].bind(target);
+    const wrapped = (sql, ...rest) => {
+      const site = {};
+      Error.captureStackTrace(site, wrapped); // where in our code the query was made
+      return original(sql, ...rest).catch((err) => {
+        if (err && typeof err === 'object' && !err.sqlTemplate) {
+          err.sqlTemplate = typeof sql === 'string' ? sql : sql?.sql;
+          err.callSite = site.stack;
+        }
+        throw err;
+      });
+    };
+    target[method] = wrapped;
+  }
+  return target;
+}
+tagSqlErrors(pool);
+const getConnection = pool.getConnection.bind(pool);
+pool.getConnection = async () => tagSqlErrors(await getConnection());
+
 // Every new connection uses the same session time zone, so NOW()/CURDATE() match the local DB.
 if (env.DB_TIMEZONE) {
   pool.pool.on('connection', (conn) => {
