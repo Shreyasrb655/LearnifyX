@@ -39,7 +39,7 @@ export default function EvaluationGateCard() {
 
   // The rest of the dashboard still works without mastery, so fail quietly.
   if (failed) return null;
-  if (!mastery || reco === undefined) return <div className="h-32 rounded-2xl bg-card-bg border border-card-border animate-pulse" />;
+  if (!mastery || reco === undefined) return <RoadmapLoading />;
 
   const completed = (mastery.tests_completed?.evaluation ?? 0) > 0;
 
@@ -131,6 +131,30 @@ export default function EvaluationGateCard() {
       )}
 
       <StrongTopics strong={strong} />
+    </div>
+  );
+}
+
+// Phase 15: while the recommender answers (it can take a few seconds) the card already says what
+// it is, instead of showing an empty box.
+function RoadmapLoading() {
+  return (
+    <div className="rounded-2xl border border-card-border bg-card-bg p-4 sm:p-7" aria-busy="true">
+      <h2 className="flex items-center gap-2 text-lg font-bold text-text-main">
+        <Map className="h-5 w-5 text-accent-ink" /> Your personalized roadmap
+      </h2>
+      <p className="mt-1 text-sm text-text-muted" role="status">Steve is picking your next topics…</p>
+      <div className="mt-5 space-y-3" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-3 rounded-xl border border-card-border p-4">
+            <span className="h-8 w-8 shrink-0 rounded-full bg-sage-accent/15" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 w-2/3 rounded-full bg-card-border motion-safe:animate-pulse" />
+              <div className="h-2.5 w-1/3 rounded-full bg-card-border/70 motion-safe:animate-pulse" />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

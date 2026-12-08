@@ -125,16 +125,17 @@ function Count({ value, onChange }) {
   const set = (v) => onChange(Math.max(0, Math.min(COUNT_MAX, v)));
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-center gap-4">
-        <button type="button" aria-label="One fewer" onClick={() => set((n ?? 1) - 1)} className="scene-tool tone-topic h-14 w-14 !p-0 !rounded-full"><Minus className="h-6 w-6" /></button>
+      {/* Phase 15: the field gives way on narrow phones so the stepper never spills out of the card */}
+      <div className="flex items-center justify-center gap-2 sm:gap-4">
+        <button type="button" aria-label="One fewer" onClick={() => set((n ?? 1) - 1)} className="scene-tool tone-topic h-12 w-12 sm:h-14 sm:w-14 shrink-0 !p-0 !rounded-full"><Minus className="h-6 w-6" /></button>
         <input type="number" inputMode="decimal" step="any" min={0} max={COUNT_MAX} aria-label="Your number" data-testid="count-input"
           value={n ?? ''} placeholder="?"
           onChange={(e) => {
             const v = e.target.value.trim() === '' ? NaN : Number(e.target.value);
             onChange(Number.isFinite(v) ? Math.max(0, Math.min(COUNT_MAX, v)) : undefined);
           }}
-          className="no-spin w-28 rounded-2xl border-2 border-scene-line bg-scene-panel px-2 py-2 text-center text-4xl font-extrabold text-scene-ink focus:border-[var(--topic-a)] focus:outline-none" />
-        <button type="button" aria-label="One more" onClick={() => set((n ?? -1) + 1)} className="scene-tool tone-topic h-14 w-14 !p-0 !rounded-full"><Plus className="h-6 w-6" /></button>
+          className="no-spin min-w-0 flex-1 max-w-28 rounded-2xl border-2 border-scene-line bg-scene-panel px-2 py-2 text-center text-3xl sm:text-4xl font-extrabold text-scene-ink focus:border-[var(--topic-a)] focus:outline-none" />
+        <button type="button" aria-label="One more" onClick={() => set((n ?? -1) + 1)} className="scene-tool tone-topic h-12 w-12 sm:h-14 sm:w-14 shrink-0 !p-0 !rounded-full"><Plus className="h-6 w-6" /></button>
       </div>
       <ValueSlider min={0} max={SLIDER_MAX} step={1} value={n == null ? null : Math.min(SLIDER_MAX, n)} onChange={set}
         ticks={[0, 2, 4, 6, 8, 10]} label="Slide to count" offLabel="not set" thumbId="eval-count-thumb" />

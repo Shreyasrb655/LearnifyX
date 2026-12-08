@@ -26,13 +26,13 @@ function StackedBar({ counts, order = ['weak', 'developing', 'strong', 'unassess
 function Legend({ counts, order }) {
   const total = order.reduce((a, k) => a + (counts[k] ?? 0), 0) || 1;
   return (
-    <ul className="mt-3 grid grid-cols-2 gap-2 text-sm">
+    <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-2 text-sm">
       {order.map((k) => (
         <li key={k} className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-          <span className={`h-2.5 w-2.5 rounded-sm ${BAND_COLORS[k]}`} />
-          {BAND_LABELS[k]}
-          <span className="ml-auto font-semibold tabular-nums text-slate-900 dark:text-white">{counts[k] ?? 0}</span>
-          <span className="w-10 text-right text-xs text-slate-400 tabular-nums">{Math.round((100 * (counts[k] ?? 0)) / total)}%</span>
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${BAND_COLORS[k]}`} />
+          <span className="min-w-0">{BAND_LABELS[k]}</span>
+          <span className="ml-auto shrink-0 font-semibold tabular-nums text-slate-900 dark:text-white">{counts[k] ?? 0}</span>
+          <span className="w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums">{Math.round((100 * (counts[k] ?? 0)) / total)}%</span>
         </li>
       ))}
     </ul>

@@ -32,14 +32,14 @@ function subjectGroups(questions) {
 
 function SubjectProgress({ groups, questions, answers, index, onJump }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2" data-testid="subject-progress">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2" data-testid="subject-progress">
       {groups.map((g) => {
         const done = g.indexes.filter((i) => isAnswered(answers[questions[i].question_id])).length;
         const pct = Math.round((done / g.indexes.length) * 100);
         return (
           <div key={g.name} data-subject={g.name} data-answered={done} data-total={g.indexes.length}>
             <div className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="font-extrabold text-scene-ink truncate">{g.name}</span>
+              <span className="min-w-0 font-extrabold text-scene-ink break-words">{g.name}</span>
               <span className="font-bold tabular-nums text-scene-ink-soft">{done}/{g.indexes.length}</span>
             </div>
             <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-scene-line/70" role="progressbar" aria-label={`${g.name} answered`}
@@ -214,7 +214,8 @@ export default function EvaluationRunner({ attempt, onComplete }) {
             <EvalQuestion key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          {/* Phase 15: two equal columns, so both buttons fit a narrow phone */}
+          <div className="grid grid-cols-2 gap-3 [&>*]:justify-center [&>*]:min-w-0 sm:flex sm:items-center sm:justify-between">
             <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0} className="scene-tool tone-topic px-5 py-2.5">
               <ChevronLeft className="h-4 w-4" /> Previous
             </button>

@@ -196,18 +196,24 @@ html:has(.theme-public) {
   .stack-table.stack-keep-head thead tr { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.25rem 0.75rem; }
   .stack-table.stack-keep-head thead th { padding: 0.25rem !important; }
   .stack-table tbody tr { padding: 0.5rem 0; }
+  /* Phase 15: the label floats left and the value flows right-aligned beside it. Words never
+     break: a word that doesn't fit beside the label moves to the next line. Only a single token
+     longer than the whole card line (an email address) may break, at its @ or dots first. */
   .stack-table tbody td {
-    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-    padding: 0.3rem 1rem !important; text-align: right; white-space: normal !important; min-width: 0; overflow-wrap: anywhere;
+    display: flow-root;
+    padding: 0.3rem 1rem !important; text-align: right; white-space: normal !important; overflow-wrap: normal; word-break: normal; hyphens: none;
   }
-  .stack-table tbody td > * { min-width: 0; }
+  .stack-table tbody td .email { overflow-wrap: anywhere; }
+  .stack-table tbody td > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.5rem; }
   .stack-table tbody td::before {
-    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left;
-    font-size: 0.75rem; font-weight: 600; opacity: 0.65;
+    content: attr(data-label); float: left; max-width: 45%; margin-right: 1rem; text-align: left;
+    font-size: 0.75rem; line-height: 1.5rem; font-weight: 600; opacity: 0.65;
   }
   .stack-table tbody td[data-label=""]::before { content: none; }
   /* The first cell names the row (student, topic, model): it heads the card. */
-  .stack-table tbody td:first-child { justify-content: flex-start; text-align: left; font-weight: 600; padding-top: 0.5rem !important; }
+  .stack-table tbody td:first-child { text-align: left; font-weight: 600; padding-top: 0.5rem !important; }
+  .stack-table tbody td:first-child > div { justify-content: flex-start; }
   .stack-table tbody td:first-child::before { content: none; }
-  .stack-table tbody td[data-label=""] { justify-content: center; text-align: center; }
+  .stack-table tbody td[data-label=""] { text-align: center; }
+  .stack-table tbody td[data-label=""] > div { justify-content: center; }
 }

@@ -164,8 +164,8 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
         )}
       </div>
 
-      {/* Navigation */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Navigation. Phase 15: two equal columns on phones so both buttons fit. */}
+      <div className="grid grid-cols-2 gap-3 [&>*]:justify-center [&>*]:min-w-0 sm:flex sm:items-center sm:justify-between">
         <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0}
           className={`${vibrant ? 'scene-tool tone-topic' : ''} inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-card-border text-text-main font-medium hover:border-sage-accent/50 disabled:opacity-40 disabled:hover:border-card-border`}>
           <ChevronLeft className="h-4 w-4" /> Previous

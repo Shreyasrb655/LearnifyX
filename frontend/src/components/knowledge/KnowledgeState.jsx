@@ -13,7 +13,7 @@ export function KnowledgeSummary({ summary, tone = 'student' }) {
   const t = TONE[tone];
   const styles = LEVEL_STYLES[tone];
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,7rem),1fr))] sm:grid-cols-4 gap-3">
       {['strong', 'developing', 'weak', 'unassessed'].map((lvl) => (
         <div key={lvl} className={`rounded-xl border p-3 ${t.tile}`}>
           <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${styles[lvl].pill}`}>{styles[lvl].label}</span>

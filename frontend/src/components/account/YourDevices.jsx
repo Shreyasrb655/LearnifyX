@@ -99,18 +99,19 @@ export default function YourDevices() {
         <p role="status" className={`px-5 sm:px-8 pt-4 text-sm ${error ? 'text-red-500' : 'text-text-muted'}`}>{error || note}</p>
       )}
 
-      <ul className="divide-y divide-card-border">
+      {/* Phase 15: on a narrow card the Log out button moves under the device text */}
+      <ul className="@container divide-y divide-card-border">
         {!sessions && !error && (
           <li className="p-5 sm:p-8"><div className="h-10 bg-card-border/50 animate-pulse rounded-xl" /></li>
         )}
         {sessions?.map((s) => {
           const Icon = ICONS[s.device_type] || ICONS.unknown;
           return (
-            <li key={s.id} data-session={s.current ? 'current' : 'other'} className="px-5 sm:px-8 py-4 flex items-start sm:items-center gap-3 sm:gap-4">
+            <li key={s.id} data-session={s.current ? 'current' : 'other'} className="px-5 sm:px-8 py-4 flex flex-wrap items-start @md:flex-nowrap @md:items-center gap-x-3 gap-y-2 @md:gap-4">
               <div className="w-10 h-10 rounded-full bg-app-bg border border-card-border flex items-center justify-center shrink-0">
                 <Icon className="w-5 h-5 text-text-muted" />
               </div>
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-0 basis-[calc(100%-3.25rem)] @md:basis-0">
                 <p className="font-semibold text-text-main break-words">{s.device_label}</p>
                 {s.current && <span className="inline-block mt-0.5 text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-sage-accent/15 text-accent-ink">This device</span>}
                 <p className="text-xs text-text-muted break-words mt-0.5">
@@ -121,7 +122,7 @@ export default function YourDevices() {
                 type="button"
                 onClick={() => revoke(s)}
                 disabled={busy !== null}
-                className="shrink-0 max-w-[6.5rem] sm:max-w-none text-right text-sm font-semibold text-red-500 hover:underline underline-offset-4 disabled:opacity-50"
+                className="shrink-0 ml-[3.25rem] @md:ml-0 text-left @md:text-right text-sm font-semibold text-red-500 hover:underline underline-offset-4 disabled:opacity-50"
               >
                 {busy === s.id || (s.current && busy === 'current') ? <Loader2 className="w-4 h-4 animate-spin" /> : (s.current ? 'Log out this device' : 'Log out')}
               </button>

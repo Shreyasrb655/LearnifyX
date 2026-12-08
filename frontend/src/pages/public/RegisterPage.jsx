@@ -80,8 +80,8 @@ function Field({ label, icon: Icon, error, children }) {
 function SummaryRow({ label, value }) {
   return (
     <div className="flex justify-between gap-4 py-1.5">
-      <dt className="text-text-muted">{label}</dt>
-      <dd className="text-text-main font-medium text-right break-all">{value}</dd>
+      <dt className="text-text-muted shrink-0">{label}</dt>
+      <dd className="min-w-0 text-text-main font-medium text-right break-words">{value}</dd>
     </div>
   );
 }

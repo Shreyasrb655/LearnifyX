@@ -130,7 +130,7 @@ export default function AdminDashboardPage() {
               {(trends.active_students || []).map((student, idx) => (
                 <tr key={idx} className="border-b border-slate-100 dark:border-slate-700/50">
                   <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-200">{student.name}</td>
-                  <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{student.email}</td>
+                  <td className="py-3 px-4 text-slate-600 dark:text-slate-400"><span className="email">{student.email}</span></td>
                   <td className="py-3 px-4">{student.quizzes_taken}</td>
                   <td className="py-3 px-4">{parseFloat(student.avg_score || 0).toFixed(1)}%</td>
                 </tr>
