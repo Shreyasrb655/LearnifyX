@@ -28,6 +28,10 @@ const PAGE = '[data-steve-page] > *';
 
 // Phase 13: smaller on phones, where there are no page gutters to stand in.
 const NARROW = 640;
+// Phase 15: below this width Steve doesn't float at all. He lives in a slim bar along the bottom
+// (SteveBar), which the layout pads for, so he never sits on top of a card or button.
+const BAR_BELOW = 768;
+const isBarWidth = () => window.innerWidth < BAR_BELOW;
 const baseSize = (vw) => (vw >= 1024 ? 120 : vw >= NARROW ? 100 : 76);
 const heightOf = (size) => Math.round(size * (148 / 140));
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -210,6 +214,7 @@ export default function SteveCompanion() {
   const rootRef = useRef(null);
 
   const [size, setSize] = useState(() => baseSize(window.innerWidth));
+  const [barMode, setBarMode] = useState(isBarWidth);
   const [scale, setScale] = useState(1);
   const [pos, setPos] = useState(() => readPos(size, heightOf(size)));
   const [glideMs, setGlideMs] = useState(0);
@@ -260,7 +265,7 @@ export default function SteveCompanion() {
 
   // Step aside if something he must not cover is under him now.
   const dodge = useCallback(() => {
-    if (drag.current || busy.current.panelOpen || isLessonFlowLayout()) return;
+    if (drag.current || busy.current.panelOpen || isLessonFlowLayout() || isBarWidth()) return;
     const spot = pickSpot({ mode: 'dodge', current: posRef.current, size, calm: busy.current.calm, rects: obstacles(rootRef.current) });
     if (spot.scale !== scale || dist(spot.pos, posRef.current) >= 2) moveTo(spot.pos, spot.scale, { animate: spot.glide && !reducedMotion });
   }, [size, scale, moveTo, reducedMotion]);
@@ -276,7 +281,7 @@ export default function SteveCompanion() {
     const tick = () => {
       const b = busy.current;
       const skip = drag.current || hovered.current || document.hidden || b.panelOpen || b.bubble || b.resting
-        || Date.now() < pausedUntil.current || isLessonFlowLayout();
+        || Date.now() < pausedUntil.current || isLessonFlowLayout() || isBarWidth();
       if (!skip) {
         const spot = pickSpot({
           mode: 'wander', current: posRef.current, size, calm: b.calm,
@@ -299,6 +304,7 @@ export default function SteveCompanion() {
     };
     const onResize = () => {
       setSize(baseSize(window.innerWidth));
+      setBarMode(isBarWidth());
       onScroll();
     };
     window.addEventListener('scroll', onScroll, true); // capture: the layout's inner panel is what scrolls
@@ -512,6 +518,10 @@ export default function SteveCompanion() {
     );
   }
 
+  if (barMode) {
+    return <SteveBar mood={mood} pose={pose} poseKey={poseKey} bubble={bubble} body={bubbleBody} openPanel={openPanel} />;
+  }
+
   // Bubble opens toward the middle of the screen: below him near the top, leftward on the right side.
   const bubbleBelow = pos.y < 150;
   const bubbleLeftAligned = pos.x + w / 2 < window.innerWidth / 2;
@@ -520,7 +530,7 @@ export default function SteveCompanion() {
   const phoneUnmeasured = phone && bubble && phoneFit.id !== bubble.id;
 
   return (
-    <div ref={rootRef} className="fixed z-40 left-0 top-0 pointer-events-none"
+    <div ref={rootRef} data-steve-root className="fixed z-40 left-0 top-0 pointer-events-none"
       style={{
         width: w,
         transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
@@ -561,6 +571,52 @@ export default function SteveCompanion() {
           <MessageCircle className="h-3.5 w-3.5" />
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Phase 15: Steve on phones and small tablets. One slim bar along the bottom (56 px plus the
+ * phone's safe area): Steve, his latest line (two lines; tap it to read all of it), and the chat
+ * button. StudentLayout pads every page by the bar's height, so at the end of a page nothing sits
+ * under it, and he never floats over a card or a button.
+ */
+function SteveBar({ mood, pose, poseKey, bubble, body, openPanel }) {
+  const [openId, setOpenId] = useState(null);
+  const expanded = Boolean(bubble) && openId === bubble.id;
+  return (
+    <div data-steve-root data-steve-bar className="fixed inset-x-0 bottom-0 z-40">
+      {expanded && (
+        <div className="steve-bubble mx-2 mb-2 rounded-2xl border border-card-border bg-card-bg px-3.5 py-2.5 text-sm text-text-main shadow-xl shadow-black/40">
+          {body}
+        </div>
+      )}
+      <div data-steve-bar-ui
+        className="flex items-center gap-2 border-t border-card-border bg-sidebar-bg/95 backdrop-blur px-2 pb-[env(safe-area-inset-bottom)]">
+        <button type="button" onClick={openPanel} aria-label="Steve, your learning buddy. Tap to chat."
+          className="shrink-0 h-14 w-12 grid place-items-center rounded-xl focus-visible:outline-2 focus-visible:outline-sage-accent">
+          <StevePose pose={pose} poseKey={poseKey} towards={1}>
+            <SteveCharacter mood={mood} size={42} title="Steve" />
+          </StevePose>
+        </button>
+        <div role="status" aria-live="polite" className="min-w-0 flex-1">
+          {bubble ? (
+            <button type="button" key={bubble.id} onClick={() => setOpenId(expanded ? null : bubble.id)} aria-expanded={expanded}
+              title={expanded ? 'Hide' : 'Read all of it'}
+              className="block w-full text-left text-sm leading-5 text-text-main line-clamp-2">
+              {bubble.text}
+            </button>
+          ) : (
+            <button type="button" onClick={openPanel} className="block w-full truncate text-left text-sm text-text-muted">
+              Ask Steve anything
+            </button>
+          )}
+        </div>
+        <button type="button" onClick={openPanel} aria-label="Chat with Steve" title="Chat with Steve"
+          className="shrink-0 h-11 w-11 rounded-full bg-gradient-to-br from-sage-accent to-accent-2 text-white grid place-items-center shadow-lg shadow-black/30 hover:brightness-110">
+          <MessageCircle className="h-5 w-5" />
+        </button>
+      </div>
     </div>
   );
 }

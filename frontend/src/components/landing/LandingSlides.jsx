@@ -226,7 +226,7 @@ const LandingSlides = () => {
         dragElastic={0.25}
         dragMomentum={false}
         onDragEnd={onDragEnd}
-        className="grid cursor-grab active:cursor-grabbing"
+        className="grid grid-cols-[minmax(0,1fr)] cursor-grab active:cursor-grabbing"
       >
         {SLIDES.map((slide, i) => {
           const active = i === index;
@@ -240,13 +240,13 @@ const LandingSlides = () => {
               initial={false}
               animate={{ opacity: active ? 1 : 0, x: active || reduceMotion ? 0 : (i < index ? -40 : 40) * direction }}
               transition={{ duration: reduceMotion ? 0 : 0.5, ease: EASE }}
-              className={`[grid-area:1/1] grid lg:grid-cols-[1.15fr_1fr] gap-10 lg:gap-12 items-center ${active ? '' : 'pointer-events-none invisible'}`}
+              className={`[grid-area:1/1] grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.15fr_1fr] gap-10 lg:gap-12 items-center ${active ? '' : 'pointer-events-none invisible'}`}
             >
-              <div className="text-center lg:text-left select-none">
+              <div className="text-center lg:text-left select-none min-w-0">
                 <p className="text-sm font-bold uppercase tracking-widest text-accent-2">
                   {String(i + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
                 </p>
-                <h2 className="mt-4 text-4xl sm:text-5xl lg:text-6xl font-black text-text-main tracking-tight leading-[1.02]">
+                <h2 className="mt-4 text-3xl min-[400px]:text-4xl sm:text-5xl lg:text-6xl font-black text-text-main tracking-tight leading-[1.05] break-words">
                   {slide.title}
                 </h2>
                 <p className="mt-5 max-w-xl mx-auto lg:mx-0 text-lg sm:text-xl text-text-muted leading-relaxed">

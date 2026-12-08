@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../../components/ui/Modal.jsx';
+import StackTable from '../../components/common/StackTable.jsx';
 import { adminService } from '../../services/admin.service.js';
 import api from '../../services/api.js';
 
@@ -78,7 +79,7 @@ export default function AdminStudentsPage() {
       {items.length === 0 ? (
         <div className="text-center p-8 text-slate-500">No students found.</div>
       ) : (
-        <div className="overflow-x-auto">
+        <StackTable className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
@@ -101,7 +102,7 @@ export default function AdminStudentsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </StackTable>
       )}
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={`Add New Student`}>

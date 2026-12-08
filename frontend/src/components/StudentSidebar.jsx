@@ -36,6 +36,7 @@ export function StudentSidebar({ isOpen, setIsOpen }) {
               <Link
                 key={item.name}
                 to={item.path}
+                onClick={() => setIsOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all group ${isActive ? 'bg-sage-accent/10 text-accent-ink border-l-2 border-sage-accent' : 'text-text-muted hover:bg-card-bg hover:text-text-main'}`}
               >
                 <item.icon className={`h-5 w-5 ${isActive ? 'text-accent-ink' : 'group-hover:text-text-main transition-colors'}`} />

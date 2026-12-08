@@ -136,7 +136,7 @@ function BrandPanel() {
 
 export function AuthCard({ title, subtitle, children, footerText, footerLinkText, footerLinkTo }) {
   return (
-    <div className="flex-1 w-full grid lg:grid-cols-2 bg-app-bg">
+    <div className="flex-1 w-full grid grid-cols-[minmax(0,1fr)] lg:grid-cols-2 bg-app-bg">
       <BrandPanel />
 
       <div className="relative flex flex-col items-center justify-start lg:justify-center px-4 py-6 sm:px-8 lg:py-12 overflow-clip">
@@ -153,9 +153,9 @@ export function AuthCard({ title, subtitle, children, footerText, footerLinkText
           </p>
         </div>
 
-        <div className="auth-scope relative w-full max-w-md bg-card-bg border border-card-border p-6 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 ring-1 ring-white/5">
+        <div className="auth-scope relative w-full max-w-md min-w-0 bg-card-bg border border-card-border p-5 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 ring-1 ring-white/5">
           <div>
-            <h1 className="text-3xl font-extrabold text-text-main tracking-tight">{title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-text-main tracking-tight">{title}</h1>
             {subtitle && <p className="mt-2 text-sm text-text-muted">{subtitle}</p>}
           </div>
 

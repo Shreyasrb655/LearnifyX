@@ -9,7 +9,7 @@ import StevePose from '../../steve/StevePose';
 // settings. Phase 9: his pose, mood, bubble tone and effects come only from `reaction`, which is
 // reactionFor(result) from engine/reactions.js (correct = celebrate, wrong = encourage, neutral = calm).
 
-function Caption({ caption, speaking, compact = false }) {
+function Caption({ caption, speaking, compact = false, clamp = false }) {
   if (!caption) return null;
   const { text, word } = caption;
   const tone = caption.tone ?? 'plain';
@@ -22,10 +22,10 @@ function Caption({ caption, speaking, compact = false }) {
   return (
     <motion.div key={caption.id} data-testid="steve-caption" data-tone={tone} initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0 }} transition={{ duration: 0.18 }} aria-live="polite"
-      className={`steve-bubble tone-${tone} relative rounded-[20px] border border-scene-special/35 bg-scene-special-fill text-lg shadow-scene ${compact
-        ? 'steve-bubble-left ml-2 px-3.5 py-2 leading-snug'
-        : 'steve-bubble-down px-4 py-3 leading-relaxed'}`}>
-      <p className="relative">
+      className={`steve-bubble tone-${tone} relative border border-scene-special/35 bg-scene-special-fill shadow-scene ${compact
+        ? 'steve-bubble-left ml-2 rounded-2xl px-3 py-1 text-[15px] leading-[19px]'
+        : 'steve-bubble-down rounded-[20px] px-4 py-3 text-lg leading-relaxed'}`}>
+      <p className={`relative ${clamp ? 'line-clamp-2' : ''}`}>
         {parts.map((p, i) => (
           <span key={i} className={`cap-word transition-colors duration-200 ${word < 0 || lit(p) ? 'text-scene-ink' : 'cap-dim text-scene-ink-soft'}`}>{p.w} </span>
         ))}
@@ -90,69 +90,101 @@ function DockStrip({ pose, poseKey, towards, moodName, result, puff, caption, sp
     ro?.observe(el);
     return () => { ro?.disconnect(); onDockHeight(0); };
   }, [onDockHeight]);
+  // Phase 15: the strip is one slim row (60 px): Steve, his caption clamped to two lines, and the
+  // mic / ask / mute buttons side by side. Tapping the caption opens the full line (and, on the
+  // narrowest phones, the mute button) above the row; prediction chips get a row of their own only
+  // while a prediction is open.
+  // Open for one caption only: a new line from Steve closes it again.
+  const captionId = caption?.id ?? 'none';
+  const [openFor, setOpenFor] = useState(null);
+  const open = openFor === captionId;
+  const setOpen = (next) => setOpenFor((cur) => ((typeof next === 'function' ? next(cur === captionId) : next) ? captionId : null));
+  const muteBtn = (extra = '') => (
+    <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
+      aria-pressed={settings.muted} title={settings.muted ? 'Unmute Steve' : 'Mute Steve'} aria-label={settings.muted ? 'Unmute Steve' : 'Mute Steve'}
+      className={`h-9 w-9 shrink-0 place-items-center rounded-full text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/40 ${extra}`}>
+      {settings.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+    </button>
+  );
   return (
     <aside ref={ref} data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-steve-mood={moodName} data-steve-result={result} data-speaking={speaking ? 'true' : 'false'}
-      className="scene-surface fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur shadow-scene-lift px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-      <div className="max-w-[1240px] mx-auto flex items-start gap-3">
-        <div data-scene-id="steve-stage-avatar" className="relative shrink-0 self-end">
-          <StevePose pose={pose} poseKey={poseKey} towards={towards}>
-            <SteveCharacter mood={moodName} size={56} />
-          </StevePose>
-          {puff && <HeartsPuff key={puff} />}
-          {speaking && !settings.muted && (
-            <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-scene-special text-scene-on-accent shadow" title="Steve is speaking">
-              <Volume2 className="h-2.5 w-2.5" />
-            </span>
-          )}
-        </div>
-        <div className="min-w-0 flex-1 pb-1">
-          {/* Phase 11: only a long caption scrolls; the chips below it always stay in view. */}
-          <div className="max-h-28 overflow-y-auto">
-            <AnimatePresence mode="wait">
-              <Caption key={caption?.id ?? 'none'} caption={caption} speaking={speaking} compact />
-            </AnimatePresence>
+      className="scene-surface fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur shadow-scene-lift px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div className="max-w-[1240px] mx-auto">
+        {open && (
+          <div data-testid="steve-dock-more" className="mb-1.5 flex flex-col gap-1.5">
+            <div className="max-h-40 overflow-y-auto">
+              <Caption key={`${caption?.id ?? 'none'}-full`} caption={caption} speaking={speaking} />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {muteBtn('grid min-[380px]:hidden')}
+              {!mic.supported && quickChips?.length > 0 && (
+                <div className="flex flex-wrap gap-1.5" data-testid="quick-chips">
+                  {quickChips.map((q) => (
+                    <button key={q} type="button" onClick={() => onQuick(q)}
+                      className="px-2.5 py-1 rounded-full border border-scene-line text-xs font-semibold text-scene-ink capitalize hover:border-scene-accent/60">{q}</button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-          {chips?.length > 0 && (
-            <div data-scene-id="predict-chips" data-testid="predict-chips" className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-scene-frontier-ink">{chipsLabel ?? 'Your prediction'}</span>
-              {chips.map((c) => (
-                <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
-                  className="scene-tool tone-amber px-3 py-1 rounded-full border-2 border-scene-frontier/60 text-xs font-semibold text-scene-ink hover:bg-scene-frontier-fill">
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {!mic.supported && quickChips?.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="quick-chips">
-              {quickChips.map((q) => (
-                <button key={q} type="button" onClick={() => onQuick(q)}
-                  className="px-2.5 py-0.5 rounded-full border border-scene-line text-[11px] font-semibold text-scene-ink capitalize hover:border-scene-accent/60">{q}</button>
-              ))}
-            </div>
-          )}
-          {mic.listening && <p className="text-[11px] text-scene-wrong-ink mt-1">Listening… let go when you're done.</p>}
-        </div>
-        <div className="flex flex-col items-end gap-1.5 shrink-0">
+        )}
+        {chips?.length > 0 && (
+          <div data-scene-id="predict-chips" data-testid="predict-chips" className="mb-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-scene-frontier-ink">{chipsLabel ?? 'Your prediction'}</span>
+            {chips.map((c) => (
+              <button key={c.id} type="button" onClick={c.onClick} data-testid={`predict-chip-${c.id}`}
+                className="scene-tool tone-amber shrink-0 px-3 py-1.5 rounded-full border-2 border-scene-frontier/60 text-xs font-semibold text-scene-ink hover:bg-scene-frontier-fill">
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center gap-1.5 min-h-12">
+          <div data-scene-id="steve-stage-avatar" className="relative shrink-0">
+            <StevePose pose={pose} poseKey={poseKey} towards={towards}>
+              <SteveCharacter mood={moodName} size={44} />
+            </StevePose>
+            {puff && <HeartsPuff key={puff} />}
+            {speaking && !settings.muted && (
+              <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-scene-special text-scene-on-accent shadow" title="Steve is speaking">
+                <Volume2 className="h-2.5 w-2.5" />
+              </span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            {mic.listening ? (
+              <p className="pl-2 text-xs font-semibold text-scene-wrong-ink">Listening… let go when you're done.</p>
+            ) : caption ? (
+              <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+                aria-label={open ? 'Hide the full message' : 'Show the full message'} className="block w-full text-left">
+                {!open && (
+                  <AnimatePresence mode="wait">
+                    <Caption key={caption.id} caption={caption} speaking={speaking} compact clamp />
+                  </AnimatePresence>
+                )}
+                {open && <span className="pl-2 text-xs font-semibold text-scene-ink-soft">Tap to hide</span>}
+              </button>
+            ) : (
+              !mic.supported && quickChips?.length > 0 && (
+                <button type="button" onClick={() => setOpen(true)} className="pl-2 text-xs font-semibold text-scene-ink-soft">Reply to Steve</button>
+              )
+            )}
+          </div>
           {mic.supported && (
             <button type="button" data-testid="steve-mic" data-scene-id="steve-mic"
               onPointerDown={(e) => { e.preventDefault(); mic.start(); }} onPointerUp={() => mic.stop()} onPointerLeave={() => mic.listening && mic.stop()}
               onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); mic.start(); } }}
               onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') mic.stop(); }}
               aria-label="Hold to talk to Steve" title="Hold to talk to Steve"
-              className={`steve-btn h-10 w-10 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
+              className={`steve-btn h-10 w-10 shrink-0 rounded-full grid place-items-center border-2 transition-colors duration-200 ${mic.listening ? 'scene-listening bg-scene-wrong-fill border-scene-wrong text-scene-wrong-ink' : 'bg-scene-panel border-scene-special/50 text-scene-special-ink shadow-scene hover:bg-scene-special-fill'}`}>
               <Mic className="h-4 w-4" />
             </button>
           )}
           <button type="button" onClick={onAsk} data-testid="ask-steve" aria-label="Ask Steve"
-            className="steve-btn h-10 w-10 grid place-items-center rounded-full border border-scene-special/40 bg-scene-special-fill text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
+            className="steve-btn h-10 w-10 shrink-0 grid place-items-center rounded-full border border-scene-special/40 bg-scene-special-fill text-scene-special-ink transition-colors duration-200 hover:border-scene-special">
             <MessageCircle className="h-4 w-4" />
           </button>
-          <button type="button" data-testid="voice-mute" onClick={() => onSettings({ muted: !settings.muted })}
-            aria-pressed={settings.muted} title={settings.muted ? 'Unmute Steve' : 'Mute Steve'}
-            className="h-9 w-9 grid place-items-center rounded-full text-scene-ink-soft hover:text-scene-ink hover:bg-scene-line/40">
-            {settings.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
+          {muteBtn('hidden min-[380px]:grid')}
         </div>
       </div>
     </aside>

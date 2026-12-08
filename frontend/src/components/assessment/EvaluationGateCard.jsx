@@ -45,7 +45,7 @@ export default function EvaluationGateCard() {
 
   if (!completed) {
     return (
-      <div className="relative overflow-hidden rounded-2xl border border-sage-accent/40 bg-card-bg p-6 sm:p-7">
+      <div className="relative overflow-hidden rounded-2xl border border-sage-accent/40 bg-card-bg p-4 sm:p-7">
         <div aria-hidden="true" className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-sage-accent/15 blur-3xl" />
         <div className="relative flex flex-col md:flex-row md:items-center gap-5">
           <span className="shrink-0 h-12 w-12 rounded-xl flex items-center justify-center bg-sage-accent/15 text-accent-ink">
@@ -80,7 +80,7 @@ export default function EvaluationGateCard() {
   if (reco) return <LearnerRoadmap reco={reco} strong={strong} />;
 
   return (
-    <div className="rounded-2xl border border-card-border bg-card-bg p-6 sm:p-7">
+    <div className="rounded-2xl border border-card-border bg-card-bg p-4 sm:p-7">
       <h2 className="flex items-center gap-2 text-lg font-bold text-text-main">
         <Map className="h-5 w-5 text-accent-ink" /> Your personalized roadmap
       </h2>
@@ -89,7 +89,7 @@ export default function EvaluationGateCard() {
       </p>
 
       {steps.length > 0 ? (
-        <ol className="mt-5 space-y-3" aria-label="Roadmap steps">
+        <ol className="@container mt-5 space-y-3" aria-label="Roadmap steps">
           {steps.map((t, i) => {
             const status = t.state !== 'unassessed'
               ? `${fmtScore(t.mastery_score)} mastery`
@@ -97,26 +97,19 @@ export default function EvaluationGateCard() {
                 ? `Starting level ${STARTING_LABEL[t.starting_level]}, from your evaluation test`
                 : 'Not started';
             return (
-              <li key={t.topic_id} className={`flex items-center gap-4 rounded-xl border p-4 ${
-                i === 0 ? 'border-sage-accent/50 bg-sage-accent/5' : 'border-card-border'}`}>
-                <span aria-hidden="true" className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold tabular-nums ${
-                  i === 0 ? 'bg-sage-accent text-btn-primary-text' : 'bg-sage-accent/15 text-accent-ink'}`}>
-                  {i + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-text-main truncate" title={t.name}>
-                    <span className="sr-only">Step {i + 1}: </span>{t.name}
-                  </p>
-                  <p className="text-xs text-text-muted truncate" title={`${t.subject} · ${status}`}>
-                    {t.subject} · {status}{i === 0 ? ' · start here' : ''}
-                  </p>
+              <li key={t.topic_id} className={`${STEP_ROW} ${i === 0 ? 'border-sage-accent/50 bg-sage-accent/5' : 'border-card-border'}`}>
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <StepNumber i={i} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-text-main break-words">
+                      <span className="sr-only">Step {i + 1}: </span>{t.name}
+                    </p>
+                    <p className="text-xs text-text-muted break-words">
+                      {t.subject} · {status}{i === 0 ? ' · start here' : ''}
+                    </p>
+                  </div>
                 </div>
-                <Link
-                  to={`/topics/${t.topic_id}`}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sage-accent text-btn-primary-text text-sm font-medium hover:bg-sage-accent/90"
-                >
-                  <BookOpen className="h-4 w-4" /> Learn
-                </Link>
+                <LearnLink topicId={t.topic_id} />
               </li>
             );
           })}
@@ -142,6 +135,30 @@ export default function EvaluationGateCard() {
   );
 }
 
+// Phase 15: a roadmap step is mobile-first. On a narrow card (under 28rem, e.g. a phone with large
+// text) the Learn button sits full width below the text; from 28rem up it moves to the right.
+const STEP_ROW = 'flex flex-col gap-3 rounded-xl border p-4 @md:flex-row @md:items-center @md:gap-4';
+
+function StepNumber({ i }) {
+  return (
+    <span aria-hidden="true" className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold tabular-nums ${
+      i === 0 ? 'bg-sage-accent text-btn-primary-text' : 'bg-sage-accent/15 text-accent-ink'}`}>
+      {i + 1}
+    </span>
+  );
+}
+
+function LearnLink({ topicId }) {
+  return (
+    <Link
+      to={`/topics/${topicId}`}
+      className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-sage-accent text-btn-primary-text text-sm font-semibold hover:bg-sage-accent/90 w-full @md:w-auto @md:py-2"
+    >
+      <BookOpen className="h-4 w-4" /> Learn
+    </Link>
+  );
+}
+
 function StrongTopics({ strong }) {
   if (!strong.length) return null;
   return (
@@ -162,7 +179,7 @@ function StrongTopics({ strong }) {
 function LearnerRoadmap({ reco, strong }) {
   const recs = reco.recommendations;
   return (
-    <div className="rounded-2xl border border-card-border bg-card-bg p-6 sm:p-7">
+    <div className="rounded-2xl border border-card-border bg-card-bg p-4 sm:p-7">
       <h2 className="flex items-center gap-2 text-lg font-bold text-text-main">
         <Map className="h-5 w-5 text-accent-ink" /> Your personalized roadmap
       </h2>
@@ -172,38 +189,31 @@ function LearnerRoadmap({ reco, strong }) {
           : `Recommended next, based on the ${reco.neighbours.k} learners most like you and what they improved in next. Steve will teach each one.`}
       </p>
 
-      <ol className="mt-5 space-y-3" aria-label="Recommended next topics">
+      <ol className="@container mt-5 space-y-3" aria-label="Recommended next topics">
         {recs.map((r, i) => {
           const level = LEVEL_STYLES.student[r.level] ?? LEVEL_STYLES.student.unassessed;
           return (
-            <li key={r.topic_id} className={`flex items-start gap-4 rounded-xl border p-4 ${
-              i === 0 ? 'border-sage-accent/50 bg-sage-accent/5' : 'border-card-border'}`}>
-              <span aria-hidden="true" className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold tabular-nums ${
-                i === 0 ? 'bg-sage-accent text-btn-primary-text' : 'bg-sage-accent/15 text-accent-ink'}`}>
-                {i + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-text-main truncate" title={r.topic_name}>
-                  <span className="sr-only">Step {i + 1}: </span>{r.topic_name}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
-                  <span>{r.subject_name}</span>
-                  <span className={`px-2 py-0.5 rounded-full font-semibold ${level.pill}`}>
-                    {level.label}{r.level !== 'unassessed' ? ` · ${fmtKnowledge(r.knowledge)}` : ''}
-                  </span>
-                  {i === 0 && <span>start here</span>}
-                </p>
-                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-text-muted">
-                  <Users className="h-3.5 w-3.5 mt-px shrink-0 text-accent-ink" aria-hidden="true" />
-                  <span>{r.reason}</span>
-                </p>
+            <li key={r.topic_id} className={`${STEP_ROW} ${i === 0 ? 'border-sage-accent/50 bg-sage-accent/5' : 'border-card-border'}`}>
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <StepNumber i={i} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-text-main break-words">
+                    <span className="sr-only">Step {i + 1}: </span>{r.topic_name}
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+                    <span>{r.subject_name}</span>
+                    <span className={`px-2 py-0.5 rounded-full font-semibold ${level.pill}`}>
+                      {level.label}{r.level !== 'unassessed' ? ` · ${fmtKnowledge(r.knowledge)}` : ''}
+                    </span>
+                    {i === 0 && <span>start here</span>}
+                  </p>
+                  <p className="mt-1.5 flex items-start gap-1.5 text-xs text-text-muted">
+                    <Users className="h-3.5 w-3.5 mt-px shrink-0 text-accent-ink" aria-hidden="true" />
+                    <span>{r.reason}</span>
+                  </p>
+                </div>
               </div>
-              <Link
-                to={`/topics/${r.topic_id}`}
-                className="shrink-0 self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sage-accent text-btn-primary-text text-sm font-medium hover:bg-sage-accent/90"
-              >
-                <BookOpen className="h-4 w-4" /> Learn
-              </Link>
+              <LearnLink topicId={r.topic_id} />
             </li>
           );
         })}

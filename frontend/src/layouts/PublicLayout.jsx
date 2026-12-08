@@ -17,13 +17,15 @@ const PublicLayout = () => {
         <header className="sticky top-0 z-50 bg-app-bg/75 backdrop-blur-md border-b border-card-border/70">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
-              <Logo to="/" />
-              <nav className="flex items-center gap-2 sm:gap-4">
-                <Link to="/login" className="text-sm font-semibold text-text-muted hover:text-text-main px-2 py-2 transition-colors">
+              <Logo to="/" wordmarkClassName="max-[319px]:sr-only" />
+              <nav className="flex items-center gap-1 sm:gap-4 shrink-0">
+                <Link to="/login" className="whitespace-nowrap text-sm font-semibold text-text-muted hover:text-text-main px-2 py-2 transition-colors">
                   Sign in
                 </Link>
-                <Link to="/register" className="text-sm font-bold text-white px-4 py-2 rounded-lg bg-gradient-to-r from-sage-accent to-accent-2 shadow-md shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-px">
-                  Create account
+                {/* Phase 15: the short label keeps the bar on one line on narrow phones with large text */}
+                <Link to="/register" className="whitespace-nowrap text-sm font-bold text-white px-3 sm:px-4 py-2 rounded-lg bg-gradient-to-r from-sage-accent to-accent-2 shadow-md shadow-accent-2/25 transition-all hover:brightness-110 motion-safe:hover:-translate-y-px">
+                  <span className="hidden min-[360px]:inline">Create account</span>
+                  <span className="min-[360px]:hidden">Sign up</span>
                 </Link>
               </nav>
             </div>

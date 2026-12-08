@@ -120,7 +120,7 @@ const DashboardPage = () => {
 
   if (loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map(i => (
             <div key={i} className="h-28 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-xl" />
@@ -136,7 +136,7 @@ const DashboardPage = () => {
 
   if (error) {
     return (
-      <div className="p-6 flex flex-col items-center justify-center min-h-[50vh] text-center">
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center">
         <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
         <h2 className="text-xl font-semibold mb-2 text-text-main">Oops! Something went wrong</h2>
         <p className="text-text-muted mb-6">{error}</p>
@@ -158,7 +158,7 @@ const DashboardPage = () => {
     : `Welcome back${firstName ? `, ${firstName}` : ''}!`;
 
   return (
-    <div className="p-6 space-y-8 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+    <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold text-text-main tracking-tight">{greeting}</h1>
       </div>

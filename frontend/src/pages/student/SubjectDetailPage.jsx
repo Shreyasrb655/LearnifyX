@@ -68,13 +68,13 @@ export default function SubjectDetailPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
-      <div className="bg-card-bg border border-card-border rounded-3xl p-6 sm:p-8">
+      <div className="bg-card-bg border border-card-border rounded-3xl p-5 sm:p-8">
         <Link to="/subjects" className="text-sm font-medium text-accent-ink mb-4 inline-block">
           &larr; Back to Subjects
         </Link>
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-3xl font-bold text-text-main">{subject.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-text-main break-words">{subject.name}</h1>
             {subject.description && <p className="text-text-muted mt-2">{subject.description}</p>}
           </div>
           <div className="sm:text-right shrink-0">
@@ -116,15 +116,17 @@ function TopicRow({ topic }) {
   const linkBase = 'inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-colors';
 
   return (
-    <li className="bg-card-bg border border-card-border rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+    // Phase 15: stacks (buttons full width below the name) until the row itself is 36rem wide.
+    <li className="@container bg-card-bg border border-card-border rounded-2xl p-4 sm:p-5">
+      <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:gap-6">
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-semibold text-text-main">{topic.name}</h3>
+          <h3 className="font-semibold text-text-main break-words min-w-0">{topic.name}</h3>
           <MasteryBadge state={topic.state} />
           {topic.mastery_score !== null && <span className="text-xs text-text-muted">{Math.round(topic.mastery_score)}%</span>}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2 shrink-0">
+      <div className="grid grid-cols-1 @xs:grid-cols-2 gap-2 shrink-0 @xl:flex @xl:flex-wrap [&>*]:justify-center">
         {topic.has_lesson ? (
           <Link to={`/topics/${topic.id}`} className={`${linkBase} bg-btn-primary text-btn-primary-text hover:bg-btn-primary/90`}>
             <BookOpen className="h-4 w-4" /> Learn
@@ -143,6 +145,7 @@ function TopicRow({ topic }) {
             <ClipboardCheck className="h-4 w-4" /> No test yet
           </span>
         )}
+      </div>
       </div>
     </li>
   );

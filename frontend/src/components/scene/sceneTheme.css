@@ -335,6 +335,8 @@
   font-weight: 600;
   box-shadow: 0 10px 24px rgb(124 58 237 / 0.25);
 }
+/* Phase 15: the phone dock's two-line caption (steve-bubble-left) stays compact */
+.scene-vibrant .steve-bubble.steve-bubble-left { font-size: 15px; line-height: 19px; }
 .scene-vibrant .steve-bubble::after { background: #95209b; border: 0; }
 .scene-vibrant .steve-bubble .cap-word { color: #ffffff; }
 .scene-vibrant .steve-bubble .cap-word.cap-dim { color: rgb(255 255 255 / 0.88); }

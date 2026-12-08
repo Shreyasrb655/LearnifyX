@@ -35,8 +35,9 @@ export default function StudentLayout() {
             </div>
           </header>
 
-          {/* Extra bottom padding so content can scroll clear of the wandering Steve companion */}
-          <div data-steve-page className="flex-1 overflow-y-auto p-4 pb-32 lg:p-8 lg:pb-32 custom-scrollbar">
+          {/* Extra bottom padding so content can scroll clear of Steve: the slim bar on phones and
+              small tablets (< 768 px, see SteveCompanion), the wandering companion above that. */}
+          <div data-steve-page className="flex-1 min-w-0 overflow-y-auto px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-32 lg:p-8 lg:pb-32 custom-scrollbar">
             <Outlet />
           </div>
         </main>
