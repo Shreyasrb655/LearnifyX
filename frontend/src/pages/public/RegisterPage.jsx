@@ -636,7 +636,7 @@ function StudentRegisterForm({ onChangeType }) {
           <div className="rounded-2xl border border-sage-accent/40 bg-sage-accent/10 p-4 sm:p-5 flex gap-3">
             <ClipboardCheck className="h-5 w-5 shrink-0 text-accent-ink mt-0.5" />
             <p className="text-sm text-text-main">
-              Next, take a short evaluation. It finds your weak and strong topics so Steve can build your personalized learning path.
+              Next, take a short evaluation. It finds your weak and strong topics so Steve can build your personalized learning path, and your lessons open as soon as you submit it. You can pause and pick up where you left off.
             </p>
           </div>
 
@@ -647,13 +647,6 @@ function StudentRegisterForm({ onChangeType }) {
               className="btn-gradient w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg transition-colors"
             >
               Start your evaluation <ArrowRight className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="w-full py-2 text-sm font-medium text-text-muted hover:text-text-main transition-colors"
-            >
-              Skip for now, go to Home
             </button>
           </div>
         </div>

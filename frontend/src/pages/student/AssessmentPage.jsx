@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { AlertCircle, ArrowRight, ClipboardCheck, Info, Loader2, RotateCw, Sparkles, UserRound } from 'lucide-react';
+import { AlertCircle, ArrowRight, ClipboardCheck, Info, Loader2, Pause, Play, RotateCw, Sparkles, UserRound } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import AssessmentResults from '../../components/assessment/AssessmentResults';
@@ -81,6 +81,21 @@ export default function AssessmentPage({ kind }) {
     } catch (err) {
       setError(err.response?.data?.message ?? 'Could not start the test. Please try again.');
       setPhase('intro');
+    }
+  };
+
+  // eval-gate: resuming a paused evaluation asks the server again (same attempt, resumed = true),
+  // so the timer and questions come from the server and the draft restores the answers.
+  const resume = async () => {
+    setPhase('resuming');
+    setError('');
+    try {
+      const res = await assessmentService.startEvaluation();
+      setAttempt(res.data);
+      setPhase('running');
+    } catch (err) {
+      setError(err.response?.data?.message ?? 'Could not resume the test. Please try again.');
+      setPhase('paused');
     }
   };
 
@@ -190,13 +205,30 @@ export default function AssessmentPage({ kind }) {
         </div>
       )}
 
+      {(phase === 'paused' || phase === 'resuming') && (
+        <div className="scene-card edge-result p-6 sm:p-8" data-testid="eval-paused">
+          <p className="flex items-center gap-2 text-lg font-extrabold text-scene-ink"><Pause className="h-5 w-5" aria-hidden="true" /> Test paused</p>
+          <p className="mt-2 text-scene-ink-soft leading-relaxed">
+            Your answers are saved on this device. The timer keeps running while you're away; if it runs out,
+            the answers you gave are submitted when you come back.{gated && ' Finish it to open your lessons.'}
+          </p>
+          {error && (
+            <p className="flex items-center gap-2 text-sm text-red-400 mt-4" role="alert"><AlertCircle className="h-4 w-4" /> {error}</p>
+          )}
+          <button type="button" onClick={resume} disabled={phase === 'resuming'} data-testid="resume-test"
+            className="scene-primary mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium">
+            {phase === 'resuming' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Resume test
+          </button>
+        </div>
+      )}
+
       {phase === 'running' && attempt && (
         <>
           {attempt.resumed && (
             <p className="text-sm font-semibold text-accent-ink">Welcome back - your test is resumed where you left it.</p>
           )}
           {evaluation
-            ? <EvaluationRunner attempt={attempt} onComplete={handleComplete} />
+            ? <EvaluationRunner attempt={attempt} onComplete={handleComplete} onPause={() => setPhase('paused')} />
             : <AssessmentRunner attempt={attempt} onComplete={handleComplete} vibrant={vibrant} />}
         </>
       )}

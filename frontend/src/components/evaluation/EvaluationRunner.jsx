@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clock, Loader2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clock, Loader2, Pause } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import { useElapsedTimer, formatSeconds } from '../../hooks/useElapsedTimer';
 import { useMediaQuery } from '../scene/engine/useMediaQuery';
@@ -67,7 +67,7 @@ function SubjectProgress({ groups, questions, answers, index, onJump }) {
 // ML) and pink/coral ones, and a selected card in green could read as "right"; nothing may hint at that.
 export const EVAL_THEME_TOPIC = 42;
 
-export default function EvaluationRunner({ attempt, onComplete }) {
+export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const { attempt_id: attemptId, questions } = attempt;
   const [draft] = useState(() => readDraft(attemptId));
   const [index, setIndex] = useState(() => Math.min(draft?.index ?? 0, questions.length - 1));
@@ -185,6 +185,12 @@ export default function EvaluationRunner({ attempt, onComplete }) {
   const unanswered = questions.length - answeredCount;
   const isLast = index === questions.length - 1;
   const finish = () => (unanswered ? setConfirming(true) : submit());
+  // eval-gate: the evaluation can be paused (answers stay in this device's draft) and resumed.
+  const pause = () => {
+    flushTime();
+    saveDraft(attemptId, { index, answers, times: times.current });
+    onPause?.();
+  };
 
   const coachEl = <EvalCoach line={coach} layout={wide ? 'side' : 'strip'} />;
 
@@ -231,13 +237,20 @@ export default function EvaluationRunner({ attempt, onComplete }) {
             )}
           </div>
 
-          {!isLast && answeredCount > 0 && (
-            <div className="text-right">
-              <button type="button" onClick={finish} disabled={submitting} className="text-sm font-semibold text-scene-ink-soft underline-offset-4 hover:text-scene-ink hover:underline">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {onPause ? (
+              <button type="button" onClick={pause} disabled={submitting} data-testid="pause-test"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-scene-ink-soft underline-offset-4 hover:text-scene-ink hover:underline">
+                <Pause className="h-4 w-4" aria-hidden="true" /> Pause test
+              </button>
+            ) : <span />}
+            {!isLast && answeredCount > 0 && (
+              <button type="button" onClick={finish} disabled={submitting} data-testid="finish-now"
+                className="text-sm font-semibold text-scene-ink-soft underline-offset-4 hover:text-scene-ink hover:underline">
                 Finish and submit now
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {confirming && (
             <div className="scene-card edge-formula p-5" role="alertdialog" aria-label="Confirm submit">
