@@ -35,9 +35,10 @@ export default function StudentLayout() {
             </div>
           </header>
 
-          {/* Extra bottom padding so content can scroll clear of Steve: the slim bar on phones and
-              small tablets (< 768 px, see SteveCompanion), the wandering companion above that. */}
-          <div data-steve-page className="flex-1 min-w-0 overflow-y-auto px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-36 lg:p-8 lg:pb-44 custom-scrollbar">
+          {/* Room for Steve. Below 1024 px he is a slim bar along the bottom, so pages pad the bottom.
+              From 1024 px up he walks in a right gutter (lg:pr-40) and never stands on content; a
+              scene lesson has its own Steve, so it gets the full width back. */}
+          <div data-steve-page className="flex-1 min-w-0 overflow-y-auto px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:p-8 lg:pr-40 lg:pb-12 lg:has-[[data-testid=scene-lesson]]:pr-8 custom-scrollbar">
             <Outlet />
           </div>
         </main>

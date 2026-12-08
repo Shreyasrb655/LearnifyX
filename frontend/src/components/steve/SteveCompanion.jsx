@@ -28,9 +28,10 @@ const PAGE = '[data-steve-page] > *';
 
 // Phase 13: smaller on phones, where there are no page gutters to stand in.
 const NARROW = 640;
-// Phase 15: below this width Steve doesn't float at all. He lives in a slim bar along the bottom
-// (SteveBar), which the layout pads for, so he never sits on top of a card or button.
-const BAR_BELOW = 768;
+// Phase 15: below this width (phones and tablets, where the sidebar is a drawer and there is no
+// gutter) Steve doesn't float at all. He lives in a slim bar along the bottom (SteveBar), which the
+// layout pads for, so he never sits on top of a card or button.
+const BAR_BELOW = 1024;
 const isBarWidth = () => window.innerWidth < BAR_BELOW;
 const baseSize = (vw) => (vw >= 1024 ? 120 : vw >= NARROW ? 100 : 76);
 const heightOf = (size) => Math.round(size * (148 / 140));
@@ -108,17 +109,17 @@ function frame() {
   return { left, top, right: vw, bottom: vh };
 }
 
-/** Spots along the four edges of the frame, inside the margin band. */
+/**
+ * Spots he may stand on. Phase 15: from 1024 px up StudentLayout keeps a right gutter (lg:pr-40)
+ * wide enough for him, so he only walks up and down the lower part of that gutter and never
+ * stands on a card. (Below 1024 px he is the SteveBar instead.)
+ */
 function edgeSpots(w, h) {
   const f = frame();
-  const minX = f.left + MARGIN;
   const maxX = f.right - w - MARGIN;
   const maxY = Math.max(f.top + MARGIN, f.bottom - h - MARGIN);
-  // Phase 15: he only walks along the bottom band. Every page keeps that much bottom padding
-  // (StudentLayout), so at the end of a page nothing is under him; up the sides he would stand
-  // on cards mid-page.
   const spots = [];
-  for (let x = minX; x <= maxX; x += STEP) spots.push({ x, y: maxY });
+  for (let y = Math.max(f.top + MARGIN, f.top + (f.bottom - f.top) * 0.4); y <= maxY; y += STEP) spots.push({ x: maxX, y });
   spots.push({ x: maxX, y: maxY });
   return spots;
 }
