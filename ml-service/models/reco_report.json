@@ -1,0 +1,201 @@
+{
+  "trained_at": "2026-10-30T14:21:15+00:00",
+  "method": "KNN over learner profiles with an adaptive k (after Tang 2025)",
+  "data": {
+    "students": 185,
+    "snapshots": 1259,
+    "source": "synthetic students (sim_labels)",
+    "window_days": 7,
+    "step_days": 3,
+    "min_answers": 10,
+    "topics": 11
+  },
+  "profile": [
+    "per-topic KT knowledge (0-100)",
+    "practised or not, per topic",
+    "overall knowledge",
+    "engagement (14-day share)"
+  ],
+  "distance_weights": {
+    "knowledge": 1.0,
+    "practised": 0.5,
+    "overall": 1.0,
+    "engagement": 0.5
+  },
+  "adaptive_k": {
+    "kmin": 5,
+    "kmax": 40,
+    "tau": 0.1,
+    "k_used": {
+      "mean": 8.3,
+      "median": 7,
+      "min": 5,
+      "max": 40
+    }
+  },
+  "config": {
+    "adaptive": true,
+    "tau": 0.1,
+    "k": 10,
+    "stronger_bonus": 0.0,
+    "gamma": 0.5,
+    "weak_bonus": 0.0
+  },
+  "nested_choices": [
+    {
+      "adaptive": true,
+      "tau": 0.1,
+      "k": 10,
+      "stronger_bonus": 0.0,
+      "gamma": 0.5,
+      "weak_bonus": 0.0
+    },
+    {
+      "adaptive": true,
+      "tau": 0.1,
+      "k": 10,
+      "stronger_bonus": 0.0,
+      "gamma": 0.5,
+      "weak_bonus": 0.0
+    }
+  ],
+  "stronger_band": 15.0,
+  "bands": {
+    "weak_below": 62,
+    "strong_from": 80
+  },
+  "protocol": "leave-one-student-out neighbours; settings tuned by nested 2-fold CV over students; each snapshot's ground truth is what that student did over the next 7 days",
+  "results": {
+    "knn_adaptive": {
+      "hit_at_1": 0.2054,
+      "hit_at_3": 0.44,
+      "precision_at_3": 0.3819,
+      "n_next": 891,
+      "n_window": 1029,
+      "hit_at_1_ci95": [
+        0.1754,
+        0.2392
+      ]
+    },
+    "weakest_first": {
+      "hit_at_1": 0.1369,
+      "hit_at_3": 0.4198,
+      "precision_at_3": 0.3881,
+      "n_next": 891,
+      "n_window": 1029,
+      "hit_at_1_ci95": [
+        0.1111,
+        0.1633
+      ]
+    },
+    "popular_next": {
+      "hit_at_1": 0.147,
+      "hit_at_3": 0.3502,
+      "precision_at_3": 0.3233,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "curriculum_order": {
+      "hit_at_1": 0.119,
+      "hit_at_3": 0.3244,
+      "precision_at_3": 0.2582,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "knn_fixed_best": {
+      "hit_at_1": 0.1841,
+      "hit_at_3": 0.4411,
+      "precision_at_3": 0.3832,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "knn_fixed_5": {
+      "hit_at_1": 0.1785,
+      "hit_at_3": 0.4411,
+      "precision_at_3": 0.3813,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "knn_fixed_10": {
+      "hit_at_1": 0.1919,
+      "hit_at_3": 0.4456,
+      "precision_at_3": 0.3816,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "knn_fixed_20": {
+      "hit_at_1": 0.1908,
+      "hit_at_3": 0.4411,
+      "precision_at_3": 0.3855,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "knn_fixed_40": {
+      "hit_at_1": 0.1975,
+      "hit_at_3": 0.4186,
+      "precision_at_3": 0.3829,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "ablation_no_stronger_bonus": {
+      "hit_at_1": 0.2054,
+      "hit_at_3": 0.44,
+      "precision_at_3": 0.3819,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "ablation_gain_only": {
+      "hit_at_1": 0.174,
+      "hit_at_3": 0.4074,
+      "precision_at_3": 0.3955,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "ablation_next_step_only": {
+      "hit_at_1": 0.1964,
+      "hit_at_3": 0.4534,
+      "precision_at_3": 0.3741,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "ablation_no_weak_bonus": {
+      "hit_at_1": 0.2054,
+      "hit_at_3": 0.44,
+      "precision_at_3": 0.3819,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "random": {
+      "hit_at_1": 0.1004,
+      "hit_at_3": 0.2883,
+      "precision_at_3": 0.2812,
+      "n_next": 891,
+      "n_window": 1029
+    },
+    "past_only_check": {
+      "targets": 875,
+      "past_only": {
+        "hit_at_1": 0.1521,
+        "hit_at_3": 0.3835,
+        "precision_at_3": 0.3109,
+        "n_next": 618,
+        "n_window": 714
+      },
+      "all_neighbours": {
+        "hit_at_1": 0.1845,
+        "hit_at_3": 0.4078,
+        "precision_at_3": 0.3534,
+        "n_next": 618,
+        "n_window": 714
+      }
+    }
+  },
+  "in_sample_shipped": {
+    "hit_at_1": 0.2054,
+    "hit_at_3": 0.44,
+    "precision_at_3": 0.3819,
+    "n_next": 891,
+    "n_window": 1029
+  },
+  "seconds": 148.6
+}

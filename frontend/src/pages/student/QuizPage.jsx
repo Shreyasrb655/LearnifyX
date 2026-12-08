@@ -59,9 +59,10 @@ export default function QuizPage() {
       const startRes = await api.post(`/quizzes/${id}/start`);
       setAttempt(startRes.data.data);
 
-      // Set timer limit (allow test override or use DB time_limit, which the server enforces in seconds)
+      // Set timer limit (DB time_limit, which the server enforces in seconds). ?testTimer=true is a
+      // dev-only test hook (3 s timer); production builds ignore it.
       const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('testTimer') === 'true') {
+      if (import.meta.env.DEV && urlParams.get('testTimer') === 'true') {
         setTimeLimitSeconds(3);
       } else {
         setTimeLimitSeconds(quiz.time_limit || 30 * 60);

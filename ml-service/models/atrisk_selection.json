@@ -1,0 +1,429 @@
+{
+  "as_of": "2026-10-28T23:59:59",
+  "students": 200,
+  "at_risk": 84,
+  "methods": [
+    "mutual_info",
+    "chi2",
+    "gini",
+    "rfe"
+  ],
+  "combination": "mean of per-method scores scaled to 0-1",
+  "adaptive_k": {
+    "rule": "smallest k within 0.01 F1 of the best (inner 5-fold, mean of DT/KNN/LR)",
+    "k": 6,
+    "of": 15,
+    "curve": [
+      0.7144,
+      0.7514,
+      0.7424,
+      0.7292,
+      0.7256,
+      0.7628,
+      0.7326,
+      0.7274,
+      0.7024,
+      0.7103,
+      0.7305,
+      0.7268,
+      0.7239,
+      0.7465,
+      0.7374
+    ]
+  },
+  "selected": [
+    "kt_knowledge",
+    "engagement",
+    "weak_topics",
+    "tests",
+    "sessions",
+    "trend"
+  ],
+  "ranking": [
+    {
+      "rank": 1,
+      "feature": "kt_knowledge",
+      "label": "KT overall knowledge",
+      "combined": 0.9483,
+      "selected": true,
+      "scores": {
+        "mutual_info": 0.2274,
+        "chi2": 9.7314,
+        "gini": 0.1732,
+        "rfe": 15.0
+      },
+      "method_rank": {
+        "mutual_info": 1,
+        "chi2": 2,
+        "gini": 1,
+        "rfe": 1
+      }
+    },
+    {
+      "rank": 2,
+      "feature": "engagement",
+      "label": "Engagement (14-day share)",
+      "combined": 0.6868,
+      "selected": true,
+      "scores": {
+        "mutual_info": 0.1602,
+        "chi2": 8.8718,
+        "gini": 0.076,
+        "rfe": 14.0
+      },
+      "method_rank": {
+        "mutual_info": 4,
+        "chi2": 4,
+        "gini": 6,
+        "rfe": 2
+      }
+    },
+    {
+      "rank": 3,
+      "feature": "weak_topics",
+      "label": "Weak topics (KT)",
+      "combined": 0.6052,
+      "selected": true,
+      "scores": {
+        "mutual_info": 0.1473,
+        "chi2": 12.2578,
+        "gini": 0.0686,
+        "rfe": 7.0
+      },
+      "method_rank": {
+        "mutual_info": 6,
+        "chi2": 1,
+        "gini": 8,
+        "rfe": 9
+      }
+    },
+    {
+      "rank": 4,
+      "feature": "tests",
+      "label": "Topic tests taken",
+      "combined": 0.5939,
+      "selected": true,
+      "scores": {
+        "mutual_info": 0.1489,
+        "chi2": 5.2945,
+        "gini": 0.083,
+        "rfe": 13.0
+      },
+      "method_rank": {
+        "mutual_info": 5,
+        "chi2": 5,
+        "gini": 4,
+        "rfe": 3
+      }
+    },
+    {
+      "rank": 5,
+      "feature": "sessions",
+      "label": "Study sessions",
+      "combined": 0.539,
+      "selected": true,
+      "scores": {
+        "mutual_info": 0.1227,
+        "chi2": 5.1109,
+        "gini": 0.0803,
+        "rfe": 12.0
+      },
+      "method_rank": {
+        "mutual_info": 8,
+        "chi2": 6,
+        "gini": 5,
+        "rfe": 4
+      }
+    },
+    {
+      "rank": 6,
+      "feature": "trend",
+      "label": "Score trend",
+      "combined": 0.4633,
+      "selected": true,
+      "scores": {
+        "mutual_info": 0.1887,
+        "chi2": 0.0422,
+        "gini": 0.0855,
+        "rfe": 9.0
+      },
+      "method_rank": {
+        "mutual_info": 2,
+        "chi2": 15,
+        "gini": 3,
+        "rfe": 7
+      }
+    },
+    {
+      "rank": 7,
+      "feature": "study_minutes",
+      "label": "Study time",
+      "combined": 0.4553,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.1209,
+        "chi2": 3.4709,
+        "gini": 0.0724,
+        "rfe": 10.0
+      },
+      "method_rank": {
+        "mutual_info": 9,
+        "chi2": 9,
+        "gini": 7,
+        "rfe": 6
+      }
+    },
+    {
+      "rank": 8,
+      "feature": "avg_score",
+      "label": "Average test score",
+      "combined": 0.4056,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.1604,
+        "chi2": 4.8068,
+        "gini": 0.0978,
+        "rfe": 1.0
+      },
+      "method_rank": {
+        "mutual_info": 3,
+        "chi2": 7,
+        "gini": 2,
+        "rfe": 15
+      }
+    },
+    {
+      "rank": 9,
+      "feature": "days_inactive",
+      "label": "Days since last active",
+      "combined": 0.3866,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.0617,
+        "chi2": 9.0793,
+        "gini": 0.0428,
+        "rfe": 6.0
+      },
+      "method_rank": {
+        "mutual_info": 11,
+        "chi2": 3,
+        "gini": 12,
+        "rfe": 10
+      }
+    },
+    {
+      "rank": 10,
+      "feature": "last_score",
+      "label": "Last test score",
+      "combined": 0.3493,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.1156,
+        "chi2": 4.0101,
+        "gini": 0.0583,
+        "rfe": 5.0
+      },
+      "method_rank": {
+        "mutual_info": 10,
+        "chi2": 8,
+        "gini": 9,
+        "rfe": 11
+      }
+    },
+    {
+      "rank": 11,
+      "feature": "eval_score",
+      "label": "Evaluation diagnostic score",
+      "combined": 0.2849,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.0291,
+        "chi2": 1.36,
+        "gini": 0.045,
+        "rfe": 11.0
+      },
+      "method_rank": {
+        "mutual_info": 14,
+        "chi2": 11,
+        "gini": 11,
+        "rfe": 5
+      }
+    },
+    {
+      "rank": 12,
+      "feature": "consistency",
+      "label": "Consistency",
+      "combined": 0.274,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.1368,
+        "chi2": 0.6852,
+        "gini": 0.0499,
+        "rfe": 4.0
+      },
+      "method_rank": {
+        "mutual_info": 7,
+        "chi2": 13,
+        "gini": 10,
+        "rfe": 12
+      }
+    },
+    {
+      "rank": 13,
+      "feature": "streak",
+      "label": "Current streak",
+      "combined": 0.1524,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.0033,
+        "chi2": 1.3803,
+        "gini": 0.0125,
+        "rfe": 8.0
+      },
+      "method_rank": {
+        "mutual_info": 15,
+        "chi2": 10,
+        "gini": 15,
+        "rfe": 8
+      }
+    },
+    {
+      "rank": 14,
+      "feature": "pace",
+      "label": "Pace (median s / question)",
+      "combined": 0.1305,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.0422,
+        "chi2": 0.3264,
+        "gini": 0.0417,
+        "rfe": 3.0
+      },
+      "method_rank": {
+        "mutual_info": 12,
+        "chi2": 14,
+        "gini": 13,
+        "rfe": 13
+      }
+    },
+    {
+      "rank": 15,
+      "feature": "abandoned",
+      "label": "Tests abandoned",
+      "combined": 0.0744,
+      "selected": false,
+      "scores": {
+        "mutual_info": 0.0312,
+        "chi2": 1.2381,
+        "gini": 0.013,
+        "rfe": 2.0
+      },
+      "method_rank": {
+        "mutual_info": 13,
+        "chi2": 12,
+        "gini": 14,
+        "rfe": 14
+      }
+    }
+  ],
+  "payoff": {
+    "protocol": "stratified 5-fold x 3 repeats, selection redone inside every training fold",
+    "folds": 15,
+    "models": {
+      "DT": {
+        "selected": {
+          "f1": {
+            "mean": 0.733,
+            "sd": 0.0773
+          },
+          "accuracy": {
+            "mean": 0.785,
+            "sd": 0.0581
+          }
+        },
+        "all": {
+          "f1": {
+            "mean": 0.7303,
+            "sd": 0.0763
+          },
+          "accuracy": {
+            "mean": 0.7783,
+            "sd": 0.0589
+          }
+        },
+        "f1_lift": 0.0027,
+        "accuracy_lift": 0.0067
+      },
+      "KNN": {
+        "selected": {
+          "f1": {
+            "mean": 0.7147,
+            "sd": 0.063
+          },
+          "accuracy": {
+            "mean": 0.7833,
+            "sd": 0.044
+          }
+        },
+        "all": {
+          "f1": {
+            "mean": 0.7167,
+            "sd": 0.0769
+          },
+          "accuracy": {
+            "mean": 0.78,
+            "sd": 0.0592
+          }
+        },
+        "f1_lift": -0.002,
+        "accuracy_lift": 0.0033
+      },
+      "LR": {
+        "selected": {
+          "f1": {
+            "mean": 0.77,
+            "sd": 0.0476
+          },
+          "accuracy": {
+            "mean": 0.8083,
+            "sd": 0.0397
+          }
+        },
+        "all": {
+          "f1": {
+            "mean": 0.746,
+            "sd": 0.0652
+          },
+          "accuracy": {
+            "mean": 0.79,
+            "sd": 0.0516
+          }
+        },
+        "f1_lift": 0.024,
+        "accuracy_lift": 0.0183
+      }
+    },
+    "k_per_fold": {
+      "mean": 6.93,
+      "min": 2,
+      "max": 12
+    },
+    "selection_frequency": {
+      "kt_knowledge": 1.0,
+      "weak_topics": 0.533,
+      "avg_score": 0.533,
+      "last_score": 0.4,
+      "tests": 0.667,
+      "abandoned": 0.0,
+      "engagement": 1.0,
+      "study_minutes": 0.533,
+      "sessions": 0.667,
+      "streak": 0.067,
+      "consistency": 0.2,
+      "pace": 0.0,
+      "trend": 0.6,
+      "days_inactive": 0.333,
+      "eval_score": 0.4
+    }
+  }
+}

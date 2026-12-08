@@ -5,11 +5,13 @@ import { env } from './config/environment.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import routes from './routes/index.js';
 import { isLanOrigin } from './utils/lan.js';
+import { pingDatabase } from './config/database.js';
+import { mlHealth } from './services/mlService.js';
 
 const app = express();
-// The Vite dev proxy (and any local reverse proxy) sends X-Forwarded-For: trust it from loopback
-// only, so req.ip is the real device's address in the devices list.
-app.set('trust proxy', 'loopback');
+// Locally the Vite dev proxy sends X-Forwarded-For, so trust it from loopback only. On Render
+// (production) the default is one hop, Render's load balancer. TRUST_PROXY overrides both.
+app.set('trust proxy', env.TRUST_PROXY);
 
 // ─── Security ────────────────────────────────────────────
 app.use(helmet());
@@ -35,8 +37,23 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // ─── Health Check ────────────────────────────────────────
-app.get('/api/health', (req, res) => {
-  res.json({ success: true, message: 'LearnifyX API is running', timestamp: new Date().toISOString() });
+// /api/health/live: process is up (Render's health check; no DB or ML call, so it never wakes
+// the ML service). /api/health: also reports the database and the ML service; 503 if the DB is down.
+app.get('/api/health/live', (req, res) => {
+  res.json({ success: true, status: 'ok', timestamp: new Date().toISOString() });
+});
+app.get('/api/health', async (req, res) => {
+  const [database, ml] = await Promise.all([pingDatabase(), mlHealth()]);
+  const ok = database.ok;
+  res.status(ok ? 200 : 503).json({
+    success: ok,
+    status: !ok ? 'down' : ml.ok ? 'ok' : 'degraded',
+    message: ok ? 'LearnifyX API is running' : 'Database unreachable',
+    environment: env.NODE_ENV,
+    database,
+    ml,
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // ─── API Routes ──────────────────────────────────────────

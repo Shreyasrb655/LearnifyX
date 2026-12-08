@@ -10,7 +10,7 @@ async function startServer() {
   await testConnection();
 
   // Start listening
-  // 0.0.0.0: reachable from other devices on the LAN, not just this machine.
+  // 0.0.0.0 on PORT: reachable from other LAN devices locally, and what Render expects (it sets PORT).
   // Phase 13 C: one HTTP server for the API and Socket.IO (live test monitoring).
   const server = http.createServer(app);
   initSocket(server);
@@ -18,6 +18,11 @@ async function startServer() {
     console.log(`\n🚀 LearnifyX API Server`);
     console.log(`   Environment: ${env.NODE_ENV}`);
     console.log(`   Port:        ${env.PORT}`);
+    if (env.IS_PRODUCTION) {
+      console.log(`   Allowed browser origins: ${env.CORS_ORIGIN}`);
+      console.log('');
+      return;
+    }
     console.log(`   URL:         http://localhost:${env.PORT}`);
     console.log(`   Health:      http://localhost:${env.PORT}/api/health`);
     for (const ip of lanAddresses()) {

@@ -7,6 +7,7 @@ loaded from (first match wins per key):
   3. backend/.env           (gitignored, the same file the Node backend uses)
 """
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,9 +36,31 @@ DB_USER = os.environ.get("DB_USER", "root")
 DB_PASSWORD = _require("DB_PASSWORD")
 DB_NAME = os.environ.get("DB_NAME", "learnifyx_db")
 
+def _bool(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    return default if value == "" else value in ("1", "true", "yes", "on")
+
+
+# Phase 14: TLS to the database (TiDB Cloud requires it). The certificate is always verified,
+# against DB_SSL_CA if set, otherwise the system CA store.
+DB_SSL = _bool("DB_SSL")
+DB_SSL_CA = os.environ.get("DB_SSL_CA", "").strip()
+# Session time zone such as +05:30, so dates match the Node backend. Empty = server default.
+DB_TIMEZONE = os.environ.get("DB_TIMEZONE", "").strip()
+if DB_TIMEZONE and not re.fullmatch(r"[+-](0\d|1[0-4]):[0-5]\d", DB_TIMEZONE):
+    raise RuntimeError("DB_TIMEZONE must look like +05:30 or -04:00 (or be empty).")
+
+# Hosted (Render sets RENDER=true) or NODE_ENV=production: the service is on the public internet.
+PRODUCTION = _bool("RENDER") or os.environ.get("NODE_ENV", "") == "production"
+
 # Optional shared secret. When set, every request except /health must carry it
 # in the X-Internal-Token header (the Node proxy sends it automatically).
-ML_SERVICE_TOKEN = os.environ.get("ML_SERVICE_TOKEN", "")
+ML_SERVICE_TOKEN = os.environ.get("ML_SERVICE_TOKEN", "").strip()
+if PRODUCTION and len(ML_SERVICE_TOKEN) < 32:
+    raise RuntimeError(
+        "ML_SERVICE_TOKEN must be set (32+ characters, same value as the backend) in production, "
+        "because the hosted service is reachable from the internet."
+    )
 
 # Where trained model files are written.
 MODEL_DIR = SERVICE_DIR / "models"

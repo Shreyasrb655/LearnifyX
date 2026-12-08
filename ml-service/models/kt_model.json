@@ -1,0 +1,287 @@
+{
+  "model": "Logit knowledge tracing: student-wide + per-topic ability + fading practice boost - question difficulty (LPKT-style learning gain and forgetting), custom implementation",
+  "family": "logit",
+  "trained_at": "2026-10-28T21:43:37+00:00",
+  "training_seconds": 656.0,
+  "topic_ids": [
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50
+  ],
+  "params": {
+    "mu": {
+      "40": 0.5945,
+      "41": 0.5665,
+      "42": 0.3655,
+      "43": 0.4865,
+      "44": 0.1717,
+      "45": 0.6385,
+      "46": 0.4396,
+      "47": 0.4559,
+      "48": 0.4107,
+      "49": 0.4197,
+      "50": 0.3395
+    },
+    "beta": {
+      "easy": 0.0,
+      "medium": 0.7056,
+      "hard": 1.4545
+    },
+    "k0": 0.1743,
+    "kc": 0.0121,
+    "ks": 0.4078,
+    "kcs": 0.041,
+    "gain": {
+      "easy": 0.0854,
+      "medium": 0.0357,
+      "hard": 0.0404
+    },
+    "gain_study": 0.5004,
+    "forget_rate_per_day": 0.74856,
+    "retain": 0.5305,
+    "fast_weight": 1.0
+  },
+  "forget_half_life_days": 0.93,
+  "fit": {
+    "nll_per_answer": 0.58883,
+    "iterations": 63,
+    "converged": true,
+    "seconds": 51.9
+  },
+  "data": {
+    "students": 200,
+    "answers": 18267,
+    "topics": 11,
+    "fast_answers": 964,
+    "fast_seconds": 12,
+    "source": "synthetic students (users.is_synthetic = 1)"
+  },
+  "evaluation": {
+    "protocol": "5-fold cross-validation split by student; each held-out answer predicted from that student's earlier answers, study sessions and feedback only; accuracy at threshold 0.5",
+    "metrics": {
+      "label": "Logit KT: ability + fading practice boost (shipped)",
+      "auc": 0.7364,
+      "auc_sd": 0.0151,
+      "accuracy": 0.6823,
+      "accuracy_sd": 0.016,
+      "pooled": {
+        "auc": 0.7387,
+        "accuracy": 0.6829,
+        "n": 18267
+      }
+    },
+    "variants": {
+      "logit": {
+        "label": "Logit KT: ability + fading practice boost (shipped)",
+        "auc": 0.7364,
+        "auc_sd": 0.0151,
+        "accuracy": 0.6823,
+        "accuracy_sd": 0.016,
+        "pooled": {
+          "auc": 0.7387,
+          "accuracy": 0.6829,
+          "n": 18267
+        },
+        "fold_params": [
+          {
+            "forget_rate": 0.8759,
+            "retain": 0.5559
+          },
+          {
+            "forget_rate": 1.1255,
+            "retain": 0.5992
+          },
+          {
+            "forget_rate": 0.5794,
+            "retain": 0.4973
+          },
+          {
+            "forget_rate": 0.508,
+            "retain": 0.4497
+          },
+          {
+            "forget_rate": 0.598,
+            "retain": 0.4751
+          }
+        ]
+      },
+      "logit_no_forgetting": {
+        "label": "Logit KT without forgetting (ablation)",
+        "auc": 0.7348,
+        "auc_sd": 0.015,
+        "accuracy": 0.6803,
+        "accuracy_sd": 0.0165,
+        "pooled": {
+          "auc": 0.7371,
+          "accuracy": 0.6808,
+          "n": 18267
+        },
+        "fold_params": [
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          }
+        ]
+      },
+      "logit_per_topic_only": {
+        "label": "Logit KT without the student-wide ability (previous version)",
+        "auc": 0.7065,
+        "auc_sd": 0.0123,
+        "accuracy": 0.6562,
+        "accuracy_sd": 0.0187,
+        "pooled": {
+          "auc": 0.7086,
+          "accuracy": 0.6575,
+          "n": 18267
+        },
+        "fold_params": [
+          {
+            "forget_rate": 1.5379,
+            "retain": 0.7357
+          },
+          {
+            "forget_rate": 3.0,
+            "retain": 0.7724
+          },
+          {
+            "forget_rate": 2.1832,
+            "retain": 0.7407
+          },
+          {
+            "forget_rate": 0.8903,
+            "retain": 0.6575
+          },
+          {
+            "forget_rate": 1.2863,
+            "retain": 0.6825
+          }
+        ]
+      },
+      "bkt_extended": {
+        "label": "BKT + difficulty, study, forgetting, fast answers",
+        "auc": 0.6995,
+        "auc_sd": 0.0115,
+        "accuracy": 0.6525,
+        "accuracy_sd": 0.0182,
+        "pooled": {
+          "auc": 0.701,
+          "accuracy": 0.6536,
+          "n": 18267
+        },
+        "fold_params": [
+          {
+            "forget_rate": 0.0,
+            "retain": 0.5365
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 0.5364
+          },
+          {
+            "forget_rate": 0.003,
+            "retain": 0.535
+          },
+          {
+            "forget_rate": 0.0138,
+            "retain": 0.5139
+          },
+          {
+            "forget_rate": 0.0022,
+            "retain": 0.532
+          }
+        ]
+      },
+      "bkt": {
+        "label": "Classic BKT (per-topic prior, one learn/slip/guess)",
+        "auc": 0.6546,
+        "auc_sd": 0.0152,
+        "accuracy": 0.6257,
+        "accuracy_sd": 0.0204,
+        "pooled": {
+          "auc": 0.6563,
+          "accuracy": 0.6269,
+          "n": 18267
+        },
+        "fold_params": [
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          },
+          {
+            "forget_rate": 0.0,
+            "retain": 1.0
+          }
+        ]
+      },
+      "topic_difficulty_rate": {
+        "label": "Training correct rate per topic and difficulty (no tracing)",
+        "auc": 0.6052,
+        "auc_sd": 0.0137,
+        "accuracy": 0.597,
+        "accuracy_sd": 0.0318,
+        "pooled": {
+          "auc": 0.5981,
+          "accuracy": 0.5989,
+          "n": 18267
+        }
+      },
+      "topic_rate": {
+        "label": "Training correct rate per topic (no tracing)",
+        "auc": 0.5348,
+        "auc_sd": 0.0161,
+        "accuracy": 0.5758,
+        "accuracy_sd": 0.0432,
+        "pooled": {
+          "auc": 0.5198,
+          "accuracy": 0.5785,
+          "n": 18267
+        }
+      }
+    },
+    "ground_truth": {
+      "spearman_vs_latent_ability": 0.6963,
+      "pairs": 2118
+    },
+    "simulator_forget_rate": {
+      "mean": 0.0863,
+      "min": 0.0374,
+      "max": 0.2038
+    }
+  }
+}

@@ -2,5 +2,12 @@
 __pycache__/
 *.pyc
 .env
-models/
 eval/cache/
+# Trained models: the five files the service reads are committed (Phase 14, needed on Render);
+# anything else written to models/ stays local.
+models/*
+!models/kt_model.json
+!models/atrisk_model.joblib
+!models/atrisk_model.json
+!models/atrisk_selection.json
+!models/reco_report.json

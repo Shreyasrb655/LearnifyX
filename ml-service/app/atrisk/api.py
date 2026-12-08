@@ -15,6 +15,7 @@ import joblib
 import numpy as np
 from fastapi import APIRouter, HTTPException
 
+from .. import config
 from . import features as F
 from .train import MODEL_PATH, REPORT_PATH
 
@@ -182,6 +183,9 @@ def _run_training():
 @router.post("/train", status_code=202)
 def start_training():
     """Retrain #8 + #4 in the background (about 10 minutes). Poll GET /atrisk/train for progress."""
+    if config.PRODUCTION:
+        # Phase 14: a free 512 MB host can't train (and its disk is wiped on restart).
+        raise HTTPException(403, "Training is disabled on the hosted service. Train locally and commit the model files.")
     with _job_lock:
         if _job["state"] == "running":
             raise HTTPException(409, "Training is already running")

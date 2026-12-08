@@ -1,4 +1,5 @@
 import db from '../config/database.js';
+import { env } from '../config/environment.js';
 import { classifyVideo } from './videoClassify.js';
 import { isDenied, isShort, isNonEnglish } from './videoSources.js';
 
@@ -59,7 +60,7 @@ async function api(path, params, key) {
  * Returns null without a key or during a quota backoff. 1 quota unit per call.
  */
 export async function fetchDetails(ids) {
-  const key = (process.env.YOUTUBE_API_KEY || '').trim();
+  const key = env.YOUTUBE_API_KEY;
   if (!key || !ids.length || Date.now() < quotaBlockedUntil) return null;
   try {
     const list = await api('videos', { part: 'contentDetails,snippet,status', id: ids.slice(0, 50).join(',') }, key);
@@ -137,7 +138,7 @@ export async function youtubeFallback({ topicId, topicName, level, paces, gated 
         AND fetched_at > NOW() - INTERVAL ${CACHE_DAYS} DAY`, [topicId, level, paces]);
   if (Number(c.n) > 0) { searched.set(k, Date.now()); return { status: 'cached' }; }
 
-  const key = (process.env.YOUTUBE_API_KEY || '').trim();
+  const key = env.YOUTUBE_API_KEY;
   if (!key) return { status: 'no_key' };
   if (Date.now() < quotaBlockedUntil) return { status: 'quota' };
   try {

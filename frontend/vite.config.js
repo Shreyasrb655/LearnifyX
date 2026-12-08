@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import os from 'node:os'
@@ -11,8 +11,19 @@ const proxy = {
   '/socket.io': { target: API_TARGET, ws: true, changeOrigin: false, xfwd: true },
 }
 
+// Phase 14: a hosted build (Render sets RENDER=true) must know where the API lives, otherwise the
+// static site would call its own /api and every request would fail.
+function checkApiUrl(mode) {
+  const vars = { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env }
+  if (process.env.RENDER && !vars.VITE_API_URL && !vars.VITE_API_BASE_URL) {
+    throw new Error('VITE_API_URL is not set. Set it to the backend URL, e.g. https://learnifyx-api.onrender.com')
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build') checkApiUrl(mode)
+  return {
   cacheDir: path.join(os.tmpdir(), 'learnifyx-vite'),
   plugins: [
     react(),
@@ -21,4 +32,5 @@ export default defineConfig({
   // host: true listens on every interface; Vite prints the "Network:" (LAN) URL on startup.
   server: { host: true, proxy },
   preview: { host: true, proxy },
+  }
 })

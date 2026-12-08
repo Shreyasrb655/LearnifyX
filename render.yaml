@@ -1,0 +1,146 @@
+# LearnifyX on Render (free plan): Phase 14a.
+# Three services from this repo plus a TiDB Cloud Starter database (created outside Render).
+#   learnifyx-web  static site (frontend/)    -> calls learnifyx-api over HTTPS + Socket.IO
+#   learnifyx-api  Node web service (backend/) -> TiDB (TLS) and learnifyx-ml (public URL + shared token)
+#   learnifyx-ml   Python web service (ml-service/) -> TiDB (TLS)
+# Values marked "sync: false" are secrets or URLs you type in the Render Dashboard when the
+# Blueprint is first created; they are never stored in this file.
+# Free web services can't receive private-network traffic, so the API reaches the ML service
+# through its public onrender.com URL, protected by ML_SERVICE_TOKEN.
+
+services:
+  # ─── ML service (FastAPI) ────────────────────────────────────────────────
+  - type: web
+    name: learnifyx-ml
+    runtime: python
+    plan: free
+    rootDir: ml-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health/live
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.4            # the version the committed model files were built with
+      - key: ML_SERVICE_TOKEN
+        generateValue: true      # copied into learnifyx-api below
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: learnifyx_db
+      - key: DB_SSL
+        value: "true"
+      - key: DB_TIMEZONE
+        value: "+05:30"
+      # Keep numpy/scikit-learn to one thread each: less memory on the 512 MB instance.
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+
+  # ─── Backend API (Express + Socket.IO) ───────────────────────────────────
+  - type: web
+    name: learnifyx-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health/live
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: PUPPETEER_SKIP_DOWNLOAD
+        value: "true"
+      # Database (TiDB Cloud Starter)
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: learnifyx_db
+      - key: DB_SSL
+        value: "true"
+      - key: DB_TIMEZONE
+        value: "+05:30"
+      - key: DB_CONNECTION_LIMIT
+        value: "5"
+      # Auth
+      - key: JWT_SECRET
+        generateValue: true      # 256-bit random value (44 characters)
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: ADMIN_SIGNUP_CODE
+        sync: false              # leave empty to disable admin sign-up
+      # Browser origin(s) allowed by CORS and Socket.IO: the static site's URL
+      - key: CORS_ORIGIN
+        sync: false
+      # ML service: its public URL, and the token generated on learnifyx-ml
+      - key: ML_SERVICE_URL
+        sync: false
+      - key: ML_SERVICE_TOKEN
+        fromService:
+          type: web
+          name: learnifyx-ml
+          envVarKey: ML_SERVICE_TOKEN
+      - key: ML_SERVICE_TIMEOUT_MS
+        value: "30000"           # the free ML instance can take ~30-60 s to wake up
+      # Third-party APIs
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      # Email (password reset). Render free web services block SMTP ports 25/465/587,
+      # so leave these empty on the free plan; see the deploy notes.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+  # ─── Frontend (Vite build, served from Render's CDN) ─────────────────────
+  - type: web
+    name: learnifyx-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: VITE_API_URL
+        sync: false              # the API's URL, e.g. https://learnifyx-api.onrender.com
+    routes:
+      # Single-page app: every path (e.g. /student/topics/5 on refresh) serves index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
