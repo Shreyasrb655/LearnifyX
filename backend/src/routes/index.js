@@ -17,8 +17,20 @@ import mlRoutes from './mlRoutes.js';
 import monitorRoutes from './monitorRoutes.js';
 import personaliseRoutes from './personaliseRoutes.js';
 import liveTestRoutes from './liveTestRoutes.js';
+import { learningGate } from '../middleware/requireEvaluation.js';
 
 const router = Router();
+
+// The onboarding evaluation is required (branch eval-gate): a STUDENT without one gets
+// 403 {code: 'EVALUATION_REQUIRED'} from every learning API below. Admins are never gated.
+// Not gated: auth (profile, devices, sign out), /students/profile, the evaluation itself
+// (/assessments/evaluation/*, submit, results), rewards (Steve's look, shown on Profile) and Steve.
+const gate = learningGate();
+router.use('/subjects', learningGate({ except: ['/by-selection'] }));
+for (const path of ['/topics', '/resources', '/quizzes', '/performance', '/progress', '/recommendations',
+  '/sessions', '/personalise', '/ml', '/students/me', '/assessments/topic', '/assessments/mastery']) {
+  router.use(path, gate);
+}
 
 router.use('/auth', authRoutes);
 router.use('/students', studentRoutes);

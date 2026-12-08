@@ -37,6 +37,8 @@ async function student(tag) {
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
   console.log(`  (test student id ${r.json.data.user.id}, ${email})`);
+  // eval-gate: these students start topic tests without an evaluation, so let them through.
+  await pool.execute("UPDATE users SET evaluation_cleared_at = NOW(), evaluation_cleared_by = 'script' WHERE id = ?", [r.json.data.user.id]);
   return { id: r.json.data.user.id, token: r.json.data.token, email };
 }
 

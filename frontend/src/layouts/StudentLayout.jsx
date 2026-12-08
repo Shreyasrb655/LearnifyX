@@ -5,11 +5,13 @@ import { StudentSidebar } from '../components/StudentSidebar';
 import SteveProvider from '../components/steve/SteveProvider';
 import SteveCompanion from '../components/steve/SteveCompanion';
 import SteveRevealModal from '../components/steve/SteveRevealModal';
+import { EvaluationGateProvider } from '../components/evaluation/EvaluationGate';
 
 export default function StudentLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
+    <EvaluationGateProvider>
     <SteveProvider>
       <div className="min-h-screen flex bg-app-bg text-text-main">
         <StudentSidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
@@ -47,6 +49,7 @@ export default function StudentLayout() {
         <SteveRevealModal />
       </div>
     </SteveProvider>
+    </EvaluationGateProvider>
   );
 }
 

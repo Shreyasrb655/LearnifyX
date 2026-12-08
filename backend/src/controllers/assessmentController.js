@@ -4,6 +4,13 @@ import { assessmentService } from '../services/assessmentService.js';
 import { currentApproach } from '../services/personalise/personaliseService.js';
 import { orderQuestions, testOrderFor } from '../services/personalise/profileRules.js';
 import { onStarted, onSubmitted } from '../services/liveTestService.js';
+import { evaluationGateStatus } from '../services/evaluationGate.js';
+
+/** eval-gate: is this student through the evaluation gate? (admins always are) */
+export const getEvaluationStatus = catchAsync(async (req, res) => {
+  const data = await evaluationGateStatus(req.user.id, req.user.role);
+  ApiResponse.success(res, data, 'Evaluation status fetched successfully');
+});
 
 export const startEvaluation = catchAsync(async (req, res) => {
   const data = await assessmentService.startEvaluation(req.user.id);

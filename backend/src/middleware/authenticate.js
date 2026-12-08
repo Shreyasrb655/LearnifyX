@@ -31,6 +31,8 @@ export async function verifyAccessToken(token, ctx = {}) {
  * Expects: Authorization: Bearer <token>
  */
 export const authenticate = async (req, res, next) => {
+  // Already verified earlier in this request (the evaluation gate authenticates before the route does).
+  if (req.user) return next();
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {

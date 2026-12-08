@@ -2,6 +2,8 @@ import api from './api';
 
 // All calls return the ApiResponse wrapper { success, data, message }.
 export const assessmentService = {
+  // eval-gate: { required, reason, message?, notice?, in_progress? } (admins: never required).
+  getEvaluationStatus: () => api.get('/assessments/evaluation/status').then((res) => res.data),
   startEvaluation: () => api.post('/assessments/evaluation/start').then((res) => res.data),
   // pool: 'standard' (the text test) or 'visual' (the topic's scene questions); same grading either way.
   startTopicTest: (topicId, pool = 'standard') =>

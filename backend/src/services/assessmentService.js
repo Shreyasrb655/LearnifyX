@@ -3,6 +3,7 @@ import { bandOf, evaluationStart } from './personalise/profileRules.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { awardForAttempt } from './rewardService.js';
+import { markEvaluationCleared } from './evaluationGate.js';
 
 /**
  * Evaluation tests, end-of-topic tests and topic mastery
@@ -539,6 +540,8 @@ export async function submitAttempt(userId, attemptId, answers) {
       topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score, prev_best_topic_test_score: m.prev_best_topic_test_score });
     }
     const rewards = await awardForAttempt(conn, userId, { kind: attempt.kind, overallPct: graded.overallPct, topics });
+    // eval-gate: a submitted evaluation (also one the timer or an admin ended) unlocks the learning pages.
+    if (attempt.kind === 'evaluation') await markEvaluationCleared(conn, userId);
     const extras = await evaluationExtras(conn, attempt);
     await conn.commit();
 

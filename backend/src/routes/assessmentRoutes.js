@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate.js';
 import { validate } from '../middleware/validate.js';
 import { attemptIdParamValidator, topicIdParamValidator, topicTestPoolValidator, submitAttemptValidator } from '../validators/assessmentValidators.js';
-import { startEvaluation, startTopicTest, getTopicTestPools, submitAttempt, getAttemptResult, getMastery } from '../controllers/assessmentController.js';
+import { startEvaluation, startTopicTest, getTopicTestPools, submitAttempt, getAttemptResult, getMastery, getEvaluationStatus } from '../controllers/assessmentController.js';
 
 const router = Router();
 
+router.get('/evaluation/status', authenticate, getEvaluationStatus);
 router.post('/evaluation/start', authenticate, startEvaluation);
 router.post('/topic/:topicId/start', authenticate, topicIdParamValidator, topicTestPoolValidator, validate, startTopicTest);
 router.get('/topic/:topicId/pools', authenticate, topicIdParamValidator, validate, getTopicTestPools);

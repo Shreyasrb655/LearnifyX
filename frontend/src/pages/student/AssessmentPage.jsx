@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { AlertCircle, ClipboardCheck, Loader2, RotateCw, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowRight, ClipboardCheck, Info, Loader2, RotateCw, Sparkles, UserRound } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import AssessmentResults from '../../components/assessment/AssessmentResults';
@@ -12,6 +12,8 @@ import { revealsFromResult } from '../../components/steve/steveReveals';
 import { useSteve, useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
 import { isVibrant, topicVars } from '../../components/scene/topicTheme';
 import SteveSuggests from '../../components/videos/SteveSuggests';
+import { useEvaluationGate } from '../../components/evaluation/evaluationGateContext';
+import { GATE_MESSAGE } from '../../components/evaluation/evaluationGatePaths';
 
 const COPY = {
   evaluation: {
@@ -56,6 +58,11 @@ export default function AssessmentPage({ kind }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const { addToast } = useToast();
+  // eval-gate: until the evaluation is done it's the only way into the learning pages.
+  const { status: gate, refresh: refreshGate } = useEvaluationGate();
+  const gated = kind === 'evaluation' && Boolean(gate?.required);
+  const needsProfile = gated && gate.reason === 'profile_incomplete';
+  const noContent = kind === 'evaluation' && gate?.reason === 'no_content';
   // No chatting with Steve mid-test (topic tests still get hints, the evaluation doesn't); once a
   // topic test is done, his chat is grounded in that topic so "walk me through it" teaches from the lesson.
   useSteveChatLock((phase === 'starting' || phase === 'running') && kind);
@@ -98,8 +105,10 @@ export default function AssessmentPage({ kind }) {
         duration: 5000,
       });
     }
+    // eval-gate: a submitted evaluation (also one the timer or a teacher ended) unlocks the learning pages.
+    if (kind === 'evaluation') refreshGate();
     setPhase('results');
-  }, [addToast]);
+  }, [addToast, kind, refreshGate]);
 
   const copy = COPY[visual ? 'visual' : kind];
   // Phase 8: a vibrant topic's visual test sits wholly on the scene canvas (header, progress, question, nav).
@@ -137,6 +146,17 @@ export default function AssessmentPage({ kind }) {
 
       {(phase === 'intro' || phase === 'starting') && (
         <div className={vibrant ? 'scene-card edge-result p-6 sm:p-8' : 'bg-card-bg border border-card-border rounded-2xl p-6 sm:p-8'}>
+          {gated && (
+            <p className="mb-4 flex items-start gap-2 rounded-xl bg-scene-line/40 px-4 py-3 font-bold text-scene-ink" role="status" data-testid="gate-notice">
+              <Sparkles className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {GATE_MESSAGE}.
+              {' '}Your lessons, videos and roadmap open as soon as you submit it.
+            </p>
+          )}
+          {noContent && (
+            <p className="mb-4 flex items-start gap-2 rounded-xl bg-scene-line/40 px-4 py-3 text-scene-ink" role="status" data-testid="no-eval-notice">
+              <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {gate.notice}
+            </p>
+          )}
           <p className="text-text-muted leading-relaxed">{copy.blurb}</p>
           {visual && (
             <p className="text-sm text-text-muted mt-3">
@@ -149,11 +169,24 @@ export default function AssessmentPage({ kind }) {
           {error && (
             <p className="flex items-center gap-2 text-sm text-red-400 mt-4" role="alert"><AlertCircle className="h-4 w-4" /> {error}</p>
           )}
-          <button type="button" onClick={start} disabled={phase === 'starting' || poolPending} data-testid="start-test" data-pool={visual ? 'visual' : 'standard'}
-            className="scene-primary mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
-            {phase === 'starting' && <Loader2 className="h-4 w-4 animate-spin" />}
-            {phase === 'starting' ? 'Starting…' : 'Start test'}
-          </button>
+          {needsProfile ? (
+            <div className="mt-6" data-testid="gate-profile">
+              <p className="text-sm text-text-muted">Steve needs your branch and semester to pick the right questions.</p>
+              <Link to="/profile" className="scene-primary mt-3 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium">
+                <UserRound className="h-4 w-4" /> Add them in your profile
+              </Link>
+            </div>
+          ) : noContent ? (
+            <Link to="/dashboard" className="scene-primary mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium" data-testid="no-eval-continue">
+              Go to your dashboard <ArrowRight className="h-4 w-4" />
+            </Link>
+          ) : (
+            <button type="button" onClick={start} disabled={phase === 'starting' || poolPending} data-testid="start-test" data-pool={visual ? 'visual' : 'standard'}
+              className="scene-primary mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
+              {phase === 'starting' && <Loader2 className="h-4 w-4 animate-spin" />}
+              {phase === 'starting' ? 'Starting…' : gated && gate.in_progress ? 'Resume test' : 'Start test'}
+            </button>
+          )}
         </div>
       )}
 
@@ -187,7 +220,13 @@ export default function AssessmentPage({ kind }) {
           )}
           {/* Phase 12: a Weak or Developing visual test score gets 1-2 videos from Steve. */}
           {visual && suggestState && <SteveSuggests topicId={topicId} state={suggestState} />}
-          <div className="flex flex-wrap justify-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-6">
+            {kind === 'evaluation' && (
+              <Link to="/dashboard" data-testid="eval-to-dashboard"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90">
+                See your personalised dashboard <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
             {kind === 'topic' && (
               <Link to={`/topics/${topicId}`} className="inline-flex items-center gap-2 text-sm font-medium text-accent-ink hover:underline">
                 Back to the lesson

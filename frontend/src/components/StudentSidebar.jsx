@@ -1,5 +1,7 @@
 import { Link, useLocation } from 'react-router';
-import { BookOpen, Target, User, Home, LogOut, ChevronRight } from 'lucide-react';
+import { BookOpen, Target, User, Home, LogOut, ChevronRight, ClipboardCheck, Lock } from 'lucide-react';
+import { useEvaluationGate } from './evaluation/evaluationGateContext';
+import { EVALUATION_PATH } from './evaluation/evaluationGatePaths';
 import { useAuth } from '../hooks/useAuth';
 import Logo from './design/Logo.jsx';
 
@@ -8,10 +10,13 @@ export function StudentSidebar({ isOpen, setIsOpen }) {
   const { logout, user } = useAuth();
   // No Evaluation entry: it's one-time onboarding, reached from the post-signup step and the
   // dashboard card until it's done (retakes live in Profile).
+  // eval-gate: until it's done, the evaluation leads the list and the learning pages show a lock.
+  const gated = Boolean(useEvaluationGate().status?.required);
   const navItems = [
-    { name: 'Home', icon: Home, path: '/dashboard' },
-    { name: 'Subjects', icon: BookOpen, path: '/subjects' },
-    { name: 'Progress Report', icon: Target, path: '/progress' },
+    ...(gated ? [{ name: 'Evaluation', icon: ClipboardCheck, path: EVALUATION_PATH }] : []),
+    { name: 'Home', icon: Home, path: '/dashboard', locked: gated },
+    { name: 'Subjects', icon: BookOpen, path: '/subjects', locked: gated },
+    { name: 'Progress Report', icon: Target, path: '/progress', locked: gated },
     { name: 'Profile', icon: User, path: '/profile' }
   ];
 
@@ -41,6 +46,7 @@ export function StudentSidebar({ isOpen, setIsOpen }) {
               >
                 <item.icon className={`h-5 w-5 ${isActive ? 'text-white' : 'group-hover:text-text-main transition-colors'}`} />
                 <span className="font-medium">{item.name}</span>
+                {item.locked && <Lock className="h-4 w-4 ml-auto opacity-60" aria-label="Opens after your evaluation" />}
                 {isActive && <ChevronRight className="h-4 w-4 ml-auto opacity-50" />}
               </Link>
             );

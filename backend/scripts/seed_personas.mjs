@@ -32,6 +32,8 @@ async function register(p) {
     body: JSON.stringify({ first_name: p.first, last_name: p.last, email: email(p.key), age: 20, branch: 'ISE', usn: p.usn, semester: 4, password: PASSWORD, confirmPassword: PASSWORD }) });
   const j = await r.json();
   if (!r.ok) throw new Error(`register ${p.key}: ${JSON.stringify(j).slice(0, 200)}`);
+  // eval-gate: personas are demo accounts with history and never take the evaluation.
+  await pool.query("UPDATE users SET evaluation_cleared_at = NOW(), evaluation_cleared_by = 'history' WHERE id = ?", [j.data.user.id]);
   const call = async (method, path, body) => {
     const res = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${j.data.token}` }, body: body && JSON.stringify(body) });
     const x = await res.json();
