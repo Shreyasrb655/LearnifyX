@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { 
   BookOpen, Clock, Award, Activity, 
   RefreshCcw, AlertCircle, ChevronRight 
@@ -13,6 +13,16 @@ import { assessmentService } from '../../services/assessmentService';
 import EvaluationGateCard from '../../components/assessment/EvaluationGateCard';
 import RewardsStrip from '../../components/rewards/RewardsStrip';
 import { useAuth } from '../../hooks/useAuth';
+import PathDashboard from '../../components/dashboard/PathDashboard';
+import TodayDashboard from '../../components/dashboard/TodayDashboard';
+import { useDashboardData } from '../../components/dashboard/useDashboardData';
+
+// Phase 15 Part 2 checkpoint: ?dir=a (learning path) and ?dir=b (today feed) preview the two
+// redesign directions; without it the dashboard is unchanged. Both keep every section below.
+function DashboardDirection({ dir, mastery, greeting }) {
+  const d = useDashboardData(mastery);
+  return dir === 'a' ? <PathDashboard greeting={greeting} d={d} /> : <TodayDashboard greeting={greeting} d={d} />;
+}
 
 const STATE_COLORS = { strong: 'var(--color-positive)', developing: '#FACC15', weak: '#F87171' };
 
@@ -27,6 +37,8 @@ const attemptLabel = (a) => (a.kind === 'evaluation' ? 'Evaluation' : a.topic_na
 
 const DashboardPage = () => {
   const { user } = useAuth();
+  const [params] = useSearchParams();
+  const dir = ['a', 'b'].includes(params.get('dir')) ? params.get('dir') : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [data, setData] = useState(null);
@@ -49,6 +61,7 @@ const DashboardPage = () => {
       const tests = mastery.tests_completed ?? { evaluation: 0, topic: 0 };
 
       setData({
+        mastery,
         // Brand-new students (no evaluation, no attempts) get a first-time welcome.
         isNew: tests.evaluation === 0 && attempts.length === 0,
         metrics: {
@@ -157,6 +170,18 @@ const DashboardPage = () => {
     ? `Welcome to LearnifyX${firstName ? `, ${firstName}` : ''}!`
     : `Welcome back${firstName ? `, ${firstName}` : ''}!`;
 
+  if (dir) {
+    return (
+      <div className="space-y-8 max-w-7xl mx-auto">
+        <DashboardDirection dir={dir} mastery={data.mastery} greeting={greeting} />
+        <section aria-labelledby="your-stats" className="space-y-6">
+          <h2 id="your-stats" className="text-xl font-black text-text-main">Your stats</h2>
+          <DashboardDetails data={data} onDismiss={handleDismiss} />
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
       <div className="flex items-center justify-between">
@@ -167,6 +192,14 @@ const DashboardPage = () => {
 
       <RewardsStrip />
 
+      <DashboardDetails data={data} onDismiss={handleDismiss} />
+    </div>
+  );
+};
+
+/** Metrics, charts, recommendations and recent activity (the same on every dashboard version). */
+const DashboardDetails = ({ data, onDismiss: handleDismiss }) => (
+    <>
       {/* Metrics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <MetricCard
@@ -323,9 +356,8 @@ const DashboardPage = () => {
           )}
         </div>
       </div>
-    </div>
-  );
-};
+    </>
+);
 
 const MetricCard = ({ title, value, hint, icon, color }) => (
   <div className="bg-card-bg border border-card-border p-5 rounded-2xl flex items-start gap-4 hover:-translate-y-1 relative overflow-hidden group transition-all">
