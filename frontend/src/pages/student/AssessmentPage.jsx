@@ -99,9 +99,10 @@ export default function AssessmentPage({ kind }) {
     }
   };
 
-  const handleComplete = useCallback((data, { alreadySubmitted = false, endedByAdmin = false } = {}) => {
+  const handleComplete = useCallback((data, { alreadySubmitted = false, endedByAdmin = false, timedOut = false } = {}) => {
     setResult(data);
     setNotice(endedByAdmin ? 'Your teacher ended this test. Your answers so far were submitted.'
+      : timedOut ? "Time's up. The answers you gave were submitted; unanswered questions count as wrong."
       : alreadySubmitted ? 'This test was already submitted.' : '');
     if (!alreadySubmitted && data) {
       steveEvents.onTestComplete(data.overall_pct, { kind: data.kind });

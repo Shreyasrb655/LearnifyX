@@ -147,7 +147,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   }, [index, questions.length, answeredCount]);
 
   // ---------- submit (same payload and fallbacks as AssessmentRunner) ----------
-  const submit = useCallback(async () => {
+  const submit = useCallback(async ({ timedOut = false } = {}) => {
     if (submitting) return;
     flushTime();
     setSubmitting(true);
@@ -159,7 +159,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
       const res = await assessmentService.submit(attemptId, payload);
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
-      onComplete(res.data);
+      onComplete(res.data, { timedOut });
     } catch (err) {
       if (err.response?.status === 409) {
         clearDraft(attemptId);
@@ -176,7 +176,8 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const live = useLiveTest({ attempt, index, answers });
   const submitRef = useRef(submit);
   useEffect(() => { submitRef.current = submit; }, [submit]);
-  const onExpire = useCallback(() => submitRef.current(), []);
+  // Time's up: submit what's answered, no confirmation (unanswered questions count as wrong).
+  const onExpire = useCallback(() => submitRef.current({ timedOut: true }), []);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
     startedAt: attempt.started_at, limitSeconds: live.limitSeconds, onExpire, running: !submitting,
   });
@@ -185,6 +186,8 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const unanswered = questions.length - answeredCount;
   const isLast = index === questions.length - 1;
   const finish = () => (unanswered ? setConfirming(true) : submit());
+  const confirmRef = useRef(null);
+  useEffect(() => { if (confirming) confirmRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [confirming]);
   // eval-gate: the evaluation can be paused (answers stay in this device's draft) and resumed.
   const pause = () => {
     flushTime();
@@ -253,12 +256,14 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
           </div>
 
           {confirming && (
-            <div className="scene-card edge-formula p-5" role="alertdialog" aria-label="Confirm submit">
-              <p className="font-bold text-scene-ink">Submit with {unanswered} unanswered question{unanswered === 1 ? '' : 's'}?</p>
-              <p className="mt-1 text-sm text-scene-ink-soft">Unanswered questions score 0 for their topic.</p>
+            <div ref={confirmRef} className="scene-card edge-formula p-5" role="alertdialog" aria-labelledby="confirm-submit-title" aria-describedby="confirm-submit-body" data-testid="confirm-submit" data-unanswered={unanswered}>
+              <p id="confirm-submit-title" className="font-bold text-scene-ink">Finish and submit now?</p>
+              <p id="confirm-submit-body" className="mt-1 text-sm text-scene-ink-soft">
+                You have <strong className="text-scene-ink">{unanswered} unanswered question{unanswered === 1 ? '' : 's'}</strong>. {unanswered === 1 ? 'It counts' : 'They count'} as wrong.
+              </p>
               <div className="mt-4 flex justify-end gap-3">
-                <button type="button" onClick={() => setConfirming(false)} className="scene-tool tone-topic px-4 py-2">Keep going</button>
-                <button type="button" onClick={submit} disabled={submitting} className="scene-primary" data-testid="submit-anyway">
+                <button type="button" onClick={() => setConfirming(false)} className="scene-tool tone-topic px-4 py-2" autoFocus>Keep going</button>
+                <button type="button" onClick={() => submit()} disabled={submitting} className="scene-primary" data-testid="submit-anyway">
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />} Submit anyway
                 </button>
               </div>
