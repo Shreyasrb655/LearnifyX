@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { BookOpen, Check, Crown, Info, Map, Medal, Play, Users } from 'lucide-react';
-import { TopicIcon } from './topicIcons';
+import { Crown, Info, Map, Medal, Play, Users } from 'lucide-react';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
-import { EvaluationHero, LevelPill, NextVideo, QuestList, Ring, StatChips, StreakCard, UpNextList, XpRing } from './gameBits';
+import { EvaluationHero, NextVideo, QuestList, StatChips, StreakCard, UpNextList, XpRing } from './gameBits';
+import SubjectPath from './SubjectPath';
 import { knowledgeLabel } from './useDashboardData';
 
 // Phase 15 Part 2, direction A "Learning path" (chosen 2026-12-08): the student's topics as a
-// winding path of nodes (one unit per subject) with today's lesson on top. From 1280 px the path
+// winding path of nodes (one tab per subject, see SubjectPath) with today's lesson on top. From 1280 px the path
 // is a narrow left column and everything else (XP, streak, video, roadmap, quests, badges, stats)
 // fills the right; below that it is one column: lesson, video, path, the rest, stats.
 
-// Zigzag offsets, in steps of the path's width: 0, right, 0, left, ...
-const ZIG = [0, 1, 0, -1];
 const WIDE = '(min-width: 1280px)';
 
 function useWide() {
@@ -99,7 +97,7 @@ export default function PathDashboard({ greeting, d, stats }) {
           )}
           {!d.evalDone ? <EvaluationHero /> : <TodayLesson d={d} />}
           {!wide && video}
-          {d.subjects.map((s, i) => <Unit key={s.id} unit={s} index={i} nextId={d.evalDone ? d.next?.topic_id : null} />)}
+          <SubjectPath subjects={d.subjects} nextTopicId={d.evalDone ? d.next?.topic_id : null} nextSubjectId={d.subjects.find((s) => s.topics.some((t) => t.topic_id === d.next?.topic_id))?.id} />
         </div>
         <div className="min-w-0 space-y-6">
           {side}
@@ -152,52 +150,5 @@ function TodayLesson({ d }) {
         <Play className="h-5 w-5" fill="currentColor" aria-hidden="true" /> Start lesson
       </Link>
     </section>
-  );
-}
-
-function Unit({ unit, index, nextId }) {
-  const head = unit.topics[0]?.topic_id;
-  return (
-    <section aria-labelledby={`unit-${unit.id}`} className="space-y-6">
-      <div className="game-hero flex items-center gap-4 p-4" style={topicVars(head)}>
-        <div className="relative min-w-0 flex-1">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-white">Unit {index + 1}</p>
-          <h2 id={`unit-${unit.id}`} className="text-lg font-black leading-tight">{unit.name}</h2>
-          <p className="mt-1 text-xs font-semibold text-white">
-            {unit.practised}/{unit.topics.length} topics started · {unit.strong} strong
-            {unit.avg != null && <> · knowledge {unit.avg} avg</>}
-          </p>
-        </div>
-        <Link to={`/subjects/${unit.id}`} className="game-btn game-btn-light relative shrink-0 !px-3 !py-2 text-sm" aria-label={`Open ${unit.name}`}>
-          <BookOpen className="h-4 w-4" aria-hidden="true" /> <span className="hidden min-[400px]:inline">Topics</span>
-        </Link>
-      </div>
-
-      <ol className="@container space-y-7 py-2" aria-label={`${unit.name} path`}>
-        {unit.topics.map((t, i) => <PathNode key={t.topic_id} t={t} offset={ZIG[i % ZIG.length]} current={t.topic_id === nextId} />)}
-      </ol>
-    </section>
-  );
-}
-
-function PathNode({ t, offset, current }) {
-  const strong = t.level === 'strong';
-  const fresh = t.knowledge == null;
-  const size = current ? 84 : 72;
-  return (
-    <li className="flex flex-col items-center" style={{ ...topicVars(t.topic_id), transform: `translateX(calc(${offset} * min(18cqw, 5rem)))` }}>
-      {current && <span className="path-tag mb-3 px-3 py-1 text-xs uppercase tracking-wider">Start</span>}
-      <Link to={`/topics/${t.topic_id}`} className="group flex flex-col items-center rounded-full" aria-label={`${t.name}: ${knowledgeLabel(t.knowledge, t.level)}${current ? ', start here' : ''}`}>
-        <Ring value={fresh ? 0 : t.knowledge} size={size + 16} stroke={6}>
-          <span className={`path-node ${current ? 'game-glow' : ''} ${fresh ? 'bg-card-border' : 'game-grad'}`} style={{ width: size, height: size }}>
-            {strong ? <Check className="h-9 w-9 text-white" strokeWidth={3} aria-hidden="true" />
-              : current ? <Play className="h-9 w-9 translate-x-0.5 text-white" fill="currentColor" aria-hidden="true" />
-                : <TopicIcon topicId={t.topic_id} className={`h-8 w-8 ${fresh ? 'text-text-muted' : 'text-white'}`} aria-hidden="true" />}
-          </span>
-        </Ring>
-      </Link>
-      <p className="mt-2 max-w-[min(13rem,64cqw)] text-center text-sm font-bold leading-snug text-text-main">{t.name}</p>
-      <p className="mt-1"><LevelPill level={t.level} knowledge={t.knowledge} /></p>
-    </li>
   );
 }

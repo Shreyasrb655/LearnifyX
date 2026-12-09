@@ -53,7 +53,7 @@ export function useDashboardData(mastery, k) {
     // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway
     // so the roadmap, path nodes and today's lesson can never disagree.
     upNext = reco.recommendations.slice(0, UP_NEXT).map((r) => ({
-      topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, reason: r.reason,
+      topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, subject_id: r.subject_id, reason: r.reason,
       ...(k ? topicKnowledge(k, r.topic_id) : { level: r.level, knowledge: r.knowledge }),
     }));
   } else if (reco === null) {
@@ -62,7 +62,7 @@ export function useDashboardData(mastery, k) {
       .sort((a, b) => (a.knowledge ?? 101) - (b.knowledge ?? 101))
       .slice(0, UP_NEXT)
       .map((t) => ({
-        topic_id: t.topic_id, name: t.name, subject: t.subject, level: t.level, knowledge: t.knowledge,
+        topic_id: t.topic_id, name: t.name, subject: t.subject, subject_id: t.subject_id, level: t.level, knowledge: t.knowledge,
         reason: t.knowledge == null ? 'You have not started this topic yet.' : 'One of your weakest topics right now, so it comes first.',
       }));
   }
