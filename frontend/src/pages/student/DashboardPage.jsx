@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import PathDashboard from '../../components/dashboard/PathDashboard';
 import { useDashboardData } from '../../components/dashboard/useDashboardData';
 import { loadMyKnowledge } from '../../components/knowledge/useMyKnowledge';
+import LiveTestCard from '../../components/classTests/LiveTestCard';
 
 // Phase 15 Part 2: the dashboard is direction A, the learning path (chosen 2026-12-08), decluttered
 // on dash-v2 (2026-12-09): stats, knowledge by topic and recent tests moved to the Progress report;
@@ -13,7 +14,8 @@ import { loadMyKnowledge } from '../../components/knowledge/useMyKnowledge';
 
 function Dashboard({ mastery, k, greeting }) {
   const d = useDashboardData(mastery, k);
-  return <PathDashboard greeting={greeting} d={d} />;
+  // class-tests: a "Live test" card (countdown, Join, result) under the greeting when there is one.
+  return <PathDashboard greeting={greeting} d={d} liveCard={<LiveTestCard />} />;
 }
 
 export default function DashboardPage() {

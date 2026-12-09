@@ -322,7 +322,7 @@ export async function evaluationStarts(userId) {
   const [rows] = await pool.execute(
     `SELECT tm.topic_id, tm.evaluation_score,
             (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
-              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND a.topic_id = tm.topic_id) AS answers,
+              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind <> 'class_test' AND a.topic_id = tm.topic_id) AS answers,
             (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
               WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind = 'evaluation' AND a.topic_id = tm.topic_id) AS eval_answers
        FROM topic_mastery tm

@@ -4,6 +4,7 @@ import { testConnection } from './src/config/database.js';
 import { lanAddresses } from './src/utils/lan.js';
 import http from 'node:http';
 import { initSocket } from './src/realtime/socket.js';
+import { startClassTestTicker } from './src/services/classTestService.js';
 
 async function startServer() {
   // Test database connection
@@ -14,6 +15,8 @@ async function startServer() {
   // Phase 13 C: one HTTP server for the API and Socket.IO (live test monitoring).
   const server = http.createServer(app);
   initSocket(server);
+  // class-tests: "starting now" / "result ready" notifications and expired attempts, every 10 s.
+  startClassTestTicker();
   server.listen(env.PORT, '0.0.0.0', () => {
     console.log(`\n🚀 LearnifyX API Server`);
     console.log(`   Environment: ${env.NODE_ENV}`);

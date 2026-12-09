@@ -4,6 +4,7 @@ import { authorize } from '../middleware/authorize.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { addTime, endTest, liveCards } from '../services/liveTestService.js';
+import { onClassTestSubmitted } from '../services/classTestService.js';
 
 // Phase 13 C: the admin "Live tests" page. Live updates come over Socket.IO; this restores the view
 // after a reload and carries the two logged admin actions.
@@ -19,7 +20,9 @@ router.post('/:attemptId/add-time', catchAsync(async (req, res) => {
 }));
 
 router.post('/:attemptId/end', catchAsync(async (req, res) => {
-  ApiResponse.success(res, await endTest(req.user, req.params.attemptId), 'Test ended');
+  const card = await endTest(req.user, req.params.attemptId);
+  if (card?.kind === 'class_test') await onClassTestSubmitted(card.attempt_id).catch(() => {});
+  ApiResponse.success(res, card, 'Test ended');
 }));
 
 export default router;

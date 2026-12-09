@@ -5,6 +5,7 @@ import { currentApproach } from '../services/personalise/personaliseService.js';
 import { orderQuestions, testOrderFor } from '../services/personalise/profileRules.js';
 import { onStarted, onSubmitted } from '../services/liveTestService.js';
 import { evaluationGateStatus } from '../services/evaluationGate.js';
+import { onClassTestSubmitted } from '../services/classTestService.js';
 
 /** eval-gate: is this student through the evaluation gate? (admins always are) */
 export const getEvaluationStatus = catchAsync(async (req, res) => {
@@ -44,6 +45,7 @@ export const getTopicTestPools = catchAsync(async (req, res) => {
 export const submitAttempt = catchAsync(async (req, res) => {
   const data = await assessmentService.submitAttempt(req.user.id, req.params.attemptId, req.body.answers);
   await onSubmitted(req.params.attemptId, data); // Phase 13 C: no-op for unmonitored tests
+  if (data.kind === 'class_test') await onClassTestSubmitted(req.params.attemptId).catch(() => {});
   ApiResponse.success(res, data, 'Attempt graded');
 });
 

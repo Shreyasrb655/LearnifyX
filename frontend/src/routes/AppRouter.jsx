@@ -30,6 +30,7 @@ import ProgressPage from '../pages/student/ProgressPage.jsx';
 import ProfilePage from '../pages/student/ProfilePage.jsx';
 import SettingsPage from '../pages/student/SettingsPage.jsx';
 import AssessmentPage from '../pages/student/AssessmentPage.jsx';
+import ClassTestPage from '../pages/student/ClassTestPage.jsx';
 import { RequireEvaluation } from '../components/evaluation/EvaluationGate.jsx';
 
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage.jsx';
@@ -42,6 +43,8 @@ import AdminStudentsPage from '../pages/admin/AdminStudentsPage.jsx';
 import AdminVideosPage from '../pages/admin/AdminVideosPage.jsx';
 import AdminProfilePage from '../pages/admin/AdminProfilePage.jsx';
 import LiveTestsPage from '../pages/admin/LiveTestsPage.jsx';
+import ClassTestsPage from '../pages/admin/ClassTestsPage.jsx';
+import ClassTestResultsPage from '../pages/admin/ClassTestResultsPage.jsx';
 import MonitorLayout from '../pages/admin/monitor/MonitorLayout.jsx';
 import MonitorOverviewPage from '../pages/admin/monitor/OverviewPage.jsx';
 import MonitorStudentsPage from '../pages/admin/monitor/StudentsPage.jsx';
@@ -87,6 +90,8 @@ const AppRouter = () => {
                 <Route path="/quizzes/attempts/:id" element={<QuizResultPage />} />
                 <Route path="/assessments/topic/:topicId" element={<AssessmentPage key="topic" kind="topic" />} />
                 <Route path="/progress" element={<ProgressPage />} />
+                {/* class-tests: the evaluation gate applies here too */}
+                <Route path="/class-tests/:id" element={<ClassTestPage />} />
               </Route>
               {/* Open before the evaluation: the evaluation itself, Profile, Settings */}
               <Route path="/assessments/evaluation" element={<AssessmentPage kind="evaluation" />} />
@@ -111,6 +116,8 @@ const AppRouter = () => {
               <Route path="videos" element={<AdminVideosPage />} />
               <Route path="profile" element={<AdminProfilePage />} />
               <Route path="live-tests" element={<LiveTestsPage />} />
+              <Route path="class-tests" element={<ClassTestsPage />} />
+              <Route path="class-tests/:id" element={<ClassTestResultsPage />} />
               <Route path="monitor" element={<MonitorLayout />}>
                 <Route index element={<MonitorOverviewPage />} />
                 <Route path="students" element={<MonitorStudentsPage />} />

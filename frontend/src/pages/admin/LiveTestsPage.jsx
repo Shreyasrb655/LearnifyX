@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   AlertTriangle, Bell, BellOff, CheckCircle2, Clock, EyeOff, Hourglass, Loader2, MousePointerClick, Plus, Radio, Square, Wifi, WifiOff,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ const EVENT_LABEL = {
   time_added: 'Time added',
   ended_by_admin: 'Ended by an admin',
   submitted: 'Submitted',
+  time_up: 'Time up: submitted by the server',
 };
 
 const ALERT = {
@@ -47,6 +49,7 @@ const STATUS = {
   in_progress: { label: 'In test', cls: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
   submitted: { label: 'Submitted', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   ended: { label: 'Ended by admin', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
+  time_up: { label: 'Time up', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
 };
 
 function eventText(e) {
@@ -201,6 +204,10 @@ export default function LiveTestsPage() {
   const [error, setError] = useState('');
   const [linked, setLinked] = useState(false);
   const [subject, setSubject] = useState('all');
+  // class-tests: filter per test ('all', 'evaluation', 'visual' or 'ct:<id>'); ?classTest=<id> preselects one.
+  const [params, setParams] = useSearchParams();
+  const testFilter = params.get('classTest') ? `ct:${params.get('classTest')}` : (params.get('test') ?? 'all');
+  const setTestFilter = (v) => setParams(v.startsWith('ct:') ? { classTest: v.slice(3) } : v === 'all' ? {} : { test: v }, { replace: true });
   const [showFinished, setShowFinished] = useState(true);
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) !== 'off');
   const [flash, setFlash] = useState({});
@@ -249,7 +256,13 @@ export default function LiveTestsPage() {
   const serverNow = now + offset;
   const all = useMemo(() => [...cards.values()], [cards]);
   const subjects = useMemo(() => [...new Set(all.flatMap((c) => c.subjects))].sort(), [all]);
+  const classTests = useMemo(() => [...new Map(all.filter((c) => c.class_test_id).map((c) => [c.class_test_id, c.test])).entries()], [all]);
+  const matchesTest = (c) => testFilter === 'all'
+    || (testFilter === 'evaluation' && c.kind === 'evaluation')
+    || (testFilter === 'visual' && c.kind === 'topic')
+    || testFilter === `ct:${c.class_test_id}`;
   const shown = all
+    .filter(matchesTest)
     .filter((c) => subject === 'all' || c.subjects.includes(subject))
     .filter((c) => showFinished || c.status === 'in_progress')
     .sort((a, b) => (a.status === 'in_progress' ? 0 : 1) - (b.status === 'in_progress' ? 0 : 1)
@@ -288,7 +301,7 @@ export default function LiveTestsPage() {
         .live-flash { animation: liveFlash .9s ease-in-out 4; }
         @media (prefers-reduced-motion: reduce) { .live-flash { animation: none; } }`}</style>
       <PageHero icon={Radio} tone="red" title="Live tests"
-        subtitle="Students taking the evaluation or a topic visual test, updated as it happens.">
+        subtitle="Students taking the evaluation, a topic visual test or a class test, updated as it happens.">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-sm font-bold text-white" data-testid="live-link">
           <span className={`h-2.5 w-2.5 rounded-full ${linked ? 'bg-emerald-300 motion-safe:animate-pulse' : 'bg-white/60'}`} /> {linked ? 'Live' : 'Connecting…'}
         </span>
@@ -313,7 +326,20 @@ export default function LiveTestsPage() {
             {s === 'all' ? 'All subjects' : s}
           </button>
         ))}
-        <label className="ml-auto inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <label className="ml-auto inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+          Test
+          <select value={testFilter} onChange={(e) => setTestFilter(e.target.value)} data-testid="test-filter"
+            className="min-h-10 rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
+            <option value="all">All tests</option>
+            <option value="evaluation">Evaluation</option>
+            <option value="visual">Topic visual tests</option>
+            {classTests.map(([id, label]) => <option key={id} value={`ct:${id}`}>{label}</option>)}
+            {testFilter.startsWith('ct:') && !classTests.some(([id]) => `ct:${id}` === testFilter) && (
+              <option value={testFilter}>Class test #{testFilter.slice(3)} (no one yet)</option>
+            )}
+          </select>
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
           <input type="checkbox" checked={showFinished} onChange={(e) => setShowFinished(e.target.checked)} /> Show finished
         </label>
       </div>

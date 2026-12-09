@@ -28,11 +28,14 @@ export const isAnswered = (v) => !(v == null || v === '' || (Array.isArray(v) &&
 
 async function attemptRow(attemptId) {
   const [[a]] = await pool.execute(
-    `SELECT at.*, u.first_name, u.last_name, u.email, t.name AS topic_name, s.name AS topic_subject
+    `SELECT at.*, u.first_name, u.last_name, u.email, t.name AS topic_name, s.name AS topic_subject,
+            ct.title AS class_test_title, cs.name AS class_test_subject
        FROM assessment_attempts at
        JOIN users u ON u.id = at.user_id
        LEFT JOIN topics t ON t.id = at.topic_id
        LEFT JOIN subjects s ON s.id = t.subject_id
+       LEFT JOIN class_tests ct ON ct.id = at.class_test_id
+       LEFT JOIN subjects cs ON cs.id = ct.subject_id
       WHERE at.id = ?`, [attemptId]);
   return a ?? null;
 }
@@ -112,11 +115,13 @@ export async function buildCard(attemptId) {
   return {
     attempt_id: a.id,
     student: { id: a.user_id, name, email: a.email },
-    test: a.kind === 'evaluation' ? 'Evaluation test' : `Visual test: ${a.topic_name}`,
+    test: a.kind === 'evaluation' ? 'Evaluation test' : a.kind === 'class_test' ? `Class test: ${a.class_test_title}` : `Visual test: ${a.topic_name}`,
     kind: a.kind,
     test_pool: a.test_pool,
-    subjects: a.kind === 'evaluation' ? subjects.map((r) => r.name) : [a.topic_subject].filter(Boolean),
-    status: live ? 'in_progress' : a.ended_by ? 'ended' : a.status === 'completed' ? 'submitted' : a.status,
+    class_test_id: a.class_test_id ?? null,
+    subjects: a.kind === 'evaluation' ? subjects.map((r) => r.name)
+      : a.kind === 'class_test' ? [a.class_test_subject].filter(Boolean) : [a.topic_subject].filter(Boolean),
+    status: live ? 'in_progress' : a.ended_by ? 'ended' : a.ended_reason === 'time_up' ? 'time_up' : a.status === 'completed' ? 'submitted' : a.status,
     started_at: a.started_at,
     completed_at: a.completed_at,
     ends_at: endsAt,
@@ -166,7 +171,7 @@ export async function track(attemptOrId, type, payload = null, actorId = null) {
 export async function liveCards() {
   const [rows] = await pool.execute(
     `SELECT at.id FROM assessment_attempts at
-      WHERE (at.kind = 'evaluation' OR (at.kind = 'topic' AND at.test_pool = 'visual'))
+      WHERE (at.kind IN ('evaluation', 'class_test') OR (at.kind = 'topic' AND at.test_pool = 'visual'))
         AND (at.status = 'in_progress'
              -- a running test with activity in the last 2 h that is still inside its time (+30 min grace);
              -- an abandoned one drops off instead of sitting on the live page for ever
@@ -270,6 +275,28 @@ export async function addTime(admin, attemptId, minutes) {
   const card = await buildCard(a.id);
   io?.to(attemptRoom(a.id)).emit('test:time', { attempt_id: a.id, time_limit_seconds: card.time_limit_seconds, added_minutes: m });
   return card;
+}
+
+/**
+ * class-tests: a class-test attempt whose time ran out while the student's tab was closed (so the
+ * runner never auto-submitted) is submitted from its live answers, like "End test" does.
+ */
+export async function submitExpired(attemptId) {
+  const a = await attemptRow(Number(attemptId));
+  if (!a || a.status !== 'in_progress') return null;
+  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  const answers = rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
+  let result;
+  try {
+    result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
+  } catch (err) {
+    if (err?.statusCode === 409) return null; // the runner's own auto-submit got there first
+    throw err;
+  }
+  await pool.execute("UPDATE assessment_attempts SET ended_reason = 'time_up' WHERE id = ?", [a.id]);
+  await track(a, 'time_up', { answered: answers.length, score_pct: result.overall_pct });
+  io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'time_up' });
+  return result;
 }
 
 export async function endTest(admin, attemptId) {

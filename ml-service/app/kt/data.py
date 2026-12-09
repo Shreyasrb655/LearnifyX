@@ -9,6 +9,7 @@ from .events import ANSWER, DIFFICULTIES, FEEDBACK, FAST_SECONDS, SECONDS_PER_DA
 
 EPOCH = datetime(2020, 1, 1)
 
+# class-tests: teacher-hosted class tests do not feed KT (kind 'class_test' is skipped).
 # Every completed answer, when it happened (answered_at, else the attempt's completion), oldest first.
 _ANSWERS_SQL = """
     SELECT at.user_id, a.topic_id, q.difficulty, a.time_taken, a.is_correct,
@@ -17,7 +18,7 @@ _ANSWERS_SQL = """
     FROM assessment_answers a
     JOIN assessment_attempts at ON at.id = a.attempt_id
     JOIN assessment_questions q ON q.id = a.question_id
-    WHERE at.status = 'completed' AND a.is_correct IS NOT NULL {where}
+    WHERE at.status = 'completed' AND at.kind <> 'class_test' AND a.is_correct IS NOT NULL {where}
     ORDER BY at.user_id, at_time, at.id, a.position
 """
 
@@ -63,7 +64,7 @@ def student_topics(user_id: int) -> list[int]:
            UNION
            SELECT DISTINCT a.topic_id FROM assessment_answers a
            JOIN assessment_attempts at ON at.id = a.attempt_id
-           WHERE at.user_id = %s AND at.status = 'completed'""",
+           WHERE at.user_id = %s AND at.status = 'completed' AND at.kind <> 'class_test'""",
         (user_id, user_id),
     )
     return sorted(int(r["id"]) for r in rows)

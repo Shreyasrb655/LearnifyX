@@ -173,7 +173,9 @@ async function servedQuestions(conn, attempt) {
  * view can show time left and add time. Plain topic tests stay untimed.
  */
 export const TEST_TIME_LIMITS = Object.freeze({ evaluation: 30 * 60, visual: 15 * 60 });
-export const isMonitoredTest = (kind, testPool) => kind === 'evaluation' || (kind === 'topic' && testPool === 'visual');
+// class-tests: a teacher-hosted class test is always monitored; its time limit runs to the end of
+// the class test's window (set when the student joins).
+export const isMonitoredTest = (kind, testPool) => kind === 'evaluation' || kind === 'class_test' || (kind === 'topic' && testPool === 'visual');
 const timeLimitFor = (kind, testPool) => (kind === 'evaluation' ? TEST_TIME_LIMITS.evaluation
   : isMonitoredTest(kind, testPool) ? TEST_TIME_LIMITS.visual : null);
 
@@ -316,6 +318,52 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
 }
 
 export const startEvaluation = (userId) => startAttempt(userId, 'evaluation');
+
+/**
+ * class-tests: join a class test. One attempt per student per class test (unique index): an
+ * in-progress one is resumed, a finished one is refused. The questions are the class test's own
+ * list, in the teacher's order; the time limit runs to the end of the class test's window.
+ * The caller has already checked the audience and that the window is open.
+ */
+export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[existing]] = await conn.execute(
+      'SELECT * FROM assessment_attempts WHERE class_test_id = ? AND user_id = ? FOR UPDATE', [classTest.id, userId]);
+    if (existing) {
+      if (existing.status !== 'in_progress') throw ApiError.conflict('You have already taken this class test');
+      const questions = await servedQuestions(conn, existing);
+      await conn.commit();
+      return attemptPayload(existing, questions, true);
+    }
+    const ids = parseJson(classTest.question_ids) ?? [];
+    const [rows] = ids.length ? await conn.query('SELECT id FROM assessment_questions WHERE id IN (?) AND is_active = 1', [ids]) : [[]];
+    const active = new Set(rows.map((r) => r.id));
+    const served = ids.filter((id) => active.has(id));
+    if (!served.length) throw ApiError.notFound('This class test has no questions');
+    const limit = Math.max(60, Math.round((new Date(windowEndsAt).getTime() - Date.now()) / 1000));
+    let ins;
+    try {
+      [ins] = await conn.execute(
+        `INSERT INTO assessment_attempts (user_id, kind, test_pool, class_test_id, status, time_limit_seconds, total_questions, served_question_ids)
+         VALUES (?, 'class_test', 'standard', ?, 'in_progress', ?, ?, ?)`,
+        [userId, classTest.id, limit, served.length, JSON.stringify(served)]);
+    } catch (err) {
+      if (err?.code === 'ER_DUP_ENTRY') throw ApiError.conflict('You have already joined this class test');
+      throw err;
+    }
+    const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [ins.insertId]);
+    const questions = await servedQuestions(conn, attempt);
+    await conn.commit();
+    return attemptPayload(attempt, questions, false);
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
 export const startTopicTest = (userId, topicId, testPool = 'standard') => startAttempt(userId, 'topic', topicId, testPool);
 
 /**
@@ -447,13 +495,14 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
  * buckets by this attempt's per-topic score instead (mastery isn't touched by it).
  */
 function resultPayload(attempt, overallPct, correctCount, totalQuestions, topics) {
-  const bucketOf = (t) => (attempt.kind === 'evaluation' ? band(t.score) : t.state);
+  const bucketOf = (t) => (attempt.kind === 'topic' ? t.state : band(t.score));
   const pick = (state) => topics.filter((t) => !t.skipped && bucketOf(t) === state)
     .map(({ topic_id, name, subject, score, mastery_score }) => ({ topic_id, name, subject, score, mastery_score }));
   return {
     attempt_id: attempt.id,
     kind: attempt.kind,
     diagnostic: attempt.kind === 'evaluation',
+    class_test_id: attempt.class_test_id ?? null,
     overall_pct: overallPct,
     correct_count: correctCount,
     total_questions: totalQuestions,
@@ -523,6 +572,17 @@ export async function submitAttempt(userId, attemptId, answers) {
        WHERE id = ?`,
       [graded.correctCount, graded.overallPct, attemptId]
     );
+
+    // class-tests: a class test is graded like any test but changes nothing else: no mastery,
+    // no KT input (the KT loader skips kind 'class_test'), no XP, no gate.
+    if (attempt.kind === 'class_test') {
+      const topics = graded.topics.map((t) => ({ ...t, skipped: false, state: band(t.score), mastery_score: null }));
+      await conn.commit();
+      return {
+        ...resultPayload(attempt, graded.overallPct, graded.correctCount, graded.totalQuestions, topics),
+        answered_count: graded.outcomes.filter((o) => o.answered).length,
+      };
+    }
 
     const topics = [];
     for (const t of graded.topics) {
@@ -650,14 +710,14 @@ export async function getMasteryOverview(userId) {
      FROM assessment_answers a
      JOIN assessment_attempts at ON at.id = a.attempt_id
      JOIN assessment_questions q ON q.id = a.question_id
-     WHERE at.user_id = ? AND at.status = 'completed' AND a.response IS NOT NULL
+     WHERE at.user_id = ? AND at.status = 'completed' AND at.kind <> 'class_test' AND a.response IS NOT NULL
      GROUP BY q.qtype`,
     [userId]
   );
   const [[totals]] = await pool.execute(
     `SELECT SUM(kind = 'evaluation') AS evaluations, SUM(kind = 'topic') AS topic_tests,
             COALESCE(SUM(time_taken), 0) AS seconds, AVG(score_pct) AS avg_score
-     FROM assessment_attempts WHERE user_id = ? AND status = 'completed'`,
+     FROM assessment_attempts WHERE user_id = ? AND status = 'completed' AND kind <> 'class_test'`,
     [userId]
   );
   // Completed attempts oldest-first, for score trends and recent activity.
@@ -666,7 +726,7 @@ export async function getMasteryOverview(userId) {
             at.total_questions, at.time_taken, at.completed_at
      FROM assessment_attempts at
      LEFT JOIN topics t ON t.id = at.topic_id
-     WHERE at.user_id = ? AND at.status = 'completed'
+     WHERE at.user_id = ? AND at.status = 'completed' AND at.kind <> 'class_test'
      ORDER BY at.completed_at, at.id`,
     [userId]
   );
@@ -710,6 +770,7 @@ export const assessmentService = {
   buildEvaluationBlueprint,
   startEvaluation,
   startTopicTest,
+  startClassTestAttempt,
   getTopicTestPools,
   gradeAttempt,
   submitAttempt,

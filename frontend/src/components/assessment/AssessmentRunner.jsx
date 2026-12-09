@@ -105,8 +105,9 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   const isLast = index === questions.length - 1;
   const setAnswer = (value) => setAnswers((prev) => ({ ...prev, [question.question_id]: value }));
   const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
-  // The evaluation is a diagnostic, so it runs without help; topic tests keep Steve's hints.
-  const hintsAllowed = attempt.kind !== 'evaluation';
+  // The evaluation is a diagnostic and a class test is an exam, so they run without help; topic
+  // tests keep Steve's hints.
+  const hintsAllowed = attempt.kind === 'topic';
 
   return (
     // data-steve-avoid: the wandering Steve never sits on the running test.

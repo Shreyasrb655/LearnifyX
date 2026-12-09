@@ -9,6 +9,6 @@ export const isOpenBeforeEvaluation = (pathname) =>
   OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 /** Gated student pages (the public pages and admin area are not student pages). */
-const STUDENT_PREFIXES = ['/dashboard', '/subjects', '/topics', '/resources', '/quizzes', '/assessments', '/progress'];
+const STUDENT_PREFIXES = ['/dashboard', '/subjects', '/topics', '/resources', '/quizzes', '/assessments', '/progress', '/class-tests'];
 export const isGatedStudentPath = (pathname) =>
   !isOpenBeforeEvaluation(pathname) && STUDENT_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

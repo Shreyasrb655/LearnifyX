@@ -1,0 +1,407 @@
+import pool from '../config/database.js';
+import { ApiError } from '../utils/ApiError.js';
+import { assessmentService } from './assessmentService.js';
+import { onStarted, submitExpired } from './liveTestService.js';
+
+/**
+ * class-tests: teacher-hosted live tests.
+ * An admin schedules a class test for a branch + semester: 5-20 questions picked from the topic-test
+ * banks (text and visual; never the evaluation pool), a duration and a start time. Students in the
+ * audience join during the window (starts_at .. starts_at + duration), once. Taking it is the normal
+ * test runner + grader, monitored like the evaluation (Live tests page). Results never touch mastery.
+ * State: 'cancelled', else 'scheduled' (before start), 'live' (in the window), 'finished' (after).
+ */
+
+export const MIN_QUESTIONS = 5;
+export const MAX_QUESTIONS = 20;
+const MIN_MINUTES = 2;
+const MAX_MINUTES = 180;
+/** Students see finished class tests (with their result) on the dashboard for this long. */
+const SHOW_FINISHED_HOURS = 24;
+/** And upcoming ones from this far ahead. */
+const SHOW_UPCOMING_DAYS = 7;
+/** A class-test attempt past its time by this much (tab closed) is submitted by the server. */
+const EXPIRE_GRACE_SECONDS = 30;
+
+const json = (v) => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
+const endsAt = (ct) => new Date(new Date(ct.starts_at).getTime() + Number(ct.duration_minutes) * 60000);
+
+export function stateOf(ct, now = Date.now()) {
+  if (ct.status === 'cancelled') return 'cancelled';
+  if (now < new Date(ct.starts_at).getTime()) return 'scheduled';
+  if (now < endsAt(ct).getTime()) return 'live';
+  return 'finished';
+}
+
+const studentName = (r) => `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() || r.name || r.email;
+
+async function row(id, conn = pool) {
+  const [[ct]] = await conn.execute(
+    `SELECT ct.*, s.name AS subject_name FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id WHERE ct.id = ?`, [Number(id)]);
+  return ct ?? null;
+}
+
+function publicTest(ct, extra = {}) {
+  return {
+    id: ct.id,
+    title: ct.title,
+    subject_id: ct.subject_id,
+    subject_name: ct.subject_name,
+    topic_ids: json(ct.topic_ids) ?? [],
+    question_count: (json(ct.question_ids) ?? []).length,
+    duration_minutes: Number(ct.duration_minutes),
+    starts_at: new Date(ct.starts_at),
+    ends_at: endsAt(ct),
+    branch: ct.branch,
+    semester: Number(ct.semester),
+    status: ct.status,
+    state: stateOf(ct),
+    ...extra,
+  };
+}
+
+/** Real students in a branch + semester (synthetic, simulated students are left out). */
+export async function audienceIds(branch, semester, conn = pool) {
+  const where = ["role = 'STUDENT'", 'is_synthetic = 0'];
+  const args = [];
+  if (branch) { where.push('branch = ?'); args.push(branch); }
+  if (semester) { where.push('semester = ?'); args.push(Number(semester)); }
+  const [rows] = await conn.execute(`SELECT id FROM users WHERE ${where.join(' AND ')}`, args);
+  return rows.map((r) => r.id);
+}
+
+// ---------- admin: the question picker ----------
+
+/** Subjects whose topics have topic-test questions, with their branch/semester and counts. */
+export async function pickerOptions() {
+  const [subjects] = await pool.query(
+    `SELECT s.id, s.name, s.branch, s.semester, COUNT(q.id) AS questions, COALESCE(SUM(q.presentation IS NOT NULL), 0) AS visual
+       FROM subjects s
+       JOIN topics t ON t.subject_id = s.id
+       JOIN assessment_questions q ON q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 0
+      GROUP BY s.id, s.name, s.branch, s.semester
+      ORDER BY s.branch, s.semester, s.name`);
+  const [audiences] = await pool.query(
+    `SELECT branch, semester, COUNT(*) AS students FROM users
+      WHERE role = 'STUDENT' AND is_synthetic = 0 AND branch IS NOT NULL AND semester IS NOT NULL
+      GROUP BY branch, semester ORDER BY branch, semester`);
+  return {
+    subjects: subjects.map((s) => ({ ...s, questions: Number(s.questions), visual: Number(s.visual), semester: Number(s.semester) })),
+    audiences: audiences.map((a) => ({ branch: a.branch, semester: Number(a.semester), students: Number(a.students) })),
+    limits: { min_questions: MIN_QUESTIONS, max_questions: MAX_QUESTIONS, min_minutes: MIN_MINUTES, max_minutes: MAX_MINUTES },
+  };
+}
+
+/** A subject's topic-test questions (both banks), for picking. No answers are sent. */
+export async function pickerQuestions(subjectId) {
+  const [topics] = await pool.execute(
+    'SELECT id, name, order_index FROM topics WHERE subject_id = ? ORDER BY order_index, id', [Number(subjectId)]);
+  const [qs] = await pool.execute(
+    `SELECT q.id, q.topic_id, q.qtype, q.difficulty, q.prompt, q.presentation IS NOT NULL AS visual
+       FROM assessment_questions q JOIN topics t ON t.id = q.topic_id
+      WHERE t.subject_id = ? AND q.is_active = 1 AND q.is_evaluation = 0
+      ORDER BY t.order_index, t.id, q.presentation IS NOT NULL, q.id`, [Number(subjectId)]);
+  return {
+    topics: topics.map((t) => ({ id: t.id, name: t.name })),
+    questions: qs.map((q) => ({ id: q.id, topic_id: q.topic_id, qtype: q.qtype, difficulty: q.difficulty, prompt: q.prompt, visual: Boolean(Number(q.visual)) })),
+  };
+}
+
+// ---------- admin: create / edit / cancel ----------
+
+async function validate(body, conn = pool) {
+  const title = String(body.title ?? '').trim();
+  if (title.length < 3 || title.length > 160) throw ApiError.badRequest('Give the class test a title (3-160 characters)');
+  const subjectId = Number(body.subject_id);
+  const [[subject]] = await conn.execute('SELECT id, branch, semester FROM subjects WHERE id = ?', [subjectId || 0]);
+  if (!subject) throw ApiError.badRequest('Pick a subject');
+  const ids = [...new Set((Array.isArray(body.question_ids) ? body.question_ids : []).map(Number).filter(Number.isInteger))];
+  if (ids.length < MIN_QUESTIONS || ids.length > MAX_QUESTIONS) throw ApiError.badRequest(`Pick ${MIN_QUESTIONS} to ${MAX_QUESTIONS} questions (picked ${ids.length})`);
+  const [ok] = await conn.query(
+    `SELECT q.id FROM assessment_questions q JOIN topics t ON t.id = q.topic_id
+      WHERE q.id IN (?) AND t.subject_id = ? AND q.is_active = 1 AND q.is_evaluation = 0`, [ids, subjectId]);
+  if (ok.length !== ids.length) throw ApiError.badRequest('Some questions are not active topic-test questions of this subject');
+  const minutes = Math.round(Number(body.duration_minutes));
+  if (!Number.isFinite(minutes) || minutes < MIN_MINUTES || minutes > MAX_MINUTES) throw ApiError.badRequest(`Duration must be ${MIN_MINUTES}-${MAX_MINUTES} minutes`);
+  const startsAt = new Date(body.starts_at);
+  if (Number.isNaN(startsAt.getTime())) throw ApiError.badRequest('Give a valid start time');
+  if (startsAt.getTime() < Date.now() - 60000) throw ApiError.badRequest('The start time is in the past');
+  const branch = String(body.branch ?? subject.branch ?? '').trim();
+  const semester = Number(body.semester ?? subject.semester);
+  if (!branch || !Number.isInteger(semester) || semester < 1 || semester > 8) throw ApiError.badRequest('Pick the audience: branch and semester');
+  const topicIds = [...new Set((Array.isArray(body.topic_ids) ? body.topic_ids : []).map(Number).filter(Number.isInteger))];
+  return { title, subjectId, ids, minutes, startsAt, branch, semester, topicIds };
+}
+
+export async function createClassTest(admin, body) {
+  const v = await validate(body);
+  const [ins] = await pool.execute(
+    `INSERT INTO class_tests (title, subject_id, topic_ids, question_ids, duration_minutes, starts_at, branch, semester, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, admin.id]);
+  const ct = await row(ins.insertId);
+  await hooks.scheduled(ct, false);
+  return getClassTest(ct.id);
+}
+
+export async function updateClassTest(admin, id, body) {
+  const ct = await row(id);
+  if (!ct) throw ApiError.notFound('Class test not found');
+  if (stateOf(ct) !== 'scheduled') throw ApiError.conflict('Only a class test that has not started can be edited');
+  const v = await validate(body);
+  await pool.execute(
+    `UPDATE class_tests SET title = ?, subject_id = ?, topic_ids = ?, question_ids = ?, duration_minutes = ?, starts_at = ?, branch = ?, semester = ?,
+            start_notified_at = NULL, results_notified_at = NULL
+      WHERE id = ?`,
+    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, ct.id]);
+  await hooks.scheduled(await row(ct.id), true);
+  return getClassTest(ct.id);
+}
+
+export async function cancelClassTest(admin, id) {
+  const ct = await row(id);
+  if (!ct) throw ApiError.notFound('Class test not found');
+  const state = stateOf(ct);
+  if (state === 'cancelled') return getClassTest(ct.id);
+  if (state === 'finished') throw ApiError.conflict('This class test has already finished');
+  const [[running]] = await pool.execute('SELECT COUNT(*) AS n FROM assessment_attempts WHERE class_test_id = ?', [ct.id]);
+  if (Number(running.n) > 0) throw ApiError.conflict('Students have already joined; end their tests from Live tests instead');
+  await pool.execute("UPDATE class_tests SET status = 'cancelled', cancelled_at = NOW() WHERE id = ?", [ct.id]);
+  await hooks.cancelled(ct);
+  return getClassTest(ct.id);
+}
+
+// ---------- admin: list, detail, results ----------
+
+export async function listClassTests() {
+  const [rows] = await pool.query(
+    `SELECT ct.*, s.name AS subject_name,
+            (SELECT COUNT(*) FROM assessment_attempts a WHERE a.class_test_id = ct.id) AS joined,
+            (SELECT COUNT(*) FROM assessment_attempts a WHERE a.class_test_id = ct.id AND a.status = 'completed') AS submitted
+       FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id
+      ORDER BY ct.starts_at DESC, ct.id DESC LIMIT 300`);
+  const [aud] = await pool.query(
+    `SELECT branch, semester, COUNT(*) AS n FROM users WHERE role = 'STUDENT' AND is_synthetic = 0 GROUP BY branch, semester`);
+  const size = new Map(aud.map((a) => [`${a.branch}|${a.semester}`, Number(a.n)]));
+  return {
+    server_time: new Date(),
+    tests: rows.map((ct) => publicTest(ct, {
+      joined: Number(ct.joined), submitted: Number(ct.submitted), audience_size: size.get(`${ct.branch}|${ct.semester}`) ?? 0,
+    })),
+  };
+}
+
+export async function getClassTest(id) {
+  const ct = await row(id);
+  if (!ct) throw ApiError.notFound('Class test not found');
+  const ids = json(ct.question_ids) ?? [];
+  const [qs] = ids.length ? await pool.query(
+    `SELECT q.id, q.topic_id, t.name AS topic_name, q.qtype, q.difficulty, q.prompt, q.presentation IS NOT NULL AS visual
+       FROM assessment_questions q JOIN topics t ON t.id = q.topic_id WHERE q.id IN (?)`, [ids]) : [[]];
+  const byId = new Map(qs.map((q) => [q.id, { ...q, visual: Boolean(Number(q.visual)) }]));
+  return { ...publicTest(ct), question_ids: ids, questions: ids.map((qid) => byId.get(qid)).filter(Boolean), server_time: new Date() };
+}
+
+const OUTCOME = { admin_ended: 'Ended by teacher', time_up: 'Time up (auto-submitted)' };
+
+/** One row per audience student (and anyone else who joined): score, answered, focus lost, outcome. */
+export async function classTestResults(id) {
+  const ct = await row(id);
+  if (!ct) throw ApiError.notFound('Class test not found');
+  const [attempts] = await pool.execute(
+    `SELECT a.id, a.user_id, a.status, a.score_pct, a.correct_count, a.total_questions, a.started_at, a.completed_at, a.ended_reason,
+            u.first_name, u.last_name, u.name, u.email, u.usn,
+            (SELECT COUNT(*) FROM assessment_answers x WHERE x.attempt_id = a.id AND x.response IS NOT NULL) AS graded_answered,
+            (SELECT COUNT(*) FROM test_live_answers x WHERE x.attempt_id = a.id AND x.response IS NOT NULL AND x.response NOT IN ('null', '""', '[]', '{}')) AS live_answered,
+            (SELECT COUNT(*) FROM test_events e WHERE e.attempt_id = a.id AND e.type = 'focus_lost') AS focus_lost
+       FROM assessment_attempts a JOIN users u ON u.id = a.user_id
+      WHERE a.class_test_id = ?`, [ct.id]);
+  const [absent] = await pool.execute(
+    `SELECT u.id AS user_id, u.first_name, u.last_name, u.name, u.email, u.usn FROM users u
+      WHERE u.role = 'STUDENT' AND u.is_synthetic = 0 AND u.branch = ? AND u.semester = ?
+        AND NOT EXISTS (SELECT 1 FROM assessment_attempts a WHERE a.class_test_id = ? AND a.user_id = u.id)`,
+    [ct.branch, ct.semester, ct.id]);
+  const total = (json(ct.question_ids) ?? []).length;
+  const rows = [
+    ...attempts.map((a) => ({
+      attempt_id: a.id,
+      student: { id: a.user_id, name: studentName(a), email: a.email, usn: a.usn ?? null },
+      status: a.status === 'in_progress' ? 'in_progress' : 'completed',
+      outcome: a.status === 'in_progress' ? 'In progress' : OUTCOME[a.ended_reason] ?? 'Submitted',
+      score_pct: a.score_pct == null ? null : Number(a.score_pct),
+      correct: a.status === 'completed' ? Number(a.correct_count) : null,
+      answered: Number(a.status === 'completed' ? a.graded_answered : a.live_answered),
+      total_questions: Number(a.total_questions) || total,
+      focus_lost: Number(a.focus_lost),
+      started_at: a.started_at,
+      completed_at: a.completed_at,
+    })),
+    ...absent.map((u) => ({
+      attempt_id: null,
+      student: { id: u.user_id, name: studentName(u), email: u.email, usn: u.usn ?? null },
+      status: 'not_joined', outcome: 'Did not join', score_pct: null, correct: null, answered: 0,
+      total_questions: total, focus_lost: 0, started_at: null, completed_at: null,
+    })),
+  ].sort((x, y) => (y.score_pct ?? -1) - (x.score_pct ?? -1) || x.student.name.localeCompare(y.student.name));
+  const done = rows.filter((r) => r.status === 'completed');
+  const avg = done.length ? Math.round((100 * done.reduce((s, r) => s + r.score_pct, 0)) / done.length) / 100 : null;
+  return { test: publicTest(ct), summary: { audience: rows.length, joined: attempts.length, submitted: done.length, average_pct: avg }, rows };
+}
+
+const csvCell = (v) => {
+  const s = v == null ? '' : String(v);
+  // Quote everything; a leading =,+,-,@ is prefixed so spreadsheets never run it as a formula.
+  return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
+const iso = (d) => (d ? new Date(d).toISOString() : '');
+
+export async function classTestResultsCsv(id) {
+  const { test, rows } = await classTestResults(id);
+  const head = ['Student', 'Email', 'USN', 'Score %', 'Correct', 'Answered', 'Questions', 'Focus lost', 'Outcome', 'Started (UTC)', 'Finished (UTC)'];
+  const lines = [head, ...rows.map((r) => [r.student.name, r.student.email, r.student.usn, r.score_pct, r.correct, r.answered, r.total_questions,
+    r.focus_lost, r.outcome, iso(r.started_at), iso(r.completed_at)])].map((cells) => cells.map(csvCell).join(','));
+  const name = `class-test-${test.id}-${test.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'results'}.csv`;
+  return { name, csv: `﻿${lines.join('\r\n')}\r\n` };
+}
+
+// ---------- students ----------
+
+async function forStudent(userId, id) {
+  const [[user]] = await pool.execute('SELECT id, branch, semester FROM users WHERE id = ?', [userId]);
+  const ct = await row(id);
+  if (!ct || !user || ct.branch !== user.branch || Number(ct.semester) !== Number(user.semester)) throw ApiError.notFound('Class test not found');
+  return ct;
+}
+
+async function myAttempt(userId, classTestId) {
+  const [[a]] = await pool.execute(
+    'SELECT id, status, score_pct, completed_at, ended_reason FROM assessment_attempts WHERE class_test_id = ? AND user_id = ?', [classTestId, userId]);
+  return a ? { attempt_id: a.id, status: a.status, completed_at: a.completed_at, ended_reason: a.ended_reason } : null;
+}
+
+/** Results are shown once the window has closed (so nobody shares right/wrong mid-test). */
+const resultsOpen = (ct) => stateOf(ct) === 'finished';
+
+/** The student's class tests: upcoming (7 days), live, and finished in the last 24 h. */
+export async function myClassTests(userId) {
+  const [[user]] = await pool.execute('SELECT branch, semester FROM users WHERE id = ?', [userId]);
+  if (!user?.branch || !user?.semester) return { server_time: new Date(), tests: [] };
+  const [rows] = await pool.execute(
+    `SELECT ct.*, s.name AS subject_name FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id
+      WHERE ct.branch = ? AND ct.semester = ? AND ct.status = 'scheduled'
+        AND ct.starts_at <= NOW() + INTERVAL ${SHOW_UPCOMING_DAYS} DAY
+        AND ct.starts_at + INTERVAL ct.duration_minutes MINUTE >= NOW() - INTERVAL ${SHOW_FINISHED_HOURS} HOUR
+      ORDER BY ct.starts_at`, [user.branch, user.semester]);
+  const tests = [];
+  for (const ct of rows) {
+    const mine = await myAttempt(userId, ct.id);
+    const state = stateOf(ct);
+    if (state === 'finished' && !mine) continue; // missed: nothing to show
+    tests.push(publicTest(ct, { my_attempt: mine, result_ready: Boolean(mine && mine.status === 'completed' && resultsOpen(ct)) }));
+  }
+  return { server_time: new Date(), tests };
+}
+
+export async function myClassTest(userId, id) {
+  const ct = await forStudent(userId, id);
+  const mine = await myAttempt(userId, ct.id);
+  return { ...publicTest(ct, { my_attempt: mine, result_ready: Boolean(mine && mine.status === 'completed' && resultsOpen(ct)) }), server_time: new Date() };
+}
+
+export async function joinClassTest(user, id) {
+  const ct = await forStudent(user.id, id);
+  const state = stateOf(ct);
+  if (state === 'cancelled') throw ApiError.conflict('This class test was cancelled');
+  if (state === 'scheduled') throw ApiError.conflict('This class test has not started yet');
+  const mine = await myAttempt(user.id, ct.id);
+  if (state === 'finished' && !(mine && mine.status === 'in_progress')) throw ApiError.conflict('This class test has finished');
+  const data = await assessmentService.startClassTestAttempt(user.id, ct, endsAt(ct));
+  await onStarted(data.attempt_id, data.resumed); // live monitoring, like the evaluation
+  return { ...data, class_test: publicTest(ct) };
+}
+
+/** The student's own result, once the window has closed. */
+export async function myClassTestResult(userId, id) {
+  const ct = await forStudent(userId, id);
+  const mine = await myAttempt(userId, ct.id);
+  if (!mine) throw ApiError.notFound('You did not take this class test');
+  if (mine.status !== 'completed') throw ApiError.conflict('Your test is still running');
+  if (!resultsOpen(ct)) return { ready: false, ready_at: endsAt(ct), test: publicTest(ct) };
+  const result = await assessmentService.getAttemptResult(userId, mine.attempt_id);
+  const [[c]] = await pool.execute(
+    'SELECT COUNT(*) AS answered FROM assessment_answers WHERE attempt_id = ? AND response IS NOT NULL', [mine.attempt_id]);
+  // Per-topic scores only: no answer key and no mastery (a class test does not change it).
+  return {
+    ready: true,
+    test: publicTest(ct),
+    outcome: OUTCOME[mine.ended_reason] ?? 'Submitted',
+    overall_pct: result.overall_pct,
+    correct_count: result.correct_count,
+    total_questions: result.total_questions,
+    answered_count: Number(c.answered),
+    topics: result.topics.map(({ topic_id, name, subject, score }) => ({ topic_id, name, subject, score })),
+  };
+}
+
+// ---------- background tick: expire attempts (+ the notifications Part 3 hooks in) ----------
+
+/** Hooks for notifications; set by notificationService so this file has no dependency on it. */
+export const hooks = {
+  scheduled: async () => {},
+  cancelled: async () => {},
+  starting: async () => {},
+  resultsReady: async () => {},
+};
+
+export async function tick() {
+  // 1. "Starting now", once per class test.
+  const [starting] = await pool.query(
+    `SELECT ct.*, s.name AS subject_name FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id
+      WHERE ct.status = 'scheduled' AND ct.start_notified_at IS NULL AND ct.starts_at <= NOW()
+        AND ct.starts_at + INTERVAL ct.duration_minutes MINUTE > NOW()`);
+  for (const ct of starting) {
+    const [u] = await pool.execute('UPDATE class_tests SET start_notified_at = NOW() WHERE id = ? AND start_notified_at IS NULL', [ct.id]);
+    if (u.affectedRows) await hooks.starting(ct);
+  }
+  // 2. Attempts whose time ran out with no tab open to auto-submit them.
+  const [expired] = await pool.query(
+    `SELECT id FROM assessment_attempts
+      WHERE kind = 'class_test' AND status = 'in_progress' AND time_limit_seconds IS NOT NULL
+        AND started_at + INTERVAL (time_limit_seconds + extra_seconds + ${EXPIRE_GRACE_SECONDS}) SECOND < NOW()
+      LIMIT 50`);
+  for (const a of expired) {
+    try { if (await submitExpired(a.id)) await onClassTestSubmitted(a.id); } catch (err) { console.error('[class-tests] expire failed:', err.message); }
+  }
+  // 3. "Result ready" once the window has closed, for everyone who submitted.
+  const [closed] = await pool.query(
+    `SELECT ct.*, s.name AS subject_name FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id
+      WHERE ct.status = 'scheduled' AND ct.results_notified_at IS NULL
+        AND ct.starts_at + INTERVAL ct.duration_minutes MINUTE <= NOW()`);
+  for (const ct of closed) {
+    const [u] = await pool.execute('UPDATE class_tests SET results_notified_at = NOW() WHERE id = ? AND results_notified_at IS NULL', [ct.id]);
+    if (!u.affectedRows) continue;
+    const [done] = await pool.execute("SELECT user_id FROM assessment_attempts WHERE class_test_id = ? AND status = 'completed'", [ct.id]);
+    await hooks.resultsReady(ct, done.map((r) => r.user_id));
+  }
+}
+
+/** A class-test attempt finished after the window closed (time added): its result is ready now. */
+export async function onClassTestSubmitted(attemptId) {
+  const [[a]] = await pool.execute('SELECT user_id, class_test_id, kind FROM assessment_attempts WHERE id = ?', [Number(attemptId)]);
+  if (!a || a.kind !== 'class_test') return;
+  const ct = await row(a.class_test_id);
+  if (ct?.results_notified_at) await hooks.resultsReady(ct, [a.user_id]);
+}
+
+const TICK_MS = 10000;
+let timer = null;
+export function startClassTestTicker() {
+  if (timer) return;
+  let busy = false;
+  timer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try { await tick(); } catch (err) { console.error('[class-tests] tick failed:', err.message); } finally { busy = false; }
+  }, TICK_MS);
+  timer.unref?.();
+}
