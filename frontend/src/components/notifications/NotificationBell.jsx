@@ -31,7 +31,11 @@ export default function NotificationBell() {
   const [data, setData] = useState({ unread: 0, items: [] });
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const { addToast } = useToast();
+  const { addToast, removeToast } = useToast();
+  // Toasts from the bell; the open panel already shows them, so none while it is open and any
+  // still on screen go when it opens (on phones they would sit over the panel).
+  const toasts = useRef([]);
+  const openRef = useRef(false);
   const ref = useRef(null);
   const panelId = useId();
 
@@ -41,13 +45,17 @@ export default function NotificationBell() {
     const socket = openSocket();
     socket.on('notification:new', (n) => {
       load();
-      addToast({ type: n.type === 'class_test_cancelled' ? 'warning' : 'info', title: n.title, message: n.body ?? '', duration: 7000 });
+      if (!openRef.current) toasts.current.push(addToast({ type: n.type === 'class_test_cancelled' ? 'warning' : 'info', title: n.title, message: n.body ?? '', duration: 7000 }));
       if (n.type !== 'announcement') window.dispatchEvent(new Event(CLASS_TESTS_CHANGED));
     });
     socket.on('connect', load); // catch up after a reconnect
     return () => socket.disconnect();
   }, [load, addToast]);
 
+  useEffect(() => {
+    openRef.current = open;
+    if (open) { toasts.current.forEach((id) => removeToast(id)); toasts.current = []; }
+  }, [open, removeToast]);
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };

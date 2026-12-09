@@ -15,6 +15,7 @@ export const ToastProvider = ({ children }) => {
         removeToast(id);
       }, toast.duration || 3000);
     }
+    return id;
   }, []);
 
   const removeToast = useCallback((id) => {

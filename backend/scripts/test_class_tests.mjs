@@ -151,6 +151,8 @@ async function main() {
   const answers = ids.slice(0, 4).map((id) => ({ question_id: id, response: right(id) }));
   answers.push({ question_id: ids[4], response: 'zzz-wrong' });
   for (const a of answers.slice(0, 4)) assert.equal(gradeAnswer(key.get(a.question_id).qtype, right(a.question_id), a.response).is_correct, true);
+  const ktAnswers = async () => (await call('GET', '/ml/kt/me/state', { token: A.token })).json.data?.answers;
+  const ktBefore = await ktAnswers();
   const sub = await call('POST', `/assessments/${at.attempt_id}/submit`, { token: A.token, body: { answers } });
   assert.equal(sub.status, 200, JSON.stringify(sub.json));
   assert.equal(sub.json.data.kind, 'class_test');
@@ -161,6 +163,9 @@ async function main() {
   const m = (await call('GET', '/assessments/mastery', { token: A.token })).json.data;
   assert.ok(!m.attempts.some((x) => x.attempt_id === at.attempt_id));
   ok('topic_mastery unchanged; the class test is not in the mastery overview');
+  const ktAfter = await ktAnswers();
+  assert.ok(Number.isInteger(ktBefore) && ktAfter === ktBefore, `KT answers ${ktBefore} -> ${ktAfter}`);
+  ok(`KT ignores the class test (${ktAfter} answers before and after; 5 were given)`);
   assert.equal((await call('POST', `/class-tests/${ct.id}/join`, { token: A.token })).status, 409);
   ok('one attempt: joining after submitting is refused (409)');
   const pending = (await call('GET', `/class-tests/${ct.id}/result`, { token: A.token })).json.data;
