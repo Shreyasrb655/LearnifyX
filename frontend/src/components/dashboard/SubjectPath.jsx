@@ -22,6 +22,18 @@ const writeTab = (id) => {
   try { window.localStorage.setItem(TAB_KEY, String(id)); } catch { /* private mode: not remembered */ }
 };
 
+// Tab labels: "DBMS | Intro to AI". Known names first, else "Introduction to" -> "Intro to" and a
+// long multi-word name becomes its initials. The full name is the tab's title.
+const SHORT = { 'Database Management Systems': 'DBMS' };
+function shortSubject(name) {
+  if (SHORT[name]) return SHORT[name];
+  const m = name.match(/^Introduction to (.+)$/i);
+  const rest = m ? m[1] : name;
+  const caps = rest.split(/\s+/).filter((w) => /^[A-Z]/.test(w));
+  const ab = rest.length > 16 && caps.length >= 2 ? caps.map((w) => w[0]).join('') : rest;
+  return m ? `Intro to ${ab}` : ab;
+}
+
 const subjectVars = (subject) => topicVars(subject.topics[0]?.topic_id);
 
 export default function SubjectPath({ subjects, nextTopicId, nextSubjectId }) {
@@ -47,16 +59,16 @@ export default function SubjectPath({ subjects, nextTopicId, nextSubjectId }) {
   return (
     <section aria-label="Your subjects" data-testid="subject-path">
       {list.length > 1 && (
-        <div role="tablist" aria-label="Subjects" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Subjects" className="flex gap-2">
           {list.map((s, i) => {
             const on = s.id === active.id;
             return (
               <button key={s.id} type="button" role="tab" id={`${uid}-tab-${s.id}`}
                 aria-selected={on} aria-controls={`${uid}-panel`} tabIndex={on ? 0 : -1}
-                onClick={() => pick(s.id)} onKeyDown={(e) => onKey(e, i)} style={subjectVars(s)}
+                title={s.name} onClick={() => pick(s.id)} onKeyDown={(e) => onKey(e, i)} style={subjectVars(s)}
                 className={`min-h-11 rounded-2xl px-4 py-2 text-sm font-extrabold transition-colors ${
                   on ? 'game-grad shadow-sm' : 'border-2 border-card-border text-text-muted hover:text-text-main'}`}>
-                {s.name}
+                {shortSubject(s.name)}
               </button>
             );
           })}

@@ -1,110 +1,54 @@
-import { useEffect, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { Crown, Info, Map, Medal, Play, Users } from 'lucide-react';
+import { ChevronDown, Crown, Flame, Info, Medal, Play, Users } from 'lucide-react';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
-import { EvaluationHero, NextVideo, QuestList, StatChips, StreakCard, UpNextList, XpRing } from './gameBits';
+import { EvaluationHero, LevelPill, NextVideo, XpRing } from './gameBits';
 import SubjectPath from './SubjectPath';
 import { knowledgeLabel } from './useDashboardData';
 
-// Phase 15 Part 2, direction A "Learning path" (chosen 2026-12-08): the student's topics as a
-// winding path of nodes (one tab per subject, see SubjectPath) with today's lesson on top. From 1280 px the path
-// is a narrow left column and everything else (XP, streak, video, roadmap, quests, badges, stats)
-// fills the right; below that it is one column: lesson, video, path, the rest, stats.
+// Dashboard, direction A "Learning path" (Phase 15), decluttered on dash-v2 (2026-12-09). Only:
+//   a) greeting, today's lesson (the cross-subject pick), video for you
+//   b) subject tabs and that subject's path
+//   c) "Up next": the next 3 roadmap topics, one short line each, the rest behind "See full roadmap"
+//   d) one progress strip: XP ring, streak, active quest, badges link
+// Phones and tablets: a, b, c, d in one column. From 1280 px: the path on the left, a + c + d on
+// the right. Stats, knowledge by topic and recent tests are on the Progress report.
 
-const WIDE = '(min-width: 1280px)';
+const UP_NEXT_SHOWN = 3;
 
-function useWide() {
-  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(WIDE);
-    const on = () => setWide(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return wide;
-}
-
-export default function PathDashboard({ greeting, d, stats }) {
-  const wide = useWide();
-  const video = d.evalDone && d.next ? <NextVideo topicId={d.next.topic_id} topicName={d.next.name} /> : null;
-
-  const side = (
-    <>
-      {d.rewards && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
-          <div className="game-card p-4">
-            <XpRing rewards={d.rewards} />
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-app-bg" aria-hidden="true">
-              <div className="game-grad-bright h-full rounded-full" style={{ width: `${d.rewards.level.progress_pct}%` }} />
-            </div>
-          </div>
-          <StreakCard rewards={d.rewards} />
-        </div>
-      )}
-      {wide && video}
-      {d.evalDone && d.upNext.length > 1 && (
-        <section className="game-card p-4" aria-labelledby="roadmap-a">
-          <h2 id="roadmap-a" className="flex items-center gap-2 text-lg font-extrabold text-text-main">
-            <Map className="h-5 w-5 text-accent-ink" aria-hidden="true" /> Your roadmap
-          </h2>
-          <p className="mb-3 mt-1 text-sm text-text-muted">
-            {d.neighbours
-              ? `After today's lesson, ranked by what the ${d.neighbours} learners most like you improved in next.`
-              : "After today's lesson, your weakest topics first."}
-          </p>
-          <UpNextList items={d.upNext} reasons />
-          <p className="mt-3 text-xs text-text-muted">Finish a topic test and your path is re-ranked.</p>
-        </section>
-      )}
-      {d.rewards && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4 items-start">
-          {d.rewards.quests?.length > 0 && (
-            <section className="game-card p-4" aria-labelledby="quests-a">
-              <h2 id="quests-a" className="mb-3 text-lg font-extrabold text-text-main">Quests</h2>
-              <QuestList rewards={d.rewards} />
-            </section>
-          )}
-          <Link to="/profile" className="game-card flex items-center gap-3 p-4 hover:border-pub-blue/60 transition-colors">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-yellow-300 to-orange-500">
-              <Medal className="h-6 w-6 text-white" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-lg font-black text-text-main tabular-nums">
-                {d.rewards.badges.filter((b) => b.earned).length}/{d.rewards.badges.length} badges
-              </span>
-              <span className="block text-xs text-text-muted">See them all on your profile</span>
-            </span>
-          </Link>
-        </div>
-      )}
-    </>
-  );
-
+export default function PathDashboard({ greeting, d }) {
+  const nextSubjectId = d.subjects.find((s) => s.topics.some((t) => t.topic_id === d.next?.topic_id))?.id;
   return (
-    <div className="game-surface space-y-6" data-dashboard="path">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">{greeting}</h1>
-        <StatChips rewards={d.rewards} />
-      </header>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] xl:items-start">
-        <div className="min-w-0 space-y-6">
+    <div className="game-surface" data-dashboard="path">
+      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-12 xl:gap-y-6">
+        {/* a) */}
+        <div className="min-w-0 space-y-5 xl:col-start-2 xl:row-start-1">
+          <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">{greeting}</h1>
           {d.gateNotice && (
-            <p className="game-card flex items-start gap-2 p-4 text-sm font-semibold text-text-main" role="status" data-testid="no-eval-notice">
+            <p className="flex items-start gap-2 text-sm font-semibold text-text-main" role="status" data-testid="no-eval-notice">
               <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {d.gateNotice}
             </p>
           )}
-          {!d.evalDone ? <EvaluationHero /> : <TodayLesson d={d} />}
-          {!wide && video}
-          <SubjectPath subjects={d.subjects} nextTopicId={d.evalDone ? d.next?.topic_id : null} nextSubjectId={d.subjects.find((s) => s.topics.some((t) => t.topic_id === d.next?.topic_id))?.id} />
+          {!d.evalDone ? <EvaluationHero /> : (
+            <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2 2xl:items-start">
+              <TodayLesson d={d} />
+              {d.next && <NextVideo topicId={d.next.topic_id} topicName={d.next.name} compact />}
+            </div>
+          )}
         </div>
-        <div className="min-w-0 space-y-6">
-          {side}
-          {wide && stats}
+
+        {/* b) */}
+        <div className="min-w-0 xl:col-start-1 xl:row-start-1 xl:row-span-2">
+          <SubjectPath subjects={d.subjects} nextTopicId={d.evalDone ? d.next?.topic_id : null} nextSubjectId={nextSubjectId} />
+        </div>
+
+        {/* c) + d) */}
+        <div className="min-w-0 space-y-8 xl:space-y-6 xl:col-start-2 xl:row-start-2 xl:self-start">
+          {d.evalDone && <UpNext items={d.upNext.slice(1)} />}
+          {d.rewards && <ProgressStrip rewards={d.rewards} />}
         </div>
       </div>
-      {!wide && stats}
     </div>
   );
 }
@@ -129,26 +73,115 @@ function TodayLesson({ d }) {
     );
   }
   return (
-    <section className="game-hero p-5 sm:p-6" style={topicVars(t.topic_id)} aria-labelledby="today-a">
+    <section className="game-hero p-5" style={topicVars(t.topic_id)} aria-labelledby="today-a">
       <div className="relative flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-extrabold uppercase tracking-widest text-white">Today's lesson</p>
           <h2 id="today-a" className="mt-1 text-2xl font-black leading-tight">{t.name}</h2>
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
+            {t.subject}
+            <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-extrabold text-white tabular-nums">{knowledgeLabel(t.knowledge, t.level)}</span>
+          </p>
         </div>
-        <SteveCharacter mood="happy" size={72} className="hidden shrink-0 min-[420px]:block" />
+        <SteveCharacter mood="happy" size={64} className="hidden shrink-0 min-[420px]:block" />
       </div>
-      <p className="relative mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
-        {t.subject}
-        <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-extrabold text-white tabular-nums">{knowledgeLabel(t.knowledge, t.level)}</span>
-      </p>
-      {t.reason && (
-        <p className="relative mt-3 flex items-start gap-2 text-sm text-white">
-          <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> <span>{t.reason}</span>
+      <div className="relative mt-3 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        {t.short && (
+          <p className="flex items-start gap-2 text-sm text-white" title={t.reason}>
+            <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> <span>{t.short}</span>
+          </p>
+        )}
+        <Link to={`/topics/${t.topic_id}`} className="game-btn game-btn-light w-full shrink-0 xl:ml-auto xl:w-auto">
+          <Play className="h-5 w-5" fill="currentColor" aria-hidden="true" /> Start lesson
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** c) The next roadmap topics after today's lesson: 3 shown, the rest behind "See full roadmap". */
+function UpNext({ items }) {
+  const [all, setAll] = useState(false);
+  if (!items.length) return null;
+  const shown = all ? items : items.slice(0, UP_NEXT_SHOWN);
+  return (
+    <section aria-labelledby="up-next">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="up-next" className="text-lg font-extrabold text-text-main">Up next</h2>
+        {items.length > UP_NEXT_SHOWN && (
+          <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} aria-controls="up-next-list"
+            className="min-h-11 text-sm font-bold text-accent-ink hover:underline underline-offset-4">
+            {all ? 'Show less' : `See full roadmap (${items.length - UP_NEXT_SHOWN} more)`}
+          </button>
+        )}
+      </div>
+      <ol id="up-next-list" className="divide-y divide-card-border/70" aria-label="Next topics">
+        {shown.map((t, i) => <UpNextRow key={t.topic_id} t={t} n={i + 2} />)}
+      </ol>
+    </section>
+  );
+}
+
+function UpNextRow({ t, n }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <li className="group flex items-start gap-3 py-2.5" style={topicVars(t.topic_id)}>
+      <span className="game-grad mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl text-sm font-black tabular-nums" aria-hidden="true">{n}</span>
+      <div className="min-w-0 flex-1">
+        <Link to={`/topics/${t.topic_id}`} className="font-bold text-text-main hover:underline underline-offset-4">{t.name}</Link>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={id}
+          className="mt-0.5 flex min-h-6 items-center gap-1 text-left text-xs text-text-muted hover:text-text-main">
+          <span>{t.short}</span>
+          <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          <span className="sr-only">{open ? 'Hide why' : 'Why this topic'}</span>
+        </button>
+        <div id={id} className={`${open ? 'block' : 'hidden group-hover:block'} mt-1.5 space-y-1.5`}>
+          <p className="text-xs text-text-muted">{t.subject} · {t.reason}</p>
+          <LevelPill level={t.level} knowledge={t.knowledge} />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** d) One compact strip: XP ring, streak, the active quest, a badges link. */
+function ProgressStrip({ rewards }) {
+  const streak = rewards.current_streak;
+  const quest = rewards.quests?.find((q) => !q.completed);
+  const earned = rewards.badges.filter((b) => b.earned).length;
+  return (
+    <section className="@container game-card p-4" aria-label="Your progress">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-[auto_auto_minmax(0,1fr)] @md:items-center @md:gap-6">
+        <XpRing rewards={rewards} size={56} />
+        <p className="flex items-center gap-2" title={`Best streak ${rewards.longest_streak} days`}>
+          <Flame className={`h-7 w-7 shrink-0 ${streak > 0 ? 'fill-orange-400 text-orange-400' : 'text-text-muted'}`} aria-hidden="true" />
+          <span>
+            <span className="block font-extrabold text-text-main tabular-nums">{streak > 0 ? `${streak}-day streak` : 'No streak yet'}</span>
+            <span className="block text-xs text-text-muted">Best {rewards.longest_streak}</span>
+          </span>
         </p>
-      )}
-      <Link to={`/topics/${t.topic_id}`} className="game-btn game-btn-light relative mt-5 w-full">
-        <Play className="h-5 w-5" fill="currentColor" aria-hidden="true" /> Start lesson
-      </Link>
+        <div className="min-w-0">
+          {quest ? (
+            <>
+            <p className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="min-w-0 truncate font-bold text-text-main" title={quest.description}>{quest.name}</span>
+              <span className="shrink-0 text-xs font-extrabold text-pub-blue-bright tabular-nums">+{quest.xp} XP</span>
+            </p>
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-app-bg" role="progressbar" aria-valuemin={0} aria-valuemax={quest.target}
+                aria-valuenow={Math.min(quest.progress, quest.target)} aria-label={quest.name}>
+                <div className="game-grad-bright h-full rounded-full" style={{ width: `${Math.min(100, Math.round((100 * quest.progress) / quest.target))}%` }} />
+              </div>
+              <span className="shrink-0 text-xs font-bold text-text-muted tabular-nums">{Math.min(quest.progress, quest.target)}/{quest.target}</span>
+            </div>
+            </>
+          ) : <p className="text-sm text-text-muted">All quests done</p>}
+          <Link to="/profile" className="mt-1 inline-flex min-h-6 items-center gap-1.5 text-xs font-bold text-accent-ink hover:underline underline-offset-4">
+            <Medal className="h-4 w-4" aria-hidden="true" /> {earned}/{rewards.badges.length} badges
+          </Link>
+        </div>
+      </div>
     </section>
   );
 }

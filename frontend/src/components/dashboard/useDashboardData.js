@@ -11,7 +11,15 @@ export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES
 export const knowledgeLabel = (knowledge, level) =>
   level === 'unassessed' || knowledge == null ? 'Not started' : `Knowledge ${fmtKnowledge(knowledge)} · ${levelStyle(level).label}`;
 
-const UP_NEXT = 6;
+// Today's lesson + 3 "Up next" + the rest behind "See full roadmap".
+const UP_NEXT = 10;
+
+/** One short line for a roadmap topic: "7 of 12 similar learners · +5 pts". */
+function shortWhy(r, fallback) {
+  if (fallback || !r.practised_by) return r.knowledge == null ? 'Not started yet' : 'One of your weakest topics';
+  const gain = r.mean_gain != null && r.mean_gain > 0 ? ` · +${Math.round(r.mean_gain)} pts` : '';
+  return `${r.practised_by} of ${r.k} similar learners${gain}`;
+}
 
 // Phase 15 Part 2: what the dashboard shows, from data the old dashboard already used:
 // GET /assessments/mastery (passed in, for the subjects, topics and the evaluation gate), the
@@ -53,6 +61,7 @@ export function useDashboardData(mastery, k) {
     // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway
     // so the roadmap, path nodes and today's lesson can never disagree.
     upNext = reco.recommendations.slice(0, UP_NEXT).map((r) => ({
+      short: shortWhy(r, reco.fallback),
       topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, subject_id: r.subject_id, reason: r.reason,
       ...(k ? topicKnowledge(k, r.topic_id) : { level: r.level, knowledge: r.knowledge }),
     }));
@@ -63,6 +72,7 @@ export function useDashboardData(mastery, k) {
       .slice(0, UP_NEXT)
       .map((t) => ({
         topic_id: t.topic_id, name: t.name, subject: t.subject, subject_id: t.subject_id, level: t.level, knowledge: t.knowledge,
+        short: shortWhy(t, true),
         reason: t.knowledge == null ? 'You have not started this topic yet.' : 'One of your weakest topics right now, so it comes first.',
       }));
   }

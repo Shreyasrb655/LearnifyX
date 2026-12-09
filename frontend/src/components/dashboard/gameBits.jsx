@@ -172,7 +172,7 @@ export function EvaluationHero() {
 }
 
 /** The recommended video for the next topic (Phase 12 ranking), played in the in-app player. */
-export function NextVideo({ topicId, topicName }) {
+export function NextVideo({ topicId, topicName, compact = false }) {
   const { status, data, reload } = useVideoPicks(topicId, 1);
   const [open, setOpen] = useState(null);
   const close = useCallback(() => { setOpen(null); reload(); }, [reload]);
@@ -180,18 +180,20 @@ export function NextVideo({ topicId, topicName }) {
   if (status === 'error' || (status === 'ready' && !v)) return null;
   return (
     <section className="@container game-card overflow-hidden" style={topicVars(topicId)} aria-labelledby="next-video">
-      <div className="flex items-center justify-between gap-3 px-4 pt-4">
-        <h2 id="next-video" className="text-lg font-extrabold text-text-main">Video for you</h2>
-        <span className="min-w-0 text-right text-xs text-text-muted">{topicName}</span>
-      </div>
+      {!compact && (
+        <div className="flex items-center justify-between gap-3 px-4 pt-4">
+          <h2 id="next-video" className="shrink-0 whitespace-nowrap text-lg font-extrabold text-text-main">Video for you</h2>
+          <span className="min-w-0 text-right text-xs text-text-muted line-clamp-2">{topicName}</span>
+        </div>
+      )}
       {!v ? (
-        <div className="m-4 aspect-video rounded-2xl bg-app-bg motion-safe:animate-pulse" />
+        <div className={`m-4 rounded-2xl bg-app-bg motion-safe:animate-pulse ${compact ? "h-24" : "aspect-video"}`} />
       ) : (
-        <div className="p-4 flex flex-col gap-3 @lg:flex-row @lg:items-start @lg:gap-4">
-          <button type="button" onClick={() => setOpen(v)} className="group relative block w-full shrink-0 overflow-hidden rounded-2xl text-left @lg:w-[48%]" aria-label={`Play ${v.title}`}>
+        <div className={compact ? "flex flex-col gap-3 p-4 @sm:flex-row @sm:items-center" : "p-4 flex flex-col gap-3 @lg:flex-row @lg:items-start @lg:gap-4"}>
+          <button type="button" onClick={() => setOpen(v)} className={`group relative block shrink-0 overflow-hidden rounded-2xl text-left ${compact ? "w-full @sm:w-[clamp(7rem,30%,9rem)]" : "w-full @lg:w-[48%]"}`} aria-label={`Play ${v.title}`}>
             <img src={v.thumbnail} alt="" loading="lazy" className="w-full object-cover" style={{ aspectRatio: '16 / 9' }} />
             <span className="absolute inset-0 grid place-items-center">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-black/60 text-white transition-transform group-hover:scale-110 motion-reduce:transition-none">
+              <span className={`grid ${compact ? "h-10 w-10" : "h-14 w-14"} place-items-center rounded-full bg-black/60 text-white transition-transform group-hover:scale-110 motion-reduce:transition-none`}>
                 <Play className="h-7 w-7 translate-x-0.5" fill="currentColor" />
               </span>
             </span>
@@ -202,9 +204,10 @@ export function NextVideo({ topicId, topicName }) {
             )}
           </button>
           <div className="min-w-0">
+            {compact && <h2 id="next-video" className="mb-1 text-xs font-extrabold uppercase tracking-widest text-accent-ink">Video for you</h2>}
             <p className="font-extrabold leading-snug text-text-main line-clamp-2">{v.title}</p>
             <p className="mt-0.5 text-xs text-text-muted">{v.channel}</p>
-            {v.whyLine && <p className="mt-1.5 text-sm text-text-muted">{v.whyLine}</p>}
+            {v.whyLine && !compact && <p className="mt-1.5 text-sm text-text-muted">{v.whyLine}</p>}
           </div>
         </div>
       )}
