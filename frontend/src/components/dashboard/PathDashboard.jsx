@@ -4,48 +4,57 @@ import { ChevronDown, Crown, Flame, Info, Medal, Play, Users } from 'lucide-reac
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
 import { EvaluationHero, LevelPill, NextVideo, XpRing } from './gameBits';
-import SubjectPath from './SubjectPath';
+import SubjectPath, { SubjectSwitch, shortSubject, subjectPlan, useActiveSubject } from './SubjectPath';
 import { knowledgeLabel } from './useDashboardData';
 
 // Dashboard, direction A "Learning path" (Phase 15), decluttered on dash-v2 (2026-12-09). Only:
-//   a) greeting, today's lesson (the cross-subject pick), video for you
-//   b) subject tabs and that subject's path
-//   c) "Up next": the next 3 roadmap topics, one short line each, the rest behind "See full roadmap"
+//   a) greeting, today's lesson, video for you
+//   b) the subject's path
+//   c) "Up next": the next 3 topics, one short line each, the rest behind "See full roadmap"
 //   d) one progress strip: XP ring, streak, active quest, badges link
+// class-tests Part 1: the subject switch sits under the greeting, above everything (on phones it
+// would otherwise land under the docked "Ask Steve" bar), and a), b) and c) all follow it. XP,
+// streak and quests in d) are account-wide, so they stay the same on every tab.
 // Phones and tablets: a, b, c, d in one column. From 1280 px: the path on the left, a + c + d on
 // the right. Stats, knowledge by topic and recent tests are on the Progress report.
 
 const UP_NEXT_SHOWN = 3;
 
-export default function PathDashboard({ greeting, d }) {
-  const nextSubjectId = d.subjects.find((s) => s.topics.some((t) => t.topic_id === d.next?.topic_id))?.id;
+export default function PathDashboard({ greeting, d, liveCard = null }) {
+  const { list, active, pick } = useActiveSubject(d.subjects, d.next?.topic_id);
+  const plan = subjectPlan(d.upNext, active);
+  const view = { ...d, next: d.loading ? null : plan.next, loading: d.loading };
   return (
-    <div className="game-surface" data-dashboard="path">
+    <div className="game-surface" data-dashboard="path" data-active-subject={active?.id ?? ''}>
+      <div className="mb-8 space-y-5">
+        <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">{greeting}</h1>
+        {d.gateNotice && (
+          <p className="flex items-start gap-2 text-sm font-semibold text-text-main" role="status" data-testid="no-eval-notice">
+            <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {d.gateNotice}
+          </p>
+        )}
+        {liveCard}
+        <SubjectSwitch list={list} active={active} pick={pick} />
+      </div>
       <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-12 xl:gap-y-6">
         {/* a) */}
         <div className="min-w-0 space-y-5 xl:col-start-2 xl:row-start-1">
-          <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">{greeting}</h1>
-          {d.gateNotice && (
-            <p className="flex items-start gap-2 text-sm font-semibold text-text-main" role="status" data-testid="no-eval-notice">
-              <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {d.gateNotice}
-            </p>
-          )}
           {!d.evalDone ? <EvaluationHero /> : (
             <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2 2xl:items-start">
-              <TodayLesson d={d} />
-              {d.next && <NextVideo topicId={d.next.topic_id} topicName={d.next.name} compact />}
+              <TodayLesson d={view} subject={active} />
+              {view.next && <NextVideo key={view.next.topic_id} topicId={view.next.topic_id} topicName={view.next.name} compact />}
             </div>
           )}
         </div>
 
         {/* b) */}
         <div className="min-w-0 xl:col-start-1 xl:row-start-1 xl:row-span-2">
-          <SubjectPath subjects={d.subjects} nextTopicId={d.evalDone ? d.next?.topic_id : null} nextSubjectId={nextSubjectId} />
+          <SubjectPath active={active} single={list.length === 1} nextTopicId={d.evalDone ? view.next?.topic_id : null} />
         </div>
 
         {/* c) + d) */}
         <div className="min-w-0 space-y-8 xl:space-y-6 xl:col-start-2 xl:row-start-2 xl:self-start">
-          {d.evalDone && <UpNext items={d.upNext.slice(1)} />}
+          {d.evalDone && !d.loading && <UpNext key={active?.id} items={plan.upNext} />}
           {d.rewards && <ProgressStrip rewards={d.rewards} />}
         </div>
       </div>
@@ -53,7 +62,7 @@ export default function PathDashboard({ greeting, d }) {
   );
 }
 
-function TodayLesson({ d }) {
+function TodayLesson({ d, subject }) {
   if (d.loading) {
     return (
       <section className="game-card p-6" aria-busy="true">
@@ -67,8 +76,9 @@ function TodayLesson({ d }) {
   if (!t) {
     return (
       <section className="game-surface game-hero p-6">
-        <p className="flex items-center gap-2 text-xl font-black"><Crown className="h-6 w-6" aria-hidden="true" /> Every topic is strong</p>
-        <Link to="/subjects" className="game-btn game-btn-light mt-4">Practise a subject</Link>
+        <p className="flex items-center gap-2 text-xl font-black"><Crown className="h-6 w-6" aria-hidden="true" />
+          {subject ? `Every ${shortSubject(subject.name)} topic is strong` : 'Every topic is strong'}</p>
+        <Link to={subject ? `/subjects/${subject.id}` : '/subjects'} className="game-btn game-btn-light mt-4">Practise {subject ? shortSubject(subject.name) : 'a subject'}</Link>
       </section>
     );
   }

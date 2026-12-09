@@ -15,7 +15,7 @@ export const knowledgeLabel = (knowledge, level) =>
 const UP_NEXT = 10;
 
 /** One short line for a roadmap topic: "7 of 12 similar learners · +5 pts". */
-function shortWhy(r, fallback) {
+export function shortWhy(r, fallback) {
   if (fallback || !r.practised_by) return r.knowledge == null ? 'Not started yet' : 'One of your weakest topics';
   const gain = r.mean_gain != null && r.mean_gain > 0 ? ` · +${Math.round(r.mean_gain)} pts` : '';
   return `${r.practised_by} of ${r.k} similar learners${gain}`;
