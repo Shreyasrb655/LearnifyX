@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { verifyAccessToken } from '../middleware/authenticate.js';
 import { corsOriginAllowed } from '../app.js';
 import * as live from '../services/liveTestService.js';
+import * as notifications from '../services/notificationService.js';
 
 /**
  * Phase 13 C: Socket.IO for live test monitoring.
@@ -41,6 +42,8 @@ export function initSocket(httpServer) {
 
   io.on('connection', (socket) => {
     const user = socket.data.user;
+    // class-tests Part 3: every socket gets its user's notifications ('notification:new').
+    socket.join(notifications.userRoom(user.id));
 
     socket.on('monitor:join', handle(socket, async () => {
       if (user.role !== 'ADMIN') throw new Error('Admins only');
@@ -78,5 +81,6 @@ export function initSocket(httpServer) {
   });
 
   live.attachIo(io);
+  notifications.attachIo(io);
   return io;
 }

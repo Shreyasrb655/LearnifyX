@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet } from 'react-router';
-import { Menu, Bell } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import NotificationBell from '../components/notifications/NotificationBell';
 import { StudentSidebar } from '../components/StudentSidebar';
 import SteveProvider from '../components/steve/SteveProvider';
 import SteveCompanion from '../components/steve/SteveCompanion';
@@ -30,10 +31,7 @@ export default function StudentLayout() {
             <div className="flex-1" />
           
             <div className="flex items-center gap-4">
-              <button className="p-2 rounded-full text-text-muted hover:bg-card-bg hover:text-text-main transition-colors relative">
-                <Bell className="h-5 w-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-sage-accent rounded-full border-2 border-app-bg"></span>
-              </button>
+              <NotificationBell />
             </div>
           </header>
 

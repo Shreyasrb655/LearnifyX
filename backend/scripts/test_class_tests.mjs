@@ -1,13 +1,17 @@
 // class-tests: teacher-hosted class tests end to end against a running backend (REST).
 //   API_ORIGIN=http://localhost:5001 node scripts/test_class_tests.mjs
 // Creates throwaway students (ct_<ts>_*@test.local) and one class test, moves the test's clock in
-// the DB instead of waiting, and deletes its students and class test at the end (KEEP=1 keeps them).
+// the DB instead of waiting, and deletes its students, class test and announcement at the end
+// (KEEP=1 keeps them). The class test's audience is ISE semester 6, where no real student is, so
+// the demo accounts (ISE semester 4) never get its notifications.
 // Signs in as the local admin (ADMIN_EMAIL / ADMIN_PASSWORD, defaults below).
 import assert from 'node:assert/strict';
 import dotenv from 'dotenv';
 import pool from '../src/config/database.js';
 import { gradeAnswer } from '../src/services/grading.js';
+import { io } from 'socket.io-client';
 import { tick } from '../src/services/classTestService.js';
+import '../src/services/notificationService.js'; // wires the notification hooks into tick()
 dotenv.config({ quiet: true });
 
 const BASE = process.env.API_ORIGIN || 'http://localhost:5000';
@@ -30,7 +34,8 @@ async function call(method, path, { token, body } = {}) {
 }
 
 const made = [];
-async function student(tag, { semester = 4, cleared = true } = {}) {
+const SEM = 6;
+async function student(tag, { semester = SEM, cleared = true } = {}) {
   const stamp = Date.now();
   const email = `ct_${stamp}_${tag}@test.local`;
   const r = await call('POST', '/auth/register', {
@@ -47,6 +52,8 @@ const snapshot = async (userId) => {
   return JSON.stringify(rows);
 };
 
+let classTestId = null;
+let sock = null;
 async function main() {
   console.log(`class tests against ${API}`);
   const adm = await call('POST', '/auth/login', { body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
@@ -55,8 +62,9 @@ async function main() {
 
   const A = await student('a');
   const B = await student('b');
-  const O = await student('o', { semester: 3 }); // another semester: not in the audience
-  const G = await student('g', { cleared: false }); // has not done the evaluation
+  const C = await student('c'); // in the audience, never joins
+  const O = await student('o', { semester: 5 }); // another semester: not in the audience
+  const G = await student('g', { semester: 4, cleared: false }); // has not done the evaluation
   console.log(`  (test students ${made.join(', ')})`);
 
   const opts = (await call('GET', '/admin/class-tests/options', { token: admin })).json.data;
@@ -67,9 +75,10 @@ async function main() {
   // 1. Schedule (in an hour), then move the clock in the DB.
   const created = await call('POST', '/admin/class-tests', { token: admin, body: {
     title: `Script class test ${Date.now()}`, subject_id: dbms.id, question_ids: ids, duration_minutes: 10,
-    starts_at: new Date(Date.now() + 3600e3).toISOString(), branch: 'ISE', semester: 4 } });
+    starts_at: new Date(Date.now() + 3600e3).toISOString(), branch: 'ISE', semester: SEM } });
   assert.equal(created.status, 201, JSON.stringify(created.json));
   const ct = created.json.data;
+  classTestId = ct.id;
   assert.equal(ct.state, 'scheduled');
   ok('admin schedules a class test (7 questions, 3 visual)');
 
@@ -78,7 +87,16 @@ async function main() {
   const other = (await call('GET', '/class-tests/mine', { token: O.token })).json.data.tests;
   assert.ok(!other.some((t) => t.id === ct.id), 'O does not');
   assert.equal((await call('POST', `/class-tests/${ct.id}/join`, { token: O.token })).status, 404);
-  ok('only the audience (ISE sem 4) sees it; another semester gets 404');
+  ok('only the audience (ISE sem 6) sees it; another semester gets 404');
+  const bell = async (u) => (await call('GET', '/notifications', { token: u.token })).json.data;
+  let nA = await bell(A);
+  assert.equal(nA.unread, 1);
+  assert.equal(nA.items[0].type, 'class_test_scheduled');
+  assert.equal(nA.items[0].link, `/class-tests/${ct.id}`);
+  assert.equal((await bell(O)).items.length, 0);
+  const [[demo]] = await pool.query("SELECT COUNT(*) n FROM notifications WHERE ref_key IS NULL AND title LIKE ? AND user_id NOT IN (?)", [`%${ct.title}%`, made]);
+  assert.equal(Number(demo.n), 0);
+  ok('"class test scheduled" notification for the audience only (bell unread 1)');
 
   assert.equal((await call('POST', `/class-tests/${ct.id}/join`, { token: A.token })).status, 409);
   ok('joining before the start is refused (409)');
@@ -87,8 +105,24 @@ async function main() {
   assert.equal(gated.json.code, 'EVALUATION_REQUIRED');
   ok('a student without the evaluation gets 403 EVALUATION_REQUIRED');
 
-  // 2. Start it now (window: now - 1 min .. now + 9 min).
+  // 2. Start it now (window: now - 1 min .. now + 9 min). A's open socket gets "starting now" live.
   await pool.execute('UPDATE class_tests SET starts_at = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [ct.id]);
+  sock = io(BASE, { auth: { token: A.token }, transports: ['websocket'], reconnection: false, forceNew: true });
+  await new Promise((resolve, reject) => { sock.on('connect', resolve); sock.on('connect_error', reject); });
+  const pushed = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('no notification:new')), 25000);
+    sock.on('notification:new', (n) => { if (n.type === 'class_test_starting') { clearTimeout(t); resolve(n); } });
+  });
+  // The server's own 10 s ticker sends it (this process has no Socket.IO server); then two more
+  // ticks here must not send it again.
+  const live1 = await pushed;
+  await tick();
+  await tick();
+  assert.equal(live1.link, `/class-tests/${ct.id}`);
+  nA = await bell(A);
+  assert.equal(nA.items.filter((n) => n.type === 'class_test_starting').length, 1);
+  assert.equal(nA.unread, 2);
+  ok('"starting now" (with the Join link) arrives live over Socket.IO, once');
   const before = await snapshot(A.id);
   const j = await call('POST', `/class-tests/${ct.id}/join`, { token: A.token });
   assert.equal(j.status, 201, JSON.stringify(j.json));
@@ -159,8 +193,8 @@ async function main() {
   const rb = table.rows.find((r) => r.student.id === B.id);
   assert.equal(ra.answered, 5); assert.equal(ra.outcome, 'Submitted'); assert.equal(ra.correct, 4);
   assert.equal(rb.outcome, 'Time up (auto-submitted)');
-  assert.ok(table.rows.some((r) => r.student.id === G.id && r.status === 'not_joined'));
-  assert.ok(!table.rows.some((r) => r.student.id === O.id));
+  assert.ok(table.rows.some((r) => r.student.id === C.id && r.status === 'not_joined'));
+  assert.ok(!table.rows.some((r) => r.student.id === O.id || r.student.id === G.id));
   ok('admin results: score, answered, outcome per student; audience students who did not join listed');
   const csv = await fetch(`${API}/admin/class-tests/${ct.id}/results.csv`, { headers: { Authorization: `Bearer ${admin}` } });
   const text = await csv.text();
@@ -172,12 +206,42 @@ async function main() {
   assert.equal((await call('PUT', `/admin/class-tests/${ct.id}`, { token: admin, body: {} })).status, 409);
   ok('a finished class test cannot be edited or cancelled');
 
+  // Part 3: result ready (once), read / read all, announcements.
+  await tick();
+  nA = await bell(A);
+  const ready = nA.items.filter((n) => n.type === 'result_ready');
+  assert.equal(ready.length, 1);
+  assert.equal((await bell(B)).items.filter((n) => n.type === 'result_ready').length, 1);
+  assert.equal((await bell(C)).items.filter((n) => n.type === 'result_ready').length, 0);
+  ok('"result ready" for the two who submitted, once; not for the one who did not join');
+  const r1 = (await call('POST', `/notifications/${ready[0].id}/read`, { token: A.token })).json.data;
+  assert.equal(r1.unread, nA.unread - 1);
+  assert.equal((await call('POST', `/notifications/${ready[0].id}/read`, { token: B.token })).status, 404);
+  const r2 = (await call('POST', '/notifications/read-all', { token: A.token })).json.data;
+  assert.equal(r2.unread, 0);
+  assert.ok(r2.items.every((n) => n.read));
+  ok('mark one read (owner only), mark all read');
+  assert.equal((await call('POST', '/admin/announcements', { token: A.token, body: { title: 'x', body: 'y' } })).status, 403);
+  const an = await call('POST', '/admin/announcements', { token: admin, body: { title: 'Script announcement', body: 'Lab moved to Friday.', branch: 'ISE', semester: SEM } });
+  assert.equal(an.status, 201, JSON.stringify(an.json));
+  assert.equal(an.json.data.recipients, 3);
+  assert.equal((await bell(A)).items[0].type, 'announcement');
+  assert.equal((await bell(O)).items.length, 0);
+  const sent = (await call('GET', '/admin/announcements', { token: admin })).json.data;
+  assert.ok(sent.some((x) => x.id === an.json.data.id && x.recipients === 3));
+  ok('announcement to ISE sem 6 reaches its 3 students only; admins only');
+  sock.disconnect();
+
   console.log(`\n${passed} checks passed`);
-  if (!process.env.KEEP) {
-    await pool.execute('DELETE FROM class_tests WHERE id = ?', [ct.id]);
-    await pool.query('DELETE FROM users WHERE id IN (?)', [made]);
-    console.log(`  deleted test students ${made.join(', ')} and class test ${ct.id}`);
-  }
 }
 
-main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(() => pool.end());
+async function cleanup() {
+  sock?.disconnect();
+  if (process.env.KEEP) return;
+  if (classTestId) await pool.execute('DELETE FROM class_tests WHERE id = ?', [classTestId]);
+  await pool.execute("DELETE FROM announcements WHERE title = 'Script announcement'");
+  if (made.length) await pool.query("DELETE FROM users WHERE id IN (?) AND email LIKE 'ct\_%@test.local'", [made]);
+  console.log(`  deleted test students ${made.join(', ')}${classTestId ? ` and class test ${classTestId}` : ''}`);
+}
+
+main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(() => cleanup().finally(() => pool.end().then(() => process.exit())));

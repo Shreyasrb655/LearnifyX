@@ -18,6 +18,7 @@ import monitorRoutes from './monitorRoutes.js';
 import personaliseRoutes from './personaliseRoutes.js';
 import liveTestRoutes from './liveTestRoutes.js';
 import { adminClassTestRoutes, studentClassTestRoutes } from './classTestRoutes.js';
+import { announcementRoutes, notificationRoutes } from './notificationRoutes.js';
 import { learningGate } from '../middleware/requireEvaluation.js';
 
 const router = Router();
@@ -47,6 +48,8 @@ router.use('/admin/monitor', monitorRoutes);
 router.use('/admin/live-tests', liveTestRoutes);
 router.use('/admin/class-tests', adminClassTestRoutes);
 router.use('/class-tests', studentClassTestRoutes);
+router.use('/admin/announcements', announcementRoutes);
+router.use('/notifications', notificationRoutes);
 router.use('/admin', adminRoutes);
 router.use('/steve', steveRoutes);
 // Old name, kept so existing clients keep working.
