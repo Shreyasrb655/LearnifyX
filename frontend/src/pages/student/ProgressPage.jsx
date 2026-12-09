@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, RefreshCcw, Sparkles } from 'lucide-react';
 import { knowledgeService } from '../../services/knowledgeService';
 import { assessmentService } from '../../services/assessmentService';
 import TestScores from '../../components/knowledge/TestScores';
+import { KnowledgeByTopic, RecentTests, YourStats } from '../../components/knowledge/ProgressExtras';
 import { Ring } from '../../components/dashboard/gameBits';
 import KnowledgeChart from '../../components/knowledge/KnowledgeChart';
 import TopicsToStrengthen from '../../components/knowledge/TopicsToStrengthen';
@@ -115,6 +116,8 @@ export default function ProgressPage() {
         </div>
       </div>
 
+      <YourStats state={state} mastery={mastery} />
+
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         <section className={`${card} lg:col-span-3`}>
           <div className="flex items-baseline justify-between mb-4">
@@ -143,6 +146,11 @@ export default function ProgressPage() {
           weakBelow={bands.weak_below}
         />
       </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+        <div className="lg:col-span-3"><KnowledgeByTopic state={state} /></div>
+        {mastery && <div className="lg:col-span-2"><RecentTests mastery={mastery} /></div>}
+      </div>
 
       {mastery && <TestScores mastery={mastery} />}
     </div>
