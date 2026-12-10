@@ -119,6 +119,7 @@ export default function ClassTestsPage() {
               <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                 <Fact k="Starts" v={fmtWhen(t.starts_at)} />
                 <Fact k="Duration" v={`${t.duration_minutes} min`} />
+                <Fact k="Tab warnings" v={`${t.max_warnings ?? 2}`} />
                 <Fact k="Questions" v={t.question_count} />
                 <Fact k="Joined" v={`${t.joined} / ${t.audience_size}`} />
               </dl>
@@ -174,6 +175,7 @@ function ClassTestForm({ test, onClose, onSaved }) {
     starts_at: test ? toLocalInput(test.starts_at) : inMinutes(10),
     branch: test?.branch ?? '',
     semester: test?.semester ?? '',
+    max_warnings: test?.max_warnings ?? 2,
   }));
   const [kind, setKind] = useState('all'); // all | text | visual
   const [saving, setSaving] = useState(false);
@@ -222,6 +224,7 @@ function ClassTestForm({ test, onClose, onSaved }) {
       title: f.title, subject_id: Number(f.subject_id), topic_ids: f.topic_ids, question_ids: f.picked,
       duration_minutes: Number(f.duration_minutes), starts_at: new Date(f.starts_at).toISOString(),
       branch: f.branch || subject?.branch, semester: Number(f.semester || subject?.semester),
+      max_warnings: Number(f.max_warnings),
     };
     try {
       const r = test ? await classTestAdmin.update(test.id, body) : await classTestAdmin.create(body);
@@ -312,6 +315,11 @@ function ClassTestForm({ test, onClose, onSaved }) {
         <label className={label}>Duration (minutes)
           <input type="number" className={`${input} mt-1`} min={limits.min_minutes} max={limits.max_minutes} value={f.duration_minutes}
             onChange={(e) => set({ duration_minutes: e.target.value })} required data-field="duration" />
+        </label>
+        <label className={label}>Tab-switch warnings
+          <input type="number" className={`${input} mt-1`} min={0} max={5} value={f.max_warnings}
+            onChange={(e) => set({ max_warnings: e.target.value })} required data-field="max-warnings" />
+          <span className="mt-1 block text-xs font-normal text-slate-500">Leaving the test for more than 2 s gives a warning; one more after these auto-submits.</span>
         </label>
         <div>
           <label className={label}>Starts

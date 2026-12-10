@@ -3,6 +3,7 @@ import { verifyAccessToken } from '../middleware/authenticate.js';
 import { corsOriginAllowed } from '../app.js';
 import * as live from '../services/liveTestService.js';
 import * as notifications from '../services/notificationService.js';
+import { onClassTestSubmitted } from '../services/classTestService.js';
 
 /**
  * Phase 13 C: Socket.IO for live test monitoring.
@@ -80,6 +81,13 @@ export function initSocket(httpServer) {
     socket.on('test:position', handle(socket, (p) => live.reportPosition(user, p)));
     socket.on('test:focus', handle(socket, (p) => live.reportFocus(user, p)));
     socket.on('test:idle', handle(socket, (p) => live.reportIdle(user, p)));
+    // class-fix Part 4: the class-test page came back after being hidden; counted on the server.
+    socket.on('test:away', handle(socket, async (p) => {
+      if (user.role !== 'STUDENT') throw new Error('Students only');
+      const out = await live.reportAway(user, p);
+      if (out.auto_submitted) await onClassTestSubmitted(Number(p.attemptId)).catch(() => {});
+      return out;
+    }));
 
     socket.on('test:leave', handle(socket, async () => {
       const id = socket.data.attemptId;

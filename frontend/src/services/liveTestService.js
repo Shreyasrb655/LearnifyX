@@ -4,5 +4,6 @@ import api from './api';
 export const liveTestService = {
   list: () => api.get('/admin/live-tests').then((res) => res.data),
   addTime: (attemptId, minutes) => api.post(`/admin/live-tests/${attemptId}/add-time`, { minutes }).then((res) => res.data),
+  resetWarnings: (attemptId) => api.post(`/admin/live-tests/${attemptId}/reset-warnings`).then((res) => res.data),
   end: (attemptId) => api.post(`/admin/live-tests/${attemptId}/end`).then((res) => res.data),
 };

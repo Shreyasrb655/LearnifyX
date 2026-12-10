@@ -89,7 +89,7 @@ export default function ClassTestResultsPage() {
                   </td>
                   <td className="px-3 py-2.5 tabular-nums" data-col="answered">{r.answered} / {r.total_questions}</td>
                   <td className={`px-3 py-2.5 tabular-nums ${r.focus_lost ? 'font-bold text-red-600 dark:text-red-400' : ''}`} data-col="focus">{r.focus_lost}</td>
-                  <td className="px-3 py-2.5" data-col="outcome">{r.outcome}</td>
+                  <td className={`px-3 py-2.5 ${r.outcome.startsWith('Auto-submitted: left') ? 'font-bold text-red-600 dark:text-red-400' : ''}`} data-col="outcome">{r.outcome}{r.tab_switches > 0 && !r.outcome.startsWith('Auto-submitted: left') ? ` · ${r.tab_switches} tab switch${r.tab_switches === 1 ? '' : 'es'}` : ''}</td>
                   <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">{r.completed_at ? fmtWhen(r.completed_at) : '-'}</td>
                 </tr>
               ))}

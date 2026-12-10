@@ -29,7 +29,7 @@ export const isAnswered = (v) => !(v == null || v === '' || (Array.isArray(v) &&
 async function attemptRow(attemptId) {
   const [[a]] = await pool.execute(
     `SELECT at.*, u.first_name, u.last_name, u.email, t.name AS topic_name, s.name AS topic_subject,
-            ct.title AS class_test_title, cs.name AS class_test_subject
+            ct.title AS class_test_title, ct.max_warnings AS class_test_max_warnings, cs.name AS class_test_subject
        FROM assessment_attempts at
        JOIN users u ON u.id = at.user_id
        LEFT JOIN topics t ON t.id = at.topic_id
@@ -121,7 +121,7 @@ export async function buildCard(attemptId) {
     class_test_id: a.class_test_id ?? null,
     subjects: a.kind === 'evaluation' ? subjects.map((r) => r.name)
       : a.kind === 'class_test' ? [a.class_test_subject].filter(Boolean) : [a.topic_subject].filter(Boolean),
-    status: live ? 'in_progress' : a.ended_by ? 'ended' : a.ended_reason === 'time_up' ? 'time_up' : a.status === 'completed' ? 'submitted' : a.status,
+    status: live ? 'in_progress' : a.ended_by ? 'ended' : a.ended_reason === 'time_up' ? 'time_up' : a.ended_reason === 'left_window' ? 'auto_submitted' : a.status === 'completed' ? 'submitted' : a.status,
     started_at: a.started_at,
     completed_at: a.completed_at,
     ends_at: endsAt,
@@ -141,6 +141,8 @@ export async function buildCard(attemptId) {
     focus,
     idle,
     focus_lost_count: focusLost,
+    tab_switches: a.kind === 'class_test' ? Number(a.tab_switches ?? 0) : null,
+    max_warnings: a.kind === 'class_test' ? Number(a.class_test_max_warnings ?? 2) : null,
     alerts,
     last_event_at: lastSeen,
     events: events.filter((e) => e.type !== 'viewing').slice(-EVENT_TAIL).reverse().map((e) => ({
@@ -269,6 +271,89 @@ export async function reportDisconnect(userId, attemptId) {
   if (!a || a.user_id !== userId || a.status !== 'in_progress') return;
   if (online(a.id)) return; // another tab of theirs still has it open
   await track(a, 'disconnected');
+}
+
+// ---------- class-fix Part 4: tab-switch policy (class tests only) ----------
+
+/** The page must be hidden longer than this for a switch to count. */
+export const AWAY_MIN_MS = 2000;
+/** Admin notifications for strikes; notificationService fills these in (no import cycle). */
+export const strikeHooks = { warned: async () => {}, autoSubmitted: async () => {}, reset: async () => {} };
+
+async function maxWarnings(a) {
+  const [[ct]] = await pool.execute('SELECT max_warnings FROM class_tests WHERE id = ?', [a.class_test_id]);
+  return ct ? Number(ct.max_warnings) : 2;
+}
+
+export async function tabPolicy(attemptId) {
+  const a = await attemptRow(Number(attemptId));
+  if (!a || a.kind !== 'class_test') return null;
+  return { count: Number(a.tab_switches ?? 0), max: await maxWarnings(a), min_away_ms: AWAY_MIN_MS };
+}
+
+/** Where the last 'focus_lost' event says the page went away, if it has not come back since. */
+async function lastAwaySince(attemptId) {
+  const [[e]] = await pool.execute(
+    "SELECT type, created_at FROM test_events WHERE attempt_id = ? AND type IN ('focus_lost', 'focus_regained') ORDER BY id DESC LIMIT 1", [attemptId]);
+  return e?.type === 'focus_lost' ? new Date(e.created_at).getTime() : null;
+}
+
+/**
+ * The student's page came back after being hidden for `ms`. Counted on the server per attempt:
+ * strikes 1..max are warnings, the next one auto-submits through the normal grader.
+ * Returns { counted, count, max, auto_submitted }.
+ */
+export async function reportAway(user, { attemptId, ms }) {
+  const a = await ownRunningAttempt(user.id, attemptId);
+  if (a.kind !== 'class_test' || a.status !== 'in_progress') return { counted: false };
+  let away = Math.round(Number(ms));
+  if (!Number.isFinite(away) || away < 0) return { counted: false };
+  // If the server saw the page leave, its own clock caps the claim (a 1 s switch stays 1 s).
+  const since = await lastAwaySince(a.id);
+  if (since != null) away = Math.min(away, Date.now() - since + 1000);
+  const max = await maxWarnings(a);
+  if (away <= AWAY_MIN_MS) return { counted: false, count: Number(a.tab_switches ?? 0), max };
+  const [u] = await pool.execute(
+    "UPDATE assessment_attempts SET tab_switches = tab_switches + 1 WHERE id = ? AND status = 'in_progress'", [a.id]);
+  if (!u.affectedRows) return { counted: false };
+  const [[c]] = await pool.execute('SELECT tab_switches FROM assessment_attempts WHERE id = ?', [a.id]);
+  const count = Number(c.tab_switches);
+  const name = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim() || a.email;
+  const seconds = Math.round(away / 100) / 10;
+  if (count <= max) {
+    await track(a, 'tab_switch', { count, of: max, seconds });
+    io?.to(attemptRoom(a.id)).emit('test:warning', { attempt_id: a.id, count, max });
+    await strikeHooks.warned({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
+    return { counted: true, count, max, auto_submitted: false };
+  }
+  // Chances used up: submit what they have, like "End test", with its own reason.
+  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  const answers = rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
+  let result = null;
+  try {
+    result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
+  } catch (err) {
+    if (err?.statusCode !== 409) throw err; // already submitted: nothing more to do
+    return { counted: true, count, max, auto_submitted: false };
+  }
+  await pool.execute("UPDATE assessment_attempts SET ended_reason = 'left_window' WHERE id = ?", [a.id]);
+  await track(a, 'auto_submitted', { reason: 'left_window', count, of: max, answered: answers.length, score_pct: result?.overall_pct ?? null });
+  io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'left_window', count, max });
+  await strikeHooks.autoSubmitted({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
+  return { counted: true, count, max, auto_submitted: true };
+}
+
+/** Admin: set a running class-test attempt's switch count back to 0 (logged as an event). */
+export async function resetWarnings(admin, attemptId) {
+  const a = await attemptRow(Number(attemptId));
+  if (!a || a.kind !== 'class_test') throw ApiError.notFound('Class test attempt not found');
+  if (a.status !== 'in_progress') throw ApiError.conflict('This test has already finished');
+  const before = Number(a.tab_switches ?? 0);
+  await pool.execute('UPDATE assessment_attempts SET tab_switches = 0 WHERE id = ?', [a.id]);
+  await track(a, 'warnings_reset', { by: admin.email, from: before }, admin.id);
+  const max = await maxWarnings(a);
+  io?.to(attemptRoom(a.id)).emit('test:warnings-reset', { attempt_id: a.id, count: 0, max });
+  return buildCard(a.id);
 }
 
 // ---------- REST hooks ----------

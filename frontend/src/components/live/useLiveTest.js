@@ -20,6 +20,10 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
   const [limitSeconds, setLimitSeconds] = useState(attempt?.time_limit_seconds ?? null);
   const [addedMinutes, setAddedMinutes] = useState(null);
   const [ended, setEnded] = useState(false);
+  // class-fix Part 4: the class-test tab-switch policy. warning = { count, max } while the modal shows.
+  const isClassTest = attempt?.kind === 'class_test';
+  const [warning, setWarning] = useState(null);
+  const [policy, setPolicy] = useState(attempt?.tab_policy ?? null);
 
   // Connection, focus and idle.
   useEffect(() => {
@@ -33,7 +37,50 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       setLimitSeconds(m.time_limit_seconds);
       setAddedMinutes({ minutes: m.added_minutes, at: Date.now() });
     });
-    socket.on('test:ended', (m) => { if (Number(m.attempt_id) === Number(attemptId)) setEnded(true); });
+    socket.on('test:ended', (m) => {
+      if (Number(m.attempt_id) !== Number(attemptId)) return;
+      setEnded(m.reason === 'left_window' ? { reason: 'left_window', count: m.count, max: m.max } : true);
+    });
+    socket.on('test:warning', (m) => {
+      if (Number(m.attempt_id) !== Number(attemptId)) return;
+      setPolicy((p) => ({ ...(p ?? {}), count: m.count, max: m.max }));
+      setWarning({ count: m.count, max: m.max });
+    });
+    socket.on('test:warnings-reset', (m) => {
+      if (Number(m.attempt_id) !== Number(attemptId)) return;
+      setPolicy((p) => ({ ...(p ?? {}), count: 0, max: m.max }));
+      setWarning(null);
+    });
+
+    // class-fix Part 4: time hidden, measured here and counted by the server (> 2 s). Kept in
+    // sessionStorage so a phone that kills the page while hidden still reports it; a reload or
+    // navigating away clears it (pagehide), so a refresh never counts as a switch.
+    const awayKey = `lx_away_${attemptId}`;
+    const reportAway = async () => {
+      const since = Number(sessionStorage.getItem(awayKey));
+      sessionStorage.removeItem(awayKey);
+      if (!since) return;
+      const ms = Date.now() - since;
+      if (ms <= 2000) return; // short switches are ignored (the server checks again)
+      const res = await request(socket, 'test:away', { attemptId, ms }, 15000);
+      if (!res?.ok || !res.counted) return;
+      setPolicy((p) => ({ ...(p ?? {}), count: res.count, max: res.max }));
+      if (res.auto_submitted) setEnded({ reason: 'left_window', count: res.count, max: res.max });
+      else setWarning({ count: res.count, max: res.max });
+    };
+    // Unloading fires pagehide and then visibilitychange(hidden): remember it so a reload is not a switch.
+    let unloading = false;
+    const onAwayVisibility = () => {
+      if (document.hidden) { if (!unloading && !sessionStorage.getItem(awayKey)) sessionStorage.setItem(awayKey, String(Date.now())); }
+      else { unloading = false; reportAway(); }
+    };
+    const onPageHide = () => { unloading = true; sessionStorage.removeItem(awayKey); };
+    if (isClassTest) {
+      document.addEventListener('visibilitychange', onAwayVisibility);
+      window.addEventListener('pagehide', onPageHide);
+      window.addEventListener('beforeunload', onPageHide);
+      if (!document.hidden) reportAway(); // came back to a page that was killed while hidden
+    }
 
     let focused = !document.hidden && document.hasFocus();
     const focus = (state, via) => {
@@ -70,6 +117,9 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       clearInterval(timer);
       clearTimeout(blurTimer);
       document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('visibilitychange', onAwayVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', onPageHide);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
       inputs.forEach((e) => window.removeEventListener(e, onInput, { capture: true }));
@@ -77,7 +127,7 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [active, attemptId]);
+  }, [active, attemptId, isClassTest]);
 
   // The question on screen.
   useEffect(() => {
@@ -103,7 +153,10 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
     return undefined;
   }, [active, attempt, attemptId, answers]);
 
-  return { limitSeconds: active ? limitSeconds : (attempt?.time_limit_seconds ?? null), addedMinutes, ended };
+  return {
+    limitSeconds: active ? limitSeconds : (attempt?.time_limit_seconds ?? null), addedMinutes, ended,
+    warning: active ? warning : null, dismissWarning: () => setWarning(null), policy: active && isClassTest ? policy : null,
+  };
 }
 
 /** Phase 13 C: when an admin ends the test, load the graded result and finish like a submit. */
@@ -113,8 +166,10 @@ export function useEndedByAdmin(ended, attemptId, onComplete) {
     if (!ended || done.current) return;
     done.current = true;
     clearDraft(attemptId);
+    // class-fix Part 4: ended by the tab-switch policy rather than by a teacher.
+    const opts = ended?.reason === 'left_window' ? { leftWindow: ended } : { endedByAdmin: true };
     assessmentService.getResult(attemptId)
-      .then((r) => onComplete(r.data, { endedByAdmin: true }))
-      .catch(() => onComplete(null, { alreadySubmitted: true, endedByAdmin: true }));
+      .then((r) => onComplete(r.data, opts))
+      .catch(() => onComplete(null, { alreadySubmitted: true, ...opts }));
   }, [ended, attemptId, onComplete]);
 }

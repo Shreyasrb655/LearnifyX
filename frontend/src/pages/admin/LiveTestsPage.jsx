@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  AlertTriangle, Bell, BellOff, CheckCircle2, Clock, EyeOff, Hourglass, Loader2, MousePointerClick, Plus, Radio, Square, Wifi, WifiOff,
+  AlertTriangle, Bell, BellOff, CheckCircle2, Clock, EyeOff, Hourglass, Loader2, MousePointerClick, Plus, Radio, RotateCcw, Square, Wifi, WifiOff,
 } from 'lucide-react';
 import { liveTestService } from '../../services/liveTestService';
 import { openSocket, request } from '../../services/socket';
@@ -36,6 +36,9 @@ const EVENT_LABEL = {
   ended_by_admin: 'Ended by an admin',
   submitted: 'Submitted',
   time_up: 'Time up: submitted by the server',
+  tab_switch: 'Left the test window',
+  auto_submitted: 'Auto-submitted',
+  warnings_reset: 'Warnings reset',
 };
 
 const ALERT = {
@@ -50,6 +53,7 @@ const STATUS = {
   submitted: { label: 'Submitted', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   ended: { label: 'Ended by admin', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
   time_up: { label: 'Time up', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
+  auto_submitted: { label: 'Auto-submitted (left window)', cls: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' },
 };
 
 function eventText(e) {
@@ -60,6 +64,9 @@ function eventText(e) {
   if (e.type === 'time_added') return `${base}: +${p.minutes} min by ${p.by}`;
   if (e.type === 'ended_by_admin') return `${base} (${p.by}), score ${p.score_pct}%`;
   if (e.type === 'submitted') return `${base}, score ${p.score_pct ?? '-'}%`;
+  if (e.type === 'tab_switch') return `${base} for ${p.seconds}s: warning ${p.count} of ${p.of}`;
+  if (e.type === 'auto_submitted') return `${base} (left ${p.count} times), score ${p.score_pct ?? '-'}%`;
+  if (e.type === 'warnings_reset') return `${base} by ${p.by} (was ${p.from})`;
   return base;
 }
 
@@ -88,7 +95,7 @@ function beep() {
   } catch { /* no audio available */ }
 }
 
-function LiveCard({ card, now, flashing, onAddTime, onEnd, busy }) {
+function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, busy }) {
   const running = card.status === 'in_progress';
   const left = card.ends_at ? Math.max(0, Math.round((new Date(card.ends_at).getTime() - now) / 1000)) : null;
   const st = STATUS[card.status] ?? STATUS.in_progress;
@@ -159,6 +166,12 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, busy }) {
             </span>
           );
         })}
+        {card.tab_switches != null && (
+          <span data-testid="card-warnings" data-count={card.tab_switches}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${card.tab_switches ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
+            Warnings {Math.min(card.tab_switches, card.max_warnings)} of {card.max_warnings}
+          </span>
+        )}
         {card.focus_lost_count > 0 && (
           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
             Left the window {card.focus_lost_count}x
@@ -188,6 +201,12 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, busy }) {
               <Plus className="h-4 w-4" /> {m} min
             </button>
           ))}
+          {card.tab_switches > 0 && (
+            <button type="button" disabled={busy} onClick={() => onReset(card)} data-testid="reset-warnings"
+              className="inline-flex items-center gap-1 rounded-xl border-2 border-b-4 border-slate-200 px-3 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
+              <RotateCcw className="h-4 w-4" /> Reset warnings
+            </button>
+          )}
           <button type="button" disabled={busy} onClick={() => onEnd(card)} data-testid="end-test"
             className="ml-auto inline-flex items-center gap-1 rounded-xl border-b-4 border-red-900 bg-red-600 px-3 py-1.5 text-sm font-extrabold text-white hover:bg-red-700 active:translate-y-0.5 active:border-b-2 disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />} End test
@@ -257,7 +276,7 @@ export default function LiveTestsPage() {
     socket.on('disconnect', () => setLinked(false));
     socket.on('live:card', ({ card, cause }) => {
       setCards((prev) => new Map(prev).set(card.attempt_id, card));
-      if (cause?.type === 'focus_lost') {
+      if (['focus_lost', 'tab_switch', 'auto_submitted'].includes(cause?.type)) {
         setFlash((f) => ({ ...f, [card.attempt_id]: Date.now() }));
         if (soundRef.current) beep();
       }
@@ -291,6 +310,17 @@ export default function LiveTestsPage() {
       addToast({ type: 'success', title: `+${minutes} min`, message: `${card.student.name} now has more time.` });
     } catch (err) {
       addToast({ type: 'error', title: 'Could not add time', message: err.response?.data?.message ?? 'Try again.' });
+    } finally { setBusy(null); }
+  };
+
+  const resetWarnings = async (card) => {
+    setBusy(card.attempt_id);
+    try {
+      const res = await liveTestService.resetWarnings(card.attempt_id);
+      setCards((prev) => new Map(prev).set(res.data.attempt_id, res.data));
+      addToast({ type: 'success', title: 'Warnings reset', message: `${card.student.name} has all ${card.max_warnings} chances again.` });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Could not reset warnings', message: err.response?.data?.message ?? 'Try again.' });
     } finally { setBusy(null); }
   };
 
@@ -371,7 +401,7 @@ export default function LiveTestsPage() {
           {shown.map((c) => (
             <LiveCard key={c.attempt_id} card={c} now={serverNow} busy={busy === c.attempt_id}
               flashing={Boolean(flash[c.attempt_id] && now - flash[c.attempt_id] < FLASH_MS)}
-              onAddTime={addTime} onEnd={setEnding} />
+              onAddTime={addTime} onEnd={setEnding} onReset={resetWarnings} />
           ))}
         </div>
       )}

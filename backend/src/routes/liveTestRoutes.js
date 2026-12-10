@@ -3,7 +3,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
-import { addTime, endTest, liveCards } from '../services/liveTestService.js';
+import { addTime, endTest, liveCards, resetWarnings } from '../services/liveTestService.js';
 import { onClassTestSubmitted } from '../services/classTestService.js';
 
 // Phase 13 C: the admin "Live tests" page. Live updates come over Socket.IO; this restores the view
@@ -23,6 +23,11 @@ router.post('/:attemptId/end', catchAsync(async (req, res) => {
   const card = await endTest(req.user, req.params.attemptId);
   if (card?.kind === 'class_test') await onClassTestSubmitted(card.attempt_id).catch(() => {});
   ApiResponse.success(res, card, 'Test ended');
+}));
+
+// class-fix Part 4: "Reset warnings" on a class-test card (logged as an event with the admin).
+router.post('/:attemptId/reset-warnings', catchAsync(async (req, res) => {
+  ApiResponse.success(res, await resetWarnings(req.user, req.params.attemptId), 'Warnings reset');
 }));
 
 export default router;

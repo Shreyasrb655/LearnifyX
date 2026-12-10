@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { audienceIds, hooks as classTestHooks } from './classTestService.js';
+import { strikeHooks } from './liveTestService.js';
 
 /**
  * class-tests Part 3: notifications (the bell) and teacher announcements.
@@ -117,4 +118,31 @@ classTestHooks.starting = async (ct) => {
 };
 classTestHooks.resultsReady = async (ct, userIds) => {
   await notify(userIds, { type: 'result_ready', title: `Result ready: ${ct.title}`, body: 'See how you did.', link: link(ct), refKey: `ct:${ct.id}:result` });
+};
+
+// ---------- class-fix Part 4: tab-switch strikes, to every admin (hooked into liveTestService) ----------
+
+async function adminIds() {
+  const [rows] = await pool.query("SELECT id FROM users WHERE role = 'ADMIN'");
+  return rows.map((r) => r.id);
+}
+const liveLink = (a) => `/admin/live-tests?classTest=${a.class_test_id}`;
+
+strikeHooks.warned = async ({ attempt, name, count, max, title }) => {
+  await notify(await adminIds(), {
+    type: 'tab_switch',
+    title: `${name} left the test window (${count} of ${max})`,
+    body: `${title}: ${count === max ? 'final warning shown' : `warning ${count} of ${max} shown`}.`,
+    link: liveLink(attempt),
+    refKey: `ts:${attempt.id}:${count}:${Date.now()}`,
+  });
+};
+strikeHooks.autoSubmitted = async ({ attempt, name, count, title }) => {
+  await notify(await adminIds(), {
+    type: 'tab_switch_submitted',
+    title: `${name}: auto-submitted (left ${count} times)`,
+    body: `${title}: the test was submitted with the answers so far.`,
+    link: liveLink(attempt),
+    refKey: `ts:${attempt.id}:submitted`,
+  });
 };

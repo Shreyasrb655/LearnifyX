@@ -1,7 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assessmentService } from './assessmentService.js';
-import { onStarted, submitExpired } from './liveTestService.js';
+import { onStarted, submitExpired, tabPolicy } from './liveTestService.js';
 
 /**
  * class-tests: teacher-hosted live tests.
@@ -56,6 +56,7 @@ function publicTest(ct, extra = {}) {
     semester: Number(ct.semester),
     status: ct.status,
     state: stateOf(ct),
+    max_warnings: ct.max_warnings == null ? 2 : Number(ct.max_warnings),
     ...extra,
   };
 }
@@ -130,15 +131,18 @@ async function validate(body, conn = pool) {
   const semester = Number(body.semester ?? subject.semester);
   if (!branch || !Number.isInteger(semester) || semester < 1 || semester > 8) throw ApiError.badRequest('Pick the audience: branch and semester');
   const topicIds = [...new Set((Array.isArray(body.topic_ids) ? body.topic_ids : []).map(Number).filter(Number.isInteger))];
-  return { title, subjectId, ids, minutes, startsAt, branch, semester, topicIds };
+  // class-fix Part 4: warnings before auto-submit (0-5, default 2).
+  const maxWarnings = body.max_warnings == null || body.max_warnings === '' ? 2 : Math.round(Number(body.max_warnings));
+  if (!Number.isInteger(maxWarnings) || maxWarnings < 0 || maxWarnings > 5) throw ApiError.badRequest('Tab-switch chances must be 0-5');
+  return { title, subjectId, ids, minutes, startsAt, branch, semester, topicIds, maxWarnings };
 }
 
 export async function createClassTest(admin, body) {
   const v = await validate(body);
   const [ins] = await pool.execute(
-    `INSERT INTO class_tests (title, subject_id, topic_ids, question_ids, duration_minutes, starts_at, branch, semester, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, admin.id]);
+    `INSERT INTO class_tests (title, subject_id, topic_ids, question_ids, duration_minutes, starts_at, branch, semester, max_warnings, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, v.maxWarnings, admin.id]);
   const ct = await row(ins.insertId);
   await hooks.scheduled(ct, false);
   return getClassTest(ct.id);
@@ -151,9 +155,9 @@ export async function updateClassTest(admin, id, body) {
   const v = await validate(body);
   await pool.execute(
     `UPDATE class_tests SET title = ?, subject_id = ?, topic_ids = ?, question_ids = ?, duration_minutes = ?, starts_at = ?, branch = ?, semester = ?,
-            start_notified_at = NULL, results_notified_at = NULL
+            max_warnings = ?, start_notified_at = NULL, results_notified_at = NULL
       WHERE id = ?`,
-    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, ct.id]);
+    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, v.maxWarnings, ct.id]);
   await hooks.scheduled(await row(ct.id), true);
   return getClassTest(ct.id);
 }
@@ -202,14 +206,14 @@ export async function getClassTest(id) {
   return { ...publicTest(ct), question_ids: ids, questions: ids.map((qid) => byId.get(qid)).filter(Boolean), server_time: new Date() };
 }
 
-const OUTCOME = { admin_ended: 'Ended by teacher', time_up: 'Time up (auto-submitted)' };
+const OUTCOME = { admin_ended: 'Ended by teacher', time_up: 'Time up (auto-submitted)', left_window: 'Auto-submitted: left test window' };
 
 /** One row per audience student (and anyone else who joined): score, answered, focus lost, outcome. */
 export async function classTestResults(id) {
   const ct = await row(id);
   if (!ct) throw ApiError.notFound('Class test not found');
   const [attempts] = await pool.execute(
-    `SELECT a.id, a.user_id, a.status, a.score_pct, a.correct_count, a.total_questions, a.started_at, a.completed_at, a.ended_reason,
+    `SELECT a.id, a.user_id, a.status, a.score_pct, a.correct_count, a.total_questions, a.started_at, a.completed_at, a.ended_reason, a.tab_switches,
             u.first_name, u.last_name, u.name, u.email, u.usn,
             (SELECT COUNT(*) FROM assessment_answers x WHERE x.attempt_id = a.id AND x.response IS NOT NULL) AS graded_answered,
             (SELECT COUNT(*) FROM test_live_answers x WHERE x.attempt_id = a.id AND x.response IS NOT NULL AND x.response NOT IN ('null', '""', '[]', '{}')) AS live_answered,
@@ -233,6 +237,7 @@ export async function classTestResults(id) {
       answered: Number(a.status === 'completed' ? a.graded_answered : a.live_answered),
       total_questions: Number(a.total_questions) || total,
       focus_lost: Number(a.focus_lost),
+      tab_switches: Number(a.tab_switches ?? 0),
       started_at: a.started_at,
       completed_at: a.completed_at,
     })),
@@ -240,7 +245,7 @@ export async function classTestResults(id) {
       attempt_id: null,
       student: { id: u.user_id, name: studentName(u), email: u.email, usn: u.usn ?? null },
       status: 'not_joined', outcome: 'Did not join', score_pct: null, correct: null, answered: 0,
-      total_questions: total, focus_lost: 0, started_at: null, completed_at: null,
+      total_questions: total, focus_lost: 0, tab_switches: 0, started_at: null, completed_at: null,
     })),
   ].sort((x, y) => (y.score_pct ?? -1) - (x.score_pct ?? -1) || x.student.name.localeCompare(y.student.name));
   const done = rows.filter((r) => r.status === 'completed');
@@ -257,9 +262,9 @@ const iso = (d) => (d ? new Date(d).toISOString() : '');
 
 export async function classTestResultsCsv(id) {
   const { test, rows } = await classTestResults(id);
-  const head = ['Student', 'Email', 'USN', 'Score %', 'Correct', 'Answered', 'Questions', 'Focus lost', 'Outcome', 'Started (UTC)', 'Finished (UTC)'];
+  const head = ['Student', 'Email', 'USN', 'Score %', 'Correct', 'Answered', 'Questions', 'Focus lost', 'Tab switches', 'Outcome', 'Started (UTC)', 'Finished (UTC)'];
   const lines = [head, ...rows.map((r) => [r.student.name, r.student.email, r.student.usn, r.score_pct, r.correct, r.answered, r.total_questions,
-    r.focus_lost, r.outcome, iso(r.started_at), iso(r.completed_at)])].map((cells) => cells.map(csvCell).join(','));
+    r.focus_lost, r.tab_switches, r.outcome, iso(r.started_at), iso(r.completed_at)])].map((cells) => cells.map(csvCell).join(','));
   const name = `class-test-${test.id}-${test.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'results'}.csv`;
   return { name, csv: `﻿${lines.join('\r\n')}\r\n` };
 }
@@ -317,7 +322,7 @@ export async function joinClassTest(user, id) {
   if (state === 'finished' && !(mine && mine.status === 'in_progress')) throw ApiError.conflict('This class test has finished');
   const data = await assessmentService.startClassTestAttempt(user.id, ct, endsAt(ct));
   await onStarted(data.attempt_id, data.resumed); // live monitoring, like the evaluation
-  return { ...data, class_test: publicTest(ct) };
+  return { ...data, class_test: publicTest(ct), tab_policy: await tabPolicy(data.attempt_id) };
 }
 
 /** The student's own result, once the window has closed. */

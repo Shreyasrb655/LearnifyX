@@ -9,6 +9,7 @@ import { hasVisual } from '../scene/visual/visualKinds';
 import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from './assessmentUtils';
 import { useEndedByAdmin, useLiveTest } from '../live/useLiveTest';
 import { LiveTestNotice } from '../live/LiveTestNotice';
+import { TabWarningModal } from '../live/TabWarningModal';
 
 /**
  * Runs an evaluation or topic test from the start endpoint's payload:
@@ -112,6 +113,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   return (
     // data-steve-avoid: the wandering Steve never sits on the running test.
     <div className="space-y-6" data-steve-avoid>
+      <TabWarningModal warning={live.warning} onClose={live.dismissWarning} />
       {/* Header: progress + timer */}
       <div className={vibrant ? 'scene-card edge-result p-5' : 'bg-card-bg border border-card-border rounded-2xl p-5'} data-testid="test-header">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -132,7 +134,13 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
         ) : (
           <ProgressBar progress={(answeredCount / questions.length) * 100} color="bg-sage-accent" className="!bg-card-border" />
         )}
-        <p className={`text-xs mt-2 ${vibrant ? 'font-semibold text-scene-ink-soft' : 'text-text-muted'}`}>{answeredCount} of {questions.length} answered</p>
+        <p className={`text-xs mt-2 ${vibrant ? 'font-semibold text-scene-ink-soft' : 'text-text-muted'}`}>{answeredCount} of {questions.length} answered
+          {live.policy && (
+            <span className={`ml-2 font-bold ${live.policy.count ? 'text-red-500' : ''}`} data-testid="tab-policy">
+              · Leaving the window: {live.policy.count} of {live.policy.max} warnings used
+            </span>
+          )}
+        </p>
         <LiveTestNotice added={live.addedMinutes} />
         <div className="flex flex-wrap gap-1.5 mt-3" aria-label="Jump to question">
           {questions.map((q, i) => {

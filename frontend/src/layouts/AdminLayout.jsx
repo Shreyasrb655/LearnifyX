@@ -4,6 +4,7 @@ import { BookOpen, Users, LayoutDashboard, Book, Menu, X, LogOut, ShieldAlert, S
 import { useAuth } from '../hooks/useAuth.js';
 import { useTheme } from '../hooks/useTheme.js';
 import Logo from '../components/design/Logo.jsx';
+import NotificationBell from '../components/notifications/NotificationBell';
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -93,6 +94,8 @@ const AdminLayout = () => {
             <Menu className="w-6 h-6" />
           </button>
           <div className="flex-1 flex justify-end items-center gap-4">
+            {/* class-fix Part 4: admins get tab-switch strikes in the bell (and as toasts). */}
+            <NotificationBell />
             <button onClick={toggleTheme} className="p-2 text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 transition-colors rounded-full hover:bg-slate-100 dark:hover:bg-slate-700">
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>

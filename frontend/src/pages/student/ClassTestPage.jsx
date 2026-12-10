@@ -56,8 +56,9 @@ export default function ClassTestPage() {
     }
   };
 
-  const onComplete = useCallback((data, { endedByAdmin = false, timedOut = false, alreadySubmitted = false } = {}) => {
-    setNotice(endedByAdmin ? 'Your teacher ended your test. Your answers so far were submitted.'
+  const onComplete = useCallback((data, { endedByAdmin = false, timedOut = false, alreadySubmitted = false, leftWindow = null } = {}) => {
+    setNotice(leftWindow ? `Your test was submitted automatically because you left the test window ${leftWindow.count} times (you had ${leftWindow.max} warning${leftWindow.max === 1 ? '' : 's'}). Your answers so far were submitted.`
+      : endedByAdmin ? 'Your teacher ended your test. Your answers so far were submitted.'
       : timedOut ? "Time's up. Your answers were submitted."
       : alreadySubmitted ? 'This test was already submitted.' : 'Your answers are in.');
     setPhase('submitted');
@@ -95,7 +96,7 @@ export default function ClassTestPage() {
           <AssessmentRunner attempt={attempt} onComplete={onComplete} />
         </>
       ) : done ? (
-        <ResultView notice={notice} result={result} test={test} />
+        <ResultView notice={notice || (mine?.ended_reason === 'left_window' ? 'Your test was submitted automatically because you left the test window too many times.' : '')} result={result} test={test} />
       ) : (
         <section className="rounded-2xl border border-card-border bg-card-bg p-6 sm:p-8" data-testid="class-test-info">
           {state === 'cancelled' ? (
@@ -107,7 +108,7 @@ export default function ClassTestPage() {
               <ul className="space-y-2 text-sm text-text-muted">
                 <li className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> Join any time until {fmtTime(test.ends_at)}. Your timer runs to the end of the test, so join on time.</li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> One attempt. No pause and no hints. Unanswered questions score 0.</li>
-                <li className="flex items-start gap-2"><EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> Your teacher sees your progress live, including when you leave the test window.</li>
+                <li className="flex items-start gap-2"><EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> Your teacher sees your progress live, including when you leave the test window. Leaving it for more than 2 seconds gives a warning; after {test.max_warnings ?? 2} warning{(test.max_warnings ?? 2) === 1 ? '' : 's'}, leaving again submits your test.</li>
                 <li className="flex items-start gap-2"><Trophy className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> Results open when the test ends. This test does not change your topic mastery.</li>
               </ul>
               {state === 'scheduled' ? (
