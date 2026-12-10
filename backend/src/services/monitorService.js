@@ -13,7 +13,7 @@ const ATTENTION_WEAK_SHARE = 2 / 3;
  */
 async function activityStats({ includeSynthetic = true, excludeUserId = null, userIds = null } = {}) {
   const where = ["u.role = 'STUDENT'"];
-  const params = [ENGAGEMENT_DAYS, ENGAGEMENT_DAYS];
+  const params = []; // ENGAGEMENT_DAYS is a constant, inlined below (TiDB audit: no bound INTERVAL values)
   if (!includeSynthetic) where.push('u.is_synthetic = 0');
   if (excludeUserId) {
     where.push('u.id <> ?');
@@ -40,10 +40,10 @@ async function activityStats({ includeSynthetic = true, excludeUserId = null, us
                 FROM learning_sessions GROUP BY user_id) s ON s.user_id = u.id
      LEFT JOIN (SELECT user_id, COUNT(DISTINCT d) AS active_days FROM (
                   SELECT user_id, DATE(completed_at) AS d FROM assessment_attempts
-                  WHERE status = 'completed' AND completed_at >= CURDATE() - INTERVAL ? DAY
+                  WHERE status = 'completed' AND completed_at >= CURDATE() - INTERVAL ${Number(ENGAGEMENT_DAYS)} DAY
                   UNION ALL
                   SELECT user_id, DATE(started_at) FROM learning_sessions
-                  WHERE started_at >= CURDATE() - INTERVAL ? DAY) x
+                  WHERE started_at >= CURDATE() - INTERVAL ${Number(ENGAGEMENT_DAYS)} DAY) x
                 GROUP BY user_id) a ON a.user_id = u.id
      LEFT JOIN user_rewards r ON r.user_id = u.id
      WHERE ${where.join(' AND ')}

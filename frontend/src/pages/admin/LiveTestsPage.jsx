@@ -231,17 +231,29 @@ export default function LiveTestsPage() {
         if (!alive) return;
         setOffset(new Date(res.data.server_time).getTime() - Date.now());
         replaceAll(res.data.cards);
+        setError('');
         setLoaded(true);
       })
-      .catch(() => { if (alive) { setError('Could not load live tests.'); setLoaded(true); } });
+      .catch((err) => {
+        if (!alive) return;
+        const why = err.response?.data?.message;
+        setError(`Could not load live tests${why ? `: ${why}` : '.'}`);
+        setLoaded(true);
+      });
 
+    // class-fix Part 1: "Live" means the socket is joined to the monitoring room. If the join fails,
+    // say so (with a retry) instead of showing "Connecting..." for ever.
     const socket = openSocket();
-    socket.on('connect', async () => {
+    const join = async () => {
       const res = await request(socket, 'monitor:join');
       if (!alive) return;
-      setLinked(Boolean(res?.ok));
-      if (res?.ok) replaceAll(res.cards);
-    });
+      setLinked(res?.ok ? 'live' : 'failed');
+      if (res?.ok) { replaceAll(res.cards); setError(''); setLoaded(true); }
+      else setTimeout(() => { if (alive && socket.connected) join(); }, 5000);
+    };
+    socket.on('connect', join);
+    socket.on('connect_error', () => setLinked((l) => (l === 'live' ? 'live' : 'failed')));
+    socket.io.on('reconnect_attempt', () => setLinked((l) => (l === 'live' ? l : false)));
     socket.on('disconnect', () => setLinked(false));
     socket.on('live:card', ({ card, cause }) => {
       setCards((prev) => new Map(prev).set(card.attempt_id, card));
@@ -303,7 +315,7 @@ export default function LiveTestsPage() {
       <PageHero icon={Radio} tone="red" title="Live tests"
         subtitle="Students taking the evaluation, a topic visual test or a class test, updated as it happens.">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-sm font-bold text-white" data-testid="live-link">
-          <span className={`h-2.5 w-2.5 rounded-full ${linked ? 'bg-emerald-300 motion-safe:animate-pulse' : 'bg-white/60'}`} /> {linked ? 'Live' : 'Connecting…'}
+          <span className={`h-2.5 w-2.5 rounded-full ${linked === 'live' ? 'bg-emerald-300 motion-safe:animate-pulse' : linked === 'failed' ? 'bg-amber-300' : 'bg-white/60'}`} /> <span data-testid="live-status">{linked === 'live' ? 'Live' : linked === 'failed' ? 'Not live (retrying)' : 'Connecting…'}</span>
         </span>
         <button type="button" onClick={() => setSound((v) => !v)} aria-pressed={sound} data-testid="sound-toggle"
           className="game-btn game-btn-light !min-h-10 !py-2 text-sm">

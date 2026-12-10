@@ -168,22 +168,42 @@ export async function track(attemptOrId, type, payload = null, actorId = null) {
 }
 
 /** All cards for the admin page: running monitored tests plus recently finished ones. */
+//
+// class-fix Part 1: the old single statement put a bound parameter inside INTERVAL arithmetic
+// (`started_at + INTERVAL (a + b + ? * 60) SECOND`), plus SQL comments and correlated EXISTS under
+// an OR. That shape is the one the TiDB audit (scripts/tidb_audit.mjs) now flags. Now: two plain
+// statements with cut-off times computed here and passed as DATETIME values, and the time-limit
+// rule applied in JS. One broken card is logged and skipped instead of failing the whole page.
 export async function liveCards() {
-  const [rows] = await pool.execute(
-    `SELECT at.id FROM assessment_attempts at
-      WHERE (at.kind IN ('evaluation', 'class_test') OR (at.kind = 'topic' AND at.test_pool = 'visual'))
-        AND (at.status = 'in_progress'
-             -- a running test with activity in the last 2 h that is still inside its time (+30 min grace);
-             -- an abandoned one drops off instead of sitting on the live page for ever
-             AND EXISTS (SELECT 1 FROM test_events e WHERE e.attempt_id = at.id AND e.created_at >= NOW() - INTERVAL 2 HOUR)
-             AND (at.time_limit_seconds IS NULL
-                  OR at.started_at + INTERVAL (at.time_limit_seconds + at.extra_seconds + ? * 60) SECOND > NOW())
-             OR at.completed_at >= NOW() - INTERVAL ? MINUTE AND EXISTS (SELECT 1 FROM test_events e WHERE e.attempt_id = at.id))
-      ORDER BY at.started_at DESC LIMIT 200`, [KEEP_FINISHED_MINUTES, KEEP_FINISHED_MINUTES]);
+  const now = Date.now();
+  const activeSince = new Date(now - 2 * 3600e3);
+  const finishedSince = new Date(now - KEEP_FINISHED_MINUTES * 60e3);
+  const [running] = await pool.execute(
+    `SELECT at.id, at.started_at, at.time_limit_seconds, at.extra_seconds
+       FROM assessment_attempts at
+      WHERE at.status = 'in_progress'
+        AND (at.kind IN ('evaluation', 'class_test') OR (at.kind = 'topic' AND at.test_pool = 'visual'))
+        AND at.id IN (SELECT e.attempt_id FROM test_events e WHERE e.created_at >= ?)`, [activeSince]);
+  const [finished] = await pool.execute(
+    `SELECT at.id, at.started_at
+       FROM assessment_attempts at
+      WHERE at.status <> 'in_progress' AND at.completed_at >= ?
+        AND (at.kind IN ('evaluation', 'class_test') OR (at.kind = 'topic' AND at.test_pool = 'visual'))
+        AND at.id IN (SELECT e.attempt_id FROM test_events e)`, [finishedSince]);
+  // A running test still inside its time (+30 min grace); an abandoned one drops off.
+  const inTime = (r) => r.time_limit_seconds == null
+    || new Date(r.started_at).getTime() + (Number(r.time_limit_seconds) + Number(r.extra_seconds ?? 0) + KEEP_FINISHED_MINUTES * 60) * 1000 > now;
+  const rows = [...running.filter(inTime), ...finished]
+    .sort((a, b) => new Date(b.started_at) - new Date(a.started_at))
+    .slice(0, 200);
   const cards = [];
   for (const r of rows) {
-    const c = await buildCard(r.id);
-    if (c) cards.push(c);
+    try {
+      const c = await buildCard(r.id);
+      if (c) cards.push(c);
+    } catch (err) {
+      console.error(`[live] card ${r.id} failed:`, err.code ?? '', err.message, err.sqlTemplate ? `SQL: ${err.sqlTemplate.replace(/\s+/g, ' ')}` : '');
+    }
   }
   return cards;
 }

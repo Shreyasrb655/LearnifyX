@@ -12,7 +12,15 @@ import * as notifications from '../services/notificationService.js';
  */
 export function initSocket(httpServer) {
   const io = new Server(httpServer, {
-    cors: { origin: (origin, cb) => cb(null, corsOriginAllowed(origin)), credentials: true },
+    path: '/socket.io',
+    cors: { origin: (origin, cb) => cb(null, corsOriginAllowed(origin)), credentials: true, methods: ['GET', 'POST'] },
+    // class-fix Part 1: Render's proxy closes idle connections; ping well inside its window.
+    pingInterval: 20000,
+    pingTimeout: 25000,
+  });
+  // Handshake failures (CORS origin, bad request) were silent: log them, without values.
+  io.engine.on('connection_error', (err) => {
+    console.error('[socket] connection error:', err.code, err.message, 'origin:', err.req?.headers?.origin ?? '-', 'transport:', err.req?._query?.transport ?? '-');
   });
 
   io.use(async (socket, next) => {
@@ -25,7 +33,8 @@ export function initSocket(httpServer) {
       };
       socket.data.user = await verifyAccessToken(token, ctx);
       next();
-    } catch {
+    } catch (err) {
+      if (!err?.statusCode || err.statusCode >= 500) console.error('[socket] auth failed:', err?.code ?? '', err?.message);
       next(new Error('unauthorized'));
     }
   });
@@ -36,6 +45,11 @@ export function initSocket(httpServer) {
       const out = await fn(payload);
       if (typeof ack === 'function') ack({ ok: true, ...(out ?? {}) });
     } catch (err) {
+      // class-fix Part 1: a failed handler (e.g. monitor:join hitting a DB error) used to vanish into
+      // the ack, so production logs showed nothing while the admin page sat on "Connecting...".
+      if (!err?.statusCode || err.statusCode >= 500) {
+        console.error('[socket] handler failed:', err?.code ?? '', err?.message, err?.sqlTemplate ? `SQL: ${err.sqlTemplate.replace(/\s+/g, ' ')}` : '');
+      }
       if (typeof ack === 'function') ack({ ok: false, message: err.message });
     }
   };

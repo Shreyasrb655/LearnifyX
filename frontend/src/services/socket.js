@@ -15,7 +15,10 @@ export function openSocket() {
   return io(socketOrigin(), {
     path: '/socket.io',
     auth: (cb) => cb({ token: localStorage.getItem('token') }),
+    // class-fix Part 1: websocket first with no fallback could hang on "Connecting..." behind a proxy
+    // that refuses the upgrade. Try websocket, and fall back to long-polling (then upgrade) if it fails.
     transports: ['websocket', 'polling'],
+    tryAllTransports: true,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
   });
