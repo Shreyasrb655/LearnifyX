@@ -39,7 +39,7 @@ function Row({ t, now }) {
   } else if (live) {
     line = <>Live now · ends {fmtTime(t.ends_at)} · <span className="tabular-nums">{fmtCountdown(new Date(t.ends_at).getTime() - now)}</span> left</>;
     action = (
-      <Link to={`/class-tests/${t.id}`} className="game-btn game-btn-light w-full sm:w-auto" data-testid="live-test-join">
+      <Link to={`/class-tests/${t.id}`} className="game-btn game-btn-light w-full sm:w-auto" data-testid="live-test-join" data-toast-avoid>
         <Radio className="h-5 w-5" aria-hidden="true" /> {mine ? 'Resume test' : 'Join test'}
       </Link>
     );

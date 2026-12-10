@@ -31,6 +31,8 @@ export default function NotificationBell() {
   const [data, setData] = useState({ unread: 0, items: [] });
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const { addToast, removeToast } = useToast();
   // Toasts from the bell; the open panel already shows them, so none while it is open and any
   // still on screen go when it opens (on phones they would sit over the panel).
@@ -45,7 +47,12 @@ export default function NotificationBell() {
     const socket = openSocket();
     socket.on('notification:new', (n) => {
       load();
-      if (!openRef.current) toasts.current.push(addToast({ type: n.type === 'class_test_cancelled' ? 'warning' : 'info', title: n.title, message: n.body ?? '', duration: 7000 }));
+      // class-fix Part 2: 5 s, tap opens its link (like the bell's list), swipe or X dismisses.
+      if (!openRef.current) {
+        const warn = ['class_test_cancelled', 'tab_switch', 'tab_switch_submitted'].includes(n.type);
+        toasts.current.push(addToast({ type: warn ? 'warning' : 'info', title: n.title, message: n.body ?? '', duration: 5000,
+          onClick: n.link ? () => navigateRef.current(n.link) : undefined }));
+      }
       if (n.type !== 'announcement') window.dispatchEvent(new Event(CLASS_TESTS_CHANGED));
     });
     socket.on('connect', load); // catch up after a reconnect

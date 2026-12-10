@@ -119,7 +119,7 @@ export default function ClassTestPage() {
                   <button type="button" disabled className="rounded-full bg-sage-accent px-6 py-2.5 font-medium text-btn-primary-text opacity-50">Join test</button>
                 </div>
               ) : (
-                <button type="button" onClick={join} disabled={phase === 'joining'} data-testid="class-test-join"
+                <button type="button" onClick={join} disabled={phase === 'joining'} data-testid="class-test-join" data-toast-avoid
                   className="scene-primary mt-6 inline-flex items-center gap-2 rounded-full bg-sage-accent px-6 py-2.5 font-medium text-btn-primary-text hover:bg-sage-accent/90 disabled:opacity-60">
                   {phase === 'joining' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radio className="h-4 w-4" />}
                   {mine?.status === 'in_progress' ? 'Resume test' : 'Join test'}
