@@ -1009,7 +1009,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
               <AnimatePresence>{burst && <XpPop key={burst.n} xp={burst.xp} />}</AnimatePresence>
             </span>
             {/* Phase 11: labelled, because the approach reason quotes the knowledge estimate (KT). */}
-            <MasteryBadge state={mastery.state} score={mastery.mastery_score} tone="scene" prefix={personal ? 'Test score' : null} />
+            <MasteryBadge state={mastery.state} score={mastery.mastery_score} tone="scene" prefix={personal ? 'Test score' : 'Best topic test'} />
             <Link to="?view=steps" title="Switch to the step-by-step cards" className={`hidden sm:inline-flex items-center gap-1 text-xs ${vibrant ? 'text-white font-semibold hover:underline' : 'text-scene-ink-soft hover:text-scene-ink'}`}>
               <LayoutList className="h-4 w-4" /> Cards
             </Link>

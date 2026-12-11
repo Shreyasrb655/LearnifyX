@@ -78,7 +78,8 @@ export function median(xs) {
 // is the topic-test mastery (the badge in the lesson header). Never a bare "mastery (27)".
 export function knowledgePhrase(k, topicName) {
   if (k.source === 'kt') return `your knowledge estimate for ${topicName} is ${k0(k.score)} (${BAND_LABEL[k.band]})`;
-  if (k.source === 'topic_test') return `your test score in ${topicName} is ${r1(k.score)}% (${BAND_LABEL[k.band]})`;
+  // decision #6: a test score is shown as a number only; level words describe knowledge.
+  if (k.source === 'topic_test') return `your test score in ${topicName} is ${r1(k.score)}%`;
   if (k.source === 'evaluation') return `your starting knowledge estimate for ${topicName} is ${k0(k.score)} (${BAND_LABEL[k.band]}), from your evaluation test`;
   return `${topicName} is not assessed yet`;
 }
@@ -134,7 +135,7 @@ export function knowledgeFrom({ kt, mastery, topicName, evaluation = null }) {
   if (mastery && mastery.state && mastery.state !== 'unassessed') {
     const score = r1(mastery.mastery_score ?? 0);
     const band = mastery.state;
-    return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r1(score)}% (${BAND_LABEL[band]})${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
+    return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r1(score)}%${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
   }
   if (evalScore !== null) {
     const score = r1(evaluationStart(evalScore, evaluation.answers ?? 2));

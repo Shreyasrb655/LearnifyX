@@ -69,7 +69,7 @@ export const STEVE_SKINS = [
 
 // ---------- quests ----------
 
-const PASS_PCT = 50; // a topic test "passes" from the Developing band up
+const PASS_PCT = 50; // a topic test "passes" from 50%
 
 // Each quest's progress is derived live from existing data (questMetrics); user_quests only records
 // completion so the reward is paid once. None of them measure XP, so quest XP can never complete
@@ -78,7 +78,7 @@ export const QUESTS = [
   { key: 'tests_5', name: 'Warm-up', description: 'Complete 5 topic tests', metric: 'topic_tests', target: 5, xp: 40 },
   { key: 'pass_5', name: 'Pass Master', description: `Pass 5 topic tests (${PASS_PCT}% or more)`, metric: 'topic_passes', target: 5, xp: 60 },
   { key: 'perfect_1', name: 'Flawless', description: 'Score 100% on a topic test', metric: 'perfect_tests', target: 1, xp: 30 },
-  { key: 'master_3', name: 'Triple Mastery', description: 'Master 3 topics (Strong in a topic test)', metric: 'strong_topics', target: 3, xp: 100 },
+  { key: 'master_3', name: 'Triple Mastery', description: 'Score 80%+ in a topic test in 3 topics', metric: 'strong_topics', target: 3, xp: 100 },
   { key: 'streak_7', name: 'Week Warrior', description: 'Keep a 7-day streak', metric: 'longest_streak', target: 7, xp: 100, badge: 'streak_7' },
 ];
 

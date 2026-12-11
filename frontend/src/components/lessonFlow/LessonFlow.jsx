@@ -263,7 +263,7 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
           </button>
         </div>
         <h1 className="mt-3 text-2xl sm:text-3xl font-bold text-text-main">{topic.name}</h1>
-        <div className="mt-2"><MasteryBadge state={mastery.state} score={mastery.mastery_score} /></div>
+        <div className="mt-2"><MasteryBadge state={mastery.state} score={mastery.mastery_score} prefix="Best topic test" /></div>
         <ProgressBar steps={steps} index={index} furthest={progress.furthest_index} completed={completed} review={review} onSelect={goTo} />
       </header>
 

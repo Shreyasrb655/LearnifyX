@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 import { BookOpen, Check, CheckCircle2, Flame, ListChecks, Medal, Minus, Sparkles, Target, TrendingUp, Trophy, X } from 'lucide-react';
 import { steveEvents } from '../steve/steveBus';
 import { ProgressBar } from '../ui/ProgressBar';
-import { MasteryBadge } from './MasteryBadge';
 import { MASTERY_STYLES } from './masteryStyles';
 
 const fmtScore = (n) => `${Math.round(Number(n) * 10) / 10}%`;
@@ -15,6 +14,12 @@ const masteryOf = (t) => Number(t.mastery_score ?? t.score);
 const startOf = (t) => t.start ?? null;
 const fmtKnowledgeValue = (v) => (v == null ? '—' : `Knowledge ${Math.floor(Number(v))}`);
 const correctText = (t) => (t.count ? `${t.correct ?? 0}/${t.count} correct${t.answered < t.count ? ` · ${t.count - t.answered} not answered` : ''}` : null);
+
+/** An evaluation topic's starting knowledge level (a knowledge word, like the dashboard's). */
+function EvaluationLevel({ state }) {
+  const s = MASTERY_STYLES[state] ?? MASTERY_STYLES.unassessed;
+  return <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${s.badge}`}>{s.label}</span>;
+}
 
 function TopicList({ title, icon: Icon, topics, empty, tone, valueOf, valueTitle, fmt = fmtScore }) {
   return (
@@ -181,11 +186,13 @@ export default function AssessmentResults({ result, questions }) {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* decision #6: Weak / Developing / Strong describe knowledge, so only the evaluation groups topics by them;
+          a topic or class test shows each topic's score as a number below. */}
+      {isEvaluation && <div className="grid gap-4 md:grid-cols-3">
         <TopicList title="Weak" icon={Target} topics={result.weak} empty="No weak topics." tone="text-red-400" valueOf={valueOf} valueTitle={valueTitle} fmt={fmt} />
         <TopicList title="Developing" icon={TrendingUp} topics={result.developing ?? []} empty="Nothing in the middle." tone="text-yellow-400" valueOf={valueOf} valueTitle={valueTitle} fmt={fmt} />
         <TopicList title="Strong" icon={CheckCircle2} topics={result.strong} empty="Keep going - strong topics show here." tone="text-positive" valueOf={valueOf} valueTitle={valueTitle} fmt={fmt} />
-      </div>
+      </div>}
       {skipped.length > 0 && (
         <p className="text-sm text-text-muted">
           {isEvaluation
@@ -199,12 +206,13 @@ export default function AssessmentResults({ result, questions }) {
         <p className="text-xs text-text-muted mb-4">
           {isEvaluation
             ? 'Where you start. Knowledge here is your starting estimate from this evaluation, the same number your dashboard shows until a topic test tells us more. It does not count toward mastery; topic tests do.'
-            : 'The badge and bar show your topic mastery; the test score is this attempt only.'}
+            : 'Your score in each topic on this test.'}
         </p>
         <ul className="space-y-4">
           {result.topics.map((t) => {
             const state = isEvaluation && !t.skipped ? (startOf(t)?.level ?? 'unassessed') : t.state;
-            const style = MASTERY_STYLES[state] ?? MASTERY_STYLES.unassessed;
+            // a test score has no level word or level colour (decision #6)
+            const style = isEvaluation ? (MASTERY_STYLES[state] ?? MASTERY_STYLES.unassessed) : { bar: 'bg-sage-accent' };
             return (
               <li key={t.topic_id}>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -216,14 +224,12 @@ export default function AssessmentResults({ result, questions }) {
                     <span className="text-xs text-text-muted tabular-nums">
                       {isEvaluation
                         ? (t.skipped ? 'Not answered' : [correctText(t), fmtKnowledgeValue(startOf(t)?.knowledge)].filter(Boolean).join(' · '))
-                        : t.skipped ? 'Skipped' : `Test ${fmtScore(t.score)}`}
+                        : t.skipped ? 'Skipped' : `Score ${fmtScore(t.score)}`}
                     </span>
-                    {isEvaluation
-                      ? <MasteryBadge state={state} />
-                      : <MasteryBadge state={t.state} score={masteryOf(t)} />}
+                    {isEvaluation && <EvaluationLevel state={state} />}
                   </div>
                 </div>
-                <ProgressBar progress={isEvaluation ? (t.skipped ? 0 : Number(startOf(t)?.knowledge ?? 0)) : masteryOf(t)} color={style.bar} className="!bg-card-border" />
+                <ProgressBar progress={isEvaluation ? (t.skipped ? 0 : Number(startOf(t)?.knowledge ?? 0)) : (t.skipped ? 0 : Number(t.score ?? 0))} color={style.bar} className="!bg-card-border" />
               </li>
             );
           })}

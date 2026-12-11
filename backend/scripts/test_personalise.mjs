@@ -29,7 +29,9 @@ test('knowledge: KT band first, then the topic-test band, else unknown', () => {
   const tt = knowledgeFrom({ kt: null, mastery: { state: 'strong', mastery_score: 88 }, topicName: 'X' });
   assert.equal(tt.band, 'strong');
   assert.equal(tt.source, 'topic_test');
-  assert.match(tt.reason, /^Test score in X: 88% \(Strong\); knowledge tracing was unavailable/);
+  // decision #6: a test score is shown as a number only (the band still drives the approach)
+  assert.match(tt.reason, /^Test score in X: 88%; knowledge tracing was unavailable/);
+  assert.doesNotMatch(tt.reason, /Weak|Developing|Strong/);
   assert.equal(knowledgeFrom({ kt: { level: 'unassessed', knowledge: 55 }, mastery: null, topicName: 'X' }).band, 'unknown');
 });
 

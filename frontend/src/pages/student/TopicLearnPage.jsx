@@ -13,7 +13,6 @@ import { usableChapters } from '../../components/scene/engine/usableChapters';
 import TopicDetailPage from './TopicDetailPage';
 import VideosForYou from '../../components/videos/VideosForYou';
 
-const fmtScore = (n) => (n == null ? '-' : `${Math.round(Number(n) * 10) / 10}%`);
 
 /**
  * /topics/:topicId - the AI-led learning page: the published lesson, Steve chat grounded in it,
@@ -120,12 +119,7 @@ export default function TopicLearnPage() {
           <p className="text-sm text-text-muted">{topic.subject_name}</p>
           <h1 className="text-2xl font-bold text-text-main">{topic.name}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-2">
-            <MasteryBadge state={mastery.state} score={mastery.mastery_score} />
-            {mastery.state !== 'unassessed' && mastery.best_topic_test_score != null && (
-              <span className="text-xs text-text-muted">
-                Best topic test {fmtScore(mastery.best_topic_test_score)}
-              </span>
-            )}
+            <MasteryBadge state={mastery.state} score={mastery.best_topic_test_score ?? mastery.mastery_score} prefix="Best topic test" />
             {isDraft && (
               <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-yellow-500/15 text-yellow-400" title="Generated content awaiting review">
                 Draft · under review

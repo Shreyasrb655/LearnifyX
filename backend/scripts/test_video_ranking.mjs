@@ -101,7 +101,7 @@ test('why-line names knowledge, pace, level and length', () => {
     "You're still building Bayes (knowledge 30, Weak) and like to go step by step, so this is a basic 6-minute step-by-step explanation. It suits your Worked examples approach.");
   const strong = { band: 'strong', pace: 'unknown', approach: 'story', knowledge: { band: 'strong', score: 88, source: 'topic_test' } };
   assert.match(whyLine({ ...vid('advanced', 'normal', 'deep_dive', { duration_sec: 1800 }), parts: {} }, strong, 'SQL'),
-    /^You're strong in SQL \(test score 88%, Strong\), so this is an advanced 30-minute deep dive\.$/);
+    /^You scored 88% on your SQL test, so this is an advanced 30-minute deep dive\.$/);
 });
 
 test('classifier: level, pace, kind, misconception and reason from title/duration/channel', () => {

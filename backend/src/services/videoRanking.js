@@ -152,6 +152,8 @@ const PACE_ADJ = { slow: 'step-by-step ', dense: 'fast-paced ', normal: '' };
 export function bandPhrase(knowledge, topicShort) {
   const k = knowledge || {};
   const r = Math.round(Number(k.score));
+  // decision #6: a test score is a number only, no level word (level words describe knowledge).
+  if (k.source === 'topic_test' && ['weak', 'developing', 'strong'].includes(k.band)) return `You scored ${r}% on your ${topicShort} test`;
   const src = k.source === 'kt' ? `knowledge ${r}` : k.source === 'topic_test' ? `test score ${r}%`
     : k.source === 'evaluation' ? `starting estimate ${r} from your evaluation test` : null;
   if (k.band === 'weak') return `You're still building ${topicShort} (${src}, Weak)`;

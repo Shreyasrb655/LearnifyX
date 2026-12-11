@@ -2,15 +2,16 @@ import { MASTERY_STYLES } from './masteryStyles';
 
 const fmtScore = (n) => `${Math.round(Number(n) * 10) / 10}%`;
 
-/** State pill; pass score (the mastery score) to show it with the band, e.g. "Strong · 100%".
+/** A topic's best topic-test score as a number only, e.g. "Score 55%" (decision #6: level words
+ *  such as Weak or Strong describe knowledge, never a test score). No test yet: "No topic test yet".
  *  tone="scene" uses the light scene palette (inside the teaching block).
- *  prefix names which number this is (e.g. "Test score"), where another estimate is on screen. */
+ *  prefix replaces "Score" where another number is on screen (e.g. "Test score 55%"). */
 export function MasteryBadge({ state, score = null, className = '', tone = 'app', prefix = null }) {
-  const s = MASTERY_STYLES[state] ?? MASTERY_STYLES.unassessed;
-  const showScore = score !== null && score !== undefined && state !== 'unassessed';
+  const s = MASTERY_STYLES.unassessed;
+  const tested = state && state !== 'unassessed' && score !== null && score !== undefined;
   return (
     <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums ${tone === 'scene' ? s.sceneBadge : s.badge} ${className}`}>
-      {prefix && `${prefix}: `}{s.label}{showScore && ` · ${fmtScore(score)}`}
+      {tested ? `${prefix ?? 'Score'} ${fmtScore(score)}` : 'No topic test yet'}
     </span>
   );
 }
