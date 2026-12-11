@@ -63,7 +63,8 @@ export const FALLBACK = {
 
 const DAY_MS = 86400000;
 const BAND_LABEL = { weak: 'Weak', developing: 'Developing', strong: 'Strong', unknown: 'not measured yet' };
-const r0 = (x) => Math.round(Number(x));
+// Knowledge is shown floored everywhere (a 79.6 must not read "80 (Developing)"), like the screens.
+const k0 = (x) => Math.floor(Number(x));
 const r1 = (x) => Math.round(Number(x) * 10) / 10;
 
 export function median(xs) {
@@ -76,9 +77,9 @@ export function median(xs) {
 // One mastery number, always labelled: "knowledge estimate" is the KT estimate (0-100), "test score"
 // is the topic-test mastery (the badge in the lesson header). Never a bare "mastery (27)".
 export function knowledgePhrase(k, topicName) {
-  if (k.source === 'kt') return `your knowledge estimate for ${topicName} is ${r0(k.score)} (${BAND_LABEL[k.band]})`;
-  if (k.source === 'topic_test') return `your test score in ${topicName} is ${r0(k.score)}% (${BAND_LABEL[k.band]})`;
-  if (k.source === 'evaluation') return `your starting knowledge estimate for ${topicName} is ${r0(k.score)} (${BAND_LABEL[k.band]}), from your evaluation test`;
+  if (k.source === 'kt') return `your knowledge estimate for ${topicName} is ${k0(k.score)} (${BAND_LABEL[k.band]})`;
+  if (k.source === 'topic_test') return `your test score in ${topicName} is ${r1(k.score)}% (${BAND_LABEL[k.band]})`;
+  if (k.source === 'evaluation') return `your starting knowledge estimate for ${topicName} is ${k0(k.score)} (${BAND_LABEL[k.band]}), from your evaluation test`;
   return `${topicName} is not assessed yet`;
 }
 
@@ -128,17 +129,17 @@ export function knowledgeFrom({ kt, mastery, topicName, evaluation = null }) {
   if (!startFromEval && kt && kt.level && kt.level !== 'unassessed' && Number.isFinite(Number(kt.knowledge))) {
     const score = r1(kt.knowledge);
     const band = kt.level;
-    return { band, score, source: 'kt', reason: `Knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from knowledge tracing` };
+    return { band, score, source: 'kt', reason: `Knowledge estimate for ${topicName}: ${k0(score)} (${BAND_LABEL[band]}), from knowledge tracing` };
   }
   if (mastery && mastery.state && mastery.state !== 'unassessed') {
     const score = r1(mastery.mastery_score ?? 0);
     const band = mastery.state;
-    return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r0(score)}% (${BAND_LABEL[band]})${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
+    return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r1(score)}% (${BAND_LABEL[band]})${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
   }
   if (evalScore !== null) {
     const score = r1(evaluationStart(evalScore, evaluation.answers ?? 2));
     const band = bandOf(score);
-    return { band, score, source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
+    return { band, score, source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${k0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
   }
   return { band: 'unknown', score: null, source: 'none', reason: `${topicName} is not assessed yet, so the default approach is used` };
 }

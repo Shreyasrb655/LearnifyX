@@ -24,7 +24,8 @@ function profile({ kt = null, mastery = null, own = [], abandoned = 0, last = da
 
 test('knowledge: KT band first, then the topic-test band, else unknown', () => {
   assert.equal(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, mastery: null, topicName: 'X' }).band, 'weak');
-  assert.match(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, topicName: 'Bayes' }).reason, /Knowledge estimate for Bayes: 42 \(Weak\)/);
+  // Shown floored, like every screen (Knowledge 41 on the dashboard for 41.6).
+  assert.match(knowledgeFrom({ kt: { knowledge: 41.6, level: 'weak' }, topicName: 'Bayes' }).reason, /Knowledge estimate for Bayes: 41 \(Weak\)/);
   const tt = knowledgeFrom({ kt: null, mastery: { state: 'strong', mastery_score: 88 }, topicName: 'X' });
   assert.equal(tt.band, 'strong');
   assert.equal(tt.source, 'topic_test');

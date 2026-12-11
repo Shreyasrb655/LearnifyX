@@ -53,7 +53,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 ## Part B (findings in BUGS.md)
 - [x] B1 automated suites
 - [x] B2 consistency audit
-- [ ] B3 role and access
+- [x] B3 role and access (63 admin routes 403 with a student token, 101 routes 401 without one, forged tokens 401, 28 learning routes gated, IDOR on attempts, class tests, sessions, notifications, logins: all 404; driver kt/fp/b3_access.mjs)
 - [ ] B4 test-taking edge cases
 - [ ] B5 task engine layouts + SQL safety
 - [ ] B6 live monitor and messages
