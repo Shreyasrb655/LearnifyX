@@ -147,6 +147,29 @@ try {
   assert.equal(tm.length, 0);
   const [[nul]] = await pool.execute('SELECT SUM(response IS NULL AND is_correct IS NOT NULL) AS bad, SUM(response IS NULL) AS blank FROM assessment_answers WHERE attempt_id = ?', [at.attempt_id]);
   assert.equal(Number(nul.bad), 0); assert.equal(Number(nul.blank), M - need); ok(`skipped topics (${skipped.join(', ')}) stay unassessed; unanswered tasks are not KT evidence`);
+  // Final pass A2: the result, the dashboard knowledge (KT state), the roadmap and the lesson profile agree.
+  const scored = r.topics.filter((t) => !t.skipped);
+  for (const t of scored) {
+    const want = t.answered === 1 ? (t.correct ? 70 : 35) : t.correct === t.answered ? 80 : null;
+    if (want !== null) assert.equal(t.start.knowledge, want, `${t.name}: ${t.correct}/${t.answered} -> ${t.start.knowledge}`);
+    assert.ok(Number.isInteger(t.count) && Number.isInteger(t.correct));
+  }
+  const again2 = (await call('GET', `/assessments/${at.attempt_id}`, { token: S.token })).json.data;
+  assert.deepEqual(again2.topics.filter((t) => !t.skipped).map((t) => [t.topic_id, t.start, t.correct, t.count]), scored.map((t) => [t.topic_id, t.start, t.correct, t.count]));
+  ok('result: "x/y correct" and a starting level per topic (80 for 2/2, 70 for 1/1), the same when reopened');
+  const roadmap = (await gated()).json.data.subjects.flatMap((x) => x.topics);
+  for (const t of scored) assert.equal(roadmap.find((x) => x.topic_id === t.topic_id).starting_level, t.start.level);
+  const kt = await call('GET', '/ml/kt/me/state', { token: S.token });
+  if (kt.status === 200) {
+    for (const t of scored) {
+      const k = kt.json.data.topics.find((x) => x.topic_id === t.topic_id);
+      assert.deepEqual([k.knowledge, k.level, k.source], [t.start.knowledge, t.start.level, 'evaluation'], t.name);
+    }
+    for (const id of skipped) assert.equal(kt.json.data.topics.find((x) => x.topic_id === id)?.level ?? 'unassessed', 'unassessed');
+    const p1 = (await call('GET', `/personalise/topics/${scored[0].topic_id}/profile`, { token: S.token })).json.data;
+    assert.match(JSON.stringify(p1), new RegExp(`"score":${scored[0].start.knowledge}\\b`));
+    ok('dashboard knowledge, roadmap and lesson profile show the same starting level; skipped topics read Not assessed');
+  } else console.log(`  - ML service not running (${kt.status}): dashboard knowledge check skipped`);
   const prof = await call('GET', `/personalise/topics/${skipped[0]}/profile`, { token: S.token });
   assert.equal(prof.status, 200, JSON.stringify(prof.json));
   assert.match(JSON.stringify(prof.json.data), /not assessed yet/); ok('approach selector says "not assessed yet" for a skipped topic');

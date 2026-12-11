@@ -10,10 +10,13 @@ import { MASTERY_STYLES } from './masteryStyles';
 const fmtScore = (n) => `${Math.round(Number(n) * 10) / 10}%`;
 // Topic-test buckets are decided by mastery, so show mastery next to them (older cached results only have score).
 const masteryOf = (t) => Number(t.mastery_score ?? t.score);
-// The evaluation is diagnostic only: its buckets come from this attempt's per-topic score.
-const bandOf = (score) => (score >= 80 ? 'strong' : score >= 50 ? 'developing' : 'weak');
+// Final pass A2: an evaluation topic shows its starting knowledge and level (t.start from the server),
+// the same number and label the dashboard shows until a topic test gives more evidence.
+const startOf = (t) => t.start ?? null;
+const fmtKnowledgeValue = (v) => (v == null ? '—' : `Knowledge ${Math.floor(Number(v))}`);
+const correctText = (t) => (t.count ? `${t.correct ?? 0}/${t.count} correct${t.answered < t.count ? ` · ${t.count - t.answered} not answered` : ''}` : null);
 
-function TopicList({ title, icon: Icon, topics, empty, tone, valueOf, valueTitle }) {
+function TopicList({ title, icon: Icon, topics, empty, tone, valueOf, valueTitle, fmt = fmtScore }) {
   return (
     <div className="bg-card-bg border border-card-border rounded-2xl p-5">
       <h3 className={`flex items-center gap-2 font-semibold mb-3 ${tone}`}>
@@ -24,7 +27,7 @@ function TopicList({ title, icon: Icon, topics, empty, tone, valueOf, valueTitle
           {topics.map((t) => (
             <li key={t.topic_id} className="flex justify-between gap-3 text-sm">
               <span className="text-text-main">{t.name}</span>
-              <span className="text-text-muted tabular-nums" title={valueTitle}>{fmtScore(valueOf(t))}</span>
+              <span className="text-text-muted tabular-nums" title={valueTitle}>{fmt(valueOf(t))}</span>
             </li>
           ))}
         </ul>
@@ -86,8 +89,9 @@ function AnswerReview({ answers, questions = [] }) {
  */
 export default function AssessmentResults({ result, questions }) {
   const isEvaluation = result.kind === 'evaluation';
-  const valueOf = isEvaluation ? (t) => Number(t.score) : masteryOf;
-  const valueTitle = isEvaluation ? 'Diagnostic score' : 'Topic mastery';
+  const valueOf = isEvaluation ? (t) => startOf(t)?.knowledge ?? Number(t.score) : masteryOf;
+  const valueTitle = isEvaluation ? 'Starting knowledge, from this evaluation' : 'Topic mastery';
+  const fmt = isEvaluation ? fmtKnowledgeValue : fmtScore;
   const weakest = [...result.weak].sort((a, b) => valueOf(a) - valueOf(b));
   const skipped = result.skipped ?? [];
 
@@ -159,7 +163,7 @@ export default function AssessmentResults({ result, questions }) {
               <div key={t.topic_id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-card-border">
                 <div>
                   <p className="font-medium text-text-main">{t.name}</p>
-                  <p className="text-xs text-text-muted">{t.subject} · diagnostic {fmtScore(valueOf(t))}</p>
+                  <p className="text-xs text-text-muted">{t.subject} · {[correctText(t), fmt(valueOf(t))].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="flex gap-2">
                   <Link to={`/topics/${t.topic_id}`}
@@ -178,13 +182,15 @@ export default function AssessmentResults({ result, questions }) {
       )}
 
       <div className="grid gap-4 md:grid-cols-3">
-        <TopicList title="Weak" icon={Target} topics={result.weak} empty="No weak topics." tone="text-red-400" valueOf={valueOf} valueTitle={valueTitle} />
-        <TopicList title="Developing" icon={TrendingUp} topics={result.developing ?? []} empty="Nothing in the middle." tone="text-yellow-400" valueOf={valueOf} valueTitle={valueTitle} />
-        <TopicList title="Strong" icon={CheckCircle2} topics={result.strong} empty="Keep going - strong topics show here." tone="text-positive" valueOf={valueOf} valueTitle={valueTitle} />
+        <TopicList title="Weak" icon={Target} topics={result.weak} empty="No weak topics." tone="text-red-400" valueOf={valueOf} valueTitle={valueTitle} fmt={fmt} />
+        <TopicList title="Developing" icon={TrendingUp} topics={result.developing ?? []} empty="Nothing in the middle." tone="text-yellow-400" valueOf={valueOf} valueTitle={valueTitle} fmt={fmt} />
+        <TopicList title="Strong" icon={CheckCircle2} topics={result.strong} empty="Keep going - strong topics show here." tone="text-positive" valueOf={valueOf} valueTitle={valueTitle} fmt={fmt} />
       </div>
       {skipped.length > 0 && (
         <p className="text-sm text-text-muted">
-          Skipped, so not scored: {skipped.map((t) => t.name).join(', ')}. {isEvaluation ? 'Their diagnostic is unchanged.' : 'Their mastery is unchanged.'}
+          {isEvaluation
+            ? `Not answered, so not assessed yet: ${skipped.map((t) => t.name).join(', ')}.`
+            : `Skipped, so not scored: ${skipped.map((t) => t.name).join(', ')}. Their mastery is unchanged.`}
         </p>
       )}
 
@@ -192,12 +198,12 @@ export default function AssessmentResults({ result, questions }) {
         <h3 className="font-semibold text-text-main mb-1">Per-topic breakdown</h3>
         <p className="text-xs text-text-muted mb-4">
           {isEvaluation
-            ? 'A diagnostic of where to start. It does not count toward mastery; topic tests do.'
+            ? 'Where you start. Knowledge here is your starting estimate from this evaluation, the same number your dashboard shows until a topic test tells us more. It does not count toward mastery; topic tests do.'
             : 'The badge and bar show your topic mastery; the test score is this attempt only.'}
         </p>
         <ul className="space-y-4">
           {result.topics.map((t) => {
-            const state = isEvaluation && !t.skipped ? bandOf(Number(t.score)) : t.state;
+            const state = isEvaluation && !t.skipped ? (startOf(t)?.level ?? 'unassessed') : t.state;
             const style = MASTERY_STYLES[state] ?? MASTERY_STYLES.unassessed;
             return (
               <li key={t.topic_id}>
@@ -208,14 +214,16 @@ export default function AssessmentResults({ result, questions }) {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-xs text-text-muted tabular-nums">
-                      {t.skipped ? 'Skipped' : `Test ${fmtScore(t.score)}`}
+                      {isEvaluation
+                        ? (t.skipped ? 'Not answered' : [correctText(t), fmtKnowledgeValue(startOf(t)?.knowledge)].filter(Boolean).join(' · '))
+                        : t.skipped ? 'Skipped' : `Test ${fmtScore(t.score)}`}
                     </span>
                     {isEvaluation
-                      ? !t.skipped && <MasteryBadge state={state} />
+                      ? <MasteryBadge state={state} />
                       : <MasteryBadge state={t.state} score={masteryOf(t)} />}
                   </div>
                 </div>
-                <ProgressBar progress={isEvaluation ? (t.skipped ? 0 : Number(t.score)) : masteryOf(t)} color={style.bar} className="!bg-card-border" />
+                <ProgressBar progress={isEvaluation ? (t.skipped ? 0 : Number(startOf(t)?.knowledge ?? 0)) : masteryOf(t)} color={style.bar} className="!bg-card-border" />
               </li>
             );
           })}

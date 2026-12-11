@@ -93,14 +93,17 @@ export function timeShare(ratio) {
 export const bandOf = (score) => (score >= KT_STRONG_FROM ? 'strong' : score >= KT_WEAK_BELOW ? 'developing' : 'weak');
 
 /**
- * Phase 13 B: the evaluation asks only ~2 questions per topic, so its raw score (0/50/100) is shrunk
- * toward the middle before it is used as a starting knowledge estimate: 0 -> 30 (Weak),
- * 50 -> 65 (Developing), 100 -> 80 (Strong), straight lines in between. 50 maps to 65, not 55,
- * so that half right lands in the Developing band (from KT_WEAK_BELOW = 62).
+ * Final pass A2: the evaluation asks only one or two tasks per topic, so its score on a topic (the share
+ * of its ANSWERED tasks it got right, partial credit included) is shrunk toward the middle before it is
+ * used as the starting knowledge: 0% -> 30, 50% -> 55, 100% -> 80, straight lines in between. A topic
+ * with only one answered task says even less: right -> 70, wrong -> 35 (straight line for partial credit).
+ * The ML service (ml-service/app/kt/starts.py) applies the same numbers; keep the two in step.
  */
-export const EVAL_START_AT = { 0: 30, 50: 65, 100: 80 };
-export function evaluationStart(score) {
+export const EVAL_START_AT = { 0: 30, 50: 55, 100: 80 };
+export const EVAL_START_ONE = { 0: 35, 100: 70 };
+export function evaluationStart(score, items = 2) {
   const s = Math.min(100, Math.max(0, Number(score)));
+  if (Number(items) === 1) return EVAL_START_ONE[0] + (EVAL_START_ONE[100] - EVAL_START_ONE[0]) * (s / 100);
   return s <= 50 ? EVAL_START_AT[0] + (EVAL_START_AT[50] - EVAL_START_AT[0]) * (s / 50)
     : EVAL_START_AT[50] + (EVAL_START_AT[100] - EVAL_START_AT[50]) * ((s - 50) / 50);
 }
@@ -133,7 +136,7 @@ export function knowledgeFrom({ kt, mastery, topicName, evaluation = null }) {
     return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r0(score)}% (${BAND_LABEL[band]})${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
   }
   if (evalScore !== null) {
-    const score = r1(evaluationStart(evalScore));
+    const score = r1(evaluationStart(evalScore, evaluation.answers ?? 2));
     const band = bandOf(score);
     return { band, score, source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
   }

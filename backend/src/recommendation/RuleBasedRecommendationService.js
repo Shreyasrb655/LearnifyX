@@ -1,7 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { RecommendationService } from './RecommendationService.js';
-import { bandOf, evaluationStart } from '../services/personalise/profileRules.js';
+import { evaluationStartsOf } from '../services/evaluationStarts.js';
 
 const START_LABEL = { weak: 'Weak', developing: 'Developing', strong: 'Strong' };
 
@@ -43,9 +43,10 @@ export class RuleBasedRecommendationService extends RecommendationService {
       [userId, user.branch, ...subjectParams, userId]
     );
 
+    const starts = await evaluationStartsOf(userId);
     const recommendations = candidates.map((c, i) => {
       const developing = c.state === 'developing';
-      const start = !developing && c.evaluation_score != null ? bandOf(evaluationStart(c.evaluation_score)) : null;
+      const start = !developing ? starts.get(Number(c.topic_id))?.level ?? null : null;
       return {
         user_id: userId,
         topic_id: c.topic_id,

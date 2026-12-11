@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException
 
 from . import data
+from .starts import starts_for
 from .events import ANSWER, STUDY, answers
 from .logit import Params, State, knowledge_at, knowledge_now, overall_level, step
 from .train import MODEL_PATH
@@ -91,8 +92,11 @@ def metrics():
     }
 
 
-def _knowledge(seq, params: Params, topic_ids: list[int], catalog: dict):
-    """Run a student's history; return (state, per-topic rows weakest first, summary, overall)."""
+def _knowledge(seq, params: Params, topic_ids: list[int], catalog: dict, starts: dict | None = None):
+    """Run a student's history; return (state, per-topic rows weakest first, summary, overall).
+    `starts` {topic_id: knowledge}: topics whose only evidence is the evaluation show its starting level
+    (final pass A2, see starts.py) instead of KT's estimate from those one or two answers."""
+    starts = starts or {}
     st = State.fresh(params)
     correct = [0] * len(topic_ids)
     for x in seq:
@@ -116,15 +120,21 @@ def _knowledge(seq, params: Params, topic_ids: list[int], catalog: dict):
             "days_since_practice": round(now - last, 1) if last is not None else None,
             # points lost to forgetting since the last practice
             "forgotten": round(_pct(knowledge_now(st, params, k)) - score, 1) if last is not None else 0.0,
+            "source": "kt" if st.seen[k] else None,
         })
+        if tid in starts:
+            topics[-1].update({"knowledge": starts[tid], "level": _band(starts[tid], 1), "source": "evaluation",
+                               "forgotten": 0.0})
 
     # Weakest first; untouched topics after every assessed one (we know least about them).
     ranked = sorted(topics, key=lambda t: (t["level"] == "unassessed", t["knowledge"]))
     summary = {lvl: sum(t["level"] == lvl for t in topics) for lvl in ("strong", "developing", "weak", "unassessed")}
     has_answers = any(st.seen)
+    assessed = [t for t in topics if t["level"] != "unassessed"]
     overall = {
-        # mean knowledge over the student's topics (what the dashboards call "overall knowledge")
-        "knowledge": round(sum(t["knowledge"] for t in topics) / len(topics), 1) if topics and has_answers else None,
+        # mean knowledge over the topics the student has started: the same measure as the app's
+        # "overall knowledge" (frontend knowledgeUtils.overallKnowledge), so every screen agrees
+        "knowledge": round(sum(t["knowledge"] for t in assessed) / len(assessed), 1) if assessed else None,
         # the shared part only: what moves every topic together
         "level": _pct(overall_level(st, params)) if topics and has_answers else None,
     }
@@ -136,7 +146,7 @@ def state(user_id: int):
     """Current knowledge per topic (0-100, chance of a medium question right now), weakest first.
     `to_strengthen` is every weak topic (knowledge < WEAK_BELOW), weakest first."""
     info, model, topic_ids, catalog, params, seq = _student(user_id)
-    _, ranked, summary, overall = _knowledge(seq, params, topic_ids, catalog)
+    _, ranked, summary, overall = _knowledge(seq, params, topic_ids, catalog, starts_for([user_id]).get(user_id))
     return {
         "student": _student_label(info),
         "as_of": datetime.now().isoformat(timespec="seconds"),
@@ -159,6 +169,7 @@ def trajectory(user_id: int, days: int = 42, points_per_day: int = 4):
     `points_per_day` times a day (1-24). A topic's series is null until it is first practised;
     between practices the practice boost fades, so gaps show as dips."""
     info, model, topic_ids, catalog, params, seq = _student(user_id)
+    starts = starts_for([user_id]).get(user_id, {})
     per_day = max(1, min(points_per_day, 24))
     now = datetime.now()
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -196,6 +207,11 @@ def trajectory(user_id: int, days: int = 42, points_per_day: int = 4):
         if any(st.seen):
             overall[j] = _pct(overall_level(st, params))
 
+    # Final pass A2: a topic still on the evaluation reads its starting level, as on every other screen.
+    for k, tid in enumerate(topic_ids):
+        start_k = starts.get(tid)
+        if start_k is not None:
+            series[k] = [start_k if v is not None else None for v in series[k]]
     return {
         "student": _student_label(info),
         "times": [t.isoformat(timespec="minutes") for t in times],
@@ -216,6 +232,7 @@ def cohort(include_synthetic: bool = True):
     """Every student's knowledge summary in one pass, plus per-topic cohort figures."""
     model = load_model()
     cohort_rows = data.load_cohort(include_synthetic)
+    starts = starts_for([int(info["id"]) for info, _, _ in cohort_rows])
     all_topics = sorted({t for _, tids, _ in cohort_rows for t in tids})
     catalog = {int(t["id"]): t for t in data.topic_catalog(all_topics)}
     rows, per_topic, params_cache = [], {}, {}
@@ -227,7 +244,7 @@ def cohort(include_synthetic: bool = True):
         key = tuple(tids)
         if key not in params_cache:
             params_cache[key] = _params_for(model, tids)
-        _, ranked, summary, overall = _knowledge(seq, params_cache[key], tids, catalog)
+        _, ranked, summary, overall = _knowledge(seq, params_cache[key], tids, catalog, starts.get(int(info["id"])))
         rows.append({**_student_label(info), "answers": len(answers(seq)), "overall": overall, "summary": summary,
                      "weakest": [{"topic_id": t["topic_id"], "topic_name": t["topic_name"], "knowledge": t["knowledge"]}
                                  for t in ranked if t["level"] == "weak"][:3]})

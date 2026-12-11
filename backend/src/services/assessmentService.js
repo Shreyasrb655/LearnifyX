@@ -1,5 +1,5 @@
 import pool from '../config/database.js';
-import { bandOf, evaluationStart } from './personalise/profileRules.js';
+import { evaluationStartsOf, startFrom } from './evaluationStarts.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
@@ -506,7 +506,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0, answered: 0 };
     t.sum += partial_score;
     t.count++;
-    if (isAnswered(response)) { t.answered++; t.answeredSum = (t.answeredSum ?? 0) + partial_score; }
+    if (isAnswered(response)) { t.answered++; t.answeredSum = (t.answeredSum ?? 0) + partial_score; if (is_correct) t.correct = (t.correct ?? 0) + 1; }
     perTopic.set(q.topic_id, t);
 
     await conn.execute(
@@ -525,10 +525,11 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     correctCount,
     overallPct: questions.length ? round2((partialSum / questions.length) * 100) : 0,
     outcomes,
-    topics: [...perTopic.values()].map(({ sum, count, answeredSum, ...t }) => ({
-      ...t, score: round2((sum / count) * 100),
+    topics: [...perTopic.values()].map(({ sum, answeredSum, ...t }) => ({
+      ...t, score: round2((sum / t.count) * 100),
       // The score over the answered tasks only: what the evaluation tells us about the student's knowledge.
       answered_score: t.answered ? round2(((answeredSum ?? 0) / t.answered) * 100) : null,
+      correct: t.correct ?? 0,
     })),
   };
 }
@@ -539,9 +540,10 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
  * buckets by this attempt's per-topic score instead (mastery isn't touched by it).
  */
 function resultPayload(attempt, overallPct, correctCount, totalQuestions, topics) {
-  const bucketOf = (t) => (attempt.kind === 'topic' ? t.state : band(t.score));
+  // Final pass A2: an evaluation topic is bucketed by its starting level, the level the dashboard shows.
+  const bucketOf = (t) => (attempt.kind === 'topic' ? t.state : attempt.kind === 'evaluation' ? t.start?.level : band(t.score));
   const pick = (state) => topics.filter((t) => !t.skipped && bucketOf(t) === state)
-    .map(({ topic_id, name, subject, score, mastery_score }) => ({ topic_id, name, subject, score, mastery_score }));
+    .map(({ topic_id, name, subject, score, mastery_score, start, correct, answered, count }) => ({ topic_id, name, subject, score, mastery_score, start, correct, answered, count }));
   return {
     attempt_id: attempt.id,
     kind: attempt.kind,
@@ -664,7 +666,8 @@ export async function submitAttempt(userId, attemptId, answers) {
       }
       const scores = attempt.kind === 'evaluation' ? { evaluationScore: t.answered_score } : { topicTestScore: t.score };
       const m = await recomputeMastery(userId, t.topic_id, { ...scores, attemptId }, conn);
-      topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score, prev_best_topic_test_score: m.prev_best_topic_test_score });
+      topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score, prev_best_topic_test_score: m.prev_best_topic_test_score,
+        ...(attempt.kind === 'evaluation' ? { start: startFrom(t.answered_score, t.answered) } : {}) });
     }
     const rewards = await awardForAttempt(conn, userId, { kind: attempt.kind, overallPct: graded.overallPct, topics });
     // eval-gate: a submitted evaluation (also one the timer or an admin ended) unlocks the learning pages.
@@ -704,6 +707,8 @@ export async function getAttemptResult(userId, attemptId) {
   const [rows] = await pool.execute(
     `SELECT a.topic_id, t.name, s.name AS subject, MIN(a.position) AS first_position,
             SUM(a.partial_score) AS sum, COUNT(*) AS count, SUM(a.response IS NOT NULL) AS answered,
+            SUM(CASE WHEN a.response IS NOT NULL THEN a.partial_score ELSE 0 END) AS answered_sum,
+            SUM(CASE WHEN a.response IS NOT NULL AND a.is_correct = 1 THEN 1 ELSE 0 END) AS correct,
             tm.mastery_score, tm.state
      FROM assessment_answers a
      JOIN topics t ON t.id = a.topic_id
@@ -719,7 +724,11 @@ export async function getAttemptResult(userId, attemptId) {
     name: r.name,
     subject: r.subject,
     answered: Number(r.answered),
+    count: Number(r.count),
+    correct: Number(r.correct),
     score: round2((Number(r.sum) / Number(r.count)) * 100),
+    ...(attempt.kind === 'evaluation' && Number(r.answered) > 0
+      ? { start: startFrom(round2((Number(r.answered_sum) / Number(r.answered)) * 100), Number(r.answered)) } : {}),
     // Same rule as submit: an evaluation topic left entirely blank wasn't scored.
     skipped: attempt.kind === 'evaluation' && Number(r.answered) === 0,
     state: r.state ?? 'unassessed',
@@ -755,7 +764,9 @@ export async function getMasteryOverview(userId) {
     [userId]
   );
   const subjects = new Map();
+  const starts = await evaluationStartsOf(userId);
   for (const r of rows) {
+    const start = starts.get(Number(r.topic_id)) ?? null;
     if (!subjects.has(r.subject_id)) subjects.set(r.subject_id, { subject_id: r.subject_id, subject: r.subject_name, topics: [] });
     subjects.get(r.subject_id).topics.push({
       topic_id: r.topic_id,
@@ -764,9 +775,10 @@ export async function getMasteryOverview(userId) {
       mastery_score: num(r.mastery_score),
       state: r.state,
       evaluation_score: num(r.evaluation_score),
-      // Phase 13 B: until a topic test is taken, the evaluation's score is the topic's starting level
-      // (the same bands the lesson approach and video picks use). Official mastery is unchanged.
-      starting_level: r.state === 'unassessed' && r.evaluation_score != null ? bandOf(evaluationStart(r.evaluation_score)) : null,
+      // Final pass A2: while the evaluation is the topic's only evidence, its starting level (the one rule in
+      // evaluationStarts.js, also used by the dashboard's knowledge). Official mastery is unchanged.
+      starting_level: start?.level ?? null,
+      starting_knowledge: start?.knowledge ?? null,
       best_topic_test_score: num(r.best_topic_test_score),
       last_topic_test_score: num(r.last_topic_test_score),
       attempts_count: r.attempts_count,

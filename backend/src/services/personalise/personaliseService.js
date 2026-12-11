@@ -1,9 +1,10 @@
 import pool from '../../config/database.js';
 import { mlRequest } from '../mlService.js';
+import { evaluationStartsOf } from '../evaluationStarts.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
-  bandOf, evaluationStart, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
+  bandOf, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
 } from './profileRules.js';
 
 // Phase 11 personalisation: gathers a student's signals for one topic, builds the learner profile
@@ -314,26 +315,10 @@ export async function currentApproach(userId, topicId) {
 }
 
 /**
- * Phase 13 B: topics whose knowledge still starts from the evaluation test, as Map(topic_id ->
- * { score, band }). Same rule as knowledgeFrom: no topic test yet (state unassessed), an evaluation
- * score, and KT has seen no answers on the topic beyond the evaluation's.
+ * Topics whose knowledge still starts from the evaluation test, as Map(topic_id -> { score, band, ... }).
+ * Final pass A2: the one rule lives in services/evaluationStarts.js; `score` here is the starting knowledge.
  */
 export async function evaluationStarts(userId) {
-  const [rows] = await pool.execute(
-    `SELECT tm.topic_id, tm.evaluation_score,
-            (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
-              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind <> 'class_test' AND a.topic_id = tm.topic_id AND a.response IS NOT NULL) AS answers,
-            (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
-              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind = 'evaluation' AND a.topic_id = tm.topic_id AND a.response IS NOT NULL) AS eval_answers
-       FROM topic_mastery tm
-      WHERE tm.user_id = ? AND tm.state = 'unassessed' AND tm.evaluation_score IS NOT NULL`,
-    [userId],
-  );
-  const out = new Map();
-  for (const r of rows) {
-    if (Number(r.answers) > Number(r.eval_answers)) continue;
-    const score = Math.round(evaluationStart(r.evaluation_score) * 10) / 10;
-    out.set(Number(r.topic_id), { score, band: bandOf(score) });
-  }
-  return out;
+  const starts = await evaluationStartsOf(userId);
+  return new Map([...starts].map(([id, s]) => [id, { ...s, score: s.knowledge, band: s.level, evaluation_score: s.score }]));
 }

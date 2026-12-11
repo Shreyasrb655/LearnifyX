@@ -70,7 +70,7 @@ export default function EvaluationGateCard() {
 
   const topics = (mastery.subjects ?? []).flatMap((s) => s.topics.map((t) => ({ ...t, subject: s.subject })));
   // Topics without a diagnostic (skipped or added since) sort after diagnosed ones.
-  const diagnostic = (t) => t.evaluation_score ?? Infinity;
+  const diagnostic = (t) => t.starting_knowledge ?? t.evaluation_score ?? Infinity;
   const path = topics
     .filter((t) => t.state !== 'strong' && (t.evaluation_score !== null || t.state !== 'unassessed'))
     .sort((a, b) => diagnostic(a) - diagnostic(b) || a.mastery_score - b.mastery_score);
