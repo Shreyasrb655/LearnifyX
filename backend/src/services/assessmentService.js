@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { bandOf, evaluationStart } from './personalise/profileRules.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
+import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { awardForAttempt } from './rewardService.js';
 import { markEvaluationCleared } from './evaluationGate.js';
 
@@ -26,6 +27,8 @@ function isAnswered(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'string') return v.trim() !== '';
   if (Array.isArray(v)) return v.length > 0;
+  // logic-fixes 2.1: an interactive task counts as answered only after a real action on it.
+  if (typeof v === 'object' && 'task' in v) return taskAnswered(v);
   if (typeof v === 'object' && 'value' in v) return isAnswered(v.value);
   return true;
 }
@@ -327,6 +330,29 @@ export const startEvaluation = (userId) => startAttempt(userId, 'evaluation');
  * list, in the teacher's order; the time limit runs to the end of the class test's window.
  * The caller has already checked the audience and that the window is open.
  */
+/** The verified interactive tasks of a class test's topics. */
+export async function verifiedTasks(conn, topicIds) {
+  if (!topicIds.length) return [];
+  const [rows] = await conn.query(
+    `SELECT q.id, q.topic_id FROM assessment_questions q
+      WHERE q.qtype = 'task' AND q.is_active = 1 AND q.is_evaluation = 0 AND q.task_verified = 1 AND q.topic_id IN (?) ORDER BY q.id`, [topicIds]);
+  return rows;
+}
+
+/** A student's own draw: round-robin over the chosen topics (each shuffled), then the whole set shuffled. Deterministic per student + test. */
+async function drawClassTestTasks(conn, classTest, userId) {
+  const topicIds = (parseJson(classTest.topic_ids) ?? []).map(Number);
+  const all = await verifiedTasks(conn, topicIds);
+  const rand = seededRandom(userId * 100003 + classTest.id);
+  const byTopic = topicIds.map((t) => shuffled(all.filter((q) => q.topic_id === t), rand)).filter((l) => l.length);
+  const picked = [];
+  for (let round = 0; picked.length < classTest.task_count && byTopic.some((l) => l[round]); round++) {
+    for (const l of shuffled(byTopic, rand)) if (l[round] && picked.length < classTest.task_count) picked.push(l[round].id);
+  }
+  if (!picked.length) throw ApiError.notFound('This class test has no tasks');
+  return shuffled(picked, rand);
+}
+
 export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
   const conn = await pool.getConnection();
   try {
@@ -339,10 +365,17 @@ export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
       await conn.commit();
       return attemptPayload(existing, questions, true);
     }
-    const ids = parseJson(classTest.question_ids) ?? [];
-    const [rows] = ids.length ? await conn.query('SELECT id FROM assessment_questions WHERE id IN (?) AND is_active = 1', [ids]) : [[]];
-    const active = new Set(rows.map((r) => r.id));
-    const served = ids.filter((id) => active.has(id));
+    // logic-fixes 1.6: a new class test names topics + a number of tasks; each student gets their own
+    // draw from the verified task bank, in their own order. (A class test made before that still lists its questions.)
+    let served;
+    if (classTest.task_count) {
+      served = await drawClassTestTasks(conn, classTest, userId);
+    } else {
+      const ids = parseJson(classTest.question_ids) ?? [];
+      const [rows] = ids.length ? await conn.query('SELECT id FROM assessment_questions WHERE id IN (?) AND is_active = 1', [ids]) : [[]];
+      const active = new Set(rows.map((r) => r.id));
+      served = ids.filter((id) => active.has(id));
+    }
     if (!served.length) throw ApiError.notFound('This class test has no questions');
     const limit = Math.max(60, Math.round((new Date(windowEndsAt).getTime() - Date.now()) / 1000));
     let ins;
@@ -462,7 +495,13 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   for (const [position, q] of questions.entries()) {
     const answer = byQuestion.get(q.id);
     const response = answer?.response ?? null;
-    const { is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response);
+    let rubric = null;
+    let is_correct; let partial_score;
+    if (q.qtype === 'task') {
+      // Interactive task: graded by its kind's solver-based grader; untouched = unanswered = 0 marks.
+      if (isAnswered(response)) ({ is_correct, partial_score, rubric } = await gradeTask(parseJson(q.presentation), parseJson(q.correct), response));
+      else { is_correct = false; partial_score = 0; }
+    } else ({ is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response));
     if (is_correct) correctCount++;
     partialSum += partial_score;
     outcomes.push({ question_id: q.id, position, is_correct: Boolean(is_correct), answered: isAnswered(response) });
@@ -475,10 +514,10 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
 
     await conn.execute(
       `INSERT INTO assessment_answers
-         (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [attemptId, q.id, q.topic_id, position, answer ? JSON.stringify(response) : null, is_correct ? 1 : 0,
-        Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null]
+         (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at, rubric)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [attemptId, q.id, q.topic_id, position, answer && isAnswered(response) ? JSON.stringify(response) : null, is_correct ? 1 : 0,
+        Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null, rubric ? JSON.stringify(rubric) : null]
     );
   }
 

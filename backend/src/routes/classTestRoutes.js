@@ -11,7 +11,6 @@ export const adminClassTestRoutes = Router();
 adminClassTestRoutes.use(authenticate, authorize('ADMIN'));
 adminClassTestRoutes.get('/', catchAsync(async (req, res) => ApiResponse.success(res, await ct.listClassTests(), 'Class tests fetched')));
 adminClassTestRoutes.get('/options', catchAsync(async (req, res) => ApiResponse.success(res, await ct.pickerOptions(), 'Options fetched')));
-adminClassTestRoutes.get('/questions', catchAsync(async (req, res) => ApiResponse.success(res, await ct.pickerQuestions(req.query.subject_id), 'Questions fetched')));
 adminClassTestRoutes.post('/', catchAsync(async (req, res) => ApiResponse.created(res, await ct.createClassTest(req.user, req.body ?? {}), 'Class test scheduled')));
 adminClassTestRoutes.get('/:id', catchAsync(async (req, res) => ApiResponse.success(res, await ct.getClassTest(req.params.id), 'Class test fetched')));
 adminClassTestRoutes.put('/:id', catchAsync(async (req, res) => ApiResponse.success(res, await ct.updateClassTest(req.user, req.params.id, req.body ?? {}), 'Class test updated')));

@@ -12,8 +12,10 @@ import { onStarted, submitExpired, tabPolicy } from './liveTestService.js';
  * State: 'cancelled', else 'scheduled' (before start), 'live' (in the window), 'finished' (after).
  */
 
-export const MIN_QUESTIONS = 5;
-export const MAX_QUESTIONS = 20;
+export const MIN_TASKS = 2; // a topic needs this many verified tasks before it can be picked
+export const MAX_TASKS = 20;
+export const MINUTES_PER_TASK = 2;
+export const WARN_MINUTES_PER_TASK = 1.5;
 const MIN_MINUTES = 2;
 const MAX_MINUTES = 180;
 /** Students see finished class tests (with their result) on the dashboard for this long. */
@@ -48,7 +50,8 @@ function publicTest(ct, extra = {}) {
     subject_id: ct.subject_id,
     subject_name: ct.subject_name,
     topic_ids: json(ct.topic_ids) ?? [],
-    question_count: (json(ct.question_ids) ?? []).length,
+    question_count: ct.task_count ? Number(ct.task_count) : (json(ct.question_ids) ?? []).length,
+    task_count: ct.task_count ? Number(ct.task_count) : null,
     duration_minutes: Number(ct.duration_minutes),
     starts_at: new Date(ct.starts_at),
     ends_at: endsAt(ct),
@@ -73,38 +76,30 @@ export async function audienceIds(branch, semester, conn = pool) {
 
 // ---------- admin: the question picker ----------
 
-/** Subjects whose topics have topic-test questions, with their branch/semester and counts. */
+/** Subjects with their topics that have at least MIN_TASKS verified interactive tasks (only those can be picked). */
 export async function pickerOptions() {
-  const [subjects] = await pool.query(
-    `SELECT s.id, s.name, s.branch, s.semester, COUNT(q.id) AS questions, COALESCE(SUM(q.presentation IS NOT NULL), 0) AS visual
+  const [rows] = await pool.query(
+    `SELECT s.id AS subject_id, s.name AS subject_name, s.branch, s.semester, t.id AS topic_id, t.name AS topic_name, t.order_index, COUNT(q.id) AS tasks
        FROM subjects s
        JOIN topics t ON t.subject_id = s.id
-       JOIN assessment_questions q ON q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 0
-      GROUP BY s.id, s.name, s.branch, s.semester
-      ORDER BY s.branch, s.semester, s.name`);
+       JOIN assessment_questions q ON q.topic_id = t.id AND q.qtype = 'task' AND q.is_active = 1 AND q.is_evaluation = 0 AND q.task_verified = 1
+      GROUP BY s.id, s.name, s.branch, s.semester, t.id, t.name, t.order_index
+     HAVING COUNT(q.id) >= ${MIN_TASKS}
+      ORDER BY s.branch, s.semester, s.name, t.order_index, t.id`);
+  const subjects = new Map();
+  for (const r of rows) {
+    const s = subjects.get(r.subject_id) ?? { id: r.subject_id, name: r.subject_name, branch: r.branch, semester: Number(r.semester), topics: [] };
+    s.topics.push({ id: r.topic_id, name: r.topic_name, tasks: Number(r.tasks) });
+    subjects.set(r.subject_id, s);
+  }
   const [audiences] = await pool.query(
     `SELECT branch, semester, COUNT(*) AS students FROM users
       WHERE role = 'STUDENT' AND is_synthetic = 0 AND branch IS NOT NULL AND semester IS NOT NULL
       GROUP BY branch, semester ORDER BY branch, semester`);
   return {
-    subjects: subjects.map((s) => ({ ...s, questions: Number(s.questions), visual: Number(s.visual), semester: Number(s.semester) })),
+    subjects: [...subjects.values()],
     audiences: audiences.map((a) => ({ branch: a.branch, semester: Number(a.semester), students: Number(a.students) })),
-    limits: { min_questions: MIN_QUESTIONS, max_questions: MAX_QUESTIONS, min_minutes: MIN_MINUTES, max_minutes: MAX_MINUTES },
-  };
-}
-
-/** A subject's topic-test questions (both banks), for picking. No answers are sent. */
-export async function pickerQuestions(subjectId) {
-  const [topics] = await pool.execute(
-    'SELECT id, name, order_index FROM topics WHERE subject_id = ? ORDER BY order_index, id', [Number(subjectId)]);
-  const [qs] = await pool.execute(
-    `SELECT q.id, q.topic_id, q.qtype, q.difficulty, q.prompt, q.presentation IS NOT NULL AS visual
-       FROM assessment_questions q JOIN topics t ON t.id = q.topic_id
-      WHERE t.subject_id = ? AND q.is_active = 1 AND q.is_evaluation = 0
-      ORDER BY t.order_index, t.id, q.presentation IS NOT NULL, q.id`, [Number(subjectId)]);
-  return {
-    topics: topics.map((t) => ({ id: t.id, name: t.name })),
-    questions: qs.map((q) => ({ id: q.id, topic_id: q.topic_id, qtype: q.qtype, difficulty: q.difficulty, prompt: q.prompt, visual: Boolean(Number(q.visual)) })),
+    limits: { min_tasks: 1, max_tasks: MAX_TASKS, min_minutes: MIN_MINUTES, max_minutes: MAX_MINUTES, minutes_per_task: MINUTES_PER_TASK, warn_minutes_per_task: WARN_MINUTES_PER_TASK },
   };
 }
 
@@ -116,13 +111,20 @@ async function validate(body, conn = pool) {
   const subjectId = Number(body.subject_id);
   const [[subject]] = await conn.execute('SELECT id, branch, semester FROM subjects WHERE id = ?', [subjectId || 0]);
   if (!subject) throw ApiError.badRequest('Pick a subject');
-  const ids = [...new Set((Array.isArray(body.question_ids) ? body.question_ids : []).map(Number).filter(Number.isInteger))];
-  if (ids.length < MIN_QUESTIONS || ids.length > MAX_QUESTIONS) throw ApiError.badRequest(`Pick ${MIN_QUESTIONS} to ${MAX_QUESTIONS} questions (picked ${ids.length})`);
+  const topicIds = [...new Set((Array.isArray(body.topic_ids) ? body.topic_ids : []).map(Number).filter(Number.isInteger))];
+  if (!topicIds.length) throw ApiError.badRequest('Pick at least one topic');
+  // Only topics with >= MIN_TASKS verified tasks can be picked: never fall back to old question types.
   const [ok] = await conn.query(
-    `SELECT q.id FROM assessment_questions q JOIN topics t ON t.id = q.topic_id
-      WHERE q.id IN (?) AND t.subject_id = ? AND q.is_active = 1 AND q.is_evaluation = 0`, [ids, subjectId]);
-  if (ok.length !== ids.length) throw ApiError.badRequest('Some questions are not active topic-test questions of this subject');
-  const minutes = Math.round(Number(body.duration_minutes));
+    `SELECT q.topic_id, COUNT(*) AS n FROM assessment_questions q JOIN topics t ON t.id = q.topic_id
+      WHERE q.topic_id IN (?) AND t.subject_id = ? AND q.qtype = 'task' AND q.is_active = 1 AND q.is_evaluation = 0 AND q.task_verified = 1
+      GROUP BY q.topic_id HAVING COUNT(*) >= ${MIN_TASKS}`, [topicIds, subjectId]);
+  if (ok.length !== topicIds.length) throw ApiError.badRequest('Some topics have no interactive tasks yet and cannot be picked');
+  const available = ok.reduce((n, r) => n + Number(r.n), 0);
+  const taskCount = Math.round(Number(body.task_count));
+  if (!Number.isInteger(taskCount) || taskCount < 1 || taskCount > Math.min(MAX_TASKS, available)) {
+    throw ApiError.badRequest(`Pick 1 to ${Math.min(MAX_TASKS, available)} tasks (the chosen topics have ${available})`);
+  }
+  const minutes = Math.round(Number(body.duration_minutes ?? taskCount * MINUTES_PER_TASK));
   if (!Number.isFinite(minutes) || minutes < MIN_MINUTES || minutes > MAX_MINUTES) throw ApiError.badRequest(`Duration must be ${MIN_MINUTES}-${MAX_MINUTES} minutes`);
   const startsAt = new Date(body.starts_at);
   if (Number.isNaN(startsAt.getTime())) throw ApiError.badRequest('Give a valid start time');
@@ -130,36 +132,35 @@ async function validate(body, conn = pool) {
   const branch = String(body.branch ?? subject.branch ?? '').trim();
   const semester = Number(body.semester ?? subject.semester);
   if (!branch || !Number.isInteger(semester) || semester < 1 || semester > 8) throw ApiError.badRequest('Pick the audience: branch and semester');
-  const topicIds = [...new Set((Array.isArray(body.topic_ids) ? body.topic_ids : []).map(Number).filter(Number.isInteger))];
-  // class-fix Part 4: warnings before auto-submit (0-5, default 2).
   const maxWarnings = body.max_warnings == null || body.max_warnings === '' ? 2 : Math.round(Number(body.max_warnings));
   if (!Number.isInteger(maxWarnings) || maxWarnings < 0 || maxWarnings > 5) throw ApiError.badRequest('Tab-switch chances must be 0-5');
-  return { title, subjectId, ids, minutes, startsAt, branch, semester, topicIds, maxWarnings };
+  return { title, subjectId, taskCount, minutes, startsAt, branch, semester, topicIds, maxWarnings, tightTime: minutes < taskCount * WARN_MINUTES_PER_TASK };
 }
 
 export async function createClassTest(admin, body) {
   const v = await validate(body);
   const [ins] = await pool.execute(
-    `INSERT INTO class_tests (title, subject_id, topic_ids, question_ids, duration_minutes, starts_at, branch, semester, max_warnings, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, v.maxWarnings, admin.id]);
+    `INSERT INTO class_tests (title, subject_id, topic_ids, question_ids, task_count, duration_minutes, starts_at, branch, semester, max_warnings, created_by)
+     VALUES (?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?)`,
+    [v.title, v.subjectId, JSON.stringify(v.topicIds), v.taskCount, v.minutes, v.startsAt, v.branch, v.semester, v.maxWarnings, admin.id]);
   const ct = await row(ins.insertId);
   await hooks.scheduled(ct, false);
-  return getClassTest(ct.id);
+  return { ...(await getClassTest(ct.id)), warning: v.tightTime ? `Under ${WARN_MINUTES_PER_TASK} minutes per task: students may run out of time.` : null };
 }
 
 export async function updateClassTest(admin, id, body) {
   const ct = await row(id);
   if (!ct) throw ApiError.notFound('Class test not found');
   if (stateOf(ct) !== 'scheduled') throw ApiError.conflict('Only a class test that has not started can be edited');
+  if (!ct.task_count) throw ApiError.conflict('This class test was made with the old question picker: cancel it and create a new one');
   const v = await validate(body);
   await pool.execute(
-    `UPDATE class_tests SET title = ?, subject_id = ?, topic_ids = ?, question_ids = ?, duration_minutes = ?, starts_at = ?, branch = ?, semester = ?,
+    `UPDATE class_tests SET title = ?, subject_id = ?, topic_ids = ?, question_ids = '[]', task_count = ?, duration_minutes = ?, starts_at = ?, branch = ?, semester = ?,
             max_warnings = ?, start_notified_at = NULL, results_notified_at = NULL
       WHERE id = ?`,
-    [v.title, v.subjectId, JSON.stringify(v.topicIds), JSON.stringify(v.ids), v.minutes, v.startsAt, v.branch, v.semester, v.maxWarnings, ct.id]);
+    [v.title, v.subjectId, JSON.stringify(v.topicIds), v.taskCount, v.minutes, v.startsAt, v.branch, v.semester, v.maxWarnings, ct.id]);
   await hooks.scheduled(await row(ct.id), true);
-  return getClassTest(ct.id);
+  return { ...(await getClassTest(ct.id)), warning: v.tightTime ? `Under ${WARN_MINUTES_PER_TASK} minutes per task: students may run out of time.` : null };
 }
 
 export async function cancelClassTest(admin, id) {
@@ -203,7 +204,9 @@ export async function getClassTest(id) {
     `SELECT q.id, q.topic_id, t.name AS topic_name, q.qtype, q.difficulty, q.prompt, q.presentation IS NOT NULL AS visual
        FROM assessment_questions q JOIN topics t ON t.id = q.topic_id WHERE q.id IN (?)`, [ids]) : [[]];
   const byId = new Map(qs.map((q) => [q.id, { ...q, visual: Boolean(Number(q.visual)) }]));
-  return { ...publicTest(ct), question_ids: ids, questions: ids.map((qid) => byId.get(qid)).filter(Boolean), server_time: new Date() };
+  const topicIds = json(ct.topic_ids) ?? [];
+  const [tps] = topicIds.length ? await pool.query('SELECT id, name FROM topics WHERE id IN (?)', [topicIds]) : [[]];
+  return { ...publicTest(ct), topics: tps, question_ids: ids, questions: ids.map((qid) => byId.get(qid)).filter(Boolean), server_time: new Date() };
 }
 
 const OUTCOME = { admin_ended: 'Ended by teacher', time_up: 'Time up (auto-submitted)', left_window: 'Auto-submitted: left test window' };
@@ -225,7 +228,7 @@ export async function classTestResults(id) {
       WHERE u.role = 'STUDENT' AND u.is_synthetic = 0 AND u.branch = ? AND u.semester = ?
         AND NOT EXISTS (SELECT 1 FROM assessment_attempts a WHERE a.class_test_id = ? AND a.user_id = u.id)`,
     [ct.branch, ct.semester, ct.id]);
-  const total = (json(ct.question_ids) ?? []).length;
+  const total = ct.task_count ? Number(ct.task_count) : (json(ct.question_ids) ?? []).length;
   const rows = [
     ...attempts.map((a) => ({
       attempt_id: a.id,

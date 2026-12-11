@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
+import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
 
 /**
@@ -23,8 +24,9 @@ let io = null;
 export function attachIo(server) { io = server; }
 
 const json = (v) => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
-export const isAnswered = (v) => !(v == null || v === '' || (Array.isArray(v) && v.length === 0)
-  || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0));
+export const isAnswered = (v) => (v && typeof v === 'object' && 'task' in v ? taskAnswered(v)
+  : !(v == null || v === '' || (Array.isArray(v) && v.length === 0)
+    || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0)));
 
 async function attemptRow(attemptId) {
   const [[a]] = await pool.execute(
@@ -231,9 +233,13 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const served = json(a.served_question_ids) ?? [];
   const qid = Number(questionId);
   if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
-  const [[q]] = await pool.execute('SELECT qtype, correct FROM assessment_questions WHERE id = ?', [qid]);
+  const [[q]] = await pool.execute('SELECT qtype, correct, presentation FROM assessment_questions WHERE id = ?', [qid]);
   let g = { is_correct: false, partial_score: 0 };
-  try { if (isAnswered(response)) g = gradeAnswer(q.qtype, json(q.correct), response); } catch { /* ungradable: counts as wrong */ }
+  // logic-fixes 2.1: a reset or untouched task is stored as no answer at all.
+  if (!isAnswered(response)) response = null;
+  try {
+    if (isAnswered(response)) g = q.qtype === 'task' ? await gradeTask(json(q.presentation), json(q.correct), response) : gradeAnswer(q.qtype, json(q.correct), response);
+  } catch { /* ungradable: counts as wrong */ }
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
   await pool.execute(
     `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, ?, ?)

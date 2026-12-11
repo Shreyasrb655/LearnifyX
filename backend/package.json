@@ -29,7 +29,8 @@
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.23.4",
     "nodemailer": "^9.0.5",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "sql.js": "1.13.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14",
