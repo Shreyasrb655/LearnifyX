@@ -4,6 +4,7 @@ import { AlertCircle, ArrowLeft, BookOpen, Check, ClipboardCheck, RefreshCcw } f
 import { TopicIcon } from '../../components/dashboard/topicIcons';
 import { subjectService } from '../../services/subjectService';
 import { loadMyKnowledge, summarizeKnowledge, topicKnowledge } from '../../components/knowledge/useMyKnowledge';
+import KnowledgeUpdating from '../../components/knowledge/KnowledgeUpdating';
 import { LEVEL_STYLES } from '../../components/knowledge/knowledgeUtils';
 import { topicVars } from '../../components/scene/topicTheme';
 import { LevelPill, Ring } from '../../components/dashboard/gameBits';
@@ -29,7 +30,7 @@ export default function SubjectDetailPage() {
         const topics = subject.topics
           .map((t) => ({ ...t, ...topicKnowledge(k, t.id) }))
           .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || (a.knowledge ?? 0) - (b.knowledge ?? 0) || a.order_index - b.order_index || a.id - b.id);
-        setResult({ key: requestKey, status: 'ready', data: { ...subject, topics, summary: summarizeKnowledge(subject.topics, k), kAvailable: k !== null } });
+        setResult({ key: requestKey, status: 'ready', data: { ...subject, topics, summary: summarizeKnowledge(subject.topics, k), kAvailable: k !== null, kStale: Boolean(k?.stale) } });
       })
       .catch((err) => !cancelled && setResult({ key: requestKey, status: err.response?.status === 404 ? 'not-found' : 'error', data: null }));
     return () => {
@@ -109,6 +110,7 @@ export default function SubjectDetailPage() {
         <p className="text-sm text-text-muted mb-4">
           Weakest first, so you know where to start.{!subject.kAvailable && ' Knowledge estimates are unavailable right now.'}
         </p>
+        <KnowledgeUpdating stale={subject.kStale} className="-mt-2 mb-4" />
 
         {subject.topics.length === 0 ? (
           <div className="game-card p-8 text-center text-text-muted">

@@ -25,8 +25,11 @@ export function loadMyKnowledge() {
         bands: s.bands,
         topics: s.topics,
         answers: s.answers,
+        // Final pass A3: the last saved state while the ML service wakes up ("updating...").
+        stale: Boolean(s.stale),
       }))
-      .catch(() => null);
+      .then((k) => { if (k.stale) pendingAt = 0; return k; }) // ask again next time
+      .catch(() => { pendingAt = 0; return null; });
   }
   return pending;
 }

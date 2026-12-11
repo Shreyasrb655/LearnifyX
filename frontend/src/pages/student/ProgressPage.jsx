@@ -8,6 +8,7 @@ import { KnowledgeByTopic, RecentTests, YourStats } from '../../components/knowl
 import { Ring } from '../../components/dashboard/gameBits';
 import KnowledgeChart from '../../components/knowledge/KnowledgeChart';
 import KnowledgeTip from '../../components/knowledge/KnowledgeTip';
+import KnowledgeUpdating from '../../components/knowledge/KnowledgeUpdating';
 import TopicsToStrengthen from '../../components/knowledge/TopicsToStrengthen';
 import { KnowledgeSummary, TopicLevels } from '../../components/knowledge/KnowledgeState';
 import { LEVEL_STYLES, fmtKnowledge, levelOf, overallKnowledge } from '../../components/knowledge/knowledgeUtils';
@@ -23,7 +24,8 @@ export default function ProgressPage() {
   const load = useCallback(
     () => Promise.all([
       knowledgeService.myState(),
-      knowledgeService.myTrajectory(),
+      // Final pass A3: the chart needs the ML service; while it wakes up the rest of the report still shows.
+      knowledgeService.myTrajectory().catch(() => null),
       // Test scores are a second section; the report still works without them.
       assessmentService.getMastery().then((res) => res.data).catch(() => null),
     ]),
@@ -73,6 +75,7 @@ export default function ProgressPage() {
         <p className="text-text-muted mt-1">
           What you know, topic by topic. It updates after every topic test and study session.
         </p>
+        <KnowledgeUpdating stale={state.stale} className="mt-2" />
       </div>
 
       {!started && (
@@ -140,12 +143,14 @@ export default function ProgressPage() {
         <p className="text-sm text-text-muted mb-4">
           Pick a topic to highlight it. The shaded band is the weak range, below {bands.weak_below}.
         </p>
-        <KnowledgeChart
-          trajectory={trajectory}
-          current={state.topics}
-          initialTopicId={state.topics.find((t) => t.level !== 'unassessed')?.topic_id ?? null /* weakest first */}
-          weakBelow={bands.weak_below}
-        />
+        {trajectory ? (
+          <KnowledgeChart
+            trajectory={trajectory}
+            current={state.topics}
+            initialTopicId={state.topics.find((t) => t.level !== 'unassessed')?.topic_id ?? null /* weakest first */}
+            weakBelow={bands.weak_below}
+          />
+        ) : <p className="py-6 text-center text-sm text-text-muted">The chart comes back in a moment, once the knowledge service is awake.</p>}
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">

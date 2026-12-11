@@ -2,6 +2,7 @@ import { mlRequest } from '../services/mlService.js';
 import { cachedMl } from '../services/monitorService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { evaluationStarts } from '../services/personalise/personaliseService.js';
+import { ktStateOrFallback } from '../services/ktStateStore.js';
 
 const studentId = (req) => {
   const id = Number(req.params.studentId);
@@ -27,8 +28,9 @@ export const getKtMetrics = async (req, res) => {
   res.json({ success: true, data });
 };
 
+// Final pass A3: with the ML service asleep, the last saved state comes back marked stale ("updating...").
 const ktState = async (id, res) => {
-  const data = await mlRequest(`/kt/student/${id}/state`);
+  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`));
   res.json({ success: true, data });
 };
 
@@ -44,7 +46,8 @@ const ktTrajectory = async (id, req, res) => {
  * A student's current knowledge per topic (strong / developing / weak), weakest first.
  */
 export const getKtState = async (req, res) => {
-  const data = await cachedMl(`/kt/student/${studentId(req)}/state`);
+  const id = studentId(req);
+  const data = await ktStateOrFallback(id, () => cachedMl(`/kt/student/${id}/state`));
   res.json({ success: true, data });
 };
 

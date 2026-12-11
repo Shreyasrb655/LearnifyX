@@ -169,6 +169,21 @@ try {
     const p1 = (await call('GET', `/personalise/topics/${scored[0].topic_id}/profile`, { token: S.token })).json.data;
     assert.match(JSON.stringify(p1), new RegExp(`"score":${scored[0].start.knowledge}\\b`));
     ok('dashboard knowledge, roadmap and lesson profile show the same starting level; skipped topics read Not assessed');
+    // Final pass A3: with the ML service down, the last saved state comes back marked stale, same levels.
+    const { ktStateOrFallback, fallbackKtState } = await import('../src/services/ktStateStore.js');
+    const down = () => { const e = new Error('down'); e.statusCode = 503; throw e; };
+    const asleep = await ktStateOrFallback(S.id, down);
+    assert.equal(asleep.stale, true);
+    for (const t of kt.json.data.topics) {
+      const a2 = asleep.topics.find((x) => x.topic_id === t.topic_id);
+      assert.deepEqual([a2.knowledge, a2.level], [t.knowledge, t.level], t.topic_name);
+    }
+    await pool.execute('DELETE FROM kt_state_cache WHERE user_id = ?', [S.id]);
+    const fromEval = await fallbackKtState(S.id);
+    assert.deepEqual(fromEval.topics.map((t) => [t.topic_id, t.knowledge, t.level]).sort(), scored.map((t) => [t.topic_id, t.start.knowledge, t.start.level]).sort());
+    const N = await reg('none', 4, false);
+    await assert.rejects(ktStateOrFallback(N.id, down), (e) => e.statusCode === 503);
+    ok('ML service asleep: last saved knowledge (or the evaluation\'s) marked "updating"; no evidence -> still unavailable (Not assessed)');
   } else console.log(`  - ML service not running (${kt.status}): dashboard knowledge check skipped`);
   const prof = await call('GET', `/personalise/topics/${skipped[0]}/profile`, { token: S.token });
   assert.equal(prof.status, 200, JSON.stringify(prof.json));
@@ -237,6 +252,7 @@ try {
 finally {
   if (tests.length) await pool.query('DELETE FROM class_tests WHERE id IN (?)', [tests]);
   if (made.length) await pool.query('DELETE FROM device_lock_events WHERE user_id IN (?)', [made]);
+  if (made.length) await pool.query('DELETE FROM kt_state_cache WHERE user_id IN (?)', [made]);
   if (made.length) await pool.query("DELETE FROM users WHERE id IN (?) AND email LIKE 'lf\\_%@test.local'", [made]);
   console.log(`  cleaned up ${made.length} users, ${tests.length} class tests`);
   server.close(); await pool.end(); setTimeout(() => process.exit(), 300);

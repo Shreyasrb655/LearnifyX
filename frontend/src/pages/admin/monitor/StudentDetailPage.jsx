@@ -85,7 +85,8 @@ export default function StudentDetailPage() {
       .catch((err) => ({ reco: null, recoError: err.response?.data?.message || 'The recommender is unavailable.' }));
     try {
       const [kt, trajectory, r, rc] = await Promise.all([
-        knowledgeService.studentState(studentId), knowledgeService.studentTrajectory(studentId), riskReq, recoReq,
+        // Final pass A3: the trajectory needs the ML service; the state falls back to the last saved one.
+        knowledgeService.studentState(studentId), knowledgeService.studentTrajectory(studentId).catch(() => null), riskReq, recoReq,
       ]);
       return { stats, kt, trajectory, ktError: '', ...r, ...rc };
     } catch (err) {
@@ -155,7 +156,7 @@ export default function StudentDetailPage() {
       {kt && (
         <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
           <Panel className="xl:col-span-3" title="Knowledge state"
-            subtitle={`Weak below ${bands.weak_below}, strong from ${bands.strong_from} · ${kt.answers} answers`}>
+            subtitle={`Weak below ${bands.weak_below}, strong from ${bands.strong_from} · ${kt.answers} answers${kt.stale ? ' · updating... (last saved levels while the knowledge service wakes up)' : ''}`}>
             <KnowledgeSummary summary={kt.summary} tone="admin" />
             <div className="mt-4"><TopicLevels topics={kt.topics} tone="admin" /></div>
           </Panel>

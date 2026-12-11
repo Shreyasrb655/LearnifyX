@@ -101,6 +101,7 @@ export function useDashboardData(mastery, k) {
     loading: reco === undefined,
     evalDone,
     gateNotice: gate?.reason === 'no_content' ? gate.notice : null,
+    stale: Boolean(k?.stale),
     subjects,
     topics: all,
     upNext,

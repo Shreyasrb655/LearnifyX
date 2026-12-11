@@ -7,6 +7,7 @@ import { EvaluationHero, LevelPill, NextVideo, XpRing } from './gameBits';
 import SubjectPath, { SubjectSwitch, shortSubject, subjectPlan, useActiveSubject } from './SubjectPath';
 import { knowledgeLabel, isAllStrong } from './useDashboardData';
 import KnowledgeTip from '../knowledge/KnowledgeTip';
+import KnowledgeUpdating from '../knowledge/KnowledgeUpdating';
 
 // Dashboard, direction A "Learning path" (Phase 15), decluttered on dash-v2 (2026-12-09). Only:
 //   a) greeting, today's lesson, video for you
@@ -34,6 +35,7 @@ export default function PathDashboard({ greeting, d, liveCard = null }) {
             <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {d.gateNotice}
           </p>
         )}
+        <KnowledgeUpdating stale={d.stale} />
         {liveCard}
         <SubjectSwitch list={list} active={active} pick={pick} />
       </div>

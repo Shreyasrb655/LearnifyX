@@ -19,3 +19,5 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS device_label VARCHAR(120) NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS device_registered_at DATETIME NULL;
 CREATE TABLE IF NOT EXISTS device_lock_events (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, type VARCHAR(20) NOT NULL, device_label VARCHAR(120) NULL, ip VARCHAR(64) NULL, actor_id INT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_dle_user (user_id, type));
 CREATE TABLE IF NOT EXISTS app_settings (name VARCHAR(40) PRIMARY KEY, value VARCHAR(255) NOT NULL);
+-- Final pass A3 (new line): the last knowledge state the ML service returned per student, shown marked "updating..." while it is asleep.
+CREATE TABLE IF NOT EXISTS kt_state_cache (user_id INT PRIMARY KEY, state LONGTEXT NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP);

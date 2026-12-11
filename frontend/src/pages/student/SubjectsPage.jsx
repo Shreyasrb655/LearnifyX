@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { AlertCircle, ArrowRight, BookOpen, RefreshCcw } from 'lucide-react';
 import { subjectService } from '../../services/subjectService';
 import { loadMyKnowledge, summarizeKnowledge } from '../../components/knowledge/useMyKnowledge';
+import KnowledgeUpdating from '../../components/knowledge/KnowledgeUpdating';
 import { LEVEL_STYLES } from '../../components/knowledge/knowledgeUtils';
 import { topicVars } from '../../components/scene/topicTheme';
 import { Ring } from '../../components/dashboard/gameBits';
@@ -24,7 +25,7 @@ export default function SubjectsPage() {
         const subjects = mine.subjects
           .map((s) => ({ ...s, summary: summarizeKnowledge(s.topics, k) }))
           .sort((a, b) => (b.topics.length > 0) - (a.topics.length > 0)); // subjects with content first
-        setState({ status: 'ready', data: { ...mine, subjects, kAvailable: k !== null } });
+        setState({ status: 'ready', data: { ...mine, subjects, kAvailable: k !== null, kStale: Boolean(k?.stale) } });
       })
       .catch(() => !cancelled && setState({ status: 'error', data: null }));
     return () => {
@@ -62,7 +63,7 @@ export default function SubjectsPage() {
     );
   }
 
-  const { branch, semester, subjects, kAvailable } = state.data;
+  const { branch, semester, subjects, kAvailable, kStale } = state.data;
 
   return (
     <div className="game-surface max-w-7xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4">
@@ -70,6 +71,7 @@ export default function SubjectsPage() {
         <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight">My Subjects</h1>
         {branch && <p className="text-text-muted mt-1">{branch} · Semester {semester}</p>}
         {!kAvailable && <p className="mt-2 text-sm text-text-muted">Knowledge estimates are unavailable right now.</p>}
+        <KnowledgeUpdating stale={kStale} className="mt-2" />
       </div>
 
       {subjects.length > 0 ? (
