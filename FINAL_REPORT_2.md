@@ -1,9 +1,47 @@
 # Final pass: report (11 Dec 2026)
 
-Branch `logic-fixes`, one commit per fix (e1b29b5 to e61b2b6). **Nothing is pushed** and master is untouched.
+Branch `logic-fixes`, one commit per fix (e1b29b5 to e61b2b6, then the decisions 92f1dc0 to dcc8568). **Nothing is pushed** and master is untouched.
 - Local DB backup taken first: `C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql`.
 - All test students, class tests and their rows are deleted, and the device lock is back **on**.
 - Every numbered item is ticked in PROGRESS.md (section "FINAL PASS"). Every finding is in BUGS.md.
+
+## Decisions applied (11 Dec 2026, evening)
+
+Your decisions on the open items, one commit each on `logic-fixes` (92f1dc0 to dcc8568). Nothing is pushed, and there is no schema change.
+
+1. **At-risk (#5).** A student registered less than 7 days ago shows **"Too new to tell"** instead of a risk level everywhere:
+   - The Monitoring Students list, which also gets a "Too new to tell" filter.
+   - The student detail page, whose panel explains why.
+   - The Overview KPI, which counts them separately ("· N too new to tell") and leaves them out of the at-risk count and percentage.
+   - The `/ml/atrisk/cohort` API summary.
+   - The model is unchanged: only its output is replaced for display. None of the current demo, persona or synthetic students is under 7 days old, so the demo's risk figures do not change.
+2. **Bands (#6).** Test scores are numbers only, with no Weak/Developing/Strong word:
+   - Topic and class test results show "Score 55%" per topic. The Weak/Developing/Strong lists now appear only on the evaluation result, where they describe starting knowledge.
+   - The topic page and lesson header show "Best topic test 55%" (or "No topic test yet"), and the scene lesson shows "Test score 55%".
+   - Steve's approach reason reads "Test score in X: 55%", and the video line reads "You scored 55% on your SQL test".
+   - The quest reads "Score 80%+ in a topic test in 3 topics" (same metric: best topic test of 80% or more).
+   - Knowledge thresholds and the approach selector are unchanged.
+3. **Late submits.** Evaluation and topic tests accept a submit up to 2 minutes after the timer ends.
+   - Later than that the attempt is still saved and graded, but marked `late`. The teacher's live card shows **Late**, and the event reads "Submitted late (5 min after the time ran out), score N%".
+   - Auto-submit on return still works: an evaluation submitted 3 hours late is accepted and opens the gate.
+   - A late test still counts toward mastery and XP like an on-time one. Tell me if late ones should count less.
+   - Class tests are unchanged.
+4. **Wording.**
+   - The live tests KPI now reads "Joined (incl. finished in last 30 min)". I chose the label because counting live tests only would let "Submitted" exceed "Joined".
+   - The empty Progress page says "You haven't started any topics yet."
+5. **Deleting a student** also deletes its `kt_state_cache` and `device_lock_events` rows. This covers:
+   - The admin delete, now one transaction.
+   - The seed resets (`seed_demo_student`, `seed_simulated_students --reset`).
+   - Every test script.
+   - smoke_live's printed SQL.
+   - After a full test run, no orphan rows remain.
+6. **smoke_live.mjs.** None of its checked text changed. Only its fallback SQL gained the `kt_state_cache` line. Run against local: 21/21 PASS.
+
+Checks for these, in gitignored drivers:
+- d1_risk: 6/6
+- d3_late: 5/5
+- d5_delete: 4/4
+- d_ui: 8/8 screen checks (admin list, overview, detail, live tests label, empty Progress, topic test result, topic badge, quest)
 
 ## Part A results
 
@@ -17,16 +55,16 @@ Branch `logic-fixes`, one commit per fix (e1b29b5 to e61b2b6). **Nothing is push
 
 ## Bug hunt (BUGS.md)
 
-17 findings: **0 critical, 7 major, 10 minor**. 14 are fixed and committed. 3 are not fixed because they need your decision (see below).
+17 findings: **0 critical, 7 major, 10 minor**. 16 are fixed and committed: 14 in the bug hunt, plus #5 and #6 by your decisions. #7 is still open (see below).
 
 | Severity | Fixed | Not fixed |
 |---|---|---|
-| Major (7) | #2 dashboard listed only evaluated topics · #11 a SQL query could freeze the test page · #13 wrong-password message vanished · #14 password reset kept old sessions signed in · #15 first sign-in on a sleeping server failed · #16 teacher's list said "Not assessed" while ML slept | #5 at-risk "High" for a brand-new student |
-| Minor (10) | #1 test_sessions vs device lock · #3 admin detail cached 1-5 min · #4 quest wording · #8 62.6 shown as 63 on the lesson page · #9 double-tap sent 3 submits · #10 "Time's up" notice · #12 server SQL built huge results in memory · #17 two GROUP BY queries not portable to TiDB | #6 two band systems · #7 lessons don't move knowledge |
+| Major (7) | #5 at-risk for new students (decision 1) · #2 dashboard listed only evaluated topics · #11 a SQL query could freeze the test page · #13 wrong-password message vanished · #14 password reset kept old sessions signed in · #15 first sign-in on a sleeping server failed · #16 teacher's list said "Not assessed" while ML slept | none |
+| Minor (10) | #1 test_sessions vs device lock · #3 admin detail cached 1-5 min · #4 quest wording · #8 62.6 shown as 63 on the lesson page · #9 double-tap sent 3 submits · #10 "Time's up" notice · #12 server SQL built huge results in memory · #17 two GROUP BY queries not portable to TiDB · #6 two band systems (decision 2) | #7 lessons don't move knowledge |
 
 The B items with no findings: B3 (access), B6 (live monitor and messages), B7 (device lock) and B12 (content).
 
-## Test script results (final run, after the last commit)
+## Test script results (final run, after the decisions)
 
 | Script | Result |
 |---|---|
@@ -39,7 +77,7 @@ The B items with no findings: B3 (access), B6 (live monitor and messages), B7 (d
 | test_personalise.mjs | 17/17 |
 | test_sessions.mjs | 10/10 |
 | test_video_ranking.mjs | 17/17 |
-| tidb_audit.mjs | 164 files (src, scripts, ml-service): 0 errors, 0 warnings |
+| tidb_audit.mjs | 166 files (src, scripts, ml-service): 0 errors, 0 warnings |
 | smoke_live.mjs (against local) | 21/21 PASS |
 
 Every suite and every desktop page also ran clean under TiDB's SQL mode (ONLY_FULL_GROUP_BY, STRICT_TRANS_TABLES, ERROR_FOR_DIVISION_BY_ZERO) set on the local database.
@@ -59,22 +97,13 @@ The browser drivers live in `backend/node_modules/.cache/kt/fp/`, which is gitig
 | b10 (cold start) | ML down, API asleep, slow 3G |
 | b12 (content) | 101 checks |
 
-## Decisions needed from you (not changed)
+## Decisions still open (not changed)
 
-1. **At-risk for new students (#5).** A student who registered today shows "High risk" (p 0.83) after the evaluation and one lesson, because the model reads little activity as risk. Options:
-   - Hide risk until a student has a week of activity (or N sessions).
-   - Show "Too new to tell".
-   - Leave it as it is.
-2. **Two band systems (#6).**
-   - Topic-test scores: Weak below 50, Strong from 80.
-   - Knowledge: Weak below 62, Strong from 80.
-   - So a 55% test reads "Developing" while knowledge 55 reads "Weak". You can keep one system or keep both and label them differently.
-3. **Lessons don't move knowledge (#7).** After a lesson the topic keeps the evaluation's starting level, because KT moves only on graded test answers. Should lesson checks count as evidence?
-4. **Topics without topic tests.** Bayes and Transactions have no topic test (only the 4 task topics do), so the persona stories that mentioned them changed. Should they wait until after the demo?
-5. **Late submits.** The server accepts a late submit of an evaluation or topic test. Auto-submit relies on this when a student returns after the timer ended. Class tests are enforced by their window. Should topic tests get a grace limit?
-6. **Small wording.**
-   - The Monitoring Overview "Joined" count includes tests that finished in the last 30 minutes.
-   - The empty Progress page says "across the 0 topics you have started".
+Items 1, 2, 5 and 6 of the earlier list are applied (see "Decisions applied"). These remain:
+
+1. **Lessons don't move knowledge (#7).** After a lesson the topic keeps the evaluation's starting level, because KT moves only on graded test answers. Should lesson checks count as evidence?
+2. **Topics without topic tests.** Bayes and Transactions have no topic test (only the 4 task topics do), so the persona stories that mentioned them changed. Should they wait until after the demo?
+3. **Late tests and rewards.** A late evaluation or topic test now counts like an on-time one. Say if it should earn less, or nothing.
 
 ## Deploy steps (updated)
 
@@ -119,5 +148,5 @@ The browser drivers live in `backend/node_modules/.cache/kt/fp/`, which is gitig
 
 ## Minor housekeeping notes
 
-- Deleting a student, from the admin page or a script, leaves its `kt_state_cache` and `device_lock_events` rows behind (they have no foreign key). No page shows them. Today's leftovers from test runs were removed.
+- Deleting a student now removes its `kt_state_cache` and `device_lock_events` rows too (decision 5). Today's earlier leftovers from test runs were removed by hand.
 - I started the ML service log at `C:\Users\Shreyas\OneDrive\ml8000.log`. It is outside the repo and can be deleted.

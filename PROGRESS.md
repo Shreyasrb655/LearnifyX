@@ -70,3 +70,11 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 
 ## Final
 - [x] test data deleted (2 users, 1 class test, 52 device-log rows, 17 cache rows; device lock on; 0 test users or class tests left), all suites rerun green, FINAL_REPORT_2.md written
+
+## Decisions (11 Dec 2026, evening)
+- [x] 1 at-risk "Too new to tell" under 7 days (92f1dc0)
+- [x] 2 test scores as numbers only, quest wording (07d2d53)
+- [x] 3 late submits: 2 min grace, then saved + marked Late (2437309)
+- [x] 4 "Joined (incl. finished in last 30 min)", empty Progress wording (9977166)
+- [x] 5 deleting a student removes kt_state_cache + device_lock_events rows (dcc8568)
+- [x] 6 smoke_live unchanged checks, 21/21; all suites + tidb_audit green; FINAL_REPORT_2.md "Decisions applied"
