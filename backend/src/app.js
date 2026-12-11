@@ -39,8 +39,10 @@ app.use(express.urlencoded({ extended: true }));
 // ─── Health Check ────────────────────────────────────────
 // /api/health/live: process is up (Render's health check; no DB or ML call, so it never wakes
 // the ML service). /api/health: also reports the database and the ML service; 503 if the DB is down.
+// commit: the git commit this build runs (Render sets RENDER_GIT_COMMIT); deploy.ps1 waits for it.
+const COMMIT = process.env.RENDER_GIT_COMMIT || null;
 app.get('/api/health/live', (req, res) => {
-  res.json({ success: true, status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ success: true, status: 'ok', commit: COMMIT, timestamp: new Date().toISOString() });
 });
 app.get('/api/health', async (req, res) => {
   const [database, ml] = await Promise.all([pingDatabase(), mlHealth()]);
@@ -52,6 +54,7 @@ app.get('/api/health', async (req, res) => {
     environment: env.NODE_ENV,
     database,
     ml,
+    commit: COMMIT,
     timestamp: new Date().toISOString(),
   });
 });

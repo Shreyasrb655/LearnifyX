@@ -5,6 +5,7 @@ which handles user auth and proxies /api/ml/* here. When hosted (Render), it is
 public, so ML_SERVICE_TOKEN is required and every route but /health checks it.
 """
 import hmac
+import os
 import time
 
 from fastapi import FastAPI, Request
@@ -46,7 +47,8 @@ async def internal_token(request: Request, call_next):
 @app.get("/health/live")
 def health_live():
     """Process is up. Render's health check uses this, so it never touches the database."""
-    return {"status": "ok", "service": "learnifyx-ml"}
+    # commit: the git commit this build runs (Render sets RENDER_GIT_COMMIT); deploy.ps1 waits for it.
+    return {"status": "ok", "service": "learnifyx-ml", "commit": os.environ.get("RENDER_GIT_COMMIT") or None}
 
 
 @app.get("/health")

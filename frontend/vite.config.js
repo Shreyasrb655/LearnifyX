@@ -20,6 +20,22 @@ function checkApiUrl(mode) {
   }
 }
 
+// The build writes dist/version.json with the commit it was built from (Render sets RENDER_GIT_COMMIT
+// at build time), so deploy.ps1 can tell when the new static site is live.
+function versionFile() {
+  return {
+    name: 'learnifyx-version-json',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ commit: process.env.RENDER_GIT_COMMIT || null, built_at: new Date().toISOString() }) + '\n',
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   if (command === 'build') checkApiUrl(mode)
@@ -28,6 +44,7 @@ export default defineConfig(({ command, mode }) => {
   plugins: [
     react(),
     tailwindcss(),
+    versionFile(),
   ],
   // host: true listens on every interface; Vite prints the "Network:" (LAN) URL on startup.
   server: { host: true, proxy },
