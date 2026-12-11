@@ -145,7 +145,9 @@ try {
   Write-Log ("  ok   working tree clean (untracked files ignored: {0})" -f $untracked.Count)
   if ((Get-Git @('merge-base', '--is-ancestor', 'master', $Branch)).Code -ne 0) { Stop-Deploy "master is not an ancestor of $Branch, so master cannot fast-forward to it" }
   Write-Log "  ok   master is an ancestor of $Branch (fast-forward possible)"
+  if ($DryRun) { $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never' }   # a dry run never waits for a GitHub sign-in
   $fetch = Invoke-Logged 'git' @('fetch', 'origin', 'master')
+  Remove-Item Env:GIT_TERMINAL_PROMPT, Env:GCM_INTERACTIVE -ErrorAction SilentlyContinue
   if ($fetch.Code -ne 0) {
     if ($DryRun) { Write-Log "  warn could not fetch origin/master (dry run goes on)" 'Yellow' } else { Stop-Deploy 'git fetch origin master failed (network or GitHub sign-in)' }
   } elseif ((Get-Git @('merge-base', '--is-ancestor', 'origin/master', $Branch)).Code -ne 0) {
