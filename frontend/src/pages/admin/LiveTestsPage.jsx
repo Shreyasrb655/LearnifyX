@@ -437,7 +437,8 @@ export default function LiveTestsPage() {
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-4">
         <Kpi label="Active now" value={active} icon={MousePointerClick} />
-        <Kpi label="Joined" value={joined.length} icon={Radio} />
+        {/* decision 4: the count also holds tests finished in the last 30 minutes, so the label says so */}
+        <Kpi label="Joined (incl. finished in last 30 min)" value={joined.length} icon={Radio} />
         <Kpi label="Submitted" value={submitted} icon={CheckCircle2} accent="green" />
         <Kpi label="With any alert" value={withAlerts} icon={AlertTriangle} accent="amber" />
       </div>

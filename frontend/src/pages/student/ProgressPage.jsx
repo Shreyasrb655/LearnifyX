@@ -67,6 +67,7 @@ export default function ProgressPage() {
   const overall = overallKnowledge(state.topics); // the same measure as the chart's overall line
   const overallLevel = levelOf(overall, bands);
   const started = state.answers > 0;
+  const startedCount = state.topics.filter((t) => t.level !== 'unassessed').length;
 
   return (
     <div className="game-surface max-w-7xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4">
@@ -108,7 +109,9 @@ export default function ProgressPage() {
             </div>
           </div>
           <p className="mt-3 text-xs text-text-muted">
-            Your average chance of answering a medium question right, across the {state.topics.filter((t) => t.level !== 'unassessed').length} topics you have started.
+            {startedCount === 0
+              ? "You haven't started any topics yet."
+              : `Your average chance of answering a medium question right, across the ${startedCount} topic${startedCount === 1 ? '' : 's'} you have started.`}
           </p>
         </div>
         <div className={`${card} lg:col-span-2`}>
