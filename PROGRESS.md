@@ -69,4 +69,4 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] C2 SMOKE_TEST.md (how to run smoke_live + 10-step phone + laptop checklist)
 
 ## Final
-- [x] test data deleted (2 users, 1 class test, 66 orphan device-log rows, 17 cache rows; device lock on; 0 test users or class tests left), all suites rerun green, FINAL_REPORT_2.md written
+- [x] test data deleted (2 users, 1 class test, 52 device-log rows, 17 cache rows; device lock on; 0 test users or class tests left), all suites rerun green, FINAL_REPORT_2.md written
