@@ -11,7 +11,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 - [x] 0.4 PART0_REPORT.md written; waiting for "approved"
 
 ## Part 1: interactive task engine
-- [ ] 1.1 shared task component per kind (mobile first)
+- [x] 1.1 shared task component per kind (mobile first; 360px checked in browser)
 - [x] 1.2 no hints / no reveal / Steve blind / Reset per task
 - [x] 1.3 self-contained prompts (all banks)
 - [x] 1.4 solvers + scripts/verify_task_keys.mjs 100% (20/20)
@@ -36,5 +36,5 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 - [x] 3.5 live-test loading bug (commit logic-fixes 3.5; evidence: backend/scripts/test_live_schedule.mjs passed with DB_TIMEZONE unset, +00:00, +05:30; tidb_audit 0/0)
 
 ## Final
-- [ ] SQL file (database/migrations/tidb_29_logic_fixes.sql, pending decision) + tidb_audit.mjs
-- [ ] FINAL VERIFY + FINAL_REPORT.md; test data deleted
+- [x] SQL file database/migrations/tidb_29_logic_fixes.sql + tidb_audit.mjs (0/0)
+- [x] FINAL VERIFY + FINAL_REPORT.md; test data deleted
