@@ -47,7 +47,8 @@ const ktTrajectory = async (id, req, res) => {
  */
 export const getKtState = async (req, res) => {
   const id = studentId(req);
-  const data = await ktStateOrFallback(id, () => cachedMl(`/kt/student/${id}/state`));
+  // Final pass B2: not the 1-5 minute cache, so the teacher sees the same knowledge as the student right after a test.
+  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`));
   res.json({ success: true, data });
 };
 
@@ -56,8 +57,8 @@ export const getKtState = async (req, res) => {
  * A student's per-topic knowledge over time.
  */
 export const getKtTrajectory = async (req, res) => {
-  const data = await cachedMl(`/kt/student/${studentId(req)}/trajectory`, {
-    days: req.query.days, points_per_day: req.query.points_per_day,
+  const data = await mlRequest(`/kt/student/${studentId(req)}/trajectory`, {
+    query: { days: req.query.days, points_per_day: req.query.points_per_day },
   });
   res.json({ success: true, data });
 };

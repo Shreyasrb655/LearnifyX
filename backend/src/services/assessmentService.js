@@ -763,6 +763,25 @@ export async function getMasteryOverview(userId) {
      ORDER BY s.name, t.order_index, t.id`,
     [userId]
   );
+  // Final pass B2: every topic of the student's own subjects, not only the ones with a topic_mastery row.
+  // Since logic-fixes a skipped or hidden evaluation topic gets no row, so the dashboard path showed e.g.
+  // "2/2 started" for a five-topic subject. Missing topics read as not started.
+  const [[me]] = await pool.execute('SELECT branch, semester, cycle FROM users WHERE id = ?', [userId]);
+  if (me?.branch && me?.semester) {
+    const [own] = await pool.execute(
+      `SELECT t.id AS topic_id, t.name AS topic_name, t.order_index, s.id AS subject_id, s.name AS subject_name
+       FROM topics t JOIN subjects s ON s.id = t.subject_id
+       WHERE s.branch = ? AND ${Number(me.semester) <= 2 ? 's.semester IS NULL AND s.cycle = ?' : 's.semester = ? AND s.cycle IS NULL'}
+       ORDER BY s.name, t.order_index, t.id`,
+      [me.branch, Number(me.semester) <= 2 ? me.cycle : me.semester]);
+    const have = new Set(rows.map((r) => Number(r.topic_id)));
+    for (const t of own) {
+      if (have.has(Number(t.topic_id))) continue;
+      rows.push({ ...t, mastery_score: 0, state: 'unassessed', evaluation_score: null, best_topic_test_score: null,
+        last_topic_test_score: null, attempts_count: 0, lesson_completed_at: null, updated_at: null });
+    }
+    rows.sort((a, b) => String(a.subject_name).localeCompare(String(b.subject_name)) || (a.order_index ?? 0) - (b.order_index ?? 0) || a.topic_id - b.topic_id);
+  }
   const subjects = new Map();
   const starts = await evaluationStartsOf(userId);
   for (const r of rows) {

@@ -52,7 +52,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 
 ## Part B (findings in BUGS.md)
 - [x] B1 automated suites
-- [ ] B2 consistency audit
+- [x] B2 consistency audit
 - [ ] B3 role and access
 - [ ] B4 test-taking edge cases
 - [ ] B5 task engine layouts + SQL safety
