@@ -54,7 +54,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] B1 automated suites
 - [x] B2 consistency audit
 - [x] B3 role and access (63 admin routes 403 with a student token, 101 routes 401 without one, forged tokens 401, 28 learning routes gated, IDOR on attempts, class tests, sessions, notifications, logins: all 404; driver kt/fp/b3_access.mjs)
-- [ ] B4 test-taking edge cases
+- [x] B4 test-taking edge cases (refresh keeps answers + server timer, two tabs one attempt, +5 min live, back button, blur warning, Reset clears server copy, fast taps, double submit, offline answer + offline submit, teacher End, timer end, late join, ended link, API double submits; driver kt/fp/b4_edges.mjs)
 - [ ] B5 task engine layouts + SQL safety
 - [ ] B6 live monitor and messages
 - [ ] B7 device lock

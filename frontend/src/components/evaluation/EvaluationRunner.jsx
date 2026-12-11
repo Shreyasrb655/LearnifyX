@@ -148,8 +148,11 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   }, [index, questions.length, answeredCount]);
 
   // ---------- submit (same payload and fallbacks as AssessmentRunner) ----------
+  // final-pass B4: a ref, not only state, so a double tap in one frame sends one request.
+  const sending = useRef(false);
   const submit = useCallback(async ({ timedOut = false } = {}) => {
-    if (submitting) return;
+    if (submitting || sending.current) return;
+    sending.current = true;
     flushTime();
     setSubmitting(true);
     setError('');
@@ -160,7 +163,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
       const res = await assessmentService.submit(attemptId, payload);
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
-      onComplete(res.data, { timedOut });
+      onComplete(res.data, { timedOut: timedOut === true });
     } catch (err) {
       if (err.response?.status === 409) {
         clearDraft(attemptId);
@@ -169,6 +172,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
         return;
       }
       setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
+      sending.current = false;
       setSubmitting(false);
     }
   }, [submitting, flushTime, questions, answers, attemptId, onComplete]);
