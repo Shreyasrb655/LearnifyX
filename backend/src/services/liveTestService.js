@@ -157,7 +157,7 @@ export async function buildCard(attemptId) {
     class_test_id: a.class_test_id ?? null,
     subjects: a.kind === 'evaluation' ? subjects.map((r) => r.name)
       : a.kind === 'class_test' ? [a.class_test_subject].filter(Boolean) : [a.topic_subject].filter(Boolean),
-    status: live ? 'in_progress' : a.ended_by ? 'ended' : a.ended_reason === 'time_up' ? 'time_up' : a.ended_reason === 'left_window' ? 'auto_submitted' : a.status === 'completed' ? 'submitted' : a.status,
+    status: live ? 'in_progress' : a.ended_by ? 'ended' : a.ended_reason === 'time_up' ? 'time_up' : a.ended_reason === 'left_window' ? 'auto_submitted' : a.ended_reason === 'late' ? 'late' : a.status === 'completed' ? 'submitted' : a.status,
     started_at: a.started_at,
     completed_at: a.completed_at,
     ends_at: endsAt,
@@ -447,7 +447,7 @@ export async function onStarted(attemptId, resumed) {
 }
 
 export async function onSubmitted(attemptId, result) {
-  await track(Number(attemptId), 'submitted', { score_pct: result?.overall_pct ?? null });
+  await track(Number(attemptId), 'submitted', { score_pct: result?.overall_pct ?? null, ...(result?.late ? { late: true, late_by_seconds: result.late_by_seconds } : {}) });
   await clearPresence(attemptId);
 }
 

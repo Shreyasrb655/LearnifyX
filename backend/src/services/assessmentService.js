@@ -613,13 +613,27 @@ function notAccepted(attemptId, answered, total) {
   };
 }
 
+/**
+ * Decision 3 (11 Dec 2026): a timed evaluation or topic test takes a submit up to 2 minutes after its
+ * timer ends. Later than that it is still saved (so the auto-submit on return works) but marked
+ * ended_reason 'late', which the teacher sees. Class tests keep their own window rules.
+ */
+export const LATE_GRACE_SECONDS = 120;
+export function lateBySeconds(attempt) {
+  if (!['evaluation', 'topic'].includes(attempt.kind) || attempt.time_limit_seconds == null || attempt.elapsed_s == null) return 0;
+  const over = Number(attempt.elapsed_s) - Number(attempt.time_limit_seconds) - Number(attempt.extra_seconds ?? 0);
+  return over > LATE_GRACE_SECONDS ? over : 0;
+}
+
 export async function submitAttempt(userId, attemptId, answers) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
+    const [[attempt]] = await conn.execute(
+      'SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed_s FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
     if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
     if (attempt.status !== 'in_progress') throw ApiError.conflict(`This attempt is already ${attempt.status}`);
+    const lateBy = lateBySeconds(attempt);
 
     const graded = await gradeAttempt(attemptId, answers, conn);
     const answeredCount = graded.outcomes.filter((o) => o.answered).length;
@@ -637,7 +651,7 @@ export async function submitAttempt(userId, attemptId, answers) {
     await conn.execute(
       `UPDATE assessment_attempts
        SET status = 'completed', correct_count = ?, score_pct = ?, completed_at = NOW(),
-           time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW())
+           time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW())${lateBy ? ", ended_reason = 'late'" : ''}
        WHERE id = ?`,
       [graded.correctCount, graded.overallPct, attemptId]
     );
@@ -680,6 +694,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       ...topicOutcomes(attempt, graded.outcomes),
       ...extras,
       ...rewards,
+      ...(lateBy ? { late: true, late_by_seconds: lateBy } : {}),
     };
   } catch (err) {
     await conn.rollback();

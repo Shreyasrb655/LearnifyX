@@ -55,7 +55,11 @@ const STATUS = {
   ended: { label: 'Ended by admin', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
   time_up: { label: 'Time up', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
   auto_submitted: { label: 'Auto-submitted (left window)', cls: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' },
+  // decision 3: submitted more than 2 minutes after the timer ended (evaluation / topic test)
+  late: { label: 'Late', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200' },
 };
+
+const lateText = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`);
 
 // Final pass A5: with partial marks, "0 right" next to a non-zero score was confusing.
 const rightText = (full, partly) => `${full ?? 0} fully right${partly ? `, ${partly} partly right` : ''}`;
@@ -67,7 +71,7 @@ function eventText(e) {
   if (e.type === 'focus_lost') return `${base}${p.via === 'visibility' ? ' (switched tab or app)' : ' (window lost focus)'}`;
   if (e.type === 'time_added') return `${base}: +${p.minutes} min by ${p.by}`;
   if (e.type === 'ended_by_admin') return `${base} (${p.by}), score ${p.score_pct}%`;
-  if (e.type === 'submitted') return `${base}, score ${p.score_pct ?? '-'}%`;
+  if (e.type === 'submitted') return `${p.late ? `Submitted late (${lateText(p.late_by_seconds)} after the time ran out)` : base}, score ${p.score_pct ?? '-'}%`;
   if (e.type === 'tab_switch') return `${base} for ${p.seconds}s: warning ${p.count} of ${p.of}`;
   if (e.type === 'auto_submitted') return `${base} (left ${p.count} times), score ${p.score_pct ?? '-'}%`;
   if (e.type === 'warnings_reset') return `${base} by ${p.by} (was ${p.from})`;
