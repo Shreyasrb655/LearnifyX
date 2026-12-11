@@ -162,6 +162,21 @@ try {
   ({ card } = await c);
   assert.deepEqual([card.answered, card.live_score.correct, card.question.index], [2, 1, 1]);
   ok('answers update question x, answered count and the running score (1 right of 2)');
+  // Final pass A5: a partly right task counts as "partly right", not hidden inside "0 right".
+  const qp = ev.questions.slice(2).find((q) => ['agent_run', 'search_order'].includes(q.presentation?.task));
+  if (qp) {
+    const kp = keys.get(qp.question_id).correct;
+    const partResp = qp.presentation.task === 'agent_run' ? { task: 'agent_run', actions: [kp.actions[0]] } : { task: 'search_order', expand: [kp.expand[0]], path: [] };
+    c = nextCard(sockAdmin, ev.attempt_id, (k, cause) => cause?.type === 'answered' && k.answered === 3);
+    sockA.emit('test:answer', { attemptId: ev.attempt_id, questionId: qp.question_id, index: ev.questions.indexOf(qp), response: partResp });
+    ({ card } = await c);
+    assert.deepEqual([card.live_score.correct, card.live_score.partly], [1, 1]);
+    ok('a partly right task shows as "1 fully right, 1 partly right"');
+    // Put the card back the way the later checks expect it (2 answered).
+    c = nextCard(sockAdmin, ev.attempt_id, (k, cause) => cause?.type === 'answered' && k.answered === 2);
+    sockA.emit('test:answer', { attemptId: ev.attempt_id, questionId: qp.question_id, index: 1, response: null });
+    await c;
+  }
   assert.ok(!sockA.received.some((r) => r.event === 'live:card'));
   ok('the student never receives the live card or score');
 

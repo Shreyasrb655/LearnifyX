@@ -109,6 +109,8 @@ export async function buildCard(attemptId) {
   const rows = a.status === 'in_progress' ? answers : graded;
   const answered = rows.filter((r) => isAnswered(json(r.response)));
   const correct = answered.filter((r) => r.is_correct).length;
+  // Final pass A5: tasks with partial marks, so "0 right" never hides earned points.
+  const partly = answered.filter((r) => !r.is_correct && Number(r.partial_score ?? 0) > 0).length;
   const points = answered.reduce((sum, r) => sum + Number(r.partial_score ?? 0), 0);
   const total = Number(a.total_questions) || served.length;
 
@@ -166,6 +168,7 @@ export async function buildCard(attemptId) {
     // Same formula as the grader's overall score: partial credit summed over every question served.
     live_score: {
       correct,
+      partly,
       answered: answered.length,
       points: Math.round(points * 1000) / 1000,
       pct_of_total: total ? Math.round((10000 * points) / total) / 100 : 0,
@@ -317,9 +320,9 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
      ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct), partial_score = VALUES(partial_score)`,
     [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), g.is_correct ? 1 : 0, Math.round(Number(g.partial_score) * 1000) / 1000]);
   const [[c]] = await pool.execute(
-    'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
+    'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct, COALESCE(SUM(is_correct = 0 AND partial_score > 0), 0) AS partly FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
     [a.id]);
-  await track(a, 'answered', { index: idx, answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct) });
+  await track(a, 'answered', { index: idx, answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct), running_partly: Number(c.partly) });
 }
 
 /** Moving to a question (no answer change) only updates "question x of n". */

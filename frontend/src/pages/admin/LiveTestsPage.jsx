@@ -57,10 +57,13 @@ const STATUS = {
   auto_submitted: { label: 'Auto-submitted (left window)', cls: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' },
 };
 
+// Final pass A5: with partial marks, "0 right" next to a non-zero score was confusing.
+const rightText = (full, partly) => `${full ?? 0} fully right${partly ? `, ${partly} partly right` : ''}`;
+
 function eventText(e) {
   const p = e.payload ?? {};
   const base = EVENT_LABEL[e.type] ?? e.type;
-  if (e.type === 'answered') return `${base} Q${(p.index ?? 0) + 1} (${p.answered}/${p.of} answered, ${p.running_correct} right so far)`;
+  if (e.type === 'answered') return `${base} Q${(p.index ?? 0) + 1} (${p.answered}/${p.of} answered, ${rightText(p.running_correct, p.running_partly)} so far)`;
   if (e.type === 'focus_lost') return `${base}${p.via === 'visibility' ? ' (switched tab or app)' : ' (window lost focus)'}`;
   if (e.type === 'time_added') return `${base}: +${p.minutes} min by ${p.by}`;
   if (e.type === 'ended_by_admin') return `${base} (${p.by}), score ${p.score_pct}%`;
@@ -190,7 +193,7 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, onMessage, b
           <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{running ? 'Live score' : 'Final score'}</dt>
           <dd className="font-black tabular-nums text-slate-900 dark:text-white" data-testid="live-score">
             {!running && card.answered === 0 ? `Not attempted · 0/${card.question.of}`
-              : `${fmtPct(running ? s.pct_of_total : (card.final_score ?? s.pct_of_total))} · ${s.correct} right`}
+              : `${fmtPct(running ? s.pct_of_total : (card.final_score ?? s.pct_of_total))} · ${rightText(s.correct, s.partly)}`}
           </dd>
         </div>
       </dl>
