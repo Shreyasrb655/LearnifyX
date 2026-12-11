@@ -1,5 +1,5 @@
 // Phase 11 demo personas (ISE sem 4, password Demo@2026), each seeded with realistic activity through
-// the app's own API and grader (standard topic tests, mission events), never visual-test attempts:
+// the app's own API and grader (topic tests, which are interactive tasks only since logic-fixes; mission events):
 //   asha.demo   weak on Bayes, SQL, Transactions (low standard tests)  -> Worked examples
 //   rahul.demo  strong (fully correct standard tests, taken twice)      -> Problem first
 //   kiran.demo  studied scene missions 10 days ago, nothing since       -> Story
@@ -19,7 +19,9 @@ const PERSONAS = [
   { key: 'meera', first: 'Meera', last: 'Nair', usn: '4MY22IS104' },
 ];
 const TOPICS = { bayes: 49, sql: 42, txn: 44 };
-const email = (k) => `${k}.demo@learnifyx.com`;
+// SEED_DOMAIN / SEED_USN_PREFIX: only for testing this script on throwaway accounts (never the personas).
+const email = (k) => `${k}.demo@${process.env.SEED_DOMAIN || 'learnifyx.com'}`;
+if (process.env.SEED_USN_PREFIX) for (const p of PERSONAS) p.usn = `${process.env.SEED_USN_PREFIX}${p.usn.slice(-3)}`;
 
 const [existing] = await pool.query('SELECT email FROM users WHERE email IN (?)', [PERSONAS.map((p) => email(p.key))]);
 if (existing.length) {
@@ -44,8 +46,12 @@ async function register(p) {
 }
 
 const js = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
-const right = (q, c) => (q === 'fill_blank' ? c[0] : q === 'numeric' ? { value: c.value } : c);
-const wrong = (q, c, opts) => {
+// Final pass A4: an interactive task is answered from its stored key (right) or with a plainly wrong first step.
+const taskRight = (c, kind) => ({ task: kind, ...({ agent_run: { actions: c.actions }, search_order: { expand: c.expand, path: c.path }, normalise: { tables: c.tables }, sql_query: { sql: c.sql } })[kind] });
+const taskWrong = (pres) => ({ agent_run: { task: 'agent_run', actions: ['TurnLeft'] }, search_order: { task: 'search_order', expand: [pres.start, 'ZZ'] }, normalise: { task: 'normalise', tables: [pres.attrs] }, sql_query: { task: 'sql_query', sql: 'SELECT 1' } })[pres.task];
+const right = (q, c, pres) => (q === 'task' ? taskRight(c, pres.task) : q === 'fill_blank' ? c[0] : q === 'numeric' ? { value: c.value } : c);
+const wrong = (q, c, opts, pres) => {
+  if (q === 'task') return taskWrong(pres);
   if (q === 'numeric') return { value: Number(c.value) + 37 };
   if (q === 'fill_blank') return 'not sure';
   const keys = (opts ?? []).map((o) => o.key);
@@ -54,13 +60,16 @@ const wrong = (q, c, opts) => {
   if (q === 'ordering') return [...c].reverse();
   return 'x';
 };
-/** A standard topic test through the real grader; `correctShare` of the questions answered right. */
+/** A topic test through the real grader; `correctShare` of the questions answered right. null when the
+ *  topic has no topic test (only the four built topics have one until after the demo). */
 async function standardTest(u, topicId, correctShare) {
-  const a = await u.call('POST', `/assessments/topic/${topicId}/start`, { pool: 'standard' });
+  const [[has]] = await pool.query("SELECT COUNT(*) AS n FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0 AND qtype = 'task' AND task_verified = 1", [topicId]);
+  if (!Number(has.n)) return null;
+  const a = await u.call('POST', `/assessments/topic/${topicId}/start`, { pool: 'visual' });
   const ids = a.questions.map((q) => q.question_id);
-  const [rows] = await pool.query('SELECT id, qtype, correct, options FROM assessment_questions WHERE id IN (?)', [ids]);
+  const [rows] = await pool.query('SELECT id, qtype, correct, options, presentation FROM assessment_questions WHERE id IN (?)', [ids]);
   const nRight = Math.round(rows.length * correctShare);
-  const answers = rows.map((r, i) => ({ question_id: r.id, response: i < nRight ? right(r.qtype, js(r.correct)) : wrong(r.qtype, js(r.correct), js(r.options)), time_taken: 35 + (i % 4) * 9 }));
+  const answers = rows.map((r, i) => ({ question_id: r.id, response: i < nRight ? right(r.qtype, js(r.correct), js(r.presentation)) : wrong(r.qtype, js(r.correct), js(r.options), js(r.presentation)), time_taken: 35 + (i % 4) * 9 }));
   const res = await u.call('POST', `/assessments/${a.attempt_id ?? a.id}/submit`, { answers });
   return res.overall_pct ?? res.score_pct;
 }
@@ -70,11 +79,11 @@ const out = [];
 for (const p of PERSONAS) {
   const u = await register(p);
   if (p.key === 'asha') {
-    for (const t of Object.values(TOPICS)) out.push(`asha test ${t}: ${await standardTest(u, t, 0.2)}%`);
+    for (const t of Object.values(TOPICS)) { const pct = await standardTest(u, t, 0.2); out.push(`asha test ${t}: ${pct === null ? 'no topic test yet' : `${pct}%`}`); }
   }
   if (p.key === 'rahul') {
     for (const t of Object.values(TOPICS)) {
-      await standardTest(u, t, 1);
+      if (await standardTest(u, t, 1) === null) { out.push(`rahul test ${t}: no topic test yet`); continue; }
       out.push(`rahul test ${t}: ${await standardTest(u, t, 1)}%`);
     }
   }

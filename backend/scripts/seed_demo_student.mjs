@@ -17,11 +17,13 @@ import {
   buildEvaluationBlueprint, buildTopicTestBlueprint, gradeAttempt, recomputeMastery,
 } from '../src/services/assessmentService.js';
 import { gradeAnswer } from '../src/services/grading.js';
+import { gradeTask } from '../src/tasks/index.js';
 import { BADGES, QUESTS, xpForAttempt } from '../src/services/rewardService.js';
 
-const EMAIL = 'demo.student@learnifyx.com';
+// SEED_EMAIL / SEED_USN: only for testing this script on a throwaway account (never the demo account).
+const EMAIL = process.env.SEED_EMAIL || 'demo.student@learnifyx.com';
 const PASSWORD = 'Demo@2026'; // demo-only
-const USN = '4MY22IS000';
+const USN = process.env.SEED_USN || '4MY22IS000';
 const BRANCH = 'ISE';
 const SEMESTER = 4;
 const RESET = process.argv.includes('--reset');
@@ -82,8 +84,27 @@ function timeOn(daysAgo, hour, minute) {
 
 const WRONG_WORDS = ['primary', 'foreign', 'index', 'schema', 'heuristic', 'agent', 'entropy', 'commit', 'tuple', 'utility'];
 
+/** Final pass A4: an interactive task's responses, right / part-right / wrong, built from its stored key. */
+async function taskOptions(q) {
+  const key = parseJson(q.correct);
+  const pres = parseJson(q.presentation);
+  const kind = pres.task;
+  const right = { task: kind, ...({ agent_run: { actions: key.actions }, search_order: { expand: key.expand, path: key.path }, normalise: { tables: key.tables }, sql_query: { sql: key.sql } })[kind] };
+  const part = {
+    agent_run: { ...right, actions: key.actions?.slice(0, Math.ceil((key.actions?.length ?? 0) / 2)) },
+    search_order: { ...right, expand: key.expand?.slice(0, 2), path: [] },
+    normalise: { ...right, tables: key.tables ? [key.tables[0], [...new Set(key.tables.slice(1).flat())]] : [] },
+    sql_query: null,
+  }[kind];
+  const wrong = { agent_run: { task: kind, actions: ['TurnLeft'] }, search_order: { task: kind, expand: [pres.start, 'ZZ'] }, normalise: { task: kind, tables: [pres.attrs] }, sql_query: { task: kind, sql: 'SELECT 1' } }[kind];
+  const out = [];
+  for (const response of [right, part, wrong].filter(Boolean)) out.push({ question_id: q.id, response, ...(await gradeTask(pres, key, response)) });
+  return out;
+}
+
 /** Responses in the client's shape for one question: right, wrong, and part-right where the qtype allows it. */
-function responseOptions(q) {
+async function responseOptions(q) {
+  if (q.qtype === 'task') return taskOptions(q);
   const correct = parseJson(q.correct);
   const keys = (parseJson(q.options) ?? []).map((o) => o.key);
   const swapped = (list) => {
@@ -122,8 +143,10 @@ function responseOptions(q) {
 }
 
 /** Exactly `right` questions fully right, with the rest (part-right where possible) closest to `target`%. */
-function closestAnswers(questions, target, right) {
-  const options = questions.map(responseOptions);
+async function closestAnswers(questions, target, rightOf5) {
+  const options = await Promise.all(questions.map(responseOptions));
+  // The plan counts right answers out of 5; a task test has fewer items, so scale and clamp.
+  const right = Math.max(0, Math.min(options.length, Math.round((rightOf5 * options.length) / 5)));
   let best = null;
   const walk = (i, chosen, sum, hits) => {
     if (i === options.length) {
@@ -138,14 +161,16 @@ function closestAnswers(questions, target, right) {
 }
 
 /** Exactly `count` right, the rest wrong (the evaluation only has to be a mixed diagnostic). */
-function fixedAnswers(questions, countFor) {
+async function fixedAnswers(questions, countFor) {
   const given = new Map();
-  return questions.map((q) => {
+  const out = [];
+  for (const q of questions) {
     const n = given.get(q.topic_id) ?? 0;
     given.set(q.topic_id, n + 1);
-    const [right, wrong] = responseOptions(q);
-    return n < countFor(q.topic_id) ? right : wrong;
-  });
+    const opts = await responseOptions(q);
+    out.push(n < countFor(q.topic_id) ? opts[0] : opts[opts.length - 1]);
+  }
+  return out;
 }
 
 /** Seconds on a question: slower when wrong, an occasional quick answer either way (the KT rapid-response term). */
@@ -211,13 +236,13 @@ async function runAttempt(conn, ctx, { kind, topicId = null, startedAt, chooseAn
   const attemptId = ins.insertId;
   const questions = kind === 'evaluation'
     ? await buildEvaluationBlueprint(userId, attemptId, conn)
-    : await buildTopicTestBlueprint(topicId, attemptId, conn);
+    : await buildTopicTestBlueprint(topicId, attemptId, conn, 'visual'); // topic tests are interactive tasks only
   await conn.execute(
     'UPDATE assessment_attempts SET total_questions = ?, served_question_ids = ? WHERE id = ?',
     [questions.length, JSON.stringify(questions.map((q) => q.id)), attemptId]
   );
 
-  const chosen = chooseAnswers(questions);
+  const chosen = await chooseAnswers(questions);
   const answeredAt = new Map();
   let elapsed = 0;
   const answers = chosen.map((a, i) => {
@@ -315,9 +340,11 @@ async function seed(conn) {
     byDay.set(daysAgo, true);
     const id = topicId.get(name);
     const start = timeOn(daysAgo, hour, 5 + Math.floor(rand() * 40));
-    let clock = addSeconds(await runAttempt(conn, ctx, {
+    // Final pass A4: only the four built topics have a topic test until after the demo; the rest are studied only.
+    const [[hasTest]] = await conn.query("SELECT COUNT(*) AS n FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0 AND qtype = 'task' AND task_verified = 1", [id]);
+    let clock = Number(hasTest.n) ? addSeconds(await runAttempt(conn, ctx, {
       kind: 'topic', topicId: id, startedAt: start, chooseAnswers: (questions) => closestAnswers(questions, target, right),
-    }), 300);
+    }), 300) : start;
     // Revision after seeing the result. Sessions shorten as the student drifts off.
     for (let k = 0; k < sessions; k++) {
       const minutes = Math.max(6, Math.round(daysAgo * 1.8 + rand() * 8));

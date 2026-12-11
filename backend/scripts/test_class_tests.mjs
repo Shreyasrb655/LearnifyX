@@ -8,7 +8,6 @@
 import assert from 'node:assert/strict';
 import dotenv from 'dotenv';
 import pool from '../src/config/database.js';
-import { gradeAnswer } from '../src/services/grading.js';
 import { io } from 'socket.io-client';
 import { tick } from '../src/services/classTestService.js';
 import '../src/services/notificationService.js'; // wires the notification hooks into tick()
@@ -67,20 +66,22 @@ async function main() {
   const G = await student('g', { semester: 4, cleared: false }); // has not done the evaluation
   console.log(`  (test students ${made.join(', ')})`);
 
+  // Final pass A4: class tests are built from topics + a task count (interactive tasks only, verified bank).
   const opts = (await call('GET', '/admin/class-tests/options', { token: admin })).json.data;
-  const dbms = opts.subjects.find((s) => s.branch === 'ISE' && Number(s.semester) === 4 && s.visual > 0);
-  const bank = (await call('GET', `/admin/class-tests/questions?subject_id=${dbms.id}`, { token: admin })).json.data;
-  const ids = [...bank.questions.filter((q) => q.visual).slice(0, 3), ...bank.questions.filter((q) => !q.visual).slice(0, 4)].map((q) => q.id);
+  const dbms = opts.subjects.find((s) => s.topics.some((t) => t.name === 'SQL and Relational Algebra'));
+  const TASKS = dbms.topics.reduce((n, t) => n + t.tasks, 0);
+  assert.equal(TASKS, 6, 'SQL + Normalization: 3 verified tasks each');
 
   // 1. Schedule (in an hour), then move the clock in the DB.
   const created = await call('POST', '/admin/class-tests', { token: admin, body: {
-    title: `Script class test ${Date.now()}`, subject_id: dbms.id, question_ids: ids, duration_minutes: 10,
+    title: `Script class test ${Date.now()}`, subject_id: dbms.id, topic_ids: dbms.topics.map((t) => t.id), task_count: TASKS,
     starts_at: new Date(Date.now() + 3600e3).toISOString(), branch: 'ISE', semester: SEM } });
   assert.equal(created.status, 201, JSON.stringify(created.json));
   const ct = created.json.data;
   classTestId = ct.id;
   assert.equal(ct.state, 'scheduled');
-  ok('admin schedules a class test (7 questions, 3 visual)');
+  assert.equal(ct.duration_minutes, TASKS * 2);
+  ok(`admin schedules a class test (${TASKS} tasks from 2 topics, ${ct.duration_minutes} min)`);
 
   const mine = (await call('GET', '/class-tests/mine', { token: A.token })).json.data.tests;
   assert.ok(mine.some((t) => t.id === ct.id && t.state === 'scheduled'), 'A sees it');
@@ -129,10 +130,13 @@ async function main() {
   const at = j.json.data;
   assert.equal(at.kind, 'class_test');
   assert.equal(at.monitored, true);
-  assert.deepEqual(at.questions.map((q) => q.question_id), ids);
-  assert.ok(at.time_limit_seconds > 500 && at.time_limit_seconds <= 540, `limit ${at.time_limit_seconds}`);
+  const ids = at.questions.map((q) => q.question_id);
+  assert.equal(ids.length, TASKS);
+  assert.ok(at.questions.every((q) => q.qtype === 'task' && q.presentation?.task), 'only interactive tasks');
+  const window = (TASKS * 2 - 1) * 60;
+  assert.ok(at.time_limit_seconds > window - 40 && at.time_limit_seconds <= window, `limit ${at.time_limit_seconds}`);
   assert.ok(at.questions.every((q) => !('correct' in q)), 'no answer key');
-  ok(`A joins: class_test attempt, teacher's order, monitored, timer to the window end (${at.time_limit_seconds}s)`);
+  ok(`A joins: class_test attempt, ${TASKS} tasks, monitored, timer to the window end (${at.time_limit_seconds}s)`);
   const again = await call('POST', `/class-tests/${ct.id}/join`, { token: A.token });
   assert.equal(again.status, 200);
   assert.equal(again.json.data.attempt_id, at.attempt_id);
@@ -144,28 +148,37 @@ async function main() {
   assert.ok(live && live.class_test_id === ct.id && live.test.startsWith('Class test:'), JSON.stringify(live));
   ok('it is on the admin Live tests page with its class_test_id');
 
-  // 3. A answers 4 right, 1 wrong (by the grader), leaves 2 blank, submits.
-  const [keys] = await pool.query('SELECT id, qtype, correct FROM assessment_questions WHERE id IN (?)', [ids]);
-  const key = new Map(keys.map((k) => [k.id, k]));
-  const right = (id) => { const k = key.get(id); const c = typeof k.correct === 'string' ? JSON.parse(k.correct) : k.correct; return c; };
-  const answers = ids.slice(0, 4).map((id) => ({ question_id: id, response: right(id) }));
-  answers.push({ question_id: ids[4], response: 'zzz-wrong' });
-  for (const a of answers.slice(0, 4)) assert.equal(gradeAnswer(key.get(a.question_id).qtype, right(a.question_id), a.response).is_correct, true);
+  // 3. A solves 3 tasks, gets 1 wrong, leaves 2 untouched, submits.
+  const [keys] = await pool.query('SELECT id, correct, presentation FROM assessment_questions WHERE id IN (?)', [ids]);
+  const J = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+  const key = new Map(keys.map((k) => [k.id, { key: J(k.correct), kind: J(k.presentation).task, spec: J(k.presentation) }]));
+  const right = (id) => {
+    const { key: c, kind } = key.get(id);
+    return { task: kind, ...({ agent_run: { actions: c.actions }, search_order: { expand: c.expand, path: c.path }, normalise: { tables: c.tables }, sql_query: { sql: c.sql } })[kind] };
+  };
+  const wrong = (id) => {
+    const { kind, spec } = key.get(id);
+    return kind === 'sql_query' ? { task: kind, sql: 'SELECT 1' } : { task: kind, tables: [spec.attrs] };
+  };
+  const answers = ids.slice(0, 3).map((id) => ({ question_id: id, response: right(id) }));
+  answers.push({ question_id: ids[3], response: wrong(ids[3]) });
   const ktAnswers = async () => (await call('GET', '/ml/kt/me/state', { token: A.token })).json.data?.answers;
   const ktBefore = await ktAnswers();
   const sub = await call('POST', `/assessments/${at.attempt_id}/submit`, { token: A.token, body: { answers } });
   assert.equal(sub.status, 200, JSON.stringify(sub.json));
   assert.equal(sub.json.data.kind, 'class_test');
-  assert.equal(sub.json.data.correct_count, 4);
+  assert.equal(sub.json.data.correct_count, 3);
+  assert.equal(sub.json.data.answered_count, 4);
+  assert.equal(sub.json.data.overall_pct, 50);
   assert.equal(sub.json.data.xp_awarded, undefined, 'no XP');
-  ok(`A submits: graded by the unchanged grader (${sub.json.data.correct_count}/7, ${sub.json.data.overall_pct}%), no XP`);
+  ok(`A submits: graded by the task graders (${sub.json.data.correct_count}/${TASKS}, ${sub.json.data.overall_pct}%), no XP`);
   assert.equal(await snapshot(A.id), before);
   const m = (await call('GET', '/assessments/mastery', { token: A.token })).json.data;
   assert.ok(!m.attempts.some((x) => x.attempt_id === at.attempt_id));
   ok('topic_mastery unchanged; the class test is not in the mastery overview');
   const ktAfter = await ktAnswers();
   assert.ok(Number.isInteger(ktBefore) && ktAfter === ktBefore, `KT answers ${ktBefore} -> ${ktAfter}`);
-  ok(`KT ignores the class test (${ktAfter} answers before and after; 5 were given)`);
+  ok(`KT ignores the class test (${ktAfter} answers before and after; 4 were given)`);
   assert.equal((await call('POST', `/class-tests/${ct.id}/join`, { token: A.token })).status, 409);
   ok('one attempt: joining after submitting is refused (409)');
   const pending = (await call('GET', `/class-tests/${ct.id}/result`, { token: A.token })).json.data;
@@ -177,7 +190,7 @@ async function main() {
   await pool.execute(
     'INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, 0, ?, 1, 1)',
     [jb.attempt_id, ids[0], JSON.stringify(right(ids[0]))]);
-  await pool.execute('UPDATE class_tests SET starts_at = NOW() - INTERVAL 11 MINUTE WHERE id = ?', [ct.id]);
+  await pool.execute(`UPDATE class_tests SET starts_at = NOW() - INTERVAL ${TASKS * 2 + 1} MINUTE WHERE id = ?`, [ct.id]);
   await pool.execute('UPDATE assessment_attempts SET started_at = NOW() - INTERVAL 20 MINUTE WHERE id = ?', [jb.attempt_id]);
   await tick();
   const [[bRow]] = await pool.execute('SELECT status, ended_reason, correct_count FROM assessment_attempts WHERE id = ?', [jb.attempt_id]);
@@ -188,15 +201,15 @@ async function main() {
 
   const res = (await call('GET', `/class-tests/${ct.id}/result`, { token: A.token })).json.data;
   assert.equal(res.ready, true);
-  assert.equal(res.correct_count, 4);
-  assert.equal(res.answered_count, 5);
-  assert.ok(!JSON.stringify(res).includes('"correct":'), 'no answer key in the student result');
-  ok(`A's result is ready after the window: ${res.overall_pct}%, 5 answered`);
+  assert.equal(res.correct_count, 3);
+  assert.equal(res.answered_count, 4);
+  assert.ok(!JSON.stringify(res).includes('"correct":{'), 'no answer key in the student result');
+  ok(`A's result is ready after the window: ${res.overall_pct}%, 4 answered`);
 
   const table = (await call('GET', `/admin/class-tests/${ct.id}/results`, { token: admin })).json.data;
   const ra = table.rows.find((r) => r.student.id === A.id);
   const rb = table.rows.find((r) => r.student.id === B.id);
-  assert.equal(ra.answered, 5); assert.equal(ra.outcome, 'Submitted'); assert.equal(ra.correct, 4);
+  assert.equal(ra.answered, 4); assert.equal(ra.outcome, 'Submitted'); assert.equal(ra.correct, 3);
   assert.equal(rb.outcome, 'Time up (auto-submitted)');
   assert.ok(table.rows.some((r) => r.student.id === C.id && r.status === 'not_joined'));
   assert.ok(!table.rows.some((r) => r.student.id === O.id || r.student.id === G.id));

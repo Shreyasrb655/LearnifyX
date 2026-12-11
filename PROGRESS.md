@@ -47,7 +47,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] A1 UCS unique path + tie check in verify_task_keys
 - [x] A2 evaluation-only topic level agrees everywhere
 - [x] A3 ML asleep shows last stored knowledge + "updating..."
-- [ ] A4 test_class_tests.mjs + seed scripts for task types
+- [x] A4 test_class_tests.mjs + seed scripts for task types
 - [ ] A5 monitor live score wording with partial marks
 
 ## Part B (findings in BUGS.md)
