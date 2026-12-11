@@ -38,3 +38,35 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 ## Final
 - [x] SQL file database/migrations/tidb_29_logic_fixes.sql + tidb_audit.mjs (0/0)
 - [x] FINAL VERIFY + FINAL_REPORT.md; test data deleted
+
+# FINAL PASS (started 2026-12-11 21:00 IST). Resume from the first unticked item.
+
+Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
+
+## Part A
+- [x] A1 UCS unique path + tie check in verify_task_keys
+- [ ] A2 evaluation-only topic level agrees everywhere
+- [ ] A3 ML asleep shows last stored knowledge + "updating..."
+- [ ] A4 test_class_tests.mjs + seed scripts for task types
+- [ ] A5 monitor live score wording with partial marks
+
+## Part B (findings in BUGS.md)
+- [ ] B1 automated suites
+- [ ] B2 consistency audit
+- [ ] B3 role and access
+- [ ] B4 test-taking edge cases
+- [ ] B5 task engine layouts + SQL safety
+- [ ] B6 live monitor and messages
+- [ ] B7 device lock
+- [ ] B8 auth and sessions
+- [ ] B9 every page 360px + desktop
+- [ ] B10 cold start and failure
+- [ ] B11 TiDB compatibility
+- [ ] B12 content
+
+## Part C
+- [ ] C1 backend/scripts/smoke_live.mjs
+- [ ] C2 SMOKE_TEST.md
+
+## Final
+- [ ] test data deleted, FINAL_REPORT_2.md

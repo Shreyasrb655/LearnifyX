@@ -15,7 +15,7 @@ export const MAX_STEPS = 40;
 
 export const PROGRAM_TEXT = {
   reflex: ['If the square is dirty: Suck.', 'Otherwise: Forward.'],
-  reflex_bump: ['If the square is dirty: Suck.', 'Otherwise, if the last Forward bumped into a wall: TurnRight.', 'Otherwise: Forward.'],
+  reflex_bump: ['If the square is dirty: Suck.', 'Otherwise, if its previous action was a Forward that bumped into a wall: TurnRight.', 'Otherwise: Forward.'],
   model: ['The robot remembers every square it has visited. Walls are known.',
     'If the square is dirty: Suck.', 'Otherwise go toward the nearest square it has not visited yet (shortest path, ties: North, East, South, West): TurnRight, TurnLeft or Forward as needed (to turn around, TurnRight twice).'],
 };
