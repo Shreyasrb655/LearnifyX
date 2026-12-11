@@ -9,12 +9,23 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('token'));
 
   useEffect(() => {
+    let alive = true;
+    let again = null;
     const fetchUser = async () => {
       if (token) {
         try {
           const res = await authService.getMe();
+          if (!alive) return;
           setUser(res.data);
         } catch (error) {
+          if (!alive) return;
+          // logic-fixes 3.5: a server that is asleep or restarting is not a sign-out. Keep the
+          // token and ask again; only a refusal from the server (401 etc.) signs the user out.
+          const status = error.response?.status;
+          if (!status || status >= 500) {
+            again = setTimeout(fetchUser, 3000);
+            return;
+          }
           console.error('Failed to fetch user:', error);
           setUser(null);
           setToken(null);
@@ -25,6 +36,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     fetchUser();
+    return () => { alive = false; clearTimeout(again); };
   }, [token]);
 
   const login = async (email, password) => {

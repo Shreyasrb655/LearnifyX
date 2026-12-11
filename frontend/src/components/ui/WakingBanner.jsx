@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { isWaking } from '../../services/api';
 
 /** logic-fixes 3.5: shown while a read is being retried because the (sleeping) server is not answering. */
 export default function WakingBanner() {
-  const [waking, setWaking] = useState(false);
+  const [waking, setWaking] = useState(isWaking);
   useEffect(() => {
     const on = (e) => setWaking(Boolean(e.detail));
     window.addEventListener('learnifyx:waking', on);

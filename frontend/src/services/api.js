@@ -12,11 +12,15 @@ const api = axios.create({
 // page shows "Waking the server..." meanwhile, instead of "Could not load ...". Writes are never retried.
 const RETRY_DELAYS = [1500, 3000, 5000, 8000, 10000, 12000];
 let waking = 0;
+export const isWaking = () => waking > 0; // for a banner that mounts while a retry is already running
 const setWaking = (delta) => {
   waking = Math.max(0, waking + delta);
   window.dispatchEvent(new CustomEvent('learnifyx:waking', { detail: waking > 0 }));
 };
-const notAnswering = (error) => !error.response || [502, 503, 504].includes(error.response.status);
+// A 502/503/504 that carries our own { success: false } body came from a running API (for example
+// the ML service is down), so it is shown straight away and not treated as the server sleeping.
+const notAnswering = (error) => !error.response
+  || ([502, 503, 504].includes(error.response.status) && typeof error.response.data?.success !== 'boolean');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 api.interceptors.request.use(

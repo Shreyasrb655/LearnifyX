@@ -7,11 +7,21 @@ import { Check, ChevronDown, Minus, X } from 'lucide-react';
  * test showed right or wrong.
  */
 
+/** An interactive task's answer (the student's trace or the solver's key) in words. */
+function taskText(v) {
+  if (v.sql) return v.sql;
+  if (v.actions) return v.actions.join(', ');
+  if (v.tables) return v.tables.map((t) => `(${t.join(', ')})`).join('  ');
+  if (v.expand) return `expanded ${v.expand.join(', ') || 'nothing'}; path ${v.path?.join(' → ') || 'none'}`;
+  return null;
+}
+
 function textOf(item, value) {
   if (value === null || value === undefined || value === '') return null;
   const opt = new Map((item.options ?? []).map((o) => [String(o.key).toUpperCase(), o.text]));
   const one = (k) => opt.get(String(k).toUpperCase()) ?? String(k);
   switch (item.qtype) {
+    case 'task': return taskText(value);
     case 'mcq': return one(value);
     case 'multi': return (Array.isArray(value) ? value : [value]).map(one).join(', ');
     case 'ordering': return (Array.isArray(value) ? value : [value]).map(one).join(' → ');
@@ -39,7 +49,7 @@ function Item({ item, n }) {
         <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="space-y-1.5 border-t border-card-border px-3 py-3 text-sm">
+        <div className="space-y-1.5 break-words border-t border-card-border px-3 py-3 text-sm">
           <p><span className="text-text-muted">{mark.word}. Your answer: </span><span className="font-medium text-text-main">{textOf(item, item.response) ?? 'no answer'}</span></p>
           {!item.is_correct && <p><span className="text-text-muted">Answer: </span><span className="font-medium text-text-main">{textOf(item, item.correct)}</span></p>}
           {item.explanation && <p className="text-text-muted">{item.explanation}</p>}

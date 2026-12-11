@@ -36,11 +36,10 @@ try {
   const admin = (await call('POST', '/auth/login', { body: { email: adm.email, password: 'Test@12345' } })).json.data.token;
   const S = await reg('s');
   const opts = (await call('GET', '/admin/class-tests/options', { token: admin })).json.data;
-  const subj = opts.subjects.find((s) => s.branch === 'ISE' && Number(s.semester) === 4);
-  const bank = (await call('GET', `/admin/class-tests/questions?subject_id=${subj.id}`, { token: admin })).json.data;
+  const subj = opts.subjects[0]; // class tests are drawn by topic from the verified task bank
   const target = new Date(Date.now() + 2 * 60000 + 3000);
   const typed = ist(target); const instant = fromIst(typed); // minute precision, as the form gives
-  const c = await call('POST', '/admin/class-tests', { token: admin, body: { title: `sched ${Date.now()}`, subject_id: subj.id, question_ids: bank.questions.slice(0, 6).map((q) => q.id), duration_minutes: 5, starts_at: instant.toISOString(), branch: 'ISE', semester: 6 } });
+  const c = await call('POST', '/admin/class-tests', { token: admin, body: { title: `sched ${Date.now()}`, subject_id: subj.id, topic_ids: subj.topics.map((t) => t.id), task_count: 3, duration_minutes: 6, starts_at: instant.toISOString(), branch: 'ISE', semester: 6 } });
   assert.equal(c.status, 201, JSON.stringify(c.json)); ctId = c.json.data.id;
   const [[raw]] = await pool.execute("SELECT starts_at, DATE_FORMAT(starts_at, '%Y-%m-%d %H:%i:%s') AS raw FROM class_tests WHERE id = ?", [ctId]);
   console.log(`  typed (IST) ${typed}  -> instant ${instant.toISOString()}  stored as ${raw.raw} -> API starts_at ${new Date(c.json.data.starts_at).toISOString()}`);
