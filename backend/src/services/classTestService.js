@@ -291,12 +291,15 @@ const resultsOpen = (ct) => stateOf(ct) === 'finished';
 export async function myClassTests(userId) {
   const [[user]] = await pool.execute('SELECT branch, semester FROM users WHERE id = ?', [userId]);
   if (!user?.branch || !user?.semester) return { server_time: new Date(), tests: [] };
-  const [rows] = await pool.execute(
+  let [rows] = await pool.execute(
     `SELECT ct.*, s.name AS subject_name FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id
       WHERE ct.branch = ? AND ct.semester = ? AND ct.status = 'scheduled'
-        AND ct.starts_at <= NOW() + INTERVAL ${SHOW_UPCOMING_DAYS} DAY
-        AND ct.starts_at + INTERVAL ct.duration_minutes MINUTE >= NOW() - INTERVAL ${SHOW_FINISHED_HOURS} HOUR
-      ORDER BY ct.starts_at`, [user.branch, user.semester]);
+        AND ct.starts_at <= ?
+      ORDER BY ct.starts_at`, [user.branch, user.semester, new Date(Date.now() + SHOW_UPCOMING_DAYS * 86400e3)]);
+  // logic-fixes 3.5: the "finished long ago" cut-off is compared in JS (UTC instants), not with NOW()
+  // arithmetic in SQL, so the database's time zone can never hide or show a test.
+  const oldest = Date.now() - SHOW_FINISHED_HOURS * 3600e3;
+  rows = rows.filter((ct) => endsAt(ct).getTime() >= oldest);
   const tests = [];
   for (const ct of rows) {
     const mine = await myAttempt(userId, ct.id);
@@ -359,31 +362,33 @@ export const hooks = {
 };
 
 export async function tick() {
+  // logic-fixes 3.5: every time comparison is done on JS instants (UTC), never NOW() arithmetic.
+  const now = new Date();
   // 1. "Starting now", once per class test.
-  const [starting] = await pool.query(
+  const [candidates] = await pool.execute(
     `SELECT ct.*, s.name AS subject_name FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id
-      WHERE ct.status = 'scheduled' AND ct.start_notified_at IS NULL AND ct.starts_at <= NOW()
-        AND ct.starts_at + INTERVAL ct.duration_minutes MINUTE > NOW()`);
+      WHERE ct.status = 'scheduled' AND ct.start_notified_at IS NULL AND ct.starts_at <= ?`, [now]);
+  const starting = candidates.filter((ct) => endsAt(ct).getTime() > now.getTime());
   for (const ct of starting) {
-    const [u] = await pool.execute('UPDATE class_tests SET start_notified_at = NOW() WHERE id = ? AND start_notified_at IS NULL', [ct.id]);
+    const [u] = await pool.execute('UPDATE class_tests SET start_notified_at = ? WHERE id = ? AND start_notified_at IS NULL', [now, ct.id]);
     if (u.affectedRows) await hooks.starting(ct);
   }
   // 2. Attempts whose time ran out with no tab open to auto-submit them.
-  const [expired] = await pool.query(
-    `SELECT id FROM assessment_attempts
-      WHERE kind = 'class_test' AND status = 'in_progress' AND time_limit_seconds IS NOT NULL
-        AND started_at + INTERVAL (time_limit_seconds + extra_seconds + ${EXPIRE_GRACE_SECONDS}) SECOND < NOW()
-      LIMIT 50`);
+  const [open] = await pool.query(
+    `SELECT id, started_at, time_limit_seconds, extra_seconds FROM assessment_attempts
+      WHERE kind = 'class_test' AND status = 'in_progress' AND time_limit_seconds IS NOT NULL LIMIT 500`);
+  const expired = open.filter((a) => new Date(a.started_at).getTime()
+    + (Number(a.time_limit_seconds) + Number(a.extra_seconds ?? 0) + EXPIRE_GRACE_SECONDS) * 1000 < now.getTime()).slice(0, 50);
   for (const a of expired) {
     try { if (await submitExpired(a.id)) await onClassTestSubmitted(a.id); } catch (err) { console.error('[class-tests] expire failed:', err.message); }
   }
   // 3. "Result ready" once the window has closed, for everyone who submitted.
-  const [closed] = await pool.query(
+  const [pending] = await pool.query(
     `SELECT ct.*, s.name AS subject_name FROM class_tests ct JOIN subjects s ON s.id = ct.subject_id
-      WHERE ct.status = 'scheduled' AND ct.results_notified_at IS NULL
-        AND ct.starts_at + INTERVAL ct.duration_minutes MINUTE <= NOW()`);
+      WHERE ct.status = 'scheduled' AND ct.results_notified_at IS NULL`);
+  const closed = pending.filter((ct) => endsAt(ct).getTime() <= now.getTime());
   for (const ct of closed) {
-    const [u] = await pool.execute('UPDATE class_tests SET results_notified_at = NOW() WHERE id = ? AND results_notified_at IS NULL', [ct.id]);
+    const [u] = await pool.execute('UPDATE class_tests SET results_notified_at = ? WHERE id = ? AND results_notified_at IS NULL', [now, ct.id]);
     if (!u.affectedRows) continue;
     const [done] = await pool.execute("SELECT user_id FROM assessment_attempts WHERE class_test_id = ? AND status = 'completed'", [ct.id]);
     await hooks.resultsReady(ct, done.map((r) => r.user_id));

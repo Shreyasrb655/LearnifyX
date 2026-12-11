@@ -1,3 +1,4 @@
+import WakingBanner from '../components/ui/WakingBanner';
 import { useState } from 'react';
 import { Outlet } from 'react-router';
 import { Menu } from 'lucide-react';
@@ -15,6 +16,7 @@ export default function StudentLayout() {
     <EvaluationGateProvider>
     <SteveProvider>
       <div className="min-h-screen flex bg-app-bg text-text-main">
+        <WakingBanner />
         <StudentSidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden">

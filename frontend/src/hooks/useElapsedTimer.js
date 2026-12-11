@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-function resolveStart(startedAt) {
+function resolveStart(startedAt, nowMs) {
   const parsed = typeof startedAt === 'number' ? startedAt : Date.parse(startedAt);
-  // Fall back to "now" if the server time is missing or in the future (clock skew).
-  return Number.isFinite(parsed) && parsed <= Date.now() ? parsed : Date.now();
+  // Fall back to "now" if the server time is missing or in the future.
+  return Number.isFinite(parsed) && parsed <= nowMs ? parsed : nowMs;
 }
 
 /**
@@ -13,10 +13,16 @@ function resolveStart(startedAt) {
  *
  * startedAt: ISO string / ms timestamp the attempt began (server value, so a resume keeps counting).
  * limitSeconds: optional countdown; onExpire fires once when it runs out.
+ * serverTime: the server's clock when the attempt was loaded; the timer then runs on the server's
+ *   clock (offset from this device's), so a wrong phone clock cannot add or remove time.
  */
-export function useElapsedTimer({ startedAt, limitSeconds = null, onExpire, running = true }) {
-  const [startMs] = useState(() => resolveStart(startedAt));
-  const [now, setNow] = useState(() => Date.now());
+export function useElapsedTimer({ startedAt, limitSeconds = null, onExpire, running = true, serverTime = null }) {
+  const [offset] = useState(() => {
+    const s = serverTime == null ? NaN : Date.parse(serverTime);
+    return Number.isFinite(s) ? s - Date.now() : 0;
+  });
+  const [startMs] = useState(() => resolveStart(startedAt, Date.now() + offset));
+  const [now, setNow] = useState(() => Date.now() + offset);
   const onExpireRef = useRef(onExpire);
   const expired = useRef(false);
 
@@ -26,9 +32,9 @@ export function useElapsedTimer({ startedAt, limitSeconds = null, onExpire, runn
 
   useEffect(() => {
     if (!running) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(Date.now() + offset), 1000);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, offset]);
 
   const elapsedSeconds = Math.max(0, Math.floor((now - startMs) / 1000));
   const remainingSeconds = limitSeconds == null ? null : Math.max(0, limitSeconds - elapsedSeconds);

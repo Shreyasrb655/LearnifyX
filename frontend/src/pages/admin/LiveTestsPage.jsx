@@ -1,3 +1,4 @@
+import { fmtIstTime } from '../../utils/ist';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
@@ -73,7 +74,7 @@ function eventText(e) {
 // Score as a % of the whole test (partial credit, same formula as the grader), so live and final agree.
 const fmtPct = (v) => `${Math.round(Number(v ?? 0) * 10) / 10}%`;
 
-const timeOf = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const timeOf = (at) => fmtIstTime(at, true);
 
 /** A short two-tone beep, made on the fly (no audio file). */
 function beep() {

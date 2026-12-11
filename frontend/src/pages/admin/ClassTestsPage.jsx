@@ -1,3 +1,4 @@
+import { toIstInput, fromIstInput } from '../../utils/ist';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarClock, Loader2, Pencil, Plus, Radio, Shuffle, Table2, X, XCircle } from 'lucide-react';
@@ -24,12 +25,8 @@ const QTYPE = { mcq: 'Multiple choice', multi: 'Pick all', fill_blank: 'Fill the
 const input = 'min-h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
 const label = 'block text-sm font-bold text-slate-700 dark:text-slate-200';
 
-/** datetime-local value for a Date, in the browser's time zone. */
-const toLocalInput = (d) => {
-  const x = new Date(d);
-  x.setSeconds(0, 0);
-  return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
+/** datetime-local value for a Date, as India time (IST), whatever the browser's time zone. */
+const toLocalInput = toIstInput;
 const inMinutes = (m) => toLocalInput(new Date(Date.now() + m * 60000 + 59000));
 
 export default function ClassTestsPage() {
@@ -222,7 +219,7 @@ function ClassTestForm({ test, onClose, onSaved }) {
     setSaving(true);
     const body = {
       title: f.title, subject_id: Number(f.subject_id), topic_ids: f.topic_ids, question_ids: f.picked,
-      duration_minutes: Number(f.duration_minutes), starts_at: new Date(f.starts_at).toISOString(),
+      duration_minutes: Number(f.duration_minutes), starts_at: fromIstInput(f.starts_at).toISOString(),
       branch: f.branch || subject?.branch, semester: Number(f.semester || subject?.semester),
       max_warnings: Number(f.max_warnings),
     };
@@ -322,7 +319,7 @@ function ClassTestForm({ test, onClose, onSaved }) {
           <span className="mt-1 block text-xs font-normal text-slate-500">Leaving the test for more than 2 s gives a warning; one more after these auto-submits.</span>
         </label>
         <div>
-          <label className={label}>Starts
+          <label className={label}>Starts (India time, IST)
             <input type="datetime-local" className={`${input} mt-1`} value={f.starts_at} onChange={(e) => set({ starts_at: e.target.value })} required data-field="starts" />
           </label>
           <div className="mt-1 flex gap-2 text-xs">

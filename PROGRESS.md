@@ -1,5 +1,7 @@
 # PROGRESS (branch logic-fixes). Tick only when finished, verified and committed.
 
+BUILD ORDER (approved): 3.5 -> Part 1 -> Part 2 -> 3.1/3.3/3.4 -> 3.2 last. SQL file: database/migrations/tidb_29_logic_fixes.sql. Server SQL grading: sql.js in worker_thread + terminate on timeout, capped rows/length, no node:sqlite. Topics 41,44,48,49 'Not assessed' until after demo. class-fix abandoned.
+
 Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 
 ## Part 0
@@ -31,7 +33,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 - [ ] 3.2 single-device login
 - [ ] 3.3 tab switching re-verify
 - [ ] 3.4 teacher → student messages
-- [ ] 3.5 live-test loading bug
+- [x] 3.5 live-test loading bug (commit logic-fixes 3.5; evidence: backend/scripts/test_live_schedule.mjs passed with DB_TIMEZONE unset, +00:00, +05:30; tidb_audit 0/0)
 
 ## Final
 - [ ] SQL file (database/migrations/tidb_29_logic_fixes.sql, pending decision) + tidb_audit.mjs

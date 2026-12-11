@@ -4,7 +4,20 @@ import { EVALUATION_PATH, isGatedStudentPath } from '../components/evaluation/ev
 
 const api = axios.create({
   baseURL: API_BASE,
+  timeout: 25000,
 });
+
+// logic-fixes 3.5: Render's free server sleeps and takes ~30-60 s to wake. A read that fails because
+// the server is not answering (network error, timeout, 502/503/504) is retried with backoff, and the
+// page shows "Waking the server..." meanwhile, instead of "Could not load ...". Writes are never retried.
+const RETRY_DELAYS = [1500, 3000, 5000, 8000, 10000, 12000];
+let waking = 0;
+const setWaking = (delta) => {
+  waking = Math.max(0, waking + delta);
+  window.dispatchEvent(new CustomEvent('learnifyx:waking', { detail: waking > 0 }));
+};
+const notAnswering = (error) => !error.response || [502, 503, 504].includes(error.response.status);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 api.interceptors.request.use(
   (config) => {
@@ -19,7 +32,23 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const cfg = error.config;
+    if (cfg && (cfg.method ?? 'get').toLowerCase() === 'get' && notAnswering(error) && !axios.isCancel(error)) {
+      const first = cfg.__retry === undefined; // the outermost call owns the "waking" banner
+      cfg.__retry = cfg.__retry ?? 0;
+      if (cfg.__retry < RETRY_DELAYS.length) {
+        if (first) setWaking(1);
+        const delay = RETRY_DELAYS[cfg.__retry];
+        cfg.__retry += 1;
+        await sleep(delay);
+        try {
+          return await api.request(cfg);
+        } finally {
+          if (first) setWaking(-1);
+        }
+      }
+    }
     if (error.response && error.response.status === 401) {
       localStorage.removeItem('token');
       window.location.href = '/login';

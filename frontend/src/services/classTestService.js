@@ -1,4 +1,5 @@
 import api from './api';
+import { fmtIstWhen, fmtIstTime } from '../utils/ist';
 
 // class-tests: teacher-hosted live tests. All calls return the ApiResponse wrapper { success, data, message }.
 export const classTestAdmin = {
@@ -31,9 +32,9 @@ export const classTestStudent = {
   result: (id) => api.get(`/class-tests/${id}/result`).then((res) => res.data),
 };
 
-/** "Thu 10 Dec, 14:30" in the viewer's own time zone. */
-export const fmtWhen = (d) => new Date(d).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-export const fmtTime = (d) => new Date(d).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+/** "Thu 10 Dec, 14:30 IST": always India time (logic-fixes 3.5). */
+export const fmtWhen = fmtIstWhen;
+export const fmtTime = (d) => fmtIstTime(d);
 
 /** "2 d 3 h", "1 h 05 min", "4:09" (under an hour: m:ss). */
 export function fmtCountdown(ms) {

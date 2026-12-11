@@ -191,6 +191,8 @@ function attemptPayload(attempt, questions, resumed) {
     status: attempt.status,
     resumed,
     started_at: attempt.started_at,
+    // logic-fixes 3.5: the test timer runs on the server's clock, not the phone's.
+    server_time: new Date(),
     total_questions: questions.length,
     questions: questions.map((q, i) => toPublicQuestion(q, attempt.id, i)),
   };

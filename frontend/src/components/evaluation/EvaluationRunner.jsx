@@ -179,7 +179,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   // Time's up: submit what's answered, no confirmation (unanswered questions count as wrong).
   const onExpire = useCallback(() => submitRef.current({ timedOut: true }), []);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
-    startedAt: attempt.started_at, limitSeconds: live.limitSeconds, onExpire, running: !submitting,
+    startedAt: attempt.started_at, serverTime: attempt.server_time, limitSeconds: live.limitSeconds, onExpire, running: !submitting,
   });
   useEndedByAdmin(live.ended, attemptId, onComplete);
   const lowTime = remainingSeconds !== null && remainingSeconds <= 60;

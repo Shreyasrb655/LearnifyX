@@ -95,6 +95,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   useEndedByAdmin(live.ended, attemptId, onComplete);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
     startedAt: attempt.started_at,
+    serverTime: attempt.server_time,
     limitSeconds: live.limitSeconds ?? timeLimitSeconds,
     onExpire,
     running: !submitting,
