@@ -65,8 +65,8 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] B12 content (23 servable items, 11 in the evaluation: all prompts capitalised, full sentences, self-contained, no cross-references; each task kind sits in its right subject and topic; 7 topics with no verified tasks: topic test start 404, no attempt rows, class test picker hides them and the API refuses them (400); the evaluation draws only topics with items; driver kt/fp/b12_content.mjs, 101 checks; no findings)
 
 ## Part C
-- [ ] C1 backend/scripts/smoke_live.mjs
-- [ ] C2 SMOKE_TEST.md
+- [x] C1 backend/scripts/smoke_live.mjs (21 steps; run on local :5000: ALL PASSED; delete via the admin API checked; prompts for teacher sign-in with hidden password, or prints the SQL)
+- [x] C2 SMOKE_TEST.md (how to run smoke_live + 10-step phone + laptop checklist)
 
 ## Final
 - [ ] test data deleted, FINAL_REPORT_2.md
