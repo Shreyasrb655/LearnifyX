@@ -9,6 +9,7 @@ import { fmtKnowledge, levelOf } from '../../../components/knowledge/knowledgeUt
 import { useLoad } from '../../../hooks/useLoad';
 import SyntheticToggle from './SyntheticToggle';
 import { useIncludeSynthetic } from './useIncludeSynthetic';
+import { fmtIstWhen } from '../../../utils/ist';
 
 const BAND_COLORS = { weak: 'bg-red-500', developing: 'bg-amber-400', strong: 'bg-cyan-500', unassessed: 'bg-slate-300 dark:bg-slate-600' };
 const BAND_LABELS = { weak: 'Weak', developing: 'Developing', strong: 'Strong', unassessed: 'Not assessed' };
@@ -64,6 +65,11 @@ export default function OverviewPage() {
       {data.ml_error && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 p-4 text-sm text-amber-800 dark:text-amber-200">
           Knowledge figures are unavailable: {data.ml_error}
+        </div>
+      )}
+      {(data.ml_stale || data.risk_stale) && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 p-4 text-sm text-amber-800 dark:text-amber-200" data-testid="cohort-updating">
+          Updating... these are the last saved figures{data.ml_saved_at ? ` (from ${fmtIstWhen(data.ml_saved_at)})` : ''} while the ML service wakes up.
         </div>
       )}
 

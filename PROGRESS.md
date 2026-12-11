@@ -59,8 +59,8 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] B6 live monitor and messages (5 students at once, XSS text shown as text on both sides, one-student message reaches no one else, message-to-all once each, teacher refresh, finished rows show no Online, closed socket shows Disconnected; driver kt/fp/b6_live.mjs)
 - [x] B7 device lock (first login registers, incognito refused with the message on the login page + teacher bell, cleared localStorage or cookie still allowed, both cleared refused, reset ends the old session and frees the next device, lock off/on, admin on two devices; driver kt/fp/b7_device.mjs)
 - [x] B8 auth and sessions (wrong password message, logout, expired token API + page, token_version bump, password reset signs out, single-use link, 9 registration validation cases, empty register form; driver kt/fp/b8_auth.mjs; sleeping server in B10)
-- [ ] B9 every page 360px + desktop
-- [ ] B10 cold start and failure
+- [x] B9 every page 360px + desktop (14 student, 17 admin, 6 public pages x 360/desktop x light/dark + empty-state student: 161 checks, 0 console errors, 0 failed requests, 0 5xx in the backend log, no undefined/NaN/null/[object Object]/raw ids, no sideways scroll; empty states make no false claims; driver kt/fp/b9_pages.mjs)
+- [x] B10 cold start and failure (ML down: dashboard, progress, subjects, topic, admin detail, admin list and overview keep last values with "updating"; API asleep with Render 503s or network errors: "Waking the server...", no sign-out, recovers alone; sign-in on a sleeping server; submit while asleep then after; slow 3G on a production build: page 13 s, SQL engine 14 s, submit ok; driver kt/fp/b10_cold.mjs PHASE=ml|sleep|3g)
 - [ ] B11 TiDB compatibility
 - [ ] B12 content
 

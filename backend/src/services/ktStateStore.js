@@ -1,6 +1,6 @@
 import pool from '../config/database.js';
 import { KT_STRONG_FROM, KT_WEAK_BELOW } from './personalise/profileRules.js';
-import { evaluationStartsOf } from './evaluationStarts.js';
+import { evaluationStartsOf, evaluationStartsFor } from './evaluationStarts.js';
 
 // Final pass A3: while the ML service is asleep (Render free tier), a student's knowledge is the last
 // state it returned (kt_state_cache), marked stale so pages say "updating...", with the evaluation's
@@ -67,4 +67,38 @@ export async function ktStateOrFallback(userId, fetch) {
     if (!fallback) throw err;
     return fallback;
   }
+}
+
+// Final pass B10: the teacher's cohort pages (Monitoring > Overview / Students) too. The last cohort
+// answers the ML service gave are kept in kt_state_cache under reserved ids <= 0 (no student has one):
+//   0 / -1: KT cohort with / without synthetic students, -2 / -3: at-risk cohort with / without.
+export const COHORT_SLOT = { kt: (synthetic) => (synthetic ? 0 : -1), risk: (synthetic) => (synthetic ? -2 : -3) };
+const savedRefs = new Map();
+export async function saveCohort(slot, data) {
+  if (!data || savedRefs.get(slot) === data) return; // the same in-memory answer is saved once
+  savedRefs.set(slot, data);
+  await pool.execute(
+    'INSERT INTO kt_state_cache (user_id, state) VALUES (?, ?) ON DUPLICATE KEY UPDATE state = VALUES(state), updated_at = CURRENT_TIMESTAMP',
+    [slot, JSON.stringify(data)]);
+}
+export async function loadCohort(slot) {
+  const [[row]] = await pool.execute('SELECT state, updated_at FROM kt_state_cache WHERE user_id = ?', [slot]);
+  return row ? { data: JSON.parse(row.state), saved_at: row.updated_at } : null;
+}
+
+/** Cohort rows for students the saved cohort does not know yet but who have an accepted evaluation. */
+export async function cohortRowsFromStarts(userIds) {
+  const starts = await evaluationStartsFor(userIds);
+  const out = new Map();
+  for (const [uid, topics] of starts) {
+    const list = [...topics.entries()].map(([topicId, s]) => ({ topic_id: topicId, knowledge: s.knowledge, level: s.level }));
+    const k = Math.round((10 * list.reduce((n, t) => n + t.knowledge, 0)) / list.length) / 10;
+    out.set(uid, {
+      id: uid,
+      overall: { knowledge: k, level: levelOf(k) },
+      summary: { strong: list.filter((t) => t.level === 'strong').length, developing: list.filter((t) => t.level === 'developing').length, weak: list.filter((t) => t.level === 'weak').length, unassessed: 0 },
+      weakest: [],
+    });
+  }
+  return out;
 }

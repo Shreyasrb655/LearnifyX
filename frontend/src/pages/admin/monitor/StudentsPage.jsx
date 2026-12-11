@@ -9,6 +9,7 @@ import { useLoad } from '../../../hooks/useLoad';
 import SyntheticToggle from './SyntheticToggle';
 import { useIncludeSynthetic } from './useIncludeSynthetic';
 import StackTable from '../../../components/common/StackTable.jsx';
+import { fmtIstWhen } from '../../../utils/ist';
 
 const PAGE_SIZE = 25;
 
@@ -77,6 +78,11 @@ export default function StudentsPage() {
       )}
       {data.risk_error && (
         <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">The risk column is unavailable: {data.risk_error}</p>
+      )}
+      {(data.ml_stale || data.risk_stale) && (
+        <p className="mb-4 text-sm text-amber-700 dark:text-amber-300" data-testid="cohort-updating">
+          Updating... showing the last saved knowledge{data.risk_stale ? ' and risk' : ''}{data.ml_saved_at ? ` (from ${fmtIstWhen(data.ml_saved_at)})` : ''} while the ML service wakes up.
+        </p>
       )}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">

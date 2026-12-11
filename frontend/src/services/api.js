@@ -38,7 +38,10 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const cfg = error.config;
-    if (cfg && (cfg.method ?? 'get').toLowerCase() === 'get' && notAnswering(error) && !axios.isCancel(error)) {
+    // final-pass B10: signing in is retried too (a sleeping Render server made the first sign-in of the
+    // day fail at once with "Failed to sign in"). Safe to repeat: a second sign-in just replaces the first.
+    const retryable = (cfg?.method ?? 'get').toLowerCase() === 'get' || /\/auth\/login$/.test(cfg?.url ?? '');
+    if (cfg && retryable && notAnswering(error) && !axios.isCancel(error)) {
       const first = cfg.__retry === undefined; // the outermost call owns the "waking" banner
       cfg.__retry = cfg.__retry ?? 0;
       if (cfg.__retry < RETRY_DELAYS.length) {

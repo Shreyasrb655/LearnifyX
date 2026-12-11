@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { COHORT_SLOT, saveCohort, loadCohort, cohortRowsFromStarts } from './ktStateStore.js';
 import { mlRequest } from './mlService.js';
 
 // Engagement = share of the last ENGAGEMENT_DAYS days with any learning activity
@@ -99,21 +100,35 @@ export function cachedMl(path, query) {
   return entry.pending;
 }
 
-/** KT cohort from the ML service, or null with the reason when it can't be reached. */
+/**
+ * KT cohort from the ML service, or null with the reason when it can't be reached.
+ * Final pass B10: while the ML service sleeps, the last cohort it gave (saved in the database) is
+ * used instead, marked stale, so the Students list keeps everyone's knowledge ("updating...").
+ */
 async function ktCohort(includeSynthetic) {
+  const slot = COHORT_SLOT.kt(includeSynthetic);
   try {
-    return { kt: await cachedMl('/kt/cohort', { include_synthetic: includeSynthetic }), error: null };
+    const kt = await cachedMl('/kt/cohort', { include_synthetic: includeSynthetic });
+    saveCohort(slot, kt).catch(() => {});
+    return { kt, error: null, stale: false };
   } catch (error) {
-    return { kt: null, error: error.message };
+    const saved = await loadCohort(slot).catch(() => null);
+    if (saved) return { kt: saved.data, error: null, stale: true, savedAt: saved.saved_at };
+    return { kt: null, error: error.message, stale: false };
   }
 }
 
-/** At-risk predictions from the ML service (#4), or null with the reason when unavailable. */
+/** At-risk predictions from the ML service (#4), or null with the reason when unavailable (last saved while it sleeps). */
 async function riskCohort(includeSynthetic) {
+  const slot = COHORT_SLOT.risk(includeSynthetic);
   try {
-    return { risk: await cachedMl('/atrisk/cohort', { include_synthetic: includeSynthetic }), riskError: null };
+    const risk = await cachedMl('/atrisk/cohort', { include_synthetic: includeSynthetic });
+    saveCohort(slot, risk).catch(() => {});
+    return { risk, riskError: null, riskStale: false };
   } catch (error) {
-    return { risk: null, riskError: error.message };
+    const saved = await loadCohort(slot).catch(() => null);
+    if (saved) return { risk: saved.data, riskError: null, riskStale: true };
+    return { risk: null, riskError: error.message, riskStale: false };
   }
 }
 
@@ -132,12 +147,17 @@ const riskOf = (r) => (r ? {
  * cohort KPIs, the hardest topics and the cohort's strong/developing/weak distribution.
  */
 export async function cohort({ includeSynthetic, adminId }) {
-  const [stats, { kt, error }, { risk, riskError }] = await Promise.all([
+  const [stats, { kt, error, stale, savedAt }, { risk, riskError, riskStale }] = await Promise.all([
     activityStats({ includeSynthetic, excludeUserId: adminId }),
     ktCohort(includeSynthetic),
     riskCohort(includeSynthetic),
   ]);
   const ktById = new Map((kt?.students ?? []).map((s) => [s.id, s]));
+  if (stale) {
+    // students who took the evaluation after the saved cohort: their starting levels (from the database)
+    const unknown = stats.filter((s) => ktById.get(s.id)?.overall?.knowledge == null).map((s) => s.id);
+    for (const [id, row] of await cohortRowsFromStarts(unknown)) ktById.set(id, row);
+  }
   const riskById = new Map((risk?.students ?? []).map((s) => [s.id, s]));
   const students = stats.map((s) => {
     const k = ktById.get(s.id);
@@ -176,6 +196,9 @@ export async function cohort({ includeSynthetic, adminId }) {
     risk_model: risk?.model ?? null,
     ml_error: error,
     risk_error: riskError,
+    ml_stale: Boolean(stale),
+    ml_saved_at: stale ? savedAt : null,
+    risk_stale: Boolean(riskStale),
   };
 }
 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { Mail, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { AuthCard } from '../../components/design/AuthCard';
+import WakingBanner from '../../components/ui/WakingBanner';
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -21,7 +22,7 @@ export default function LoginPage() {
       const user = await login(formData.email, formData.password);
       navigate(user.role === 'ADMIN' ? '/admin/monitor' : '/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to sign in. Please try again.');
+      setError(err.response?.data?.message || (err.response ? 'Failed to sign in. Please try again.' : 'Could not reach the server. Check your connection and try again.'));
     } finally {
       setLoading(false);
     }
@@ -36,6 +37,7 @@ export default function LoginPage() {
       footerLinkTo="/register"
     >
       <form onSubmit={handleSubmit} className="space-y-6">
+        <WakingBanner />
         {error && (
           <div className="bg-red-500/10 border border-red-500/50 text-red-400 p-3 rounded-xl flex items-start gap-2 text-sm">
             <AlertCircle className="h-5 w-5 shrink-0" />
