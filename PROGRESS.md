@@ -1,0 +1,38 @@
+# PROGRESS (branch logic-fixes). Tick only when finished, verified and committed.
+
+Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
+
+## Part 0
+- [x] 0.1 AUDIT.md
+- [x] 0.2 scene interactions + task proposals
+- [x] 0.3 other topics' evaluation questions
+- [x] 0.4 PART0_REPORT.md written; waiting for "approved"
+
+## Part 1: interactive task engine
+- [ ] 1.1 shared task component per kind (mobile first)
+- [ ] 1.2 no hints / no reveal / Steve blind / Reset per task
+- [ ] 1.3 self-contained prompts (all banks)
+- [ ] 1.4 solvers + scripts/verify_task_keys.mjs 100%
+- [ ] 1.5 step-wise grading, rubric, trace view
+- [ ] 1.6 class-test creation by topic + count, verified bank only, shuffle
+- [ ] 1.7 evaluation + topic visual tests interactive only
+
+## Part 2: evidence rules
+- [ ] 2.1 answered = real action
+- [ ] 2.2 evaluation 60% acceptance
+- [ ] 2.3 "Not assessed"
+- [ ] 2.4 Knowledge label + info tip
+- [ ] 2.5 dashboard strong claim + empty states
+- [ ] 2.6 "Not attempted · 0/M", answered vs score
+- [ ] 2.7 list of <60% accepted evaluations (report only)
+
+## Part 3: live monitoring, device lock, messages, loading
+- [ ] 3.1 live monitor fields
+- [ ] 3.2 single-device login
+- [ ] 3.3 tab switching re-verify
+- [ ] 3.4 teacher → student messages
+- [ ] 3.5 live-test loading bug
+
+## Final
+- [ ] SQL file (database/migrations/tidb_29_logic_fixes.sql, pending decision) + tidb_audit.mjs
+- [ ] FINAL VERIFY + FINAL_REPORT.md; test data deleted
