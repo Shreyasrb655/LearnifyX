@@ -2,6 +2,7 @@ import { Shield, UserCog } from 'lucide-react';
 import { PageHero } from '../../components/admin/AdminGame.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import YourDevices from '../../components/account/YourDevices.jsx';
+import DeviceLockCard from '../../components/admin/DeviceLockCard.jsx';
 
 // Phase 13 A2: the admin's own account page (devices). Admins had no profile page before.
 export default function AdminProfilePage() {
@@ -19,6 +20,7 @@ export default function AdminProfilePage() {
           <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-500/20 dark:text-violet-100"><Shield className="w-3.5 h-3.5" /> Administrator</p>
         </div>
       </div>
+      <div className="admin-card p-5 sm:p-6"><DeviceLockCard /></div>
       <YourDevices />
     </div>
   );

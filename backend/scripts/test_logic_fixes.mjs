@@ -160,10 +160,60 @@ try {
     assert.equal(h.status, 404, `topic ${id} -> ${h.status}`);
   }
   ok('the seven other topics have no topic test');
+  // ---- Part 3.2: one device per student ----
+  const REFUSED = 'This account is registered to another device. Ask your teacher to reset it.';
+  const A_ID = 'a'.repeat(40); const B_ID = 'b'.repeat(40);
+  const W = await reg('dev', 6, true);
+  await pool.execute('UPDATE users SET device_hash = NULL, device_label = NULL WHERE id = ?', [W.id]); // "a student with no device yet"
+  const loginAs = (email, deviceId, platform = 'Android', headers = {}) => call('POST', '/auth/login', { headers, body: { email, password: 'Test@12345', device_id: deviceId, device: { platform, brands: ['Google Chrome'] } } });
+  const me = async (token) => (await call('GET', '/auth/me', { token })).status;
+  const a1 = await loginAs(W.email, A_ID);
+  assert.equal(a1.status, 200, JSON.stringify(a1.json));
+  assert.equal(a1.json.data.device_id, A_ID);
+  assert.ok(!('device_hash' in a1.json.data.user));
+  const [[reg1]] = await pool.execute('SELECT device_hash, device_label, device_registered_at FROM users WHERE id = ?', [W.id]);
+  assert.ok(reg1.device_hash.length === 64 && reg1.device_hash !== A_ID && reg1.device_label === 'Android · Chrome' && reg1.device_registered_at);
+  ok('first login registers the device (hash, label, date only)');
+  assert.equal(await me(W.token), 401); ok('a new login ends the older session');
+  const a2 = await loginAs(W.email, undefined, 'Android', { Cookie: `lx_device=${A_ID}` });
+  assert.equal(a2.status, 200); ok('the httpOnly cookie alone is recognised');
+  assert.equal(await me(a1.json.data.token), 401);
+  for (const other of [B_ID, undefined]) {
+    const r = await loginAs(W.email, other, 'Windows');
+    assert.equal(r.status, 403); assert.equal(r.json.message, REFUSED);
+  }
+  assert.equal(await me(a2.json.data.token), 200); ok('another device (or a cleared browser) is refused, the registered one stays signed in');
+  assert.equal((await call('POST', '/auth/login', { body: { email: W.email, password: 'wrong-pass1', device_id: B_ID } })).status, 401); ok('a wrong password says nothing about devices');
+  const list = (await call('GET', '/admin/students?limit=500', { token: admin })).json.data.students.find((s) => s.id === W.id);
+  assert.equal(list.device_label, 'Android · Chrome'); assert.equal(Number(list.refused_logins), 2);
+  const lock = (await call('GET', '/admin/device-lock', { token: admin })).json.data;
+  assert.ok(lock.enabled && lock.recent.some((e) => e.user_id === W.id && e.type === 'refused' && e.device_label === 'Windows · Chrome'));
+  const [[told]] = await pool.execute("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND type = 'device_refused'", [adm.id]);
+  assert.ok(Number(told.n) >= 1); ok('the teacher sees the registered device, the refused logins and a notification');
+  assert.equal((await call('POST', `/admin/students/${W.id}/reset-device`, { token: a2.json.data.token })).status, 403);
+  assert.equal((await call('POST', `/admin/students/${W.id}/reset-device`, { token: admin })).status, 200);
+  assert.equal(await me(a2.json.data.token), 401);
+  const b1 = await loginAs(W.email, B_ID, 'Windows');
+  assert.equal(b1.status, 200); assert.equal((await loginAs(W.email, A_ID)).status, 403);
+  const [[logged]] = await pool.execute("SELECT actor_id FROM device_lock_events WHERE user_id = ? AND type = 'reset'", [W.id]);
+  assert.equal(logged.actor_id, adm.id); ok('teacher reset (logged): the new device registers, the old one is now refused');
+  try {
+    assert.equal((await call('PUT', '/admin/device-lock', { token: admin, body: { enabled: false } })).status, 200);
+    const x = await loginAs(W.email, A_ID); const y = await loginAs(W.email, B_ID);
+    assert.deepEqual([x.status, y.status], [200, 200]);
+    assert.deepEqual([await me(x.json.data.token), await me(y.json.data.token)], [200, 200]); ok('lock off: both devices allowed at once');
+  } finally {
+    await call('PUT', '/admin/device-lock', { token: admin, body: { enabled: true } });
+  }
+  assert.equal((await loginAs(W.email, A_ID)).status, 403);
+  const t1 = await loginAs(adm.email, A_ID); const t2 = await loginAs(adm.email, B_ID);
+  assert.deepEqual([t1.status, t2.status, await me(t1.json.data.token)], [200, 200, 200]); ok('lock back on; a teacher account is never locked');
+
   console.log(`\nALL OK (${passed} checks)`);
 } catch (e) { console.error('FAIL', e); process.exitCode = 1; }
 finally {
   if (tests.length) await pool.query('DELETE FROM class_tests WHERE id IN (?)', [tests]);
+  if (made.length) await pool.query('DELETE FROM device_lock_events WHERE user_id IN (?)', [made]);
   if (made.length) await pool.query("DELETE FROM users WHERE id IN (?) AND email LIKE 'lf\\_%@test.local'", [made]);
   console.log(`  cleaned up ${made.length} users, ${tests.length} class tests`);
   server.close(); await pool.end(); setTimeout(() => process.exit(), 300);

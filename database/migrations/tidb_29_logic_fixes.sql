@@ -13,3 +13,9 @@ ALTER TABLE assessment_questions ADD CONSTRAINT chk_aq_options_by_type CHECK (qt
 -- Part 3.4: teacher messages in a live test (rows are deleted when the test ends).
 CREATE TABLE IF NOT EXISTS test_messages (id INT AUTO_INCREMENT PRIMARY KEY, class_test_id INT NULL, attempt_id INT NULL, sender_id INT NULL, body VARCHAR(300) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_tm_attempt (attempt_id), KEY idx_tm_class_test (class_test_id));
 CREATE TABLE IF NOT EXISTS test_message_receipts (message_id INT NOT NULL, attempt_id INT NOT NULL, delivered_at DATETIME NULL, seen_at DATETIME NULL, PRIMARY KEY (message_id, attempt_id));
+-- Part 3.2: one device per student (only the hash of the device id is stored), its log, and the on/off setting (no row = on).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS device_hash CHAR(64) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS device_label VARCHAR(120) NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS device_registered_at DATETIME NULL;
+CREATE TABLE IF NOT EXISTS device_lock_events (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, type VARCHAR(20) NOT NULL, device_label VARCHAR(120) NULL, ip VARCHAR(64) NULL, actor_id INT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_dle_user (user_id, type));
+CREATE TABLE IF NOT EXISTS app_settings (name VARCHAR(40) PRIMARY KEY, value VARCHAR(255) NOT NULL);

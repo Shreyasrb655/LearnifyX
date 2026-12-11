@@ -6,6 +6,7 @@ import { env } from '../config/environment.js';
 import { ApiError } from '../utils/ApiError.js';
 import { emailService } from './emailService.js';
 import { deviceSessionService } from './deviceSessionService.js';
+import { admitDevice } from './deviceLockService.js';
 
 const SALT_ROUNDS = 12;
 const RESET_TOKEN_TTL_MINUTES = 30;
@@ -34,7 +35,7 @@ async function generateToken(user, ctx) {
 }
 
 function sanitizeUser(user) {
-  const { password_hash, ...safe } = user;
+  const { password_hash, device_hash, ...safe } = user;
   return safe;
 }
 
@@ -102,9 +103,11 @@ export const authService = {
       }
 
       const user = users[0];
+      // logic-fixes 3.2: signing up is the first login (ctx.device is absent when a teacher adds a student).
+      const deviceId = ctx.device ? await admitDevice(user, ctx.device) : null;
       const token = await generateToken(user, ctx);
 
-      return { user, token };
+      return { user, token, ...(deviceId && { device_id: deviceId }) };
     } catch (error) {
       await connection.rollback();
       throw error;
@@ -155,9 +158,11 @@ export const authService = {
       throw ApiError.unauthorized('Invalid email or password');
     }
 
+    // logic-fixes 3.2: one device per student, checked only after the password is right.
+    const deviceId = ctx.device ? await admitDevice(user, ctx.device) : null;
     const token = await generateToken(user, ctx);
 
-    return { user: sanitizeUser(user), token };
+    return { user: sanitizeUser(user), token, ...(deviceId && { device_id: deviceId }) };
   },
 
   async getMe(userId) {

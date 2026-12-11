@@ -3,17 +3,37 @@ import { authService } from '../services/authService.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { deviceSessionService, requestContext } from '../services/deviceSessionService.js';
 import { ApiError } from '../utils/ApiError.js';
+import { DEVICE_ID } from '../services/deviceLockService.js';
+import { deviceLabel } from '../utils/userAgent.js';
+import { env } from '../config/environment.js';
+
+// logic-fixes 3.2: the browser's device id comes from the request body (localStorage) or the httpOnly
+// cookie, whichever survived.
+const DEVICE_COOKIE = 'lx_device';
+function loginContext(req) {
+  const ctx = requestContext(req);
+  const cookie = String(req.headers.cookie || '').split(';').map((p) => p.trim()).find((p) => p.startsWith(`${DEVICE_COOKIE}=`))?.slice(DEVICE_COOKIE.length + 1);
+  const ids = [req.body?.device_id, cookie].filter((v) => typeof v === 'string' && DEVICE_ID.test(v));
+  return { ...ctx, device: { ids, label: deviceLabel(req.body?.device, ctx.userAgent), ip: ctx.ip } };
+}
+function keepDevice(res, data) {
+  if (!data?.device_id) return;
+  const prod = env.NODE_ENV === 'production'; // the deployed API is on another site than the pages
+  res.cookie(DEVICE_COOKIE, data.device_id, { httpOnly: true, secure: prod, sameSite: prod ? 'none' : 'lax', maxAge: 400 * 24 * 3600e3, path: '/api/auth' });
+}
 
 export const register = catchAsync(async (req, res) => {
   // requireAdminCode has already verified the access code for role=ADMIN.
   const data = req.body.role === 'ADMIN'
     ? await authService.registerAdmin(req.body, requestContext(req))
-    : await authService.register(req.body, requestContext(req));
+    : await authService.register(req.body, loginContext(req));
+  keepDevice(res, data);
   ApiResponse.created(res, data, 'Registration successful');
 });
 
 export const login = catchAsync(async (req, res) => {
-  const data = await authService.login(req.body, requestContext(req));
+  const data = await authService.login(req.body, loginContext(req));
+  keepDevice(res, data);
   ApiResponse.success(res, data, 'Login successful');
 });
 

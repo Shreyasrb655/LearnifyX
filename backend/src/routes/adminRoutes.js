@@ -30,6 +30,10 @@ import {
   createQuestionValidator, updateQuestionValidator
 } from '../validators/questionValidators.js';
 
+import { catchAsync } from '../utils/catchAsync.js';
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { deviceLockSettings, resetDevice, setDeviceLock } from '../services/deviceLockService.js';
+
 const router = Router();
 
 router.use(authenticate, authorize('ADMIN'));
@@ -39,6 +43,11 @@ router.get('/videos', adminListVideos);
 router.patch('/videos/:id', adminPatchVideo);
 router.post('/videos', adminPostVideo);
 router.get('/students/:id/videos', adminGetStudentVideos);
+
+// logic-fixes 3.2: device lock (setting, recent refusals, per-student reset; resets are logged).
+router.get('/device-lock', catchAsync(async (req, res) => ApiResponse.success(res, await deviceLockSettings(), 'Device lock settings')));
+router.put('/device-lock', catchAsync(async (req, res) => ApiResponse.success(res, await setDeviceLock(req.user, req.body?.enabled), 'Device lock updated')));
+router.post('/students/:id/reset-device', catchAsync(async (req, res) => ApiResponse.success(res, await resetDevice(req.user, req.params.id), 'Device reset')));
 
 // Students
 router.get('/students', getStudents);

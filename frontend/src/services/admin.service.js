@@ -7,7 +7,11 @@ export const adminService = {
   getTrends: () => api.get('/admin/analytics/trends').then(res => res.data.data),
 
   // Users / Students
-  getStudents: (page = 1) => api.get(`/admin/students?page=${page}`).then(res => res.data.data),
+  getStudents: (page = 1, limit = 10) => api.get(`/admin/students?page=${page}&limit=${limit}`).then(res => res.data.data),
+  // logic-fixes 3.2: device lock
+  getDeviceLock: () => api.get('/admin/device-lock').then(res => res.data.data),
+  setDeviceLock: (enabled) => api.put('/admin/device-lock', { enabled }).then(res => res.data.data),
+  resetDevice: (id) => api.post(`/admin/students/${id}/reset-device`).then(res => res.data.data),
   createStudent: (data) => api.post('/admin/students', data).then(res => res.data.data),
   deleteStudent: (id) => api.delete(`/admin/students/${id}`),
 

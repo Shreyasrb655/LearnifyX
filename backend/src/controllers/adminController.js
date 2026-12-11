@@ -11,7 +11,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 // Student management
 export const getStudents = catchAsync(async (req, res) => {
   const { page = 1, limit = 10 } = req.query;
-  const data = await userService.getAllStudents(parseInt(page), parseInt(limit));
+  const data = await userService.getAllStudents(parseInt(page) || 1, Math.min(500, parseInt(limit) || 10));
   ApiResponse.success(res, data, 'Students fetched successfully');
 });
 

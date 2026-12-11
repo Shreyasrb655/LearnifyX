@@ -72,11 +72,13 @@ class UserService {
     
     // In mysql2 execute, numbers are cast properly if the types are set, otherwise toString avoids syntax errors
     const [students] = await pool.execute(
-      `SELECT u.id, u.name, u.email, u.created_at, sp.education_level, sp.bio, sp.profile_image
+      `SELECT u.id, u.name, u.email, u.created_at, sp.education_level, sp.bio, sp.profile_image,
+              u.is_synthetic, u.device_label, u.device_registered_at,
+              (SELECT COUNT(*) FROM device_lock_events e WHERE e.user_id = u.id AND e.type = 'refused') AS refused_logins
        FROM users u
        LEFT JOIN student_profiles sp ON u.id = sp.user_id
        WHERE u.role = 'STUDENT'
-       ORDER BY u.created_at DESC
+       ORDER BY u.is_synthetic, u.created_at DESC
        LIMIT ? OFFSET ?`,
       [String(limit), String(offset)]
     );

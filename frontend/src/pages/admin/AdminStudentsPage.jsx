@@ -5,6 +5,8 @@ import { Users } from 'lucide-react';
 import { AdminTitle } from '../../components/admin/AdminGame.jsx';
 import { adminService } from '../../services/admin.service.js';
 import api from '../../services/api.js';
+import DeviceLockCard from '../../components/admin/DeviceLockCard.jsx';
+import { fmtIstWhen } from '../../utils/ist.js';
 
 export default function AdminStudentsPage() {
   const [items, setItems] = useState([]);
@@ -13,6 +15,7 @@ export default function AdminStudentsPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({});
+  const [lockVersion, setLockVersion] = useState(0); // reloads the device lock card after a reset
 
 
   useEffect(() => {
@@ -31,7 +34,7 @@ export default function AdminStudentsPage() {
         const res = await api.get('/topics');
         data = res.data.data;
       } else {
-        data = await adminService.getStudents();
+        data = await adminService.getStudents(1, 500);
       }
       setItems(data?.students || data || []);
     } catch (err) {
@@ -50,6 +53,17 @@ export default function AdminStudentsPage() {
       fetchData();
     } catch (err) {
       alert('Error saving student: ' + (err.response?.data?.message || err.message));
+    }
+  };
+
+  const handleResetDevice = async (item) => {
+    if (!window.confirm(`Reset the device for ${item.name || item.email}? They are signed out, and the next device they log in on becomes theirs.`)) return;
+    try {
+      await adminService.resetDevice(item.id);
+      setItems((list) => list.map((s) => (s.id === item.id ? { ...s, device_label: null, device_registered_at: null } : s)));
+      setLockVersion((v) => v + 1);
+    } catch (err) {
+      alert('Reset failed: ' + (err.response?.data?.message || err.message));
     }
   };
 
@@ -78,6 +92,8 @@ export default function AdminStudentsPage() {
         </button>
       </div>
       
+      <div className="mb-6"><DeviceLockCard key={lockVersion} /></div>
+
       {items.length === 0 ? (
         <div className="text-center p-8 text-slate-500">No students found.</div>
       ) : (
@@ -87,6 +103,7 @@ export default function AdminStudentsPage() {
               <tr className="border-b-2 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                 <th className="py-3 px-4">ID</th>
                 <th className="py-3 px-4">Name/Title</th>
+                <th className="py-3 px-4">Registered device</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -97,7 +114,14 @@ export default function AdminStudentsPage() {
                   <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-200">
                     {item.name || item.title || item.question_text || item.email || 'Untitled'}
                   </td>
+                  <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-300" data-testid="student-device" data-student={item.id}>
+                    {item.device_label ? <>{item.device_label}<span className="block text-xs text-slate-500">since {fmtIstWhen(item.device_registered_at)}</span></> : 'None yet'}
+                    {Number(item.refused_logins) > 0 && <span className="block text-xs font-bold text-red-600">{item.refused_logins} refused login{Number(item.refused_logins) === 1 ? '' : 's'}</span>}
+                  </td>
                   <td className="py-3 px-4 text-right">
+                    {item.device_label && (
+                      <button onClick={() => handleResetDevice(item)} data-testid="reset-device" data-student={item.id} className="mr-4 text-brand-600 hover:text-brand-700 text-sm font-medium">Reset device</button>
+                    )}
                     <button onClick={() => handleDelete(item.id)} className="text-red-500 hover:text-red-700 text-sm font-medium">Delete</button>
                   </td>
                 </tr>

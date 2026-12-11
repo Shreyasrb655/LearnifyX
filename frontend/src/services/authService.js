@@ -1,8 +1,24 @@
 import api from './api';
+import { deviceHints } from './deviceHints';
+
+// logic-fixes 3.2: this browser's device id (also kept by the server in an httpOnly cookie).
+const DEVICE_KEY = 'lx_device_id';
+const withDevice = async (data) => ({ ...data, device_id: localStorage.getItem(DEVICE_KEY) || undefined, device: await deviceHints() });
+const keepDevice = (body) => {
+  if (body?.device_id) localStorage.setItem(DEVICE_KEY, body.device_id);
+  return body;
+};
 
 export const authService = {
-  login: (data) => api.post('/auth/login', data).then((res) => res.data),
-  register: (data) => api.post('/auth/register', data).then((res) => res.data.data),
+  login: async (data) => {
+    const res = await api.post('/auth/login', await withDevice(data), { withCredentials: true });
+    keepDevice(res.data.data);
+    return res.data;
+  },
+  register: async (data) => {
+    const res = await api.post('/auth/register', await withDevice(data), { withCredentials: true });
+    return keepDevice(res.data.data);
+  },
   getMe: () => api.get('/auth/me').then((res) => res.data),
   // Phase 13 A2: signed-in devices
   sessions: () => api.get('/auth/sessions').then((res) => res.data.data),
