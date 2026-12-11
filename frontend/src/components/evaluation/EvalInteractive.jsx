@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, GripVertical, Minus, Plus } from 'lucide-react';
 import { ValueSlider } from '../scene/scenes/sceneUi';
 import VisualQuestion from '../scene/visual/VisualQuestion';
+import TaskRunner, { TASK_LABELS } from '../tasks/TaskRunner';
 import { VISUAL_LABELS, hasVisual, displayPrompt } from '../scene/visual/visualKinds';
 
 /**
@@ -180,11 +181,13 @@ function hasGap(question) {
 export default function EvalQuestion({ question, value, onChange }) {
   const { qtype, prompt, options = [] } = question;
   const scene = hasVisual(question);
-  const k = scene
+  const isTask = qtype === 'task';
+  const k = isTask ? { kind: `task_${question.presentation?.task}`, label: TASK_LABELS[question.presentation?.task] ?? '' } : scene
     ? { kind: `scene_${question.presentation.kind}`, label: VISUAL_LABELS[question.presentation.kind] }
     : EVAL_KINDS[qtype] ?? { kind: qtype, label: '' };
   let input;
-  if (scene) input = <VisualQuestion question={question} value={value} onChange={onChange} />;
+  if (isTask) input = <TaskRunner question={question} value={value} onChange={onChange} />;
+  else if (scene) input = <VisualQuestion question={question} value={value} onChange={onChange} />;
   else switch (qtype) {
     case 'mcq': input = <ClickOne options={options} value={value} onChange={onChange} />; break;
     case 'multi': input = <TapSelect options={options} value={value} onChange={onChange} />; break;
@@ -198,7 +201,7 @@ export default function EvalQuestion({ question, value, onChange }) {
     <div data-eval-kind={k.kind} data-testid="eval-question">
       <span className="inline-flex rounded-full bg-[color-mix(in_srgb,var(--topic-a)_14%,#fff)] px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-[var(--topic-ink,var(--topic-da))]">{k.label}</span>
       <h2 className={`mt-3 mb-6 text-xl sm:text-2xl font-extrabold leading-relaxed text-scene-ink ${qtype === 'code_output' ? 'whitespace-pre-wrap' : ''}`}>
-        {scene ? capitalise(displayPrompt(prompt)) : hasGap(question) ? <GapSentence prompt={prompt} value={value} /> : prompt}
+        {isTask ? prompt : scene ? capitalise(displayPrompt(prompt)) : hasGap(question) ? <GapSentence prompt={prompt} value={value} /> : prompt}
       </h2>
       {input}
     </div>

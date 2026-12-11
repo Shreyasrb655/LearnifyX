@@ -242,7 +242,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: drag the nodes into the order breadth-first search expands them (children are visited left to right).",
+          "prompt": "Drag the nodes into the order breadth-first search expands them (children are visited left to right).",
           "options": [
             { "key": "A", "text": "P" }, { "key": "B", "text": "S" }, { "key": "C", "text": "K" },
             { "key": "D", "text": "R" }, { "key": "E", "text": "M" }, { "key": "F", "text": "Q" }
@@ -254,7 +254,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: same tree. Drag the nodes into the order depth-first search expands them.",
+          "prompt": "A search tree is shown. Drag its nodes into the order depth-first search expands them.",
           "options": [
             { "key": "A", "text": "P" }, { "key": "B", "text": "S" }, { "key": "C", "text": "K" },
             { "key": "D", "text": "R" }, { "key": "E", "text": "M" }, { "key": "F", "text": "Q" }
@@ -266,7 +266,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: BFS on this tree has expanded S and M. Tap every node that is on the frontier right now.",
+          "prompt": "BFS on this tree has expanded S and M. Tap every node that is on the frontier right now.",
           "options": [
             { "key": "N1", "text": "S" }, { "key": "N2", "text": "M" }, { "key": "N3", "text": "K" },
             { "key": "N4", "text": "Q" }, { "key": "N5", "text": "P" }, { "key": "N6", "text": "R" }
@@ -296,7 +296,7 @@
         {
           "difficulty": "hard",
           "qtype": "numeric",
-          "prompt": "Visual: uniform-cost search runs on these two-way roads from S to G. Enter the cost of the path it returns.",
+          "prompt": "Uniform-cost search runs on these two-way roads from S to G. Enter the cost of the path it returns.",
           "presentation": {
             "kind": "count_entry",
             "sql": "-- two-way roads with costs\n-- search from S to G with uniform-cost search",
@@ -321,7 +321,7 @@
         {
           "difficulty": "medium",
           "qtype": "mcq",
-          "prompt": "Visual: breadth-first search on a map where road costs differ. Click the region it belongs to.",
+          "prompt": "Breadth-first search on a map where road costs differ. Click the region it belongs to.",
           "options": [
             { "key": "A_ONLY", "text": "Complete, but not optimal" },
             { "key": "BOTH", "text": "Complete and optimal" },
@@ -335,7 +335,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: these four nodes are on uniform-cost search's frontier. Drag the bar to the g(n) of the node it expands next.",
+          "prompt": "These four nodes are on uniform-cost search's frontier. Drag the bar to the g(n) of the node it expands next.",
           "presentation": {
             "kind": "having_slider",
             "sql": "frontier: P (g=7), Q (g=4), R (g=9), T (g=5)",

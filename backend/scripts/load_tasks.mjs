@@ -14,12 +14,21 @@ const KEEP_EVAL = [
   { topic: 'Informed Search and Heuristics', kinds: ['having_slider'] },
   { topic: 'Introduction to Machine Learning', kinds: ['having_slider'] },
 ];
+// Prompts that pointed at another question or did not start with a capital.
+const PROMPT_FIXES = {
+  "dept column holds: HR, IT, HR, IT, Finance. What does SELECT COUNT(DISTINCT dept) FROM emp; return?": "A column named dept holds the values HR, IT, HR, IT, Finance. What does SELECT COUNT(DISTINCT dept) FROM emp; return?",
+  "Visual: same tree. Drag the nodes into the order depth-first search expands them.": "A search tree is shown. Drag its nodes into the order depth-first search expands them.",
+  "Visual: same crowd and test. Drag the bar to P(sick | +), in percent.": "A crowd is tested for a disease with the test shown. Drag the bar to P(sick | +), in percent.",
+  "Visual: same confusion matrix. Drag the bar to the filter's precision.": "A spam filter's confusion matrix is shown. Drag the bar to the filter's precision."
+};
 const json = (v) => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
 
 try {
   let added = 0; let updated = 0;
   for (const t of TASKS) {
-    const [[topic]] = await pool.execute('SELECT id FROM topics WHERE name = ? LIMIT 1', [t.topic]);
+    // The same topic name exists under other branches' subjects: the bank belongs to the ISE semester 4 course.
+    const [[topic]] = await pool.execute(
+      `SELECT t.id FROM topics t JOIN subjects s ON s.id = t.subject_id WHERE t.name = ? AND s.branch = 'ISE' AND s.semester = 4 ORDER BY t.id LIMIT 1`, [t.topic]);
     if (!topic) throw new Error(`Topic not found: ${t.topic}`);
     const key = await computeKey(t.kind, t.spec, t);
     const args = [topic.id, t.difficulty, t.prompt, JSON.stringify(toPresentation(t.kind, t.spec)), JSON.stringify(key), t.pool === 'eval' ? 1 : 0];
@@ -50,4 +59,15 @@ try {
     if (retire.length) await pool.query('UPDATE assessment_questions SET is_active = 0 WHERE id IN (?)', [retire]);
     console.log(`retired ${retire.length} old questions (kept ${old.length - retire.length} evaluation scene questions); old results stay readable`);
   }
+
+  // 1.3: every prompt is self-contained and starts with a capital letter (old banks too).
+  const [prompts] = await pool.query('SELECT id, prompt FROM assessment_questions');
+  let fixed = 0;
+  for (const q of prompts) {
+    let next = PROMPT_FIXES[q.prompt] ?? q.prompt;
+    next = next.replace(/^Visual:\s*/, '').replace(/^The same test \(/, 'A test (');
+    next = next.charAt(0).toUpperCase() + next.slice(1);
+    if (next !== q.prompt) { await pool.execute('UPDATE assessment_questions SET prompt = ? WHERE id = ?', [next, q.id]); fixed++; }
+  }
+  console.log(`prompts tidied: ${fixed}`);
 } finally { await pool.end(); }

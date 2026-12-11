@@ -1,9 +1,13 @@
+import { taskAnswered } from '../tasks/answered';
+
 /** True when a value counts as an answer worth sending (unanswered ones are omitted from submit). */
 export function isAnswered(value) {
   if (value === undefined || value === null) return false;
   if (typeof value === 'string') return value.trim() !== '';
   if (Array.isArray(value)) return value.length > 0;
   if (typeof value === 'number') return Number.isFinite(value);
+  // An interactive task counts only after a real action on it (an untouched or reset task is not an answer).
+  if (typeof value === 'object' && 'task' in value) return taskAnswered(value);
   return true;
 }
 

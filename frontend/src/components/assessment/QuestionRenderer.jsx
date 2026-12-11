@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Square, SquareCheck } from 'lucide-react';
 import VisualQuestion from '../scene/visual/VisualQuestion';
+import TaskRunner, { TASK_LABELS } from '../tasks/TaskRunner';
 import { VISUAL_LABELS, hasVisual, displayPrompt } from '../scene/visual/visualKinds';
 
 /**
@@ -176,13 +177,16 @@ export default function QuestionRenderer({ question, value, onChange }) {
           value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)} />
       );
       break;
+    case 'task':
+      input = <TaskRunner question={question} value={value} onChange={onChange} />;
+      break;
     default:
       input = <p className="text-sm text-text-muted">This question type isn't supported yet.</p>;
   }
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">{visual ? VISUAL_LABELS[question.presentation.kind] : QTYPE_LABELS[qtype] ?? qtype}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">{qtype === 'task' ? TASK_LABELS[question.presentation?.task] : visual ? VISUAL_LABELS[question.presentation.kind] : QTYPE_LABELS[qtype] ?? qtype}</p>
       <h2 className={`text-lg sm:text-xl font-semibold text-text-main leading-relaxed mb-6 ${qtype === 'code_output' ? 'whitespace-pre-wrap' : ''}`}>
         {visual ? displayPrompt(prompt) : prompt}
       </h2>

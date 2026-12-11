@@ -385,7 +385,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: 200 people, 10% are sick. The test flags 90% of sick people and 5% of healthy people. How many test positive?",
+          "prompt": "200 people, 10% are sick. The test flags 90% of sick people and 5% of healthy people. How many test positive?",
           "presentation": {
             "kind": "count_entry",
             "sql": "population: 200\nP(sick) = 10%\nP(+ | sick) = 90%\nP(+ | healthy) = 5%",
@@ -425,7 +425,7 @@
         {
           "difficulty": "hard",
           "qtype": "numeric",
-          "prompt": "Visual: same crowd and test. Drag the bar to P(sick | +), in percent.",
+          "prompt": "A crowd is tested for a disease with the test shown. Drag the bar to P(sick | +), in percent.",
           "presentation": {
             "kind": "having_slider",
             "sql": "P(sick) = 10%, P(+ | sick) = 90%, P(+ | healthy) = 5%",
@@ -475,7 +475,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap the groups that make up the DENOMINATOR of P(sick | +).",
+          "prompt": "Tap the groups that make up the DENOMINATOR of P(sick | +).",
           "options": [
             {
               "key": "TP",
@@ -557,7 +557,7 @@
         {
           "difficulty": "medium",
           "qtype": "mcq",
-          "prompt": "Visual: a healthy person whose test comes back positive. Click the region they belong to.",
+          "prompt": "A healthy person whose test comes back positive. Click the region they belong to.",
           "options": [
             {
               "key": "A_ONLY",
@@ -593,7 +593,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: the same test (90% sensitive, 10% false positives) is used in four towns. Order them by P(sick | +), lowest first.",
+          "prompt": "A test (90% sensitive, 10% false positives) is used in four towns. Order them by P(sick | +), lowest first.",
           "options": [
             {
               "key": "A",
@@ -627,7 +627,7 @@
         {
           "difficulty": "hard",
           "qtype": "numeric",
-          "prompt": "Visual: 100 people, 1 is sick. The test is 99% sensitive with a 1% false-positive rate. Enter P(sick | +) in percent.",
+          "prompt": "100 people, 1 is sick. The test is 99% sensitive with a 1% false-positive rate. Enter P(sick | +) in percent.",
           "presentation": {
             "kind": "count_entry",
             "sql": "P(sick) = 1%\nP(+ | sick) = 99%\nP(+ | healthy) = 1%",

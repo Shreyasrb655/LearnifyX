@@ -325,7 +325,7 @@
     {
      "difficulty": "easy",
      "qtype": "multi",
-     "prompt": "Visual: tap every row that violates first normal form.",
+     "prompt": "Tap every row that violates first normal form.",
      "options": [
       {
        "key": "A1",
@@ -393,7 +393,7 @@
     {
      "difficulty": "easy",
      "qtype": "numeric",
-     "prompt": "Visual: the lists are split so every phone gets its own row. How many rows does the 1NF table have?",
+     "prompt": "The lists are split so every phone gets its own row. How many rows does the 1NF table have?",
      "presentation": {
       "kind": "count_entry",
       "sql": "SELECT COUNT(*)\nFROM orders_1nf;",
@@ -447,7 +447,7 @@
     {
      "difficulty": "easy",
      "qtype": "ordering",
-     "prompt": "Visual: drag the normal forms into order, weakest at the top, strictest at the bottom.",
+     "prompt": "Drag the normal forms into order, weakest at the top, strictest at the bottom.",
      "options": [
       {
        "key": "A",
@@ -481,7 +481,7 @@
     {
      "difficulty": "medium",
      "qtype": "multi",
-     "prompt": "Visual: the DBMS (C1) course fee changes to 4,800. Tap every row that must be updated in this unnormalized table.",
+     "prompt": "The DBMS (C1) course fee changes to 4,800. Tap every row that must be updated in this unnormalized table.",
      "options": [
       {
        "key": "E1",
@@ -553,7 +553,7 @@
     {
      "difficulty": "medium",
      "qtype": "mcq",
-     "prompt": "Visual: in students, dept_name depends on dept_id, and dept_id depends on usn. Click the region this dependency belongs to.",
+     "prompt": "In students, dept_name depends on dept_id, and dept_id depends on usn. Click the region this dependency belongs to.",
      "options": [
       {
        "key": "A_ONLY",
@@ -589,7 +589,7 @@
     {
      "difficulty": "hard",
      "qtype": "numeric",
-     "prompt": "Visual: students is split to 3NF, moving department facts into a depts table. How many rows of depts mention ISE?",
+     "prompt": "Students is split to 3NF, moving department facts into a depts table. How many rows of depts mention ISE?",
      "presentation": {
       "kind": "count_entry",
       "sql": "SELECT COUNT(*)\nFROM depts\nWHERE dept_name = 'ISE';",

@@ -408,7 +408,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: a spam filter's confusion matrix on 200 emails. Enter its accuracy in percent.",
+          "prompt": "A spam filter's confusion matrix on 200 emails. Enter its accuracy in percent.",
           "presentation": {
             "kind": "count_entry",
             "sql": "accuracy = (TP + TN) / all",
@@ -451,7 +451,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: same confusion matrix. Drag the bar to the filter's precision.",
+          "prompt": "A spam filter's confusion matrix is shown. Drag the bar to the filter's precision.",
           "presentation": {
             "kind": "having_slider",
             "sql": "                 called spam   called normal\nactually spam         30             10\nactually normal       20            140\n\nprecision = TP / (TP + FP)",
@@ -495,7 +495,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap the cells of the confusion matrix that count the filter's MISTAKES.",
+          "prompt": "Tap the cells of the confusion matrix that count the filter's MISTAKES.",
           "options": [
             {
               "key": "TP",
@@ -571,7 +571,7 @@
         {
           "difficulty": "hard",
           "qtype": "mcq",
-          "prompt": "Visual: a model scores 100% on its training data but 40% on new data. Click its region.",
+          "prompt": "A model scores 100% on its training data but 40% on new data. Click its region.",
           "options": [
             {
               "key": "A_ONLY",
@@ -607,7 +607,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: order the steps of building and judging a classifier.",
+          "prompt": "Order the steps of building and judging a classifier.",
           "options": [
             {
               "key": "A",
@@ -641,7 +641,7 @@
         {
           "difficulty": "hard",
           "qtype": "multi",
-          "prompt": "Visual: the boundary calls x > 5 spam. Tap every email it gets wrong.",
+          "prompt": "The boundary calls x > 5 spam. Tap every email it gets wrong.",
           "options": [
             {
               "key": "E1",

@@ -364,7 +364,7 @@
     {
      "difficulty": "medium",
      "qtype": "multi",
-     "prompt": "Visual: someone proposes name as the primary key of students. Tap the rows that together break that idea.",
+     "prompt": "Someone proposes name as the primary key of students. Tap the rows that together break that idea.",
      "options": [
       {
        "key": "R1",
@@ -432,7 +432,7 @@
     {
      "difficulty": "medium",
      "qtype": "ordering",
-     "prompt": "Visual: drag the ER-to-relational mapping steps into the order you apply them, first at the top.",
+     "prompt": "Drag the ER-to-relational mapping steps into the order you apply them, first at the top.",
      "options": [
       {
        "key": "A",
@@ -466,7 +466,7 @@
     {
      "difficulty": "medium",
      "qtype": "numeric",
-     "prompt": "Visual: the M:N between students and courses was mapped to the enrols junction table shown. How many rows does the query return?",
+     "prompt": "The M:N between students and courses was mapped to the enrols junction table shown. How many rows does the query return?",
      "presentation": {
       "kind": "count_entry",
       "sql": "SELECT COUNT(*)\nFROM enrols;",
@@ -542,7 +542,7 @@
     {
      "difficulty": "medium",
      "qtype": "mcq",
-     "prompt": "Visual: usn alone is unique; so is the pair {usn, name}. Click the region where {usn, name} belongs.",
+     "prompt": "Usn alone is unique; so is the pair {usn, name}. Click the region where {usn, name} belongs.",
      "options": [
       {
        "key": "A_ONLY",
@@ -578,7 +578,7 @@
     {
      "difficulty": "hard",
      "qtype": "multi",
-     "prompt": "Visual: enrols.course_id references courses. Tap every enrols row the DBMS must REJECT for breaking referential integrity.",
+     "prompt": "Enrols.course_id references courses. Tap every enrols row the DBMS must REJECT for breaking referential integrity.",
      "options": [
       {
        "key": "N1",
@@ -672,7 +672,7 @@
     {
      "difficulty": "hard",
      "qtype": "mcq",
-     "prompt": "Visual: a student can have SEVERAL phone numbers (a multivalued attribute). Click the region that says how it is mapped.",
+     "prompt": "A student can have SEVERAL phone numbers (a multivalued attribute). Click the region that says how it is mapped.",
      "options": [
       {
        "key": "A_ONLY",

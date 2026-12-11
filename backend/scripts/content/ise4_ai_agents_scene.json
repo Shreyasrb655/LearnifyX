@@ -417,7 +417,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: a self-driving taxi. Tap every item that is one of its SENSORS.",
+          "prompt": "A self-driving taxi. Tap every item that is one of its SENSORS.",
           "options": [
             {
               "key": "K1",
@@ -504,7 +504,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: drag one turn of the agent loop into order.",
+          "prompt": "Drag one turn of the agent loop into order.",
           "options": [
             {
               "key": "A",
@@ -538,7 +538,7 @@
         {
           "difficulty": "hard",
           "qtype": "mcq",
-          "prompt": "Visual: a robot vacuum that senses only its own square, in a room where dirt can appear at any moment. Click its region.",
+          "prompt": "A robot vacuum that senses only its own square, in a room where dirt can appear at any moment. Click its region.",
           "options": [
             {
               "key": "A_ONLY",
@@ -574,7 +574,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap every environment that is PARTIALLY observable for the agent.",
+          "prompt": "Tap every environment that is PARTIALLY observable for the agent.",
           "options": [
             {
               "key": "E1",
@@ -657,7 +657,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: a simple reflex robot starts on A facing east. B and C are dirty. How many steps until both are clean?",
+          "prompt": "A simple reflex robot starts on A facing east. B and C are dirty. How many steps until both are clean?",
           "presentation": {
             "kind": "count_entry",
             "sql": "rules (one action per step):\n  if dirty  -> Suck\n  else if bumped -> Turn\n  else -> Forward\ncorridor: A  B  C   (start on A, facing east)",
@@ -704,7 +704,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap every item that belongs in a self-driving taxi's PERFORMANCE measure.",
+          "prompt": "Tap every item that belongs in a self-driving taxi's PERFORMANCE measure.",
           "options": [
             {
               "key": "P1",

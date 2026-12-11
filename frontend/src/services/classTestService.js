@@ -11,6 +11,7 @@ export const classTestAdmin = {
   update: (id, body) => api.put(`/admin/class-tests/${id}`, body).then((res) => res.data),
   cancel: (id) => api.post(`/admin/class-tests/${id}/cancel`).then((res) => res.data),
   results: (id) => api.get(`/admin/class-tests/${id}/results`).then((res) => res.data),
+  trace: (id, attemptId) => api.get(`/admin/class-tests/${id}/attempts/${attemptId}/trace`).then((res) => res.data),
   /** Downloads the results CSV (the API needs the token, so it is fetched, then saved). */
   downloadCsv: async (id) => {
     const res = await api.get(`/admin/class-tests/${id}/results.csv`, { responseType: 'blob' });

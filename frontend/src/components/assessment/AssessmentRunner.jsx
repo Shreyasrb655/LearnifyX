@@ -109,7 +109,8 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
   // The evaluation is a diagnostic and a class test is an exam, so they run without help; topic
   // tests keep Steve's hints.
-  const hintsAllowed = attempt.kind === 'topic';
+  // logic-fixes 1.2: no hints in any monitored test (class tests, visual topic tests, evaluation).
+  const hintsAllowed = attempt.kind === 'topic' && attempt.test_pool !== 'visual';
 
   return (
     // data-steve-avoid: the wandering Steve never sits on the running test.

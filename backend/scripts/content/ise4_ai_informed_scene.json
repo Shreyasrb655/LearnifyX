@@ -490,7 +490,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: these nodes are on A*'s frontier. Enter the f value of the node A* expands next.",
+          "prompt": "These nodes are on A*'s frontier. Enter the f value of the node A* expands next.",
           "presentation": {
             "kind": "count_entry",
             "sql": "f(n) = g(n) + h(n)\nA* expands the frontier node with the lowest f",
@@ -549,7 +549,7 @@
         {
           "difficulty": "hard",
           "qtype": "multi",
-          "prompt": "Visual: the true cost from A, B and C to the goal is given. Tap every heuristic that is admissible.",
+          "prompt": "The true cost from A, B and C to the goal is given. Tap every heuristic that is admissible.",
           "options": [
             {
               "key": "H1",
@@ -660,7 +660,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: drag these frontier nodes into the order A* expands them (assume no new nodes join).",
+          "prompt": "Drag these frontier nodes into the order A* expands them (assume no new nodes join).",
           "options": [
             {
               "key": "A",
@@ -694,7 +694,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: greedy best-first search has these nodes on its frontier. Drag the bar to the h of the node it expands next.",
+          "prompt": "Greedy best-first search has these nodes on its frontier. Drag the bar to the h of the node it expands next.",
           "presentation": {
             "kind": "having_slider",
             "sql": "frontier: P (g=4, h=7), Q (g=6, h=3), R (g=2, h=6), T (g=5, h=5)",
@@ -750,7 +750,7 @@
         {
           "difficulty": "medium",
           "qtype": "mcq",
-          "prompt": "Visual: A* on a finite map with positive costs, using a heuristic that sometimes OVERESTIMATES. Click its region.",
+          "prompt": "A* on a finite map with positive costs, using a heuristic that sometimes OVERESTIMATES. Click its region.",
           "options": [
             {
               "key": "A_ONLY",
@@ -786,7 +786,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: h(n) is the Manhattan distance to the goal at (4, 0). Tap every cell whose h is exactly 3.",
+          "prompt": "H(n) is the Manhattan distance to the goal at (4, 0). Tap every cell whose h is exactly 3.",
           "options": [
             {
               "key": "C1",

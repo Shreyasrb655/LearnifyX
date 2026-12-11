@@ -256,6 +256,31 @@ export async function classTestResults(id) {
   return { test: publicTest(ct), summary: { audience: rows.length, joined: attempts.length, submitted: done.length, average_pct: avg }, rows };
 }
 
+/** logic-fixes 1.5: one student's attempt, task by task: what they did and how each step was marked. */
+export async function classTestTrace(id, attemptId) {
+  const [[a]] = await pool.execute(
+    'SELECT id, status FROM assessment_attempts WHERE id = ? AND class_test_id = ?', [Number(attemptId) || 0, Number(id) || 0]);
+  if (!a) throw ApiError.notFound('Attempt not found');
+  if (a.status === 'in_progress') throw ApiError.conflict('This student is still taking the test');
+  const [rows] = await pool.execute(
+    `SELECT x.position, x.response, x.partial_score, x.is_correct, x.rubric, q.prompt, q.qtype, q.presentation, t.name AS topic_name
+       FROM assessment_answers x JOIN assessment_questions q ON q.id = x.question_id JOIN topics t ON t.id = x.topic_id
+      WHERE x.attempt_id = ? ORDER BY x.position`, [a.id]);
+  return {
+    tasks: rows.map((r) => ({
+      number: r.position + 1,
+      topic: r.topic_name,
+      prompt: r.prompt,
+      kind: r.qtype === 'task' ? json(r.presentation)?.task ?? 'task' : r.qtype,
+      answered: r.response != null,
+      response: json(r.response),
+      marks: Number(r.partial_score ?? 0),
+      correct: Boolean(r.is_correct),
+      rubric: json(r.rubric),
+    })),
+  };
+}
+
 const csvCell = (v) => {
   const s = v == null ? '' : String(v);
   // Quote everything; a leading =,+,-,@ is prefixed so spreadsheets never run it as a formula.

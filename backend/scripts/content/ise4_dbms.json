@@ -172,7 +172,7 @@
         {"difficulty": "medium", "qtype": "multi", "prompt": "Select all anomalies that normalization helps reduce.", "options": [{"key": "A", "text": "Insertion anomaly"}, {"key": "B", "text": "Update anomaly"}, {"key": "C", "text": "Deletion anomaly"}, {"key": "D", "text": "Syntax error"}], "correct": ["A", "B", "C"], "explanation": "Normalization reduces insertion, update and deletion anomalies; syntax errors are unrelated."},
         {"difficulty": "hard", "qtype": "numeric", "prompt": "R(A,B,C) with FDs A->B, B->A, B->C. How many candidate keys does R have?", "correct": {"value": 2, "tolerance": 0, "unit": null}, "explanation": "Both {A} and {B} determine all attributes, so there are 2 candidate keys."},
         {"difficulty": "medium", "qtype": "ordering", "prompt": "Arrange the normal forms from least to most strict.", "options": [{"key": "A", "text": "1NF"}, {"key": "B", "text": "2NF"}, {"key": "C", "text": "3NF"}, {"key": "D", "text": "BCNF"}], "correct": ["A", "B", "C", "D"], "explanation": "Order of increasing strictness: 1NF, 2NF, 3NF, BCNF."},
-        {"difficulty": "hard", "qtype": "code_output", "prompt": "dept column holds: HR, IT, HR, IT, Finance. What does SELECT COUNT(DISTINCT dept) FROM emp; return?", "correct": "3", "explanation": "Distinct departments are HR, IT, Finance = 3."}
+        {"difficulty": "hard", "qtype": "code_output", "prompt": "A column named dept holds the values HR, IT, HR, IT, Finance. What does SELECT COUNT(DISTINCT dept) FROM emp; return?", "correct": "3", "explanation": "Distinct departments are HR, IT, Finance = 3."}
       ]
     },
     {

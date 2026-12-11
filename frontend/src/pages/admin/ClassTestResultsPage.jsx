@@ -7,6 +7,7 @@ import { Kpi } from '../../components/admin/monitor/MonitorUI';
 import StackTable from '../../components/common/StackTable.jsx';
 import { useToast } from '../../components/ui/Toast';
 import { STATE } from './ClassTestsPage';
+import TraceDialog from '../../components/admin/TraceDialog';
 
 /** class-tests: one class test's results: score, answered, focus lost, outcome per student, CSV. */
 export default function ClassTestResultsPage() {
@@ -14,6 +15,7 @@ export default function ClassTestResultsPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const [viewing, setViewing] = useState(null); // the row whose trace is open
   const { addToast } = useToast();
 
   const load = useCallback(() => classTestAdmin.results(id)
@@ -84,8 +86,11 @@ export default function ClassTestResultsPage() {
                     <span className="block text-xs text-slate-500 dark:text-slate-400">{r.student.email}</span>
                   </td>
                   <td className="px-3 py-2.5 font-black tabular-nums text-slate-900 dark:text-white" data-col="score">
-                    {r.score_pct == null ? '-' : `${r.score_pct}%`}
-                    {r.correct != null && <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">{r.correct} of {r.total_questions} right</span>}
+                    {r.status === 'completed' && r.answered === 0 ? `Not attempted · 0/${r.total_questions}` : r.score_pct == null ? '-' : `${r.score_pct}%`}
+                    {r.correct != null && r.answered > 0 && <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">{r.correct} of {r.total_questions} fully right</span>}
+                    {r.status === 'completed' && (
+                      <button type="button" onClick={() => setViewing(r)} className="mt-1 block min-h-11 text-xs font-bold text-brand-700 underline dark:text-brand-300" data-action="trace">View steps</button>
+                    )}
                   </td>
                   <td className="px-3 py-2.5 tabular-nums" data-col="answered">{r.answered} / {r.total_questions}</td>
                   <td className={`px-3 py-2.5 tabular-nums ${r.focus_lost ? 'font-bold text-red-600 dark:text-red-400' : ''}`} data-col="focus">{r.focus_lost}</td>
@@ -97,7 +102,10 @@ export default function ClassTestResultsPage() {
           </table>
         </StackTable>
       </section>
-      <p className="text-sm text-slate-600 dark:text-slate-300">Class test scores are kept here only: they do not change the students' topic mastery.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">Class test scores are kept here only: they do not change the students' topic mastery.
+        Marking: each task is worth the same. Step tasks (robot, search) earn the share of steps that were right before the first mistake.
+        SQL is all or nothing (half for the right rows in the wrong order). Table splitting earns a third each for: a split, a lossless join, the target normal form.</p>
+      {viewing && <TraceDialog testId={id} row={viewing} onClose={() => setViewing(null)} />}
     </div>
   );
 }

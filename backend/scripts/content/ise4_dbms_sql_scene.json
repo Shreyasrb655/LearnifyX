@@ -608,7 +608,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap every row this query returns. SELECT * FROM employees WHERE dept_id = 30 OR salary < 45000",
+          "prompt": "Tap every row this query returns. SELECT * FROM employees WHERE dept_id = 30 OR salary < 45000",
           "options": [
             { "key": "E1", "text": "Asha" },
             { "key": "E2", "text": "Ravi" },
@@ -642,7 +642,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap the employees whose rows an INNER JOIN keeps. SELECT e.name, d.dept_name FROM employees e INNER JOIN departments d ON e.dept_id = d.id",
+          "prompt": "Tap the employees whose rows an INNER JOIN keeps. SELECT e.name, d.dept_name FROM employees e INNER JOIN departments d ON e.dept_id = d.id",
           "options": [
             { "key": "J1", "text": "Asha" },
             { "key": "J2", "text": "Meena" },
@@ -683,7 +683,7 @@
         {
           "difficulty": "medium",
           "qtype": "mcq",
-          "prompt": "Visual: click the Venn region this query returns. (salary > 50000) EXCEPT (dept_id = 30)",
+          "prompt": "Click the Venn region this query returns. (salary > 50000) EXCEPT (dept_id = 30)",
           "options": [
             { "key": "A_ONLY", "text": "Only in A" },
             { "key": "BOTH", "text": "In both A and B" },
@@ -705,7 +705,7 @@
         {
           "difficulty": "hard",
           "qtype": "numeric",
-          "prompt": "Visual: set the HAVING value so that exactly 2 departments remain.",
+          "prompt": "Set the HAVING value so that exactly 2 departments remain.",
           "presentation": {
             "kind": "having_slider",
             "sql": "SELECT d.dept_name, AVG(e.salary)\nFROM employees e JOIN departments d ON e.dept_id = d.id\nGROUP BY d.dept_name\nHAVING AVG(e.salary) > ?;",
@@ -722,7 +722,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: drag the clauses into the order the database runs them, first at the top.",
+          "prompt": "Drag the clauses into the order the database runs them, first at the top.",
           "options": [
             { "key": "A", "text": "SELECT d.dept_name, AVG(e.salary)" },
             { "key": "B", "text": "FROM employees e JOIN departments d" },
@@ -741,7 +741,7 @@
         {
           "difficulty": "hard",
           "qtype": "numeric",
-          "prompt": "Visual: how many rows does this grouped query return? Enter the count.",
+          "prompt": "How many rows does this grouped query return? Enter the count.",
           "presentation": {
             "kind": "count_entry",
             "sql": "SELECT d.dept_name, COUNT(*)\nFROM employees e JOIN departments d ON e.dept_id = d.id\nWHERE e.salary > 45000\nGROUP BY d.dept_name;",

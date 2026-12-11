@@ -1,15 +1,15 @@
 import { toIstInput, fromIstInput } from '../../utils/ist';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarClock, Loader2, Pencil, Plus, Radio, Shuffle, Table2, X, XCircle } from 'lucide-react';
+import { CalendarClock, Loader2, Pencil, Plus, Radio, Table2, X, XCircle } from 'lucide-react';
 import { classTestAdmin, fmtWhen } from '../../services/classTestService';
 import { PageHero } from '../../components/admin/AdminGame';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useToast } from '../../components/ui/Toast';
 
 /**
- * class-tests: admin "Class tests". Schedule a test for a branch + semester from the topic-test
- * banks (text and visual questions), edit it before it starts, cancel it, and see the list by state.
+ * class-tests: admin "Class tests". Schedule a test for a branch + semester: pick topics and a
+ * number of interactive tasks, edit it before it starts, cancel it, and see the list by state.
  * Results (table + CSV) are on /admin/class-tests/:id; the live view is the Live tests page.
  */
 
@@ -20,7 +20,6 @@ export const STATE = {
   cancelled: { label: 'Cancelled', cls: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
 };
 const FILTERS = ['all', 'scheduled', 'live', 'finished', 'cancelled'];
-const QTYPE = { mcq: 'Multiple choice', multi: 'Pick all', fill_blank: 'Fill the blank', numeric: 'Number', code_output: 'Code output', ordering: 'Ordering' };
 
 const input = 'min-h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
 const label = 'block text-sm font-bold text-slate-700 dark:text-slate-200';
@@ -117,7 +116,7 @@ export default function ClassTestsPage() {
                 <Fact k="Starts" v={fmtWhen(t.starts_at)} />
                 <Fact k="Duration" v={`${t.duration_minutes} min`} />
                 <Fact k="Tab warnings" v={`${t.max_warnings ?? 2}`} />
-                <Fact k="Questions" v={t.question_count} />
+                <Fact k={t.task_count ? "Tasks" : "Questions"} v={t.question_count} />
                 <Fact k="Joined" v={`${t.joined} / ${t.audience_size}`} />
               </dl>
               <div className="flex flex-wrap gap-2">
@@ -162,47 +161,37 @@ function Fact({ k, v }) {
 
 function ClassTestForm({ test, onClose, onSaved }) {
   const [opts, setOpts] = useState(null);
-  const [bank, setBank] = useState(null);
   const [f, setF] = useState(() => ({
     title: test?.title ?? '',
     subject_id: test?.subject_id ?? '',
     topic_ids: test?.topic_ids ?? [],
-    picked: test?.question_ids ?? [],
-    duration_minutes: test?.duration_minutes ?? 10,
+    task_count: test?.task_count ?? 3,
+    duration_minutes: test?.duration_minutes ?? 6,
     starts_at: test ? toLocalInput(test.starts_at) : inMinutes(10),
     branch: test?.branch ?? '',
     semester: test?.semester ?? '',
     max_warnings: test?.max_warnings ?? 2,
   }));
-  const [kind, setKind] = useState('all'); // all | text | visual
+  // The duration follows the task count (2 min each) until the teacher types their own.
+  const [ownDuration, setOwnDuration] = useState(Boolean(test));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
 
   useEffect(() => { classTestAdmin.options().then((r) => setOpts(r.data)).catch(() => setError('Could not load subjects')); }, []);
-  useEffect(() => {
-    if (!f.subject_id) { setBank(null); return; }
-    setBank(null);
-    classTestAdmin.questions(f.subject_id).then((r) => setBank(r.data)).catch(() => setError('Could not load questions'));
-  }, [f.subject_id]);
 
-  const limits = opts?.limits ?? { min_questions: 5, max_questions: 20, min_minutes: 2, max_minutes: 180 };
+  const limits = opts?.limits ?? { max_tasks: 20, min_minutes: 2, max_minutes: 180, minutes_per_task: 2, warn_minutes_per_task: 1.5 };
   const subject = opts?.subjects.find((s) => String(s.id) === String(f.subject_id));
-  const topicName = useMemo(() => new Map((bank?.topics ?? []).map((t) => [t.id, t.name])), [bank]);
-  const visible = (bank?.questions ?? []).filter((q) => (!f.topic_ids.length || f.topic_ids.includes(q.topic_id))
-    && (kind === 'all' || (kind === 'visual') === q.visual));
-  const pickedSet = new Set(f.picked);
-  const order = (ids) => (bank ? bank.questions.map((q) => q.id).filter((id) => ids.includes(id)) : ids);
-  const toggle = (id) => set({ picked: order(pickedSet.has(id) ? f.picked.filter((x) => x !== id) : [...f.picked, id]) });
-  // Spread over the filtered topics: one per topic in turn, text and visual mixed, at random.
-  const autoPick = (n = 10) => {
-    const byTopic = new Map();
-    for (const q of [...visible].sort(() => Math.random() - 0.5)) byTopic.set(q.topic_id, [...(byTopic.get(q.topic_id) ?? []), q.id]);
-    const out = [];
-    while (out.length < n && [...byTopic.values()].some((l) => l.length)) {
-      for (const l of byTopic.values()) if (l.length && out.length < n) out.push(l.shift());
-    }
-    set({ picked: order(out) });
+  const available = (subject?.topics ?? []).filter((t) => f.topic_ids.includes(t.id)).reduce((sum, t) => sum + t.tasks, 0);
+  const maxTasks = Math.min(limits.max_tasks, available);
+  const n = Number(f.task_count);
+  const okCount = Number.isInteger(n) && n >= 1 && n <= maxTasks;
+  const duration = ownDuration ? f.duration_minutes : Math.max(limits.min_minutes, (n || 0) * limits.minutes_per_task);
+  const tight = okCount && Number(duration) < n * limits.warn_minutes_per_task;
+  const toggleTopic = (id) => {
+    const topic_ids = f.topic_ids.includes(id) ? f.topic_ids.filter((x) => x !== id) : [...f.topic_ids, id];
+    const have = (subject?.topics ?? []).filter((t) => topic_ids.includes(t.id)).reduce((sum, t) => sum + t.tasks, 0);
+    set({ topic_ids, task_count: have ? Math.min(limits.max_tasks, have) : f.task_count });
   };
   const audiences = useMemo(() => {
     const list = [...(opts?.audiences ?? [])];
@@ -210,16 +199,15 @@ function ClassTestForm({ test, onClose, onSaved }) {
     return list;
   }, [opts, subject]);
 
-  const n = f.picked.length;
-  const okCount = n >= limits.min_questions && n <= limits.max_questions;
   const save = async (e) => {
     e.preventDefault();
     setError('');
-    if (!okCount) { setError(`Pick ${limits.min_questions} to ${limits.max_questions} questions.`); return; }
+    if (!f.topic_ids.length) { setError('Pick at least one topic.'); return; }
+    if (!okCount) { setError(`Choose 1 to ${maxTasks} tasks.`); return; }
     setSaving(true);
     const body = {
-      title: f.title, subject_id: Number(f.subject_id), topic_ids: f.topic_ids, question_ids: f.picked,
-      duration_minutes: Number(f.duration_minutes), starts_at: fromIstInput(f.starts_at).toISOString(),
+      title: f.title, subject_id: Number(f.subject_id), topic_ids: f.topic_ids, task_count: n,
+      duration_minutes: Number(duration), starts_at: fromIstInput(f.starts_at).toISOString(),
       branch: f.branch || subject?.branch, semester: Number(f.semester || subject?.semester),
       max_warnings: Number(f.max_warnings),
     };
@@ -248,70 +236,44 @@ function ClassTestForm({ test, onClose, onSaved }) {
           <select className={`${input} mt-1`} value={f.subject_id} required data-field="subject"
             onChange={(e) => {
               const s = opts.subjects.find((x) => String(x.id) === e.target.value);
-              set({ subject_id: e.target.value, topic_ids: [], picked: [], branch: s?.branch ?? '', semester: s?.semester ?? '' });
+              set({ subject_id: e.target.value, topic_ids: [], branch: s?.branch ?? '', semester: s?.semester ?? '' });
             }}>
             <option value="">Pick a subject…</option>
             {(opts?.subjects ?? []).map((s) => (
-              <option key={s.id} value={s.id}>{s.name} ({s.branch} sem {s.semester}) · {s.questions} questions{s.visual ? `, ${s.visual} visual` : ''}</option>
+              <option key={s.id} value={s.id}>{s.name} ({s.branch} sem {s.semester})</option>
             ))}
           </select>
         </label>
       </div>
 
-      {f.subject_id && (
+      {subject && (
         <fieldset className="space-y-3">
-          <legend className={label}>Questions <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${okCount ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'}`} data-testid="picked-count">
-            {n} picked ({limits.min_questions}-{limits.max_questions})</span>
-          </legend>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Topic filter">
-            {(bank?.topics ?? []).map((t) => {
+          <legend className={label}>Topics</legend>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Topics" data-testid="topic-picker">
+            {subject.topics.map((t) => {
               const on = f.topic_ids.includes(t.id);
               return (
-                <button key={t.id} type="button" aria-pressed={on} onClick={() => set({ topic_ids: on ? f.topic_ids.filter((x) => x !== t.id) : [...f.topic_ids, t.id] })}
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${on ? 'game-grad' : 'border-2 border-slate-200 text-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>
-                  {t.name}
+                <button key={t.id} type="button" aria-pressed={on} onClick={() => toggleTopic(t.id)} data-topic={t.id}
+                  className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${on ? 'game-grad' : 'border-2 border-slate-200 text-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>
+                  {t.name} · {t.tasks} tasks
                 </button>
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {['all', 'text', 'visual'].map((k) => (
-              <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-                className={`rounded-full px-3 py-1 text-xs font-bold ${kind === k ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900' : 'border-2 border-slate-200 text-slate-700 dark:border-slate-600 dark:text-slate-200'}`}>
-                {k === 'all' ? 'Text + visual' : k === 'text' ? 'Text only' : 'Visual only'}
-              </button>
-            ))}
-            <button type="button" onClick={() => autoPick(10)} className="admin-btn ml-auto" data-action="auto-pick" disabled={!visible.length}>
-              <Shuffle className="h-4 w-4" /> Pick 10 for me
-            </button>
-            {n > 0 && <button type="button" onClick={() => set({ picked: [] })} className="admin-btn">Clear</button>}
-          </div>
-          {!bank ? <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading questions…</p> : (
-            <ul className="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto rounded-xl border-2 border-slate-200 dark:divide-slate-700 dark:border-slate-600" data-testid="question-bank">
-              {visible.map((q) => (
-                <li key={q.id}>
-                  <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800">
-                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={pickedSet.has(q.id)} onChange={() => toggle(q.id)} data-question={q.id} />
-                    <span className="min-w-0">
-                      <span className="line-clamp-2 text-sm text-slate-900 dark:text-slate-100">{q.prompt}</span>
-                      <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
-                        <span>{topicName.get(q.topic_id)}</span><span>· {QTYPE[q.qtype] ?? q.qtype}</span><span>· {q.difficulty}</span>
-                        {q.visual && <span className="font-bold text-purple-700 dark:text-purple-300">· Visual</span>}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-              {!visible.length && <li className="px-3 py-6 text-center text-sm text-slate-500">No questions match these filters.</li>}
-            </ul>
-          )}
+          <p className="text-sm text-slate-600 dark:text-slate-300">Only topics with interactive tasks are listed. Each student gets their own order.</p>
+          <label className={`${label} max-w-xs`}>Number of tasks{maxTasks ? ` (1-${maxTasks})` : ''}
+            <input type="number" className={`${input} mt-1`} min={1} max={maxTasks || 1} value={f.task_count} disabled={!maxTasks}
+              onChange={(e) => set({ task_count: e.target.value })} required data-field="task-count" />
+          </label>
         </fieldset>
       )}
+      {opts && !opts.subjects.length && <p className="text-sm font-semibold text-amber-700">No topic has interactive tasks yet.</p>}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className={label}>Duration (minutes)
-          <input type="number" className={`${input} mt-1`} min={limits.min_minutes} max={limits.max_minutes} value={f.duration_minutes}
-            onChange={(e) => set({ duration_minutes: e.target.value })} required data-field="duration" />
+          <input type="number" className={`${input} mt-1`} min={limits.min_minutes} max={limits.max_minutes} value={duration}
+            onChange={(e) => { setOwnDuration(true); set({ duration_minutes: e.target.value }); }} required data-field="duration" />
+          {tight && <span className="mt-1 block text-xs font-bold text-amber-700 dark:text-amber-300" role="alert" data-testid="time-warning">Under {limits.warn_minutes_per_task} minutes per task: students may run out of time.</span>}
         </label>
         <label className={label}>Tab-switch warnings
           <input type="number" className={`${input} mt-1`} min={0} max={5} value={f.max_warnings}

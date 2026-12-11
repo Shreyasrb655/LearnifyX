@@ -375,7 +375,7 @@
     {
      "difficulty": "medium",
      "qtype": "ordering",
-     "prompt": "Visual: drag the five operations into the order of one SERIAL run: all of T1, then all of T2.",
+     "prompt": "Drag the five operations into the order of one SERIAL run: all of T1, then all of T2.",
      "options": [
       {
        "key": "A",
@@ -414,7 +414,7 @@
     {
      "difficulty": "medium",
      "qtype": "multi",
-     "prompt": "Visual: T1 later ABORTS. Tap the step where T2 reads a value that is about to be rolled back (the dirty read).",
+     "prompt": "T1 later ABORTS. Tap the step where T2 reads a value that is about to be rolled back (the dirty read).",
      "options": [
       {
        "key": "K1",
@@ -494,7 +494,7 @@
     {
      "difficulty": "medium",
      "qtype": "numeric",
-     "prompt": "Visual: T1 and T2 each add 500 to x in the interleaved schedule R1, R2, W1, W2. Enter the final value of x.",
+     "prompt": "T1 and T2 each add 500 to x in the interleaved schedule R1, R2, W1, W2. Enter the final value of x.",
      "presentation": {
       "kind": "count_entry",
       "sql": "-- x starts at 1000\n-- T1: read x; write x + 500\n-- T2: read x; write x + 500\n-- schedule: R1, R2, W1, W2",
@@ -526,7 +526,7 @@
     {
      "difficulty": "medium",
      "qtype": "mcq",
-     "prompt": "Visual: a schedule interleaves T1 and T2, but its final state equals running T1 then T2. Click its region.",
+     "prompt": "A schedule interleaves T1 and T2, but its final state equals running T1 then T2. Click its region.",
      "options": [
       {
        "key": "A_ONLY",
@@ -562,7 +562,7 @@
     {
      "difficulty": "hard",
      "qtype": "multi",
-     "prompt": "Visual: tap the step where this transaction breaks two-phase locking.",
+     "prompt": "Tap the step where this transaction breaks two-phase locking.",
      "options": [
       {
        "key": "L1",
@@ -661,7 +661,7 @@
     {
      "difficulty": "hard",
      "qtype": "numeric",
-     "prompt": "Visual: T1 holds x and waits for y; T2 holds y and waits for x. Without the DBMS intervening, how many of them can finish? Enter the count.",
+     "prompt": "T1 holds x and waits for y; T2 holds y and waits for x. Without the DBMS intervening, how many of them can finish? Enter the count.",
      "presentation": {
       "kind": "count_entry",
       "sql": "-- T1: holds Lock(x), waiting for Lock(y)\n-- T2: holds Lock(y), waiting for Lock(x)",

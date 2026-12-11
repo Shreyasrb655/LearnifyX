@@ -13,10 +13,10 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 ## Part 1: interactive task engine
 - [ ] 1.1 shared task component per kind (mobile first)
 - [ ] 1.2 no hints / no reveal / Steve blind / Reset per task
-- [ ] 1.3 self-contained prompts (all banks)
-- [ ] 1.4 solvers + scripts/verify_task_keys.mjs 100%
-- [ ] 1.5 step-wise grading, rubric, trace view
-- [ ] 1.6 class-test creation by topic + count, verified bank only, shuffle
+- [x] 1.3 self-contained prompts (all banks)
+- [x] 1.4 solvers + scripts/verify_task_keys.mjs 100% (20/20)
+- [x] 1.5 step-wise grading, rubric, trace view
+- [x] 1.6 class-test creation by topic + count, verified bank only, shuffle (scripts/test_logic_fixes.mjs 15/15)
 - [ ] 1.7 evaluation + topic visual tests interactive only
 
 ## Part 2: evidence rules

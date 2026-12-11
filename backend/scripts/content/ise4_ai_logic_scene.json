@@ -606,7 +606,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap every object that is a counterexample to ∀x (Square(x) → Red(x)).",
+          "prompt": "Tap every object that is a counterexample to ∀x (Square(x) → Red(x)).",
           "options": [
             {
               "key": "K1",
@@ -695,7 +695,7 @@
         {
           "difficulty": "hard",
           "qtype": "mcq",
-          "prompt": "Visual: the sentence Red(a) ∨ ¬Red(a). Click its region.",
+          "prompt": "The sentence Red(a) ∨ ¬Red(a). Click its region.",
           "options": [
             {
               "key": "A_ONLY",
@@ -731,7 +731,7 @@
         {
           "difficulty": "medium",
           "qtype": "numeric",
-          "prompt": "Visual: how many objects in this world satisfy Square(x) ∧ ¬Red(x)?",
+          "prompt": "How many objects in this world satisfy Square(x) ∧ ¬Red(x)?",
           "presentation": {
             "kind": "count_entry",
             "sql": "Square(x) ∧ ¬Red(x)",
@@ -806,7 +806,7 @@
         {
           "difficulty": "medium",
           "qtype": "ordering",
-          "prompt": "Visual: drag the connectives from the one that binds TIGHTEST to the one that binds loosest.",
+          "prompt": "Drag the connectives from the one that binds TIGHTEST to the one that binds loosest.",
           "options": [
             {
               "key": "A",
@@ -840,7 +840,7 @@
         {
           "difficulty": "medium",
           "qtype": "multi",
-          "prompt": "Visual: tap every row of the truth table where P → Q is FALSE.",
+          "prompt": "Tap every row of the truth table where P → Q is FALSE.",
           "options": [
             {
               "key": "R1",
@@ -910,7 +910,7 @@
         {
           "difficulty": "hard",
           "qtype": "multi",
-          "prompt": "Visual: tap the formula that correctly says 'some student passed'.",
+          "prompt": "Tap the formula that correctly says 'some student passed'.",
           "options": [
             {
               "key": "F1",

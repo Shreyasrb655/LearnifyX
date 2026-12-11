@@ -343,7 +343,7 @@
     {
      "difficulty": "medium",
      "qtype": "multi",
-     "prompt": "Visual: this flat file stores each order with the student's details glued on. Tap every row that stores Riya's phone number.",
+     "prompt": "This flat file stores each order with the student's details glued on. Tap every row that stores Riya's phone number.",
      "options": [
       {
        "key": "O1",
@@ -438,7 +438,7 @@
     {
      "difficulty": "medium",
      "qtype": "multi",
-     "prompt": "Visual: Riya's phone was updated in row O2 only. Tap every row now holding her STALE old number.",
+     "prompt": "Riya's phone was updated in row O2 only. Tap every row now holding her STALE old number.",
      "options": [
       {
        "key": "O1",
@@ -532,7 +532,7 @@
     {
      "difficulty": "easy",
      "qtype": "ordering",
-     "prompt": "Visual: drag the three schema levels into order, the level closest to the user at the top.",
+     "prompt": "Drag the three schema levels into order, the level closest to the user at the top.",
      "options": [
       {
        "key": "A",
@@ -561,7 +561,7 @@
     {
      "difficulty": "easy",
      "qtype": "numeric",
-     "prompt": "Visual: the database version keeps a students table with each student exactly once. Count from the file: how many rows will students have?",
+     "prompt": "The database version keeps a students table with each student exactly once. Count from the file: how many rows will students have?",
      "presentation": {
       "kind": "count_entry",
       "sql": "SELECT COUNT(DISTINCT student)\nFROM orders_file;",
@@ -633,7 +633,7 @@
     {
      "difficulty": "medium",
      "qtype": "mcq",
-     "prompt": "Visual: the DBA replaces a B+ tree index with a hash index. Click the region where this change lives.",
+     "prompt": "The DBA replaces a B+ tree index with a hash index. Click the region where this change lives.",
      "options": [
       {
        "key": "A_ONLY",
@@ -669,7 +669,7 @@
     {
      "difficulty": "hard",
      "qtype": "multi",
-     "prompt": "Visual: tap every row whose deletion would erase a student's phone number from the file completely.",
+     "prompt": "Tap every row whose deletion would erase a student's phone number from the file completely.",
      "options": [
       {
        "key": "O1",

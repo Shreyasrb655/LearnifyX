@@ -13,7 +13,7 @@
             {
               "difficulty": "easy",
               "qtype": "multi",
-              "prompt": "Visual: before it had a DBMS, the college kept each student's phone number in every office's own file. Tap the rows that contradict each other.",
+              "prompt": "Before it had a DBMS, the college kept each student's phone number in every office's own file. Tap the rows that contradict each other.",
               "options": [
                 {"key": "F1", "text": "admissions.csv: Asha, 98450 11111"},
                 {"key": "F2", "text": "hostel.csv: Asha, 98450 22222"},
@@ -44,7 +44,7 @@
             {
               "difficulty": "medium",
               "qtype": "numeric",
-              "prompt": "Visual: map this ER design to relational tables. How many tables do you need?",
+              "prompt": "Map this ER design to relational tables. How many tables do you need?",
               "presentation": {
                 "kind": "count_entry",
                 "sql": "ER design:\n  STUDENT  --(M:N enrols)--  COURSE\n  DEPARTMENT --(1:N offers)--  COURSE",
@@ -70,7 +70,7 @@
             {
               "difficulty": "medium",
               "qtype": "multi",
-              "prompt": "Visual: tap every row this query returns.",
+              "prompt": "Tap every row this query returns.",
               "options": [
                 {"key": "O1", "text": "o1, Pune, 750"},
                 {"key": "O2", "text": "o2, Mysuru, 900"},
@@ -103,7 +103,7 @@
             {
               "difficulty": "medium",
               "qtype": "multi",
-              "prompt": "Visual: this table's key is (student_id, course_id). Tap every column that depends on only PART of the key.",
+              "prompt": "This table's key is (student_id, course_id). Tap every column that depends on only PART of the key.",
               "options": [
                 {"key": "C1", "text": "grade"},
                 {"key": "C2", "text": "student_name"},
@@ -134,7 +134,7 @@
             {
               "difficulty": "medium",
               "qtype": "numeric",
-              "prompt": "Visual: two transactions run interleaved, with no locks, in the order shown. A starts at 100. What is A at the end?",
+              "prompt": "Two transactions run interleaved, with no locks, in the order shown. A starts at 100. What is A at the end?",
               "presentation": {
                 "kind": "count_entry",
                 "sql": "A = 100 before the schedule starts\nT1 adds 50 to A; T2 takes 30 from A",
@@ -166,7 +166,7 @@
             {
               "difficulty": "easy",
               "qtype": "multi",
-              "prompt": "Visual: a robot vacuum cleaner. Tap every item that is one of its ACTUATORS.",
+              "prompt": "A robot vacuum cleaner. Tap every item that is one of its ACTUATORS.",
               "options": [
                 {"key": "V1", "text": "Drive wheels"},
                 {"key": "V2", "text": "Bump sensor"},
@@ -200,7 +200,7 @@
             {
               "difficulty": "medium",
               "qtype": "numeric",
-              "prompt": "Visual: breadth-first search finds a path from S to G on this grid (up, down, left, right; # is a wall). How many moves long is it?",
+              "prompt": "Breadth-first search finds a path from S to G on this grid (up, down, left, right; # is a wall). How many moves long is it?",
               "presentation": {
                 "kind": "count_entry",
                 "sql": "grid (row by row):\n  S . . #\n  # # . #\n  . . . G",
@@ -224,7 +224,7 @@
             {
               "difficulty": "medium",
               "qtype": "numeric",
-              "prompt": "Visual: A* has these four nodes on its frontier. Drag the bar to the f(n) of the node it expands next.",
+              "prompt": "A* has these four nodes on its frontier. Drag the bar to the f(n) of the node it expands next.",
               "presentation": {
                 "kind": "having_slider",
                 "sql": "frontier:\n  P  g=2  h=6\n  Q  g=4  h=3\n  R  g=1  h=9\n  T  g=5  h=4",
@@ -248,7 +248,7 @@
             {
               "difficulty": "medium",
               "qtype": "numeric",
-              "prompt": "Visual: count the rows of this truth table where (P ∨ Q) ∧ ¬R is true.",
+              "prompt": "Count the rows of this truth table where (P ∨ Q) ∧ ¬R is true.",
               "presentation": {
                 "kind": "count_entry",
                 "sql": "sentence: (P ∨ Q) ∧ ¬R",
@@ -277,7 +277,7 @@
             {
               "difficulty": "medium",
               "qtype": "numeric",
-              "prompt": "Visual: an inbox of 50 emails. An email contains the word \"prize\". What is the chance it is spam, in percent?",
+              "prompt": "An inbox of 50 emails. An email contains the word \"prize\". What is the chance it is spam, in percent?",
               "presentation": {
                 "kind": "count_entry",
                 "sql": "50 emails: 20 spam, 30 not spam\n\"prize\" appears in 12 spam and 3 not-spam emails",
@@ -300,7 +300,7 @@
             {
               "difficulty": "medium",
               "qtype": "numeric",
-              "prompt": "Visual: predict 'pass' when study hours are MORE than the threshold. Drag the bar to a threshold that gets every student right.",
+              "prompt": "Predict 'pass' when study hours are MORE than the threshold. Drag the bar to a threshold that gets every student right.",
               "presentation": {
                 "kind": "having_slider",
                 "dots_note": "Each dot is one student's study hours.",
