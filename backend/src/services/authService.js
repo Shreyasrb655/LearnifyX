@@ -236,7 +236,12 @@ export const authService = {
 
     const password_hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-    await pool.execute('UPDATE users SET password_hash = ? WHERE email = ?', [password_hash, reset.email]);
+    // final-pass B8: a new password signs out every device (sessions revoked, token_version bumped),
+    // so whoever knew the old password is not left signed in.
+    await pool.execute('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE email = ?', [password_hash, reset.email]);
+    await pool.execute(
+      `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'password_reset'
+        WHERE revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE email = ?)`, [reset.email]);
 
     // The link is single use: drop it and anything else outstanding for this account.
     await pool.execute('DELETE FROM password_resets WHERE email = ?', [reset.email]);

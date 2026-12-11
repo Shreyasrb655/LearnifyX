@@ -53,7 +53,10 @@ api.interceptors.response.use(
         }
       }
     }
-    if (error.response && error.response.status === 401) {
+    // final-pass B8: a 401 from signing in ("Invalid email or password") is an answer for the form,
+    // not an expired session: reloading /login here wiped the message before anyone could read it.
+    const signingIn = /\/auth\/(login|register|forgot-password|verify-reset-token|reset-password)$/.test(cfg?.url ?? '');
+    if (error.response && error.response.status === 401 && !signingIn) {
       localStorage.removeItem('token');
       window.location.href = '/login';
     }

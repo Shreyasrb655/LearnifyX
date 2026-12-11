@@ -58,7 +58,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] B5 task engine layouts + SQL safety (4 kinds x 360/390/768/desktop/landscape: no sideways scroll, buttons >= 44px, no overlapping text; Undo/Reset per kind; 13 unsafe or broken queries in the browser and 15 on the server; driver kt/fp/b5_tasks.mjs)
 - [x] B6 live monitor and messages (5 students at once, XSS text shown as text on both sides, one-student message reaches no one else, message-to-all once each, teacher refresh, finished rows show no Online, closed socket shows Disconnected; driver kt/fp/b6_live.mjs)
 - [x] B7 device lock (first login registers, incognito refused with the message on the login page + teacher bell, cleared localStorage or cookie still allowed, both cleared refused, reset ends the old session and frees the next device, lock off/on, admin on two devices; driver kt/fp/b7_device.mjs)
-- [ ] B8 auth and sessions
+- [x] B8 auth and sessions (wrong password message, logout, expired token API + page, token_version bump, password reset signs out, single-use link, 9 registration validation cases, empty register form; driver kt/fp/b8_auth.mjs; sleeping server in B10)
 - [ ] B9 every page 360px + desktop
 - [ ] B10 cold start and failure
 - [ ] B11 TiDB compatibility
