@@ -1,14 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Play } from 'lucide-react';
 import { checkQuery, MAX_QUERY_LENGTH, MAX_RESULT_ROWS } from './logic/sqlTask.js';
 import { ResetRow, btn, panel } from './taskUi.jsx';
 
-let sqlPromise = null;
-/** sql.js (same version as the server) is loaded once, only when a SQL task is opened. */
-function loadSql() {
-  sqlPromise ??= Promise.all([import('sql.js'), import('sql.js/dist/sql-wasm.wasm?url')])
-    .then(([mod, wasm]) => (mod.default ?? mod)({ locateFile: () => wasm.default }));
-  return sqlPromise;
+// final-pass B5: queries run in a Web Worker with a timeout (sqlBrowserWorker.js), so a query that never
+// ends cannot freeze the test page. The worker is replaced after a timeout.
+export const BROWSER_SQL_TIMEOUT_MS = 3000;
+const LOAD_TIMEOUT_MS = 60000; // first run downloads the SQL engine (slow networks)
+let worker = null;
+function runInWorker(schema, sql) {
+  return new Promise((resolve) => {
+    worker ??= new Worker(new URL('./sqlBrowserWorker.js', import.meta.url), { type: 'module' });
+    const w = worker;
+    const drop = () => { w.terminate(); if (worker === w) worker = null; };
+    let timer = setTimeout(() => { drop(); resolve({ error: 'Could not load the SQL engine. Check your connection and press Run again.' }); }, LOAD_TIMEOUT_MS);
+    w.onmessage = (e) => {
+      clearTimeout(timer);
+      if (e.data?.started) { timer = setTimeout(() => { drop(); resolve({ error: 'The query took too long.' }); }, BROWSER_SQL_TIMEOUT_MS); return; }
+      resolve(e.data);
+    };
+    w.onerror = (e) => { e.preventDefault?.(); clearTimeout(timer); drop(); resolve({ error: 'The query could not be run.' }); };
+    w.postMessage({ schema, sql, maxRows: MAX_RESULT_ROWS });
+  });
 }
 
 /** Write a query and press Run against the sample database in the browser. Nothing here says if it is right. */
@@ -16,20 +29,13 @@ export default function SqlTask({ spec, value, onChange, disabled }) {
   const sql = value?.sql ?? '';
   const [out, setOut] = useState(null); // { columns, rows } | { error }
   const [busy, setBusy] = useState(false);
-  const dbRef = useRef(null);
-  useEffect(() => () => { dbRef.current?.close(); dbRef.current = null; }, []);
   const run = async () => {
     const problem = checkQuery(sql);
     if (problem) { setOut({ error: problem }); return; }
     setBusy(true);
     try {
-      const SQL = await loadSql();
-      if (!dbRef.current) { dbRef.current = new SQL.Database(); dbRef.current.run(spec.schema); }
-      const res = dbRef.current.exec(sql.trim().replace(/;+\s*$/, ''));
-      const first = res[0];
-      const rows = first ? first.values : [];
-      setOut(rows.length > MAX_RESULT_ROWS ? { error: `The query returns more than ${MAX_RESULT_ROWS} rows.` } : { columns: first ? first.columns : [], rows });
-    } catch (e) { setOut({ error: String(e.message ?? e).slice(0, 200) }); } finally { setBusy(false); }
+      setOut(await runInWorker(spec.schema, sql.trim().replace(/;+\s*$/, '')));
+    } finally { setBusy(false); }
   };
   return (
     <div className="space-y-4" data-task="sql_query">
