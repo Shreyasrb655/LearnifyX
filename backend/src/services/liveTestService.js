@@ -3,6 +3,8 @@ import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
+import { addMessage, cleanMessage, clearAttemptMessages, markReceipts, messagesFor } from './testMessageService.js';
+import { deviceLabel } from '../utils/userAgent.js';
 
 /**
  * Phase 13 C: live monitoring of the evaluation and topic visual tests.
@@ -22,6 +24,31 @@ const MAX_ADD_MINUTES = 60;
 
 let io = null;
 export function attachIo(server) { io = server; }
+
+// logic-fixes 3.1: presence (device, last activity) is temporary: kept in memory only while the test
+// runs and dropped when it ends. A reconnecting page sends its device again.
+const presence = new Map();
+function touch(attemptId, patch = {}) {
+  presence.set(Number(attemptId), { ...presence.get(Number(attemptId)), ...patch, lastActivity: new Date() });
+}
+// Events that only say who is where right now. Submissions and the tab-switch log are kept.
+const PRESENCE_EVENTS = ['viewing', 'connected', 'reconnected', 'disconnected', 'idle', 'active', 'answered'];
+
+/** The test is over: forget presence, live answers and messages, then refresh the teacher's row. */
+export async function clearPresence(attemptId) {
+  const id = Number(attemptId);
+  try {
+    const a = await attemptRow(id);
+    if (!a || a.status === 'in_progress') return;
+    presence.delete(id);
+    await pool.query('DELETE FROM test_events WHERE attempt_id = ? AND type IN (?)', [id, PRESENCE_EVENTS]);
+    await pool.execute('DELETE FROM test_live_answers WHERE attempt_id = ?', [id]);
+    await clearAttemptMessages(id);
+    await pushCard(id);
+  } catch (err) {
+    console.error('[live] clear presence failed:', err.message);
+  }
+}
 
 const json = (v) => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
 export const isAnswered = (v) => (v && typeof v === 'object' && 'task' in v ? taskAnswered(v)
@@ -114,7 +141,12 @@ export async function buildCard(attemptId) {
   if (live && endsAt && endsAt.getTime() <= Date.now()) alerts.push('time_up');
 
   const name = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim() || a.email;
+  const here = live ? presence.get(a.id) : null;
   return {
+    device: here?.device ?? null,
+    presence: !live ? 'submitted' : connected ? 'online' : 'disconnected',
+    last_activity_at: here?.lastActivity ?? (live ? lastSeen : a.completed_at),
+    messages: live ? await messagesFor(a) : [],
     attempt_id: a.id,
     student: { id: a.user_id, name, email: a.email },
     test: a.kind === 'evaluation' ? 'Evaluation test' : a.kind === 'class_test' ? `Class test: ${a.class_test_title}` : `Visual test: ${a.topic_name}`,
@@ -218,13 +250,51 @@ export async function canJoin(user, attemptId) {
   return (await ownRunningAttempt(user.id, attemptId)).status;
 }
 
-export async function joinTest(user, attemptId) {
+export async function joinTest(user, attemptId, { device = null, userAgent = '' } = {}) {
   const a = await ownRunningAttempt(user.id, attemptId);
-  if (a.status !== 'in_progress') return { attempt: a, status: a.status };
+  if (a.status !== 'in_progress') return { attempt: a, status: a.status, messages: [] };
+  touch(a.id, { device: deviceLabel(device, userAgent) });
   const [[seen]] = await pool.execute(
     "SELECT COUNT(*) AS n FROM test_events WHERE attempt_id = ? AND type IN ('connected', 'reconnected')", [a.id]);
   await track(a, seen.n ? 'reconnected' : 'connected');
-  return { attempt: a, status: a.status };
+  return { attempt: a, status: a.status, messages: await messagesFor(a) };
+}
+
+// ---------- logic-fixes 3.4: teacher messages ----------
+
+export async function sendMessage(admin, { attemptId, classTestId, body }) {
+  const text = cleanMessage(body);
+  const push = (id, message) => io?.to(attemptRoom(id)).emit('test:message', { attempt_id: id, message });
+  if (attemptId) {
+    const a = await attemptRow(Number(attemptId));
+    if (!a || !isMonitoredTest(a.kind, a.test_pool)) throw ApiError.notFound('Test not found');
+    if (a.status !== 'in_progress') throw ApiError.conflict('This test has already finished');
+    const message = await addMessage({ senderId: admin.id, attemptId: a.id, body: text });
+    push(a.id, message);
+    await pushCard(a.id);
+    return { message, recipients: 1 };
+  }
+  const [running] = await pool.execute(
+    "SELECT id FROM assessment_attempts WHERE class_test_id = ? AND status = 'in_progress'", [Number(classTestId) || 0]);
+  if (!running.length) throw ApiError.conflict('No one is taking this test right now');
+  const message = await addMessage({ senderId: admin.id, classTestId: Number(classTestId), body: text });
+  for (const r of running) {
+    push(r.id, message);
+    await pushCard(r.id);
+  }
+  return { message, recipients: running.length };
+}
+
+/** The student's page says a message arrived ('delivered') or was read ('seen'). */
+export async function reportReceipt(user, { attemptId, ids, state }) {
+  const a = await ownRunningAttempt(user.id, attemptId);
+  if (a.status !== 'in_progress' || !['delivered', 'seen'].includes(state) || !Array.isArray(ids)) return;
+  const mine = new Set((await messagesFor(a)).map((m) => m.id));
+  const known = ids.map(Number).filter((id) => mine.has(id)).slice(0, 50);
+  if (!known.length) return;
+  await markReceipts(a.id, known, state);
+  if (state === 'seen') touch(a.id);
+  await pushCard(a.id);
 }
 
 export async function reportAnswer(user, { attemptId, questionId, index, response }) {
@@ -241,6 +311,7 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
     if (isAnswered(response)) g = q.qtype === 'task' ? await gradeTask(json(q.presentation), json(q.correct), response) : gradeAnswer(q.qtype, json(q.correct), response);
   } catch { /* ungradable: counts as wrong */ }
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
+  touch(a.id);
   await pool.execute(
     `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct), partial_score = VALUES(partial_score)`,
@@ -255,6 +326,7 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
 export async function reportPosition(user, { attemptId, index }) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress' || !Number.isInteger(index)) return;
+  touch(a.id);
   await track(a, 'viewing', { index });
 }
 
@@ -262,12 +334,14 @@ const FOCUS = { lost: 'focus_lost', regained: 'focus_regained' };
 export async function reportFocus(user, { attemptId, state, via }) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress' || !FOCUS[state]) return;
+  touch(a.id);
   await track(a, FOCUS[state], { via: ['visibility', 'blur'].includes(via) ? via : 'blur' });
 }
 
 export async function reportIdle(user, { attemptId, state, seconds }) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress' || !['idle', 'active'].includes(state)) return;
+  if (state === 'active') touch(a.id);
   await track(a, state, state === 'idle' ? { seconds: Math.max(IDLE_AFTER_SECONDS, Math.round(Number(seconds) || IDLE_AFTER_SECONDS)) } : null);
 }
 
@@ -346,6 +420,7 @@ export async function reportAway(user, { attemptId, ms }) {
   await track(a, 'auto_submitted', { reason: 'left_window', count, of: max, answered: answers.length, score_pct: result?.overall_pct ?? null });
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'left_window', count, max });
   await strikeHooks.autoSubmitted({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
+  await clearPresence(a.id);
   return { counted: true, count, max, auto_submitted: true };
 }
 
@@ -370,6 +445,7 @@ export async function onStarted(attemptId, resumed) {
 
 export async function onSubmitted(attemptId, result) {
   await track(Number(attemptId), 'submitted', { score_pct: result?.overall_pct ?? null });
+  await clearPresence(attemptId);
 }
 
 // ---------- admin actions (both logged as events with the admin as actor) ----------
@@ -407,6 +483,7 @@ export async function submitExpired(attemptId) {
   await pool.execute("UPDATE assessment_attempts SET ended_reason = 'time_up' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
   await track(a, 'time_up', { answered: answers.length, score_pct: result.overall_pct });
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'time_up' });
+  await clearPresence(a.id);
   return result;
 }
 
@@ -421,5 +498,6 @@ export async function endTest(admin, attemptId) {
   await pool.execute("UPDATE assessment_attempts SET ended_by = ?, ended_reason = CASE WHEN ended_reason = 'not_accepted' THEN ended_reason ELSE 'admin_ended' END WHERE id = ?", [admin.id, a.id]);
   await track(a, 'ended_by_admin', { by: admin.email, answered: answers.length, score_pct: result.overall_pct }, admin.id);
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id });
+  await clearPresence(a.id);
   return buildCard(a.id);
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { openSocket, request } from '../../services/socket';
+import { deviceHints } from '../../services/deviceHints';
 import { assessmentService } from '../../services/assessmentService';
 import { clearDraft } from '../assessment/assessmentUtils';
 
@@ -24,14 +25,34 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
   const isClassTest = attempt?.kind === 'class_test';
   const [warning, setWarning] = useState(null);
   const [policy, setPolicy] = useState(attempt?.tab_policy ?? null);
+  // logic-fixes 3.4: messages from the teacher during this test.
+  const [messages, setMessages] = useState([]);
 
   // Connection, focus and idle.
   useEffect(() => {
     if (!active) return undefined;
     const socket = openSocket();
     socketRef.current = socket;
-    const join = () => request(socket, 'test:join', { attemptId });
+    const receive = (list) => {
+      if (!list?.length) return;
+      setMessages((prev) => {
+        const byId = new Map(prev.map((m) => [m.id, m]));
+        list.forEach((m) => byId.set(m.id, { ...m, seen_at: byId.get(m.id)?.seen_at ?? m.seen_at }));
+        return [...byId.values()].sort((a, b) => a.id - b.id);
+      });
+      const fresh = list.filter((m) => !m.delivered_at).map((m) => m.id);
+      if (fresh.length) socket.emit('test:message-ack', { attemptId, ids: fresh, state: 'delivered' });
+    };
+    // Runs on every (re)connect, so a dropped connection re-joins the room and catches up on messages.
+    const join = async () => {
+      const device = await deviceHints();
+      const res = await request(socket, 'test:join', { attemptId, device });
+      if (res?.ok) receive(res.messages);
+    };
     socket.on('connect', join);
+    socket.on('test:message', (m) => {
+      if (Number(m.attempt_id) === Number(attemptId)) receive([m.message]);
+    });
     socket.on('test:time', (m) => {
       if (Number(m.attempt_id) !== Number(attemptId)) return;
       setLimitSeconds(m.time_limit_seconds);
@@ -75,7 +96,19 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       else { unloading = false; reportAway(); }
     };
     const onPageHide = () => { unloading = true; sessionStorage.removeItem(awayKey); };
+    // logic-fixes 3.3: on a computer, switching to another window leaves the page visible but blurred.
+    // Focus moving inside this page (a message banner, a menu, an input) is not leaving.
+    let awayBlur = null;
+    const onAwayBlur = () => {
+      clearTimeout(awayBlur);
+      awayBlur = setTimeout(() => {
+        if (!unloading && !document.hasFocus() && !sessionStorage.getItem(awayKey)) sessionStorage.setItem(awayKey, String(Date.now()));
+      }, 100);
+    };
+    const onAwayFocus = () => { clearTimeout(awayBlur); if (!document.hidden) reportAway(); };
     if (isClassTest) {
+      window.addEventListener('blur', onAwayBlur);
+      window.addEventListener('focus', onAwayFocus);
       document.addEventListener('visibilitychange', onAwayVisibility);
       window.addEventListener('pagehide', onPageHide);
       window.addEventListener('beforeunload', onPageHide);
@@ -118,6 +151,9 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       clearTimeout(blurTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('visibilitychange', onAwayVisibility);
+      clearTimeout(awayBlur);
+      window.removeEventListener('blur', onAwayBlur);
+      window.removeEventListener('focus', onAwayFocus);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', onPageHide);
       window.removeEventListener('blur', onBlur);
@@ -153,7 +189,14 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
     return undefined;
   }, [active, attempt, attemptId, answers]);
 
+  const markSeen = (ids) => {
+    if (!ids.length) return;
+    socketRef.current?.emit('test:message-ack', { attemptId, ids, state: 'seen' });
+    setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, seen_at: m.seen_at ?? new Date().toISOString() } : m)));
+  };
+
   return {
+    messages: active ? messages : [], markSeen,
     limitSeconds: active ? limitSeconds : (attempt?.time_limit_seconds ?? null), addedMinutes, ended,
     warning: active ? warning : null, dismissWarning: () => setWarning(null), policy: active && isClassTest ? policy : null,
   };

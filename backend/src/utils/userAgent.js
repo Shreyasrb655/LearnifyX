@@ -40,3 +40,20 @@ export function describeUserAgent(ua) {
   const label = browser && os ? `${browser} on ${os}${kind}` : (browser || os);
   return { label, type };
 }
+
+// logic-fixes 3.1: "Android · Chrome", "Windows · Edge" (+ model when the browser exposes one). Uses the
+// User-Agent Client Hints the page sends when it has them, else the User-Agent string.
+const tidy = (v) => String(v ?? '').replace(/[^\w .+\-()]/g, '').trim().slice(0, 32);
+const HINT_BROWSER = [[/edge/i, 'Edge'], [/opera|^opr/i, 'Opera'], [/samsung/i, 'Samsung Internet'], [/brave/i, 'Brave'], [/chrome/i, 'Chrome'], [/chromium/i, 'Chromium']];
+
+export function deviceLabel(hints, ua) {
+  const s = String(ua || '');
+  const brands = Array.isArray(hints?.brands) ? hints.brands.map((b) => String(b).slice(0, 40)).filter((b) => !/not.?a.?brand/i.test(b)) : [];
+  const hinted = HINT_BROWSER.find(([re]) => brands.some((b) => re.test(b)))?.[1];
+  const browser = hinted ?? (BROWSERS.find(([re]) => re.test(s)) || [null, null])[1];
+  const platform = tidy(hints?.platform);
+  const os = platform || (SYSTEMS.find(([re]) => re.test(s)) || [null, null])[1];
+  const model = tidy(hints?.model);
+  const label = [os, browser].filter(Boolean).join(' · ') || describeUserAgent(s).label;
+  return model && model !== 'K' ? `${label} · ${model}` : label;
+}

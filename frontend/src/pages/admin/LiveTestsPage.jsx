@@ -2,7 +2,7 @@ import { fmtIstTime } from '../../utils/ist';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  AlertTriangle, Bell, BellOff, CheckCircle2, Clock, EyeOff, Hourglass, Loader2, MousePointerClick, Plus, Radio, RotateCcw, Square, Wifi, WifiOff,
+  AlertTriangle, Bell, BellOff, CheckCircle2, Clock, EyeOff, Hourglass, Loader2, MonitorSmartphone, MousePointerClick, Plus, Radio, RotateCcw, Send, Square, Wifi, WifiOff,
 } from 'lucide-react';
 import { liveTestService } from '../../services/liveTestService';
 import { openSocket, request } from '../../services/socket';
@@ -45,7 +45,7 @@ const EVENT_LABEL = {
 const ALERT = {
   focus_lost: { label: 'Focus lost', icon: EyeOff, cls: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' },
   idle: { label: 'Idle 2 min+', icon: Hourglass, cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' },
-  disconnected: { label: 'Offline', icon: WifiOff, cls: 'bg-slate-200 text-slate-700 dark:bg-slate-600/60 dark:text-slate-200' },
+  disconnected: { label: 'Disconnected', icon: WifiOff, cls: 'bg-slate-200 text-slate-700 dark:bg-slate-600/60 dark:text-slate-200' },
   time_up: { label: 'Time up', icon: Clock, cls: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' },
 };
 
@@ -96,7 +96,39 @@ function beep() {
   } catch { /* no audio available */ }
 }
 
-function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, busy }) {
+/** "just now", "40 s ago", "3 min ago". */
+function ago(at, now) {
+  if (!at) return 'never';
+  const s = Math.max(0, Math.round((now - new Date(at).getTime()) / 1000));
+  return s < 10 ? 'just now' : s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : timeOf(at);
+}
+
+const receipt = (m) => (m.seen_at ? 'Seen' : m.delivered_at ? 'Delivered' : 'Sent');
+
+/** logic-fixes 3.4: one line to type a message (max 300 characters); students cannot reply. */
+function MessageBox({ label, onSend, testid }) {
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!text.trim() || sending) return;
+    setSending(true);
+    if (await onSend(text.trim())) setText('');
+    setSending(false);
+  };
+  return (
+    <form onSubmit={submit} className="flex gap-2" data-testid={testid}>
+      <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} aria-label={label} placeholder={label}
+        className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
+      <button type="submit" disabled={!text.trim() || sending}
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border-2 border-b-4 border-slate-200 px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
+        {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
+      </button>
+    </form>
+  );
+}
+
+function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, onMessage, busy }) {
   const running = card.status === 'in_progress';
   const left = card.ends_at ? Math.max(0, Math.round((new Date(card.ends_at).getTime() - now) / 1000)) : null;
   const st = STATUS[card.status] ?? STATUS.in_progress;
@@ -124,11 +156,20 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, busy }) {
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${st.cls}`}>{st.label}</span>
           {running && (
             <span className={`inline-flex items-center gap-1 text-xs font-medium ${card.connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} data-testid="live-connection">
-              {card.connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />} {card.connected ? 'Online' : 'Offline'}
+              {card.connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />} {card.connected ? 'Online' : 'Disconnected'}
             </span>
           )}
         </div>
       </header>
+
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+        {running && (
+          <span className="inline-flex items-center gap-1 font-semibold" data-testid="live-device">
+            <MonitorSmartphone className="h-3.5 w-3.5" aria-hidden="true" /> {card.device ?? 'Device not reported yet'}
+          </span>
+        )}
+        <span data-testid="live-last-activity">Last activity {ago(card.last_activity_at, now)}</span>
+      </p>
 
       <dl className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <div className="rounded-xl bg-slate-100 px-3 py-2 dark:bg-slate-900/60">
@@ -194,6 +235,22 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, busy }) {
           </li>
         ))}
       </ol>
+
+      {running && (
+        <div className="mt-3 space-y-2">
+          {card.messages?.length > 0 && (
+            <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300" aria-label="Messages sent" data-testid="live-messages">
+              {card.messages.slice(-3).map((m) => (
+                <li key={m.id} className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-words">“{m.body}”{m.to_all ? ' (to all)' : ''}</span>
+                  <span className={`shrink-0 font-bold ${m.seen_at ? 'text-emerald-600 dark:text-emerald-400' : ''}`} data-testid="message-status">{receipt(m)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <MessageBox label={`Message ${card.student.name}`} onSend={(text) => onMessage({ attempt_id: card.attempt_id, body: text })} testid="message-one" />
+        </div>
+      )}
 
       {running && (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -301,7 +358,23 @@ export default function LiveTestsPage() {
     .sort((a, b) => (a.status === 'in_progress' ? 0 : 1) - (b.status === 'in_progress' ? 0 : 1)
       || b.alerts.length - a.alerts.length || new Date(b.started_at) - new Date(a.started_at));
   const running = all.filter((c) => c.status === 'in_progress');
-  const focusOut = running.filter((c) => c.alerts.includes('focus_lost')).length;
+  // Header counts follow the test filter.
+  const joined = all.filter(matchesTest);
+  const active = joined.filter((c) => c.presence === 'online').length;
+  const submitted = joined.filter((c) => c.status !== 'in_progress').length;
+  const liveClassTests = [...new Map(running.filter((c) => c.class_test_id).map((c) => [c.class_test_id, c.test])).entries()]
+    .filter(([id]) => !testFilter.startsWith('ct:') || testFilter === `ct:${id}`);
+
+  const sendMessage = async (payload) => {
+    try {
+      const res = await liveTestService.message(payload);
+      addToast({ type: 'success', title: 'Message sent', message: `Sent to ${res.data.recipients} student${res.data.recipients === 1 ? '' : 's'}.` });
+      return true;
+    } catch (err) {
+      addToast({ type: 'error', title: 'Message not sent', message: err.response?.data?.message ?? 'Try again.' });
+      return false;
+    }
+  };
   const withAlerts = running.filter((c) => c.alerts.length).length;
 
   const addTime = async (card, minutes) => {
@@ -356,11 +429,18 @@ export default function LiveTestsPage() {
       </PageHero>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-4">
-        <Kpi label="In a test now" value={running.length} icon={MousePointerClick} />
-        <Kpi label="Focus lost now" value={focusOut} icon={EyeOff} accent="red" />
+        <Kpi label="Active now" value={active} icon={MousePointerClick} />
+        <Kpi label="Joined" value={joined.length} icon={Radio} />
+        <Kpi label="Submitted" value={submitted} icon={CheckCircle2} accent="green" />
         <Kpi label="With any alert" value={withAlerts} icon={AlertTriangle} accent="amber" />
-        <Kpi label="Finished (last 30 min)" value={all.length - running.length} icon={CheckCircle2} accent="green" />
       </div>
+
+      {liveClassTests.map(([id, label]) => (
+        <div key={id} className="admin-card p-4">
+          <p className="mb-2 text-sm font-extrabold text-slate-900 dark:text-white">Message everyone in {label.replace(/^Class test: /, '')}</p>
+          <MessageBox label="Message all students in this test" onSend={(text) => sendMessage({ class_test_id: id, body: text })} testid="message-all" />
+        </div>
+      ))}
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by subject">
         {['all', ...subjects].map((s) => (
@@ -403,7 +483,7 @@ export default function LiveTestsPage() {
           {shown.map((c) => (
             <LiveCard key={c.attempt_id} card={c} now={serverNow} busy={busy === c.attempt_id}
               flashing={Boolean(flash[c.attempt_id] && now - flash[c.attempt_id] < FLASH_MS)}
-              onAddTime={addTime} onEnd={setEnding} onReset={resetWarnings} />
+              onAddTime={addTime} onEnd={setEnding} onReset={resetWarnings} onMessage={sendMessage} />
           ))}
         </div>
       )}

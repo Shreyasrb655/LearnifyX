@@ -66,16 +66,19 @@ export function initSocket(httpServer) {
       return { cards: await live.liveCards() };
     }));
 
-    socket.on('test:join', handle(socket, async ({ attemptId }) => {
+    socket.on('test:join', handle(socket, async ({ attemptId, device }) => {
       if (user.role !== 'STUDENT') throw new Error('Students only');
       const id = Number(attemptId);
       // Validate first (theirs, monitored), then join: the room carries "time added" / "ended".
       const status = await live.canJoin(user, id);
       socket.join(live.attemptRoom(id));
       socket.data.attemptId = id;
-      await live.joinTest(user, id);
-      return { status };
+      const { messages } = await live.joinTest(user, id, { device, userAgent: socket.handshake.headers['user-agent'] });
+      return { status, messages };
     }));
+
+    // logic-fixes 3.4: delivered / seen receipts for teacher messages (students never send text).
+    socket.on('test:message-ack', handle(socket, (p) => live.reportReceipt(user, p)));
 
     socket.on('test:answer', handle(socket, (p) => live.reportAnswer(user, p)));
     socket.on('test:position', handle(socket, (p) => live.reportPosition(user, p)));

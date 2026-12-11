@@ -1,3 +1,4 @@
+import TestMessages from '../live/TestMessages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Clock, Loader2, Pause } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
@@ -200,6 +201,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   return (
     <div className="scene-surface scene-vibrant space-y-5" style={topicVars(EVAL_THEME_TOPIC)} data-steve-avoid data-testid="eval-runner"
       data-index={index} data-topic={question.topic_id}>
+      <TestMessages messages={live.messages} onSeen={live.markSeen} />
       <div className="scene-card edge-result p-4 sm:p-5" data-testid="test-header">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>

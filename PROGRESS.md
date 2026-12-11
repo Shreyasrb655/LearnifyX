@@ -29,10 +29,10 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 - [x] 2.7 list of <60% accepted evaluations (report only) (local: 0 of 176; query in backend/scripts/list_low_answer_evaluations.sql)
 
 ## Part 3: live monitoring, device lock, messages, loading
-- [ ] 3.1 live monitor fields
+- [x] 3.1 live monitor fields (scripts/test_live_tests.mjs; browser check in final verify)
 - [ ] 3.2 single-device login
-- [ ] 3.3 tab switching re-verify
-- [ ] 3.4 teacher → student messages
+- [x] 3.3 tab switching re-verify (added desktop blur > 2 s; server policy in test_live_tests.mjs; browser check in final verify)
+- [x] 3.4 teacher → student messages (test_live_tests.mjs; browser check in final verify)
 - [x] 3.5 live-test loading bug (commit logic-fixes 3.5; evidence: backend/scripts/test_live_schedule.mjs passed with DB_TIMEZONE unset, +00:00, +05:30; tidb_audit 0/0)
 
 ## Final

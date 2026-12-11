@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { clearClassTestMessages } from './testMessageService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assessmentService } from './assessmentService.js';
 import { onStarted, submitExpired, tabPolicy } from './liveTestService.js';
@@ -418,6 +419,7 @@ export async function tick() {
   for (const ct of closed) {
     const [u] = await pool.execute('UPDATE class_tests SET results_notified_at = ? WHERE id = ? AND results_notified_at IS NULL', [now, ct.id]);
     if (!u.affectedRows) continue;
+    await clearClassTestMessages(ct.id);
     const [done] = await pool.execute("SELECT user_id FROM assessment_attempts WHERE class_test_id = ? AND status = 'completed'", [ct.id]);
     await hooks.resultsReady(ct, done.map((r) => r.user_id));
   }

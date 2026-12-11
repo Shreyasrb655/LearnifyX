@@ -1,3 +1,4 @@
+import TestMessages from '../live/TestMessages';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Clock, Loader2 } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
@@ -116,6 +117,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     // data-steve-avoid: the wandering Steve never sits on the running test.
     <div className="space-y-6" data-steve-avoid>
       <TabWarningModal warning={live.warning} onClose={live.dismissWarning} />
+      <TestMessages messages={live.messages} onSeen={live.markSeen} />
       {/* Header: progress + timer */}
       <div className={vibrant ? 'scene-card edge-result p-5' : 'bg-card-bg border border-card-border rounded-2xl p-5'} data-testid="test-header">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">

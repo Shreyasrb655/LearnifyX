@@ -10,3 +10,6 @@ ALTER TABLE class_tests ADD COLUMN IF NOT EXISTS task_count TINYINT UNSIGNED NUL
 -- MariaDB (local) only: the options-by-type CHECK must allow 'task' (TiDB does not keep this CHECK, skip these two lines there).
 ALTER TABLE assessment_questions DROP CONSTRAINT IF EXISTS chk_aq_options_by_type;
 ALTER TABLE assessment_questions ADD CONSTRAINT chk_aq_options_by_type CHECK (qtype IN ('mcq','multi','ordering') AND options IS NOT NULL OR qtype IN ('fill_blank','numeric','code_output','descriptive','sql_query','task') AND options IS NULL);
+-- Part 3.4: teacher messages in a live test (rows are deleted when the test ends).
+CREATE TABLE IF NOT EXISTS test_messages (id INT AUTO_INCREMENT PRIMARY KEY, class_test_id INT NULL, attempt_id INT NULL, sender_id INT NULL, body VARCHAR(300) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_tm_attempt (attempt_id), KEY idx_tm_class_test (class_test_id));
+CREATE TABLE IF NOT EXISTS test_message_receipts (message_id INT NOT NULL, attempt_id INT NOT NULL, delivered_at DATETIME NULL, seen_at DATETIME NULL, PRIMARY KEY (message_id, attempt_id));
