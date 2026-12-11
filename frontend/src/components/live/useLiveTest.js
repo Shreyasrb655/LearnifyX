@@ -165,14 +165,24 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
     };
   }, [active, attemptId, isClassTest]);
 
-  // The question on screen.
-  useEffect(() => {
-    if (active && socketRef.current) socketRef.current.emit('test:position', { attemptId, index });
-  }, [active, attemptId, index]);
-
   // Answer changes, debounced per question (a slider drag sends once it settles).
   const sent = useRef({});
   const pending = useRef({});
+  const queued = useRef({});
+
+  // The question on screen. A debounced answer still waiting is sent first: sent after the move, its
+  // index (the question answered) would put the teacher's "task x of n" back on the previous task.
+  useEffect(() => {
+    if (!active || !socketRef.current) return;
+    for (const [qid, payload] of Object.entries(queued.current)) {
+      clearTimeout(pending.current[qid]);
+      sent.current[qid] = payload.key;
+      socketRef.current.emit('test:answer', payload.message);
+    }
+    queued.current = {};
+    socketRef.current.emit('test:position', { attemptId, index });
+  }, [active, attemptId, index]);
+
   useEffect(() => {
     if (!active) return undefined;
     const ids = (attempt.questions ?? []).map((q) => q.question_id);
@@ -181,9 +191,12 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       const key = JSON.stringify(value ?? null);
       if ((sent.current[qid] ?? 'null') === key) continue;
       clearTimeout(pending.current[qid]);
+      const message = { attemptId, questionId: qid, index: i, response: value ?? null };
+      queued.current[qid] = { key, message };
       pending.current[qid] = setTimeout(() => {
+        delete queued.current[qid];
         sent.current[qid] = key;
-        socketRef.current?.emit('test:answer', { attemptId, questionId: qid, index: i, response: value ?? null });
+        socketRef.current?.emit('test:answer', message);
       }, ANSWER_DEBOUNCE_MS);
     }
     return undefined;
