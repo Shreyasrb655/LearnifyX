@@ -5,7 +5,10 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const ROOT = new URL('../src/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const here = (rel) => new URL(rel, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+// final-pass B11: every place SQL runs against TiDB: the API, the scripts run on it at deploy time
+// (load_tasks, verify_task_keys --mark, smoke checks) and the ML service (Python).
+const ROOTS = [['src', here('../src/')], ['scripts', here('./')], ['ml-service/app', here('../../ml-service/app/')]];
 
 const RULES = [
   {
@@ -51,31 +54,33 @@ function* files(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) yield* files(p);
-    else if (/\.(m?js)$/.test(name)) yield p;
+    else if (/\.(m?js|py)$/.test(name) && name !== 'tidb_audit.mjs') yield p;
   }
 }
 
 // SQL-looking template literals and quoted strings.
 const SQL_START = /^\s*(SELECT|INSERT|UPDATE|DELETE|WITH|REPLACE|ALTER|CREATE)\b/i;
 function* statements(src) {
-  const re = /`([^`\\]*(?:\\.[^`\\]*)*)`|'((?:[^'\\\n]|\\.)*)'/g;
+  const re = /`([^`\\]*(?:\\.[^`\\]*)*)`|"""([\s\S]*?)"""|'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g;
   let m;
   while ((m = re.exec(src))) {
-    const text = m[1] ?? m[2];
+    const text = m[1] ?? m[2] ?? m[3] ?? m[4];
     if (text && SQL_START.test(text)) yield { text, line: src.slice(0, m.index).split('\n').length };
   }
 }
 
 let errors = 0; let warnings = 0;
-for (const file of files(ROOT)) {
+let scanned = 0;
+for (const [label, ROOT] of ROOTS) for (const file of files(ROOT)) {
   const src = readFileSync(file, 'utf8');
+  scanned += 1;
   for (const { text, line } of statements(src)) {
     for (const rule of RULES) {
       if (!rule.test(text)) continue;
       if (rule.level === 'error') errors++; else warnings++;
-      console.log(`${rule.level.toUpperCase()} ${rule.id}  src/${relative(ROOT, file).replace(/\\/g, '/')}:${line}\n  ${rule.why}\n  ${text.replace(/\s+/g, ' ').slice(0, 160)}\n`);
+      console.log(`${rule.level.toUpperCase()} ${rule.id}  ${label}/${relative(ROOT, file).replace(/\\/g, '/')}:${line}\n  ${rule.why}\n  ${text.replace(/\s+/g, ' ').slice(0, 160)}\n`);
     }
   }
 }
-console.log(`TiDB audit: ${errors} error(s), ${warnings} warning(s)`);
+console.log(`TiDB audit (${scanned} files in ${ROOTS.map(([l]) => l).join(', ')}): ${errors} error(s), ${warnings} warning(s)`);
 process.exitCode = errors ? 1 : 0;

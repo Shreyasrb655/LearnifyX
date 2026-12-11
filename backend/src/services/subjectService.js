@@ -6,12 +6,11 @@ export const subjectService = {
    * Get all subjects with topic count and optional user progress.
    */
   async getAll(userId = null) {
+    // final-pass B11: a counted subquery, not "s.* ... GROUP BY s.id", so it passes ONLY_FULL_GROUP_BY
+    // on any server (local MariaDB refused it with that mode on).
     let query = `
-      SELECT s.*, COUNT(DISTINCT t.id) as topic_count
+      SELECT s.*, (SELECT COUNT(*) FROM topics t WHERE t.subject_id = s.id) AS topic_count
       FROM subjects s
-      LEFT JOIN topics t ON t.subject_id = s.id
-      
-      GROUP BY s.id
       ORDER BY s.name
     `;
 

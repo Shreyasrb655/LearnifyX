@@ -12,13 +12,14 @@ export const quizService = {
     }
     
     if (userId) {
-      query = 'SELECT q.*, COUNT(qa.id) as attempt_count, MAX(qa.score) as best_score FROM quizzes q LEFT JOIN quiz_attempts qa ON q.id = qa.quiz_id AND qa.user_id = ?';
+      // final-pass B11: aggregated in a derived table, so ONLY_FULL_GROUP_BY passes on any server.
+      query = `SELECT q.*, COALESCE(qa.attempt_count, 0) AS attempt_count, qa.best_score FROM quizzes q
+        LEFT JOIN (SELECT quiz_id, COUNT(*) AS attempt_count, MAX(score) AS best_score FROM quiz_attempts WHERE user_id = ? GROUP BY quiz_id) qa ON qa.quiz_id = q.id`;
       params = [userId];
       if (topicId) {
         query += ' WHERE q.topic_id = ?';
         params.push(topicId);
       }
-      query += ' GROUP BY q.id';
     }
     
     const [rows] = await pool.execute(query, params);
