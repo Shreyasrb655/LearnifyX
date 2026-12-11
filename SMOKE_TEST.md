@@ -24,8 +24,8 @@ node scripts/smoke_live.mjs https://learnifyx-api.onrender.com
   8. A student is refused the admin API.
 - Every step prints `PASS` or `FAIL` with its HTTP status. The last line is `ALL PASSED` or `N step(s) FAILED`. The exit code is 0 only when every step passed.
 - At the end it asks for a teacher email and password, with the password hidden as you type. It uses them only to delete the throwaway student through the admin API.
-  - If you press Enter to skip (or run with `--keep`), it prints the two SQL lines to run in the TiDB SQL editor instead.
-  - After an API delete it prints one optional line for the student's device-log row, which no page shows once the user is gone.
+  - If you press Enter to skip (or run with `--keep`), it prints the three SQL lines to run in the TiDB SQL editor instead.
+  - The API delete also removes the student's saved knowledge state and device-lock log, so nothing is left behind.
 - Everything it writes belongs to the throwaway student. For everything else it only reads.
 
 If the dashboard-level step says `ML service waking`, that is expected on a cold start: the levels are the last saved values. Run it again a minute later to see the live values.

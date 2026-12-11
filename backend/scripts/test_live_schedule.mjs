@@ -61,6 +61,8 @@ try {
 } catch (e) { console.error('FAIL', e); process.exitCode = 1; }
 finally {
   if (ctId) await pool.execute('DELETE FROM class_tests WHERE id = ?', [ctId]);
+  // decision 5: the user's saved knowledge state and device-lock log go too
+  if (made.length) await (await import('../src/services/userCleanup.js')).deleteUserSideRows(pool, made);
   if (made.length) await pool.query("DELETE FROM users WHERE id IN (?) AND email LIKE 'schedtest\\_%@test.local'", [made]);
   server.close(); await pool.end(); setTimeout(() => process.exit(), 300);
 }

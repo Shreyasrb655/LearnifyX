@@ -258,6 +258,8 @@ async function cleanup() {
   if (process.env.KEEP) return;
   if (classTestId) await pool.execute('DELETE FROM class_tests WHERE id = ?', [classTestId]);
   await pool.execute("DELETE FROM announcements WHERE title = 'Script announcement'");
+  // decision 5: the user's saved knowledge state and device-lock log go too
+  if (made.length) await (await import('../src/services/userCleanup.js')).deleteUserSideRows(pool, made);
   if (made.length) await pool.query("DELETE FROM users WHERE id IN (?) AND email LIKE 'ct\_%@test.local'", [made]);
   console.log(`  deleted test students ${made.join(', ')}${classTestId ? ` and class test ${classTestId}` : ''}`);
 }

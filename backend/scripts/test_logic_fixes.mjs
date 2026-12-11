@@ -253,6 +253,8 @@ finally {
   if (tests.length) await pool.query('DELETE FROM class_tests WHERE id IN (?)', [tests]);
   if (made.length) await pool.query('DELETE FROM device_lock_events WHERE user_id IN (?)', [made]);
   if (made.length) await pool.query('DELETE FROM kt_state_cache WHERE user_id IN (?)', [made]);
+  // decision 5: the user's saved knowledge state and device-lock log go too
+  if (made.length) await (await import('../src/services/userCleanup.js')).deleteUserSideRows(pool, made);
   if (made.length) await pool.query("DELETE FROM users WHERE id IN (?) AND email LIKE 'lf\\_%@test.local'", [made]);
   console.log(`  cleaned up ${made.length} users, ${tests.length} class tests`);
   server.close(); await pool.end(); setTimeout(() => process.exit(), 300);

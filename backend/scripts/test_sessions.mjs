@@ -128,6 +128,8 @@ console.log(`\n${passed} checks passed.`);
 finally {
   if (lockRow) await pool.query("UPDATE app_settings SET value = ? WHERE name = 'device_lock'", [lockRow.value]);
   else await pool.query("DELETE FROM app_settings WHERE name = 'device_lock'");
+  // decision 5: the user's saved knowledge state and device-lock log go too
+  if (userId) await (await import('../src/services/userCleanup.js')).deleteUserSideRows(pool, [userId]);
   if (userId) await pool.query("DELETE FROM users WHERE id = ? AND email LIKE 'p13s\\_%@test.local'", [userId]);
   console.log(`  device lock restored (${lockRow?.value ?? 'default on'}); test student ${userId ?? '-'} deleted`);
   await pool.end();

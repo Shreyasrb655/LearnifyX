@@ -390,6 +390,8 @@ try {
     await pool.query('DELETE FROM test_messages WHERE class_test_id IN (?)', [tests]);
     await pool.query('DELETE FROM class_tests WHERE id IN (?)', [tests]);
   }
+  // decision 5: the user's saved knowledge state and device-lock log go too
+  if (made.length) await (await import('../src/services/userCleanup.js')).deleteUserSideRows(pool, made);
   if (made.length) await pool.query("DELETE FROM users WHERE id IN (?) AND email LIKE 'p13l\\_%@test.local'", [made]);
   console.log(`cleaned up ${made.length} users, ${tests.length} class tests`);
   server?.close();

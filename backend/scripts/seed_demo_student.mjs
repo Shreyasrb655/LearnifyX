@@ -388,6 +388,8 @@ async function main() {
        WHERE CONSTRAINT_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'users' AND DELETE_RULE <> 'CASCADE'`
     );
     if (blocking.length) throw new Error(`These FKs into users do not cascade: ${JSON.stringify(blocking)}`);
+    // decision 5: the saved knowledge state and device-lock log have no FK, so they go explicitly
+    await (await import('../src/services/userCleanup.js')).deleteUserSideRows(pool, [existing[0].id]);
     await pool.execute('DELETE FROM users WHERE id = ? AND email = ? AND usn = ?', [existing[0].id, EMAIL, USN]);
     console.log(`reset: removed demo user ${existing[0].id}`);
   }

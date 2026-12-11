@@ -566,6 +566,9 @@ async function reset() {
     console.error('Refusing to --reset: these FKs into users do not cascade:', blocking);
     process.exit(1);
   }
+  // decision 5: the saved knowledge state and device-lock log have no FK, so they go explicitly
+  const [syn] = await pool.query('SELECT id FROM users WHERE is_synthetic = 1');
+  await (await import('../src/services/userCleanup.js')).deleteUserSideRows(pool, syn.map((r) => r.id));
   const [res] = await pool.query('DELETE FROM users WHERE is_synthetic = 1');
   console.log(`reset: deleted ${res.affectedRows} synthetic users (child rows cascaded)`);
 }

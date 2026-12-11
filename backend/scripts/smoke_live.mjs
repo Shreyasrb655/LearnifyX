@@ -187,7 +187,7 @@ try {
 }
 
 // 11. Delete the throwaway student
-const sql = `DELETE FROM device_lock_events WHERE user_id = ${Number(S.id)};\nDELETE FROM users WHERE id = ${Number(S.id)} AND email = '${email}';`;
+const sql = `DELETE FROM kt_state_cache WHERE user_id = ${Number(S.id)};\nDELETE FROM device_lock_events WHERE user_id = ${Number(S.id)};\nDELETE FROM users WHERE id = ${Number(S.id)} AND email = '${email}';`;
 let deleted = false;
 if (!KEEP && process.stdin.isTTY) {
   console.log(`\nDelete the throwaway student (id ${S.id}) now? Sign in as a teacher/admin, or press Enter to skip.`);
@@ -206,8 +206,6 @@ if (!KEEP && process.stdin.isTTY) {
 }
 if (!deleted) {
   console.log(`\nThe throwaway student was NOT deleted. Remove it on the database (TiDB SQL editor):\n${sql}`);
-} else {
-  console.log(`\nOptional tidy-up of its device log row (hidden from every page once the user is gone):\nDELETE FROM device_lock_events WHERE user_id = ${Number(S.id)};`);
 }
 
 console.log(`\n${failed ? `${failed} step(s) FAILED` : 'ALL PASSED'}`);

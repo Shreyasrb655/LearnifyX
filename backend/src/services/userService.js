@@ -1,5 +1,6 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
+import { deleteUserSideRows } from './userCleanup.js';
 
 class UserService {
   async getProfile(userId) {
@@ -115,15 +116,20 @@ class UserService {
   }
 
   async deleteStudent(id) {
-    const [result] = await pool.execute(
-      'DELETE FROM users WHERE id = ? AND role = "STUDENT"',
-      [id]
-    );
-    
-    if (result.affectedRows === 0) {
-      throw new ApiError(404, 'Student not found');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.execute("DELETE FROM users WHERE id = ? AND role = 'STUDENT'", [id]);
+      if (result.affectedRows === 0) throw new ApiError(404, 'Student not found');
+      // decision 5: the saved knowledge state and the device-lock log go too (no FK cascade there)
+      await deleteUserSideRows(conn, [id]);
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
     }
-    
     return { success: true, message: 'Student deleted successfully' };
   }
 }
