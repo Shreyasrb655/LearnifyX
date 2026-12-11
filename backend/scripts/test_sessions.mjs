@@ -1,13 +1,15 @@
 // Phase 13 A2: device sessions end to end against a running backend.
 //   node scripts/test_sessions.mjs            (API defaults to http://localhost:5000/api)
-// Creates one throwaway student (p13s_<ts>@test.local), prints its id, and leaves deleting it
-// to the caller (ids are printed so the run's test students can be removed at the end).
+// Creates one throwaway student (p13s_<ts>@test.local) and deletes it at the end.
+// Final pass B1: several devices per student only exist with the device lock off (logic-fixes 3.2), so the
+// lock is switched off for this run and put back as it was afterwards (test_logic_fixes.mjs covers the lock).
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { describeUserAgent } from '../src/utils/userAgent.js';
 import { isLanOrigin } from '../src/utils/lan.js';
 import dotenv from 'dotenv';
 dotenv.config({ quiet: true });
+const { default: pool } = await import('../src/config/database.js');
 
 const API = process.env.API || 'http://localhost:5000/api';
 const UA_PHONE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
@@ -48,6 +50,10 @@ assert.ok(!isLanOrigin('https://evil.example.com'));
 ok('LAN origin check');
 
 // ── end to end ──
+const [[lockRow]] = await pool.query("SELECT value FROM app_settings WHERE name = 'device_lock'");
+await pool.query("INSERT INTO app_settings (name, value) VALUES ('device_lock', 'off') ON DUPLICATE KEY UPDATE value = 'off'");
+let userId = null;
+try {
 const stamp = Date.now();
 const email = `p13s_${stamp}@test.local`;
 const password = 'Test@12345';
@@ -56,7 +62,7 @@ const reg = await call('POST', '/auth/register', {
   body: { first_name: 'P13', last_name: 'Sessions', email, password, age: 20, usn: `P13S${String(stamp).slice(-8)}`, branch: 'ISE', semester: 4 },
 });
 assert.equal(reg.status, 201, JSON.stringify(reg.json));
-const userId = reg.json.data.user.id;
+userId = reg.json.data.user.id;
 console.log(`  (test student id ${userId}, ${email})`);
 const tLaptop = reg.json.data.token;
 assert.ok(jwt.decode(tLaptop).sid, 'register token carries a sid');
@@ -117,4 +123,12 @@ const tLaptop2 = (await call('POST', '/auth/login', { ua: UA_LAPTOP, body: { ema
 assert.equal((await call('GET', '/auth/me', { token: tLaptop2 })).status, 200);
 ok('new login after logout-others works');
 
-console.log(`\n${passed} checks passed. TEST_STUDENT_ID=${userId}`);
+console.log(`\n${passed} checks passed.`);
+} catch (e) { console.error('FAIL', e); process.exitCode = 1; }
+finally {
+  if (lockRow) await pool.query("UPDATE app_settings SET value = ? WHERE name = 'device_lock'", [lockRow.value]);
+  else await pool.query("DELETE FROM app_settings WHERE name = 'device_lock'");
+  if (userId) await pool.query("DELETE FROM users WHERE id = ? AND email LIKE 'p13s\\_%@test.local'", [userId]);
+  console.log(`  device lock restored (${lockRow?.value ?? 'default on'}); test student ${userId ?? '-'} deleted`);
+  await pool.end();
+}

@@ -51,7 +51,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] A5 monitor live score wording with partial marks
 
 ## Part B (findings in BUGS.md)
-- [ ] B1 automated suites
+- [x] B1 automated suites
 - [ ] B2 consistency audit
 - [ ] B3 role and access
 - [ ] B4 test-taking edge cases
