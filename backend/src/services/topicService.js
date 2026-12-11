@@ -127,8 +127,8 @@ class TopicService {
     );
     // Standard (text) and visual topic-test pools are counted apart; each is its own test.
     const [[{ questions, visual }]] = await pool.execute(
-      `SELECT COALESCE(SUM(presentation IS NULL), 0) AS questions, COALESCE(SUM(presentation IS NOT NULL), 0) AS visual
-       FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0`,
+      `SELECT 0 AS questions, COUNT(*) AS visual FROM assessment_questions
+       WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0 AND qtype = 'task' AND task_verified = 1`,
       [id]
     );
 

@@ -1,5 +1,7 @@
 // Shared helpers for the knowledge-tracing views (student Progress Report and the admin hub).
 
+export const KNOWLEDGE_TIP = 'Estimated chance of answering a medium question correctly. Updates as you learn.';
+
 export const LEVELS = ['weak', 'developing', 'strong', 'unassessed'];
 
 // Pills and bars per level, for both surfaces: the student pages use the navy theme tokens, the

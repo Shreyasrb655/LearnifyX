@@ -5,6 +5,7 @@ import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
 import { VideoModal, fmtDuration, useVideoPicks } from '../videos/videoBits';
 import { knowledgeLabel, levelStyle } from './useDashboardData';
+import { KNOWLEDGE_TIP } from '../knowledge/knowledgeUtils';
 
 // Phase 15 Part 2: shared pieces of the two dashboard directions (A learning path, B today feed).
 
@@ -12,7 +13,7 @@ import { knowledgeLabel, levelStyle } from './useDashboardData';
 export function LevelPill({ level, knowledge }) {
   const s = levelStyle(knowledge == null ? 'unassessed' : level);
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${s.pill}`}>
+    <span title={knowledge == null || level === 'unassessed' ? undefined : KNOWLEDGE_TIP} className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${s.pill}`}>
       {knowledgeLabel(knowledge, level)}
     </span>
   );

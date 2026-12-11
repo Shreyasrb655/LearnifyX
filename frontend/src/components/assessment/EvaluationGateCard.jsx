@@ -114,9 +114,9 @@ export default function EvaluationGateCard() {
             );
           })}
         </ol>
-      ) : strong.length > 0 ? (
+      ) : strong.length > 0 && (mastery.subjects ?? []).every((s) => s.topics.every((t) => t.state === 'strong')) ? (
         <p className="mt-5 flex items-center gap-2 text-sm text-text-muted">
-          <Sparkles className="h-4 w-4 text-positive" /> Every topic you've tested is strong, nice work.
+          <Sparkles className="h-4 w-4 text-positive" /> Every topic is strong, nice work.
         </p>
       ) : (
         <p className="mt-5 text-sm text-text-muted">

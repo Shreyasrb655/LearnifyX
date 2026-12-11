@@ -93,7 +93,7 @@ export default function SubjectDetailPage() {
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <Ring value={summary.avg ?? 0} size={92} stroke={9} className="rounded-full bg-black/20"
-              label={summary.avg == null ? 'Not started yet' : `Knowledge ${summary.avg} on average`}>
+              label={summary.avg == null ? 'Not assessed' : `Knowledge ${summary.avg} on average`}>
               <span className="text-2xl font-black text-white tabular-nums">{summary.avg ?? '–'}</span>
             </Ring>
             <p className="text-sm font-semibold text-white">

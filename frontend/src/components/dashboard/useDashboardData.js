@@ -7,16 +7,20 @@ import { summarizeKnowledge, topicKnowledge } from '../knowledge/useMyKnowledge'
 
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
-/** "Knowledge 54 · Weak", or "Not started" before any answers on the topic. */
+/** "Knowledge 54 · Weak", or "Not assessed" (no number) while there is no answer on the topic. */
 export const knowledgeLabel = (knowledge, level) =>
-  level === 'unassessed' || knowledge == null ? 'Not started' : `Knowledge ${fmtKnowledge(knowledge)} · ${levelStyle(level).label}`;
+  level === 'unassessed' || knowledge == null ? 'Not assessed' : `Knowledge ${fmtKnowledge(knowledge)} · ${levelStyle(level).label}`;
+
+export const STRONG_AT = 80;
+export const isStrong = (t) => t.level !== 'unassessed' && t.knowledge != null && t.knowledge >= STRONG_AT;
+export const isAllStrong = (topics) => topics.length > 0 && topics.every(isStrong);
 
 // Today's lesson + 3 "Up next" + the rest behind "See full roadmap".
 const UP_NEXT = 10;
 
 /** One short line for a roadmap topic: "7 of 12 similar learners · +5 pts". */
 export function shortWhy(r, fallback) {
-  if (fallback || !r.practised_by) return r.knowledge == null ? 'Not started yet' : 'One of your weakest topics';
+  if (fallback || !r.practised_by) return r.knowledge == null || r.level === 'unassessed' ? 'Not assessed yet' : 'One of your weakest topics';
   const gain = r.mean_gain != null && r.mean_gain > 0 ? ` · +${Math.round(r.mean_gain)} pts` : '';
   return `${r.practised_by} of ${r.k} similar learners${gain}`;
 }
@@ -77,7 +81,23 @@ export function useDashboardData(mastery, k) {
       }));
   }
 
+  // logic-fixes 2.5: "every topic is strong" only when every topic really is (>= 80).
+  const allStrong = isAllStrong(all);
+  // An empty roadmap (a new student, or nothing left in it) still gives next steps: the weakest topics.
+  if (reco !== undefined && !upNext.length && !allStrong) {
+    upNext = all
+      .filter((t) => !isStrong(t))
+      .sort((a, b) => (a.knowledge ?? 101) - (b.knowledge ?? 101))
+      .slice(0, UP_NEXT)
+      .map((t) => ({
+        topic_id: t.topic_id, name: t.name, subject: t.subject, subject_id: t.subject_id, level: t.level, knowledge: t.knowledge,
+        short: shortWhy(t, true),
+        reason: t.knowledge == null ? 'You have not been assessed on this topic yet.' : 'One of your weakest topics right now, so it comes first.',
+      }));
+  }
+
   return {
+    allStrong,
     loading: reco === undefined,
     evalDone,
     gateNotice: gate?.reason === 'no_content' ? gate.notice : null,

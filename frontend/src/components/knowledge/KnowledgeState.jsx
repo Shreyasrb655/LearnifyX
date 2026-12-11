@@ -40,14 +40,11 @@ export function TopicLevels({ topics, tone = 'student', bars = true }) {
           </div>
           {bars && (
             <div className={`hidden sm:block w-28 h-1.5 rounded-full ${t.track}`}>
-              <div className={`h-full rounded-full ${styles[topic.level].bar}`} style={{ width: `${topic.knowledge}%` }} />
+              <div className={`h-full rounded-full ${styles[topic.level].bar}`} style={{ width: `${topic.level === 'unassessed' ? 0 : topic.knowledge}%` }} />
             </div>
           )}
-          <span className={`w-8 text-right text-sm font-semibold tabular-nums ${t.name}`}>
-            {topic.level === 'unassessed' ? '—' : fmtKnowledge(topic.knowledge)}
-          </span>
-          <span className={`shrink-0 min-w-[5.5rem] text-center px-2 py-0.5 rounded-full text-xs font-semibold ${styles[topic.level].pill}`}>
-            {styles[topic.level].label}
+          <span className={`shrink-0 min-w-[5.5rem] text-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${styles[topic.level].pill}`}>
+            {topic.level === 'unassessed' ? 'Not assessed' : `Knowledge ${fmtKnowledge(topic.knowledge)} · ${styles[topic.level].label}`}
           </span>
         </li>
       ))}

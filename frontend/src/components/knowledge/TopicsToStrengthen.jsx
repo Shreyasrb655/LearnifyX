@@ -33,7 +33,7 @@ export default function TopicsToStrengthen({ topics, tone = 'student', learn = t
   if (!topics?.length) {
     return (
       <div className={`flex items-center gap-2 py-6 justify-center text-sm ${t.empty}`}>
-        <CheckCircle2 className="h-4 w-4" /> No weak topics right now.
+        <CheckCircle2 className="h-4 w-4" /> No weak topics found so far.
       </div>
     );
   }
@@ -45,7 +45,7 @@ export default function TopicsToStrengthen({ topics, tone = 'student', learn = t
           <div className="flex-1 min-w-0">
             <div className="flex items-baseline justify-between gap-3">
               <p className={`text-sm font-semibold truncate ${t.name}`}>{topic.topic_name}</p>
-              <span className={`text-sm font-bold tabular-nums ${t.name}`}>{fmtKnowledge(topic.knowledge)}</span>
+              <span className={`shrink-0 text-xs font-bold tabular-nums ${t.name}`}>Knowledge {fmtKnowledge(topic.knowledge)} · Weak</span>
             </div>
             <div className={`relative mt-1.5 h-1.5 rounded-full ${t.track}`}>
               <div className={`h-full rounded-full ${styles.weak.bar}`} style={{ width: `${topic.knowledge}%` }} />

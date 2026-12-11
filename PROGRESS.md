@@ -12,21 +12,21 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_084625.sql
 
 ## Part 1: interactive task engine
 - [ ] 1.1 shared task component per kind (mobile first)
-- [ ] 1.2 no hints / no reveal / Steve blind / Reset per task
+- [x] 1.2 no hints / no reveal / Steve blind / Reset per task
 - [x] 1.3 self-contained prompts (all banks)
 - [x] 1.4 solvers + scripts/verify_task_keys.mjs 100% (20/20)
 - [x] 1.5 step-wise grading, rubric, trace view
 - [x] 1.6 class-test creation by topic + count, verified bank only, shuffle (scripts/test_logic_fixes.mjs 15/15)
-- [ ] 1.7 evaluation + topic visual tests interactive only
+- [x] 1.7 evaluation + topic visual tests interactive only (scripts/test_logic_fixes.mjs)
 
 ## Part 2: evidence rules
-- [ ] 2.1 answered = real action
-- [ ] 2.2 evaluation 60% acceptance
-- [ ] 2.3 "Not assessed"
-- [ ] 2.4 Knowledge label + info tip
-- [ ] 2.5 dashboard strong claim + empty states
-- [ ] 2.6 "Not attempted · 0/M", answered vs score
-- [ ] 2.7 list of <60% accepted evaluations (report only)
+- [x] 2.1 answered = real action
+- [x] 2.2 evaluation 60% acceptance (7 of 11 accepted, 6 rejected)
+- [x] 2.3 "Not assessed"
+- [x] 2.4 Knowledge label + info tip
+- [x] 2.5 dashboard strong claim + empty states
+- [x] 2.6 "Not attempted · 0/M", answered vs score
+- [x] 2.7 list of <60% accepted evaluations (report only) (local: 0 of 176; query in backend/scripts/list_low_answer_evaluations.sql)
 
 ## Part 3: live monitoring, device lock, messages, loading
 - [ ] 3.1 live monitor fields

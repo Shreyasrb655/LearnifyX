@@ -33,7 +33,7 @@ async function hasEvaluationContent(branch, semester) {
     `SELECT 1 AS ok FROM assessment_questions q
      JOIN topics t ON t.id = q.topic_id
      JOIN subjects s ON s.id = t.subject_id
-     WHERE s.branch = ? AND s.semester = ? AND q.is_active = 1 AND q.is_evaluation = 1
+     WHERE s.branch = ? AND s.semester = ? AND q.is_active = 1 AND q.is_evaluation = 1 AND q.presentation IS NOT NULL
      LIMIT 1`,
     [branch, semester]
   );

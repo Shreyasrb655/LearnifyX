@@ -7,6 +7,7 @@ import TestScores from '../../components/knowledge/TestScores';
 import { KnowledgeByTopic, RecentTests, YourStats } from '../../components/knowledge/ProgressExtras';
 import { Ring } from '../../components/dashboard/gameBits';
 import KnowledgeChart from '../../components/knowledge/KnowledgeChart';
+import KnowledgeTip from '../../components/knowledge/KnowledgeTip';
 import TopicsToStrengthen from '../../components/knowledge/TopicsToStrengthen';
 import { KnowledgeSummary, TopicLevels } from '../../components/knowledge/KnowledgeState';
 import { LEVEL_STYLES, fmtKnowledge, levelOf, overallKnowledge } from '../../components/knowledge/knowledgeUtils';
@@ -91,10 +92,10 @@ export default function ProgressPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className={`${card} flex flex-col justify-center`}>
-          <p className="text-sm font-bold text-text-muted">Overall knowledge</p>
+          <p className="flex items-center gap-1 text-sm font-bold text-text-muted">Overall knowledge <KnowledgeTip /></p>
           <div className="mt-2 flex items-center gap-4">
             <Ring value={overall ?? 0} size={104} stroke={10} label={overall === null ? 'No knowledge estimate yet' : `Overall knowledge ${fmtKnowledge(overall)} of 100`}>
-              <span className="text-3xl font-black text-text-main tabular-nums">{fmtKnowledge(overall)}</span>
+              <span className="text-3xl font-black text-text-main tabular-nums">{overall === null ? '' : fmtKnowledge(overall)}</span>
             </Ring>
             <div className="min-w-0">
               <p className="text-sm text-text-muted">{overall !== null ? 'out of 100' : ''}</p>

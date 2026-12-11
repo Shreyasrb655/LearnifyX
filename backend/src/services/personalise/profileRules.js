@@ -79,7 +79,7 @@ export function knowledgePhrase(k, topicName) {
   if (k.source === 'kt') return `your knowledge estimate for ${topicName} is ${r0(k.score)} (${BAND_LABEL[k.band]})`;
   if (k.source === 'topic_test') return `your test score in ${topicName} is ${r0(k.score)}% (${BAND_LABEL[k.band]})`;
   if (k.source === 'evaluation') return `your starting knowledge estimate for ${topicName} is ${r0(k.score)} (${BAND_LABEL[k.band]}), from your evaluation test`;
-  return `you're new to ${topicName}`;
+  return `${topicName} is not assessed yet`;
 }
 
 /** A pace ratio in words: "about a fifth of the usual time", "about twice the usual time". */
@@ -137,7 +137,7 @@ export function knowledgeFrom({ kt, mastery, topicName, evaluation = null }) {
     const band = bandOf(score);
     return { band, score, source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${r0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
   }
-  return { band: 'unknown', score: null, source: 'none', reason: `No answers in ${topicName} yet, so your mastery isn't measured` };
+  return { band: 'unknown', score: null, source: 'none', reason: `${topicName} is not assessed yet, so the default approach is used` };
 }
 
 /**

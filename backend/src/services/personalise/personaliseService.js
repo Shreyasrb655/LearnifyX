@@ -56,7 +56,7 @@ export async function gatherSignals(userId, topicId, opts = {}) {
   // Phase 13 B: the evaluation's score on this topic and how many evaluation answers KT has seen here.
   const [[evalRow]] = await pool.execute(
     `SELECT COUNT(*) AS n FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
-     WHERE at.user_id = ? AND at.kind = 'evaluation' AND at.status = 'completed' AND a.topic_id = ?`,
+     WHERE at.user_id = ? AND at.kind = 'evaluation' AND at.status = 'completed' AND a.topic_id = ? AND a.response IS NOT NULL`,
     [userId, topicId],
   );
   const evaluation = mastery?.evaluation_score == null ? null : { score: Number(mastery.evaluation_score), answers: Number(evalRow.n) };
@@ -322,9 +322,9 @@ export async function evaluationStarts(userId) {
   const [rows] = await pool.execute(
     `SELECT tm.topic_id, tm.evaluation_score,
             (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
-              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind <> 'class_test' AND a.topic_id = tm.topic_id) AS answers,
+              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind <> 'class_test' AND a.topic_id = tm.topic_id AND a.response IS NOT NULL) AS answers,
             (SELECT COUNT(*) FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id
-              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind = 'evaluation' AND a.topic_id = tm.topic_id) AS eval_answers
+              WHERE at.user_id = tm.user_id AND at.status = 'completed' AND at.kind = 'evaluation' AND a.topic_id = tm.topic_id AND a.response IS NOT NULL) AS eval_answers
        FROM topic_mastery tm
       WHERE tm.user_id = ? AND tm.state = 'unassessed' AND tm.evaluation_score IS NOT NULL`,
     [userId],

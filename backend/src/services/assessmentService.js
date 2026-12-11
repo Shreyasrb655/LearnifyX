@@ -102,18 +102,18 @@ function selectQuestions(topics, questionsByTopic, { perTopic, max, seed }) {
 
 // ---------- question loading / serving ----------
 
-export const TEST_POOLS = Object.freeze(['standard', 'visual']);
 // Most visual items a visual test serves (they're authored one per chapter, so this is all of them).
 const VISUAL_TEST_MAX = 10;
 
 // isEvaluation picks the pool: the evaluation and topic tests never share questions.
-// testPool splits topic tests further: 'standard' = text questions (presentation IS NULL),
-// 'visual' = scene questions (presentation set). The evaluation pool loads both (Phase 13 B: one scene
-// question per topic, see buildEvaluationBlueprint); its scene questions are its own, never the visual test's.
-async function loadActiveQuestions(conn, topicIds, isEvaluation, testPool = 'standard') {
+// logic-fixes: the API serves no text question any more. A topic test is verified interactive tasks only
+// ('visual'); the evaluation is those tasks plus the older scene questions still active (drawn on a visual).
+// 'standard' (text questions) is only for the data seeding scripts, never reached from a route.
+async function loadActiveQuestions(conn, topicIds, isEvaluation, testPool = 'visual') {
   if (!topicIds.length) return [];
-  const visual = !isEvaluation && testPool === 'visual';
-  const presentationFilter = isEvaluation ? '' : `AND q.presentation IS ${visual ? 'NOT NULL' : 'NULL'}`;
+  const interactiveOnly = isEvaluation
+    ? "AND q.presentation IS NOT NULL AND (q.qtype <> 'task' OR q.task_verified = 1)"
+    : testPool === 'standard' ? 'AND q.presentation IS NULL' : "AND q.qtype = 'task' AND q.task_verified = 1";
   const [rows] = await conn.query(
     `SELECT q.id, q.topic_id, q.difficulty, q.qtype, q.prompt, q.options, q.presentation, q.correct, q.explanation,
             t.name AS topic_name, t.order_index, s.id AS subject_id, s.name AS subject_name
@@ -121,7 +121,7 @@ async function loadActiveQuestions(conn, topicIds, isEvaluation, testPool = 'sta
      JOIN topics t ON t.id = q.topic_id
      JOIN subjects s ON s.id = t.subject_id
      WHERE q.is_active = 1 AND q.is_evaluation = ? AND q.topic_id IN (?)
-       ${presentationFilter}
+       ${interactiveOnly}
      ORDER BY q.id`,
     [isEvaluation ? 1 : 0, topicIds]
   );
@@ -218,7 +218,7 @@ async function evaluationPool(conn, userId) {
      FROM topics t
      JOIN subjects s ON s.id = t.subject_id
      WHERE s.branch = ? AND s.semester = ?
-       AND EXISTS (SELECT 1 FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 1)
+       AND EXISTS (SELECT 1 FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 1 AND q.presentation IS NOT NULL)
      ORDER BY s.name, t.order_index, t.id`,
     [user.branch, user.semester]
   );
@@ -260,10 +260,7 @@ export async function buildEvaluationBlueprint(userId, seed = userId, conn = poo
 
 export async function buildTopicTestBlueprint(topicId, seed, conn = pool, testPool = 'standard') {
   const questions = await loadActiveQuestions(conn, [topicId], false, testPool);
-  if (!questions.length) {
-    throw ApiError.notFound(testPool === 'visual' ? 'This topic has no visual test yet' : 'This topic has no test questions yet');
-  }
-  // The visual test walks the chapters in the order they were authored (one item per chapter).
+  if (!questions.length) throw ApiError.notFound('This topic has no interactive test yet');
   if (testPool === 'visual') return questions.slice(0, VISUAL_TEST_MAX);
   return selectQuestions([{ id: topicId }], new Map([[topicId, questions]]), {
     perTopic: TOPIC_TEST_QUESTIONS, max: TOPIC_TEST_QUESTIONS, seed,
@@ -275,8 +272,8 @@ export async function buildTopicTestBlueprint(topicId, seed, conn = pool, testPo
  * so a refresh doesn't reshuffle. New attempts are inserted first so the attempt id seeds selection.
  */
 async function startAttempt(userId, kind, topicId = null, testPool = 'standard') {
-  // Only topic tests have pools; the evaluation is always 'standard'.
-  const poolName = kind === 'topic' && TEST_POOLS.includes(testPool) ? testPool : 'standard';
+  // A topic test is always the interactive ('visual') one; the evaluation is always stored as 'standard'.
+  const poolName = kind === 'topic' ? 'visual' : 'standard';
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -407,11 +404,11 @@ export const startTopicTest = (userId, topicId, testPool = 'standard') => startA
  */
 export async function getTopicTestPools(topicId) {
   const [[row]] = await pool.execute(
-    `SELECT COALESCE(SUM(presentation IS NULL), 0) AS standard, COALESCE(SUM(presentation IS NOT NULL), 0) AS visual
-     FROM assessment_questions WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0`,
+    `SELECT COUNT(*) AS visual FROM assessment_questions
+     WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0 AND qtype = 'task' AND task_verified = 1`,
     [topicId]
   );
-  return { standard: Number(row.standard), visual: Number(row.visual) };
+  return { standard: 0, visual: Number(row.visual) };
 }
 
 // ---------- 3. mastery (KT drop-in seam) ----------
@@ -509,14 +506,16 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0, answered: 0 };
     t.sum += partial_score;
     t.count++;
-    if (isAnswered(response)) t.answered++;
+    if (isAnswered(response)) { t.answered++; t.answeredSum = (t.answeredSum ?? 0) + partial_score; }
     perTopic.set(q.topic_id, t);
 
     await conn.execute(
       `INSERT INTO assessment_answers
          (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at, rubric)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [attemptId, q.id, q.topic_id, position, answer && isAnswered(response) ? JSON.stringify(response) : null, is_correct ? 1 : 0,
+      // logic-fixes 2.2: an unanswered evaluation task scores 0 but is_correct stays NULL, so knowledge tracing never reads it.
+      [attemptId, q.id, q.topic_id, position, answer && isAnswered(response) ? JSON.stringify(response) : null,
+        attempt.kind === 'evaluation' && !isAnswered(response) ? null : is_correct ? 1 : 0,
         Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null, rubric ? JSON.stringify(rubric) : null]
     );
   }
@@ -526,7 +525,11 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     correctCount,
     overallPct: questions.length ? round2((partialSum / questions.length) * 100) : 0,
     outcomes,
-    topics: [...perTopic.values()].map(({ sum, count, ...t }) => ({ ...t, score: round2((sum / count) * 100) })),
+    topics: [...perTopic.values()].map(({ sum, count, answeredSum, ...t }) => ({
+      ...t, score: round2((sum / count) * 100),
+      // The score over the answered tasks only: what the evaluation tells us about the student's knowledge.
+      answered_score: t.answered ? round2(((answeredSum ?? 0) / t.answered) * 100) : null,
+    })),
   };
 }
 
@@ -597,6 +600,17 @@ const evaluationExtras = async (conn, attempt) => (attempt.kind === 'evaluation'
 /**
  * Validate ownership + state, grade, close the attempt and update mastery, all in one transaction.
  */
+/** An evaluation is accepted only when at least this share of its tasks was answered. */
+export const EVAL_MIN_ANSWERED = 0.6;
+export const neededAnswers = (total) => Math.ceil(total * EVAL_MIN_ANSWERED - 1e-9);
+function notAccepted(attemptId, answered, total) {
+  const needed = neededAnswers(total);
+  return {
+    attempt_id: attemptId, kind: 'evaluation', accepted: false, answered_count: answered, needed_count: needed, total_questions: total,
+    message: `Answer at least ${needed} of ${total} so Steve can personalise your lessons`,
+  };
+}
+
 export async function submitAttempt(userId, attemptId, answers) {
   const conn = await pool.getConnection();
   try {
@@ -606,6 +620,18 @@ export async function submitAttempt(userId, attemptId, answers) {
     if (attempt.status !== 'in_progress') throw ApiError.conflict(`This attempt is already ${attempt.status}`);
 
     const graded = await gradeAttempt(attemptId, answers, conn);
+    const answeredCount = graded.outcomes.filter((o) => o.answered).length;
+    // logic-fixes 2.2: an evaluation (also one the timer or a teacher ended) counts only if enough tasks
+    // were answered. Otherwise it is saved as not accepted: no knowledge, no XP/badge/streak, gate stays
+    // locked, retake allowed. 'abandoned' keeps it out of every "completed" query.
+    if (attempt.kind === 'evaluation' && answeredCount < neededAnswers(graded.totalQuestions)) {
+      await conn.execute(
+        `UPDATE assessment_attempts SET status = 'abandoned', ended_reason = 'not_accepted', correct_count = ?, score_pct = ?,
+           completed_at = NOW(), time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW()) WHERE id = ?`,
+        [graded.correctCount, graded.overallPct, attemptId]);
+      await conn.commit();
+      return notAccepted(attempt.id, answeredCount, graded.totalQuestions);
+    }
     await conn.execute(
       `UPDATE assessment_attempts
        SET status = 'completed', correct_count = ?, score_pct = ?, completed_at = NOW(),
@@ -636,7 +662,7 @@ export async function submitAttempt(userId, attemptId, answers) {
         topics.push({ ...t, skipped: true, state: row?.state ?? 'unassessed', mastery_score: num(row?.mastery_score) ?? 0 });
         continue;
       }
-      const scores = attempt.kind === 'evaluation' ? { evaluationScore: t.score } : { topicTestScore: t.score };
+      const scores = attempt.kind === 'evaluation' ? { evaluationScore: t.answered_score } : { topicTestScore: t.score };
       const m = await recomputeMastery(userId, t.topic_id, { ...scores, attemptId }, conn);
       topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score, prev_best_topic_test_score: m.prev_best_topic_test_score });
     }
@@ -668,6 +694,10 @@ export async function submitAttempt(userId, attemptId, answers) {
  */
 export async function getAttemptResult(userId, attemptId) {
   const [[attempt]] = await pool.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
+  if (attempt && attempt.user_id === userId && attempt.kind === 'evaluation' && attempt.ended_reason === 'not_accepted') {
+    const [[c]] = await pool.execute('SELECT COUNT(*) AS n FROM assessment_answers WHERE attempt_id = ? AND response IS NOT NULL', [attemptId]);
+    return notAccepted(attempt.id, Number(c.n), Number(attempt.total_questions));
+  }
   if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
   if (attempt.status !== 'completed') throw ApiError.conflict(`This attempt is ${attempt.status}, not completed`);
 

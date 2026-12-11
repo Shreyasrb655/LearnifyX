@@ -68,7 +68,7 @@ export function subjectPlan(upNext, active) {
     .map((t) => ({
       topic_id: t.topic_id, name: t.name, subject: active.name, subject_id: active.id, level: t.level, knowledge: t.knowledge,
       short: shortWhy(t, true),
-      reason: t.knowledge == null ? 'You have not started this topic yet.' : `One of your weakest ${shortSubject(active.name)} topics right now.`,
+      reason: t.knowledge == null ? 'You have not been assessed on this topic yet.' : `One of your weakest ${shortSubject(active.name)} topics right now.`,
     }));
   const items = [...fromRoadmap, ...rest].slice(0, UP_NEXT_MAX);
   return { next: items[0] ?? null, upNext: items.slice(1) };

@@ -2,9 +2,8 @@ import { Link } from 'react-router';
 import { ArrowRight, Crown, Play, Trophy, Users } from 'lucide-react';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
-import { fmtKnowledge } from '../knowledge/knowledgeUtils';
 import { BadgeStrip, EvaluationHero, NextVideo, QuestList, Ring, StatChips, UpNextList, XpRing } from './gameBits';
-import { levelStyle } from './useDashboardData';
+import { knowledgeLabel, levelStyle } from './useDashboardData';
 
 // Phase 15 Part 2, direction B "Today" feed: one big next-lesson card on its topic gradient, then
 // a progress ring per subject, the recommended video, what comes next, and an achievements strip.
@@ -105,7 +104,7 @@ function NextHero({ d }) {
   if (!t) {
     return (
       <section className="game-surface game-hero p-6 sm:p-8">
-        <p className="flex items-center gap-2 text-2xl font-black"><Crown className="h-7 w-7" aria-hidden="true" /> Every topic you've tested is strong</p>
+        <p className="flex items-center gap-2 text-2xl font-black"><Crown className="h-7 w-7" aria-hidden="true" /> {d.allStrong ? 'Every topic is strong' : 'Pick a subject to get started'}</p>
         <Link to="/subjects" className="game-btn game-btn-light mt-5">Practise a subject</Link>
       </section>
     );
@@ -123,7 +122,7 @@ function NextHero({ d }) {
           <p className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
             <span className="rounded-full bg-black/25 px-3 py-1 font-extrabold text-white">{t.subject}</span>
             <span className="rounded-full bg-black/25 px-3 py-1 font-extrabold text-white">
-              {levelStyle(t.level).label}{t.level !== 'unassessed' && t.knowledge != null ? ` · ${fmtKnowledge(t.knowledge)}%` : ''}
+              {knowledgeLabel(t.knowledge, t.level)}
             </span>
           </p>
           {t.reason && (

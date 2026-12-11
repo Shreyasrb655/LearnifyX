@@ -115,12 +115,12 @@ function SubjectCard({ subject }) {
       {!empty && (
         <div className="flex items-center gap-4 p-5">
           <Ring value={summary.avg ?? 0} size={76} stroke={8}
-            label={summary.avg == null ? 'Not started yet' : `Knowledge ${summary.avg} on average`}>
+            label={summary.avg == null ? 'Not assessed' : `Knowledge ${summary.avg} on average`}>
             <span className="text-xl font-black text-text-main tabular-nums">{summary.avg ?? '–'}</span>
           </Ring>
           <div className="min-w-0">
             <p className="text-sm font-bold text-text-main">
-              {summary.avg == null ? 'Not started yet' : `Knowledge ${summary.avg} avg`}
+              {summary.avg == null ? 'Not assessed' : `Knowledge ${summary.avg} avg`}
             </p>
             <p className="text-xs text-text-muted">{summary.started}/{summary.topicCount} topics started</p>
             <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-bold">

@@ -42,7 +42,6 @@ function half(r) {
   return { ...r, sql: 'SELECT 1' };
 }
 
-const run = { classTests: true, evaluation: !process.env.SKIP_EVAL };
 try {
   const adm = await reg('adm'); await pool.execute("UPDATE users SET role = 'ADMIN' WHERE id = ?", [adm.id]);
   const admin = (await call('POST', '/auth/login', { body: { email: adm.email, password: 'Test@12345' } })).json.data.token;
@@ -97,7 +96,70 @@ try {
   }
   assert.deepEqual([...kinds].sort(), ['agent_run', 'normalise', 'search_order', 'sql_query']); ok('all four task kinds were solved');
 
-  if (run.evaluation && process.env.EVAL_PART) await (await import(process.env.EVAL_PART)).default({ call, reg, solve, ok, pool, admin });
+  // ---- Part 2: evaluation evidence rules ----
+  const S = await reg('eval', 4, false);
+  const gated = async () => (await call('GET', '/assessments/mastery', { token: S.token }));
+  let g = await gated();
+  assert.equal(g.status, 403); assert.equal(g.json.code, 'EVALUATION_REQUIRED'); ok('new student is gated');
+  const startEval = async (s = S) => { const r = await call('POST', '/assessments/evaluation/start', { token: s.token }); assert.ok(r.status < 300, JSON.stringify(r.json)); return r.json.data; };
+  const submitEval = async (at, ids, s = S) => {
+    const answers = [];
+    for (const id of ids) answers.push({ question_id: id, response: await solve(id) });
+    const r = await call('POST', `/assessments/${at.attempt_id}/submit`, { token: s.token, body: { answers } });
+    assert.equal(r.status, 200, JSON.stringify(r.json)); return r.json.data;
+  };
+  const xp = async () => { const r = (await call('GET', '/rewards', { token: S.token })).json.data; return { xp: r.xp, badges: r.badges.filter((b) => b.earned).length, streak: r.current_streak }; };
+  let at = await startEval();
+  const M = at.questions.length; const need = Math.ceil(M * 0.6);
+  assert.equal(M, 11);
+  assert.ok(at.questions.every((q) => q.presentation && !('correct' in q)));
+  assert.equal(at.questions.filter((q) => q.qtype === 'task').length, 8); ok(`evaluation is ${M} interactive items (8 tasks, 3 scene)`);
+  const before = await xp();
+  let r = await submitEval(at, []);
+  assert.equal(r.accepted, false); assert.equal(r.needed_count, need);
+  assert.equal(r.message, `Answer at least ${need} of ${M} so Steve can personalise your lessons`); ok(`0 answered -> not accepted ("${r.message}")`);
+  assert.equal((await gated()).status, 403); ok('gate stays locked');
+  assert.deepEqual(await xp(), before); ok('no XP, badge or streak');
+  const [[tm0]] = await pool.execute('SELECT COUNT(*) AS n FROM topic_mastery WHERE user_id = ?', [S.id]);
+  assert.equal(Number(tm0.n), 0); ok('no knowledge written');
+  const again = (await call('GET', `/assessments/${at.attempt_id}`, { token: S.token })).json.data;
+  assert.equal(again.accepted, false);
+  const tasksFirst = (a) => [...a.questions].sort((x, y) => (x.qtype === 'task' ? 0 : 1) - (y.qtype === 'task' ? 0 : 1) || x.topic_id - y.topic_id).map((q) => q.question_id);
+  at = await startEval();
+  assert.notEqual(at.attempt_id, again.attempt_id); ok('retake allowed');
+  r = await submitEval(at, tasksFirst(at).slice(0, need - 1));
+  assert.equal(r.accepted, false); assert.equal((await gated()).status, 403); ok(`${need - 1} of ${M} -> not accepted`);
+  at = await startEval();
+  r = await call('POST', `/admin/live-tests/${at.attempt_id}/end`, { token: admin });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal((await call('GET', `/assessments/${at.attempt_id}`, { token: S.token })).json.data.accepted, false);
+  assert.equal((await gated()).status, 403); ok('teacher ending an empty evaluation -> not accepted either');
+  at = await startEval();
+  const answeredIds = tasksFirst(at).slice(0, need);
+  const answeredTopics = new Set(at.questions.filter((q) => answeredIds.includes(q.question_id)).map((q) => q.topic_id));
+  const skipped = [...new Set(at.questions.map((q) => q.topic_id))].filter((id) => !answeredTopics.has(id));
+  r = await submitEval(at, answeredIds);
+  assert.notEqual(r.accepted, false); assert.ok(r.xp_awarded >= 0);
+  assert.equal((await gated()).status, 200); ok(`${need} of ${M} -> accepted, gate open`);
+  assert.ok(skipped.length > 0);
+  assert.ok(r.topics.filter((t) => skipped.includes(t.topic_id)).every((t) => t.skipped && t.state === 'unassessed'));
+  const [tm] = await pool.query('SELECT topic_id FROM topic_mastery WHERE user_id = ? AND topic_id IN (?)', [S.id, skipped]);
+  assert.equal(tm.length, 0);
+  const [[nul]] = await pool.execute('SELECT SUM(response IS NULL AND is_correct IS NOT NULL) AS bad, SUM(response IS NULL) AS blank FROM assessment_answers WHERE attempt_id = ?', [at.attempt_id]);
+  assert.equal(Number(nul.bad), 0); assert.equal(Number(nul.blank), M - need); ok(`skipped topics (${skipped.join(', ')}) stay unassessed; unanswered tasks are not KT evidence`);
+  const prof = await call('GET', `/personalise/topics/${skipped[0]}/profile`, { token: S.token });
+  assert.equal(prof.status, 200, JSON.stringify(prof.json));
+  assert.match(JSON.stringify(prof.json.data), /not assessed yet/); ok('approach selector says "not assessed yet" for a skipped topic');
+
+  // ---- topic tests are interactive only ----
+  const tt = await call('POST', '/assessments/topic/45/start', { token: S.token, body: { pool: 'standard' } });
+  assert.ok(tt.status < 300, JSON.stringify(tt.json));
+  assert.ok(tt.json.data.questions.length >= 2 && tt.json.data.questions.every((q) => q.qtype === 'task')); ok('topic test serves only tasks, even when asked for the text pool');
+  for (const id of [40, 41, 44, 47, 48, 49, 50]) {
+    const h = await call('POST', `/assessments/topic/${id}/start`, { token: S.token, body: { pool: 'visual' } });
+    assert.equal(h.status, 404, `topic ${id} -> ${h.status}`);
+  }
+  ok('the seven other topics have no topic test');
   console.log(`\nALL OK (${passed} checks)`);
 } catch (e) { console.error('FAIL', e); process.exitCode = 1; }
 finally {

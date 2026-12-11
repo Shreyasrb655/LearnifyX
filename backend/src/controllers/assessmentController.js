@@ -21,8 +21,8 @@ export const startEvaluation = catchAsync(async (req, res) => {
 });
 
 export const startTopicTest = catchAsync(async (req, res) => {
-  // pool: 'standard' (default, the text test) or 'visual' (the topic's scene questions).
-  const pool = req.body?.pool ?? 'standard';
+  // logic-fixes: a topic test is always the interactive one, whatever the client asks for.
+  const pool = 'visual';
   const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId, pool);
   // Phase 11 E: the visual test keeps its pool and grader; only the order follows the student's
   // approach (worked examples easy to hard, problem first hard to easy). Answers are keyed by

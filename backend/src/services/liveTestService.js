@@ -342,7 +342,7 @@ export async function reportAway(user, { attemptId, ms }) {
     if (err?.statusCode !== 409) throw err; // already submitted: nothing more to do
     return { counted: true, count, max, auto_submitted: false };
   }
-  await pool.execute("UPDATE assessment_attempts SET ended_reason = 'left_window' WHERE id = ?", [a.id]);
+  await pool.execute("UPDATE assessment_attempts SET ended_reason = 'left_window' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
   await track(a, 'auto_submitted', { reason: 'left_window', count, of: max, answered: answers.length, score_pct: result?.overall_pct ?? null });
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'left_window', count, max });
   await strikeHooks.autoSubmitted({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
@@ -404,7 +404,7 @@ export async function submitExpired(attemptId) {
     if (err?.statusCode === 409) return null; // the runner's own auto-submit got there first
     throw err;
   }
-  await pool.execute("UPDATE assessment_attempts SET ended_reason = 'time_up' WHERE id = ?", [a.id]);
+  await pool.execute("UPDATE assessment_attempts SET ended_reason = 'time_up' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
   await track(a, 'time_up', { answered: answers.length, score_pct: result.overall_pct });
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'time_up' });
   return result;
@@ -418,7 +418,7 @@ export async function endTest(admin, attemptId) {
   const answers = rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
   // The normal submit path grades it (grader unchanged), so mastery/evaluation results stay consistent.
   const result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
-  await pool.execute("UPDATE assessment_attempts SET ended_by = ?, ended_reason = 'admin_ended' WHERE id = ?", [admin.id, a.id]);
+  await pool.execute("UPDATE assessment_attempts SET ended_by = ?, ended_reason = CASE WHEN ended_reason = 'not_accepted' THEN ended_reason ELSE 'admin_ended' END WHERE id = ?", [admin.id, a.id]);
   await track(a, 'ended_by_admin', { by: admin.email, answered: answers.length, score_pct: result.overall_pct }, admin.id);
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id });
   return buildCard(a.id);

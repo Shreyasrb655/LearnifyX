@@ -5,7 +5,8 @@ import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
 import { EvaluationHero, LevelPill, NextVideo, XpRing } from './gameBits';
 import SubjectPath, { SubjectSwitch, shortSubject, subjectPlan, useActiveSubject } from './SubjectPath';
-import { knowledgeLabel } from './useDashboardData';
+import { knowledgeLabel, isAllStrong } from './useDashboardData';
+import KnowledgeTip from '../knowledge/KnowledgeTip';
 
 // Dashboard, direction A "Learning path" (Phase 15), decluttered on dash-v2 (2026-12-09). Only:
 //   a) greeting, today's lesson, video for you
@@ -77,7 +78,9 @@ function TodayLesson({ d, subject }) {
     return (
       <section className="game-surface game-hero p-6">
         <p className="flex items-center gap-2 text-xl font-black"><Crown className="h-6 w-6" aria-hidden="true" />
-          {subject ? `Every ${shortSubject(subject.name)} topic is strong` : 'Every topic is strong'}</p>
+          {isAllStrong(subject ? subject.topics : d.topics)
+            ? (subject ? `Every ${shortSubject(subject.name)} topic is strong` : 'Every topic is strong')
+            : 'Pick a topic to get started'}</p>
         <Link to={subject ? `/subjects/${subject.id}` : '/subjects'} className="game-btn game-btn-light mt-4">Practise {subject ? shortSubject(subject.name) : 'a subject'}</Link>
       </section>
     );
@@ -91,6 +94,7 @@ function TodayLesson({ d, subject }) {
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
             {t.subject}
             <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-extrabold text-white tabular-nums">{knowledgeLabel(t.knowledge, t.level)}</span>
+            <KnowledgeTip light />
           </p>
         </div>
         <SteveCharacter mood="happy" size={64} className="hidden shrink-0 min-[420px]:block" />

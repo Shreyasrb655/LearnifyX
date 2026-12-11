@@ -1277,19 +1277,13 @@ function TopicRecap({ vibrant, topic, chapters, concepts, xp, visualCount, test,
         {visualCount > 0 && (
           <Link to={`/assessments/topic/${topic.id}?pool=visual`} data-testid="take-visual-test"
             className="scene-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
-            <ListChecks className="h-5 w-5" /> Take the visual test <ArrowRight className="h-4 w-4" />
+            <ListChecks className="h-5 w-5" /> Take the topic test <ArrowRight className="h-4 w-4" />
           </Link>
         )}
         <button type="button" onClick={() => onReplay(0)} data-testid="recap-replay"
           className="scene-tool tone-topic inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border-2 border-scene-line text-scene-ink font-semibold">
           <RotateCcw className="h-4 w-4" /> Replay
         </button>
-        {test.question_count > 0 && (
-          <Link to={`/assessments/topic/${topic.id}?pool=standard`} data-testid="take-standard-test"
-            className="self-center text-sm font-semibold text-scene-accent-ink hover:underline">
-            or the standard topic test
-          </Link>
-        )}
       </div>
     </div>
   );

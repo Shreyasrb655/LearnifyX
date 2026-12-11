@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { AlertCircle, ArrowRight, ClipboardCheck, Info, Loader2, Pause, Play, RotateCw, Sparkles, UserRound } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
@@ -18,15 +18,11 @@ import { GATE_MESSAGE } from '../../components/evaluation/evaluationGatePaths';
 const COPY = {
   evaluation: {
     title: 'Evaluation test',
-    blurb: 'A short mixed test across your semester\'s topics: tap, drag, slide and fill in, one question at a time. It finds your weak and strong topics so Steve knows where to start. Steve keeps you company but gives no hints, and you see how each answer went only at the end: it\'s a map, not a grade.',
-  },
-  topic: {
-    title: 'Topic test',
-    blurb: 'Five questions on this topic. Your score updates your mastery for the topic. Steve can give you a hint on any question, never the answer.',
+    blurb: 'Hands-on tasks across your semester\'s topics, one at a time: you solve each one on the picture. Answer at least 60% of them so Steve can personalise your lessons. There are no hints, and you see how each one went only at the end: it\'s a map, not a grade.',
   },
   visual: {
-    title: 'Visual test',
-    blurb: "Hands-on questions drawn like the lesson's scenes: tap, drag, order and pick right on the picture. It is graded like any topic test, so your score updates your mastery and earns XP. Steve can give you a hint, never the answer.",
+    title: 'Topic test',
+    blurb: 'Hands-on tasks on this topic: you solve each one on the picture. Your score updates your mastery and earns XP. There are no hints during the test.',
   },
 };
 
@@ -36,22 +32,8 @@ const COPY = {
  */
 export default function AssessmentPage({ kind }) {
   const { topicId } = useParams();
-  const [searchParams] = useSearchParams();
-  // A topic with a visual pool opens its visual test by default (same grader, its own question pool);
-  // ?pool=standard keeps the text test and ?pool=visual forces the visual one.
-  const asked = searchParams.get('pool');
-  const [hasVisual, setHasVisual] = useState(null);
-  useEffect(() => {
-    if (kind !== 'topic' || asked === 'standard' || asked === 'visual') return undefined;
-    let alive = true;
-    setHasVisual(null);
-    assessmentService.getTopicTestPools(topicId)
-      .then((res) => { if (alive) setHasVisual(res.data.visual > 0); })
-      .catch(() => { if (alive) setHasVisual(false); });
-    return () => { alive = false; };
-  }, [kind, topicId, asked]);
-  const visual = kind === 'topic' && (asked === 'visual' || (asked !== 'standard' && hasVisual === true));
-  const poolPending = kind === 'topic' && !asked && hasVisual === null;
+  // logic-fixes: a topic test is always the interactive one (no text test any more).
+  const visual = kind === 'topic';
   const [phase, setPhase] = useState('intro');
   const [attempt, setAttempt] = useState(null);
   const [result, setResult] = useState(null);
@@ -75,7 +57,7 @@ export default function AssessmentPage({ kind }) {
     try {
       const res = kind === 'evaluation'
         ? await assessmentService.startEvaluation()
-        : await assessmentService.startTopicTest(topicId, visual ? 'visual' : 'standard');
+        : await assessmentService.startTopicTest(topicId, 'visual');
       setAttempt(res.data);
       setPhase('running');
     } catch (err) {
@@ -101,6 +83,13 @@ export default function AssessmentPage({ kind }) {
 
   const handleComplete = useCallback((data, { alreadySubmitted = false, endedByAdmin = false, timedOut = false } = {}) => {
     setResult(data);
+    // logic-fixes 2.2: an evaluation with too few answers is saved but not accepted: no XP, gate stays locked.
+    if (data?.accepted === false) {
+      setNotice(endedByAdmin ? 'Your teacher ended this test.' : timedOut ? "Time's up." : '');
+      refreshGate();
+      setPhase('rejected');
+      return;
+    }
     setNotice(endedByAdmin ? 'Your teacher ended this test. Your answers so far were submitted.'
       : timedOut ? "Time's up. The answers you gave were submitted; unanswered questions count as wrong."
       : alreadySubmitted ? 'This test was already submitted.' : '');
@@ -174,11 +163,6 @@ export default function AssessmentPage({ kind }) {
             </p>
           )}
           <p className="text-text-muted leading-relaxed">{copy.blurb}</p>
-          {visual && (
-            <p className="text-sm text-text-muted mt-3">
-              Prefer plain questions? <Link to="?pool=standard" data-testid="standard-test-link" className="text-accent-ink hover:underline">Take the standard topic test</Link> instead.
-            </p>
-          )}
           <p className="flex items-center gap-2 text-sm text-text-muted mt-4">
             <Sparkles className="h-4 w-4 text-accent-ink" /> If you left a test unfinished, you'll pick up where you stopped.
           </p>
@@ -197,7 +181,7 @@ export default function AssessmentPage({ kind }) {
               Go to your dashboard <ArrowRight className="h-4 w-4" />
             </Link>
           ) : (
-            <button type="button" onClick={start} disabled={phase === 'starting' || poolPending} data-testid="start-test" data-pool={visual ? 'visual' : 'standard'}
+            <button type="button" onClick={start} disabled={phase === 'starting'} data-testid="start-test"
               className="scene-primary mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
               {phase === 'starting' && <Loader2 className="h-4 w-4 animate-spin" />}
               {phase === 'starting' ? 'Starting…' : gated && gate.in_progress ? 'Resume test' : 'Start test'}
@@ -232,6 +216,20 @@ export default function AssessmentPage({ kind }) {
             ? <EvaluationRunner attempt={attempt} onComplete={handleComplete} onPause={() => setPhase('paused')} />
             : <AssessmentRunner attempt={attempt} onComplete={handleComplete} vibrant={vibrant} />}
         </>
+      )}
+
+      {phase === 'rejected' && result && (
+        <div className="scene-card edge-result p-6 sm:p-8" data-testid="eval-not-accepted" role="status">
+          {notice && <p className="text-sm font-semibold text-scene-ink-soft">{notice}</p>}
+          <p className="mt-1 flex items-start gap-2 text-lg font-extrabold text-scene-ink">
+            <Info className="h-6 w-6 shrink-0 text-accent-ink" aria-hidden="true" /> {result.message}
+          </p>
+          <p className="mt-2 text-scene-ink-soft">You answered {result.answered_count} of {result.total_questions}. This attempt was saved, but it does not count. You can take it again now.</p>
+          <button type="button" data-testid="eval-retake" onClick={() => { setAttempt(null); setResult(null); setPhase('intro'); }}
+            className="scene-primary mt-6 inline-flex min-h-11 items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium">
+            <RotateCw className="h-4 w-4" /> Take it again
+          </button>
+        </div>
       )}
 
       {phase === 'results' && (

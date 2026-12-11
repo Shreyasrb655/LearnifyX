@@ -149,8 +149,12 @@ function ResultView({ notice, result, test }) {
       ) : (
         <div className="rounded-2xl border border-card-border bg-card-bg p-6 sm:p-8" data-testid="result-ready">
           <p className="text-sm font-bold uppercase tracking-wider text-text-muted">Your result · {result.outcome}</p>
-          <p className="mt-1 text-5xl font-black tabular-nums text-text-main" data-testid="result-score">{Math.round(result.overall_pct)}%</p>
-          <p className="mt-1 text-text-muted">{result.correct_count} of {result.total_questions} right · {result.answered_count} answered</p>
+          {result.answered_count === 0 ? (
+            <p className="mt-1 text-3xl font-black tabular-nums text-text-main" data-testid="result-score">Not attempted · 0/{result.total_questions}</p>
+          ) : (
+            <p className="mt-1 text-5xl font-black tabular-nums text-text-main" data-testid="result-score">{Math.round(result.overall_pct)}%</p>
+          )}
+          <p className="mt-1 text-text-muted" data-testid="result-answered">Answered {result.answered_count} of {result.total_questions}{result.answered_count ? ` · ${result.correct_count} fully right` : ''}</p>
           <ul className="mt-6 space-y-3" aria-label="By topic">
             {result.topics.map((t) => (
               <li key={t.topic_id}>
