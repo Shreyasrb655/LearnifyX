@@ -164,6 +164,31 @@ export async function updateClassTest(admin, id, body) {
   return { ...(await getClassTest(ct.id)), warning: v.tightTime ? `Under ${WARN_MINUTES_PER_TASK} minutes per task: students may run out of time.` : null };
 }
 
+/**
+ * Deletes a class test that nobody has an attempt in (used by the live UI check after it deletes its
+ * throwaway student, whose attempts go with it). Its notifications and messages go too.
+ */
+export async function deleteClassTest(admin, id) {
+  const ct = await row(id);
+  if (!ct) throw ApiError.notFound('Class test not found');
+  const [[n]] = await pool.execute('SELECT COUNT(*) AS n FROM assessment_attempts WHERE class_test_id = ?', [ct.id]);
+  if (Number(n.n) > 0) throw ApiError.conflict('Students have attempts in this class test, so it cannot be deleted');
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute('DELETE FROM notifications WHERE link = ? OR ref_key LIKE ?', [`/class-tests/${ct.id}`, `ct:${ct.id}:%`]);
+    await conn.execute('DELETE FROM test_messages WHERE class_test_id = ?', [ct.id]);
+    await conn.execute('DELETE FROM class_tests WHERE id = ?', [ct.id]);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+  return { id: ct.id, deleted: true };
+}
+
 export async function cancelClassTest(admin, id) {
   const ct = await row(id);
   if (!ct) throw ApiError.notFound('Class test not found');

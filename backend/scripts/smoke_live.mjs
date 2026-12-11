@@ -10,7 +10,8 @@
 //
 // At the end it asks (hidden input, never echoed or stored) for a teacher/admin email and password to
 // delete the throwaway student through the admin API. Press Enter to skip: it then prints the SQL
-// to delete it by hand. Exit code 0 = every step passed.
+// to delete it by hand. deploy.ps1 gives them in SMOKE_ADMIN_EMAIL / SMOKE_ADMIN_PASSWORD instead.
+// Exit code 0 = every step passed.
 import readline from 'node:readline';
 
 const args = process.argv.slice(2);
@@ -189,11 +190,13 @@ try {
 // 11. Delete the throwaway student
 const sql = `DELETE FROM kt_state_cache WHERE user_id = ${Number(S.id)};\nDELETE FROM device_lock_events WHERE user_id = ${Number(S.id)};\nDELETE FROM users WHERE id = ${Number(S.id)} AND email = '${email}';`;
 let deleted = false;
-if (!KEEP && process.stdin.isTTY) {
-  console.log(`\nDelete the throwaway student (id ${S.id}) now? Sign in as a teacher/admin, or press Enter to skip.`);
-  const aEmail = await ask('Teacher email: ');
+// deploy.ps1 passes the teacher sign-in in SMOKE_ADMIN_EMAIL / SMOKE_ADMIN_PASSWORD (process environment only).
+const envLogin = Boolean(process.env.SMOKE_ADMIN_EMAIL && process.env.SMOKE_ADMIN_PASSWORD);
+if (!KEEP && (envLogin || process.stdin.isTTY)) {
+  if (!envLogin) console.log(`\nDelete the throwaway student (id ${S.id}) now? Sign in as a teacher/admin, or press Enter to skip.`);
+  const aEmail = envLogin ? process.env.SMOKE_ADMIN_EMAIL : await ask('Teacher email: ');
   if (aEmail) {
-    const aPass = await ask('Password (hidden): ', { hidden: true });
+    const aPass = envLogin ? process.env.SMOKE_ADMIN_PASSWORD : await ask('Password (hidden): ', { hidden: true });
     const lg = await call('POST', '/auth/login', { body: { email: aEmail, password: aPass } });
     if (step(lg.status === 200 && lg.data?.user?.role === 'ADMIN', 'teacher sign-in', lg.status, lg.status === 200 ? '' : lg.json?.message)) {
       const del = await call('DELETE', `/admin/students/${S.id}`, { token: lg.data.token });

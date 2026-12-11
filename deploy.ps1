@@ -1,0 +1,363 @@
+<#
+.SYNOPSIS
+  One-command LearnifyX deploy: TiDB backup + migration + tasks, push master, wait for Render, live checks.
+
+.DESCRIPTION
+  .\deploy.ps1           real deploy to TiDB + Render (asks the TiDB password; one "Continue? (y/n)" before the push)
+  .\deploy.ps1 -DryRun   the same steps against the LOCAL database with TiDB's sql_mode; no tags, no push,
+                         no Render wait, no live checks (each is said clearly)
+
+  Stops at the first failure and says what failed and what state things are in.
+  Secrets: the TiDB password and the teacher password are read hidden, passed to child processes only in
+  the process environment, never printed, logged, written to a file or put on a command line, and
+  cleared at the end. TiDB host/port/user and the Render URLs are kept in deploy.local.json (gitignored).
+  Log of every step (no secrets): deploy_logs\deploy_<timestamp>.log (gitignored).
+#>
+[CmdletBinding()]
+param([switch]$DryRun)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2.0
+
+$Root = $PSScriptRoot
+$Backend = Join-Path $Root 'backend'
+$Stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+$Branch = 'logic-fixes'
+$Migration = Join-Path $Root 'database\migrations\tidb_29_logic_fixes.sql'
+$LocalConfig = Join-Path $Root 'deploy.local.json'
+$TidbSqlMode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
+$SecretVars = @('DB_PASSWORD', 'SMOKE_ADMIN_EMAIL', 'SMOKE_ADMIN_PASSWORD')
+$DbVars = @('DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_SSL', 'DB_SSL_CA', 'DB_SESSION_SQL_MODE')
+
+$LogDir = Join-Path $Root 'deploy_logs'
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+$LogFile = Join-Path $LogDir ('deploy_{0}{1}.log' -f $Stamp, $(if ($DryRun) { '_dryrun' } else { '' }))
+$Utf8 = New-Object System.Text.UTF8Encoding($false)
+$PrevOutputEncoding = [Console]::OutputEncoding
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+# What has happened so far, for the failure message.
+$State = [ordered]@{}
+$script:CurrentStep = 'start'
+
+function Write-Log {
+  param([string]$Message = '', [string]$Color = '')
+  $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss'), $Message
+  [System.IO.File]::AppendAllText($LogFile, $line + "`r`n", $Utf8)
+  if ($Color) { Write-Host $line -ForegroundColor $Color } else { Write-Host $line }
+}
+function Start-Step([string]$Number, [string]$Title) {
+  $script:CurrentStep = "$Number ($Title)"
+  Write-Log ''
+  Write-Log ("=== Step {0}: {1}" -f $Number, $Title) 'Cyan'
+}
+function Stop-Deploy([string]$What) { throw (New-Object System.Exception ("DEPLOYFAIL|" + $What)) }
+function Set-State([string]$Key, [string]$Value) { $State[$Key] = $Value; Write-Log ("  state: {0} = {1}" -f $Key, $Value) }
+
+# Runs a program, logs every output line, returns @{ Code; Text }. No secret is ever an argument.
+function Invoke-Logged {
+  param([string]$Exe, [string[]]$Arguments, [string]$Dir = $Root)
+  Write-Log ("  > {0} {1}" -f $Exe, ($Arguments -join ' '))
+  $lines = New-Object System.Collections.Generic.List[string]
+  $old = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'   # Windows PowerShell turns a native program's stderr into errors
+  Push-Location $Dir
+  try {
+    & $Exe @Arguments 2>&1 | ForEach-Object { $l = "$_"; $lines.Add($l); Write-Log ("  | " + $l) }
+    $code = $LASTEXITCODE
+  } finally {
+    Pop-Location
+    $ErrorActionPreference = $old
+  }
+  return @{ Code = $code; Text = ($lines -join "`n") }
+}
+function Get-Git([string[]]$Arguments) {
+  $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $out = & git -C $Root @Arguments 2>$null; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $old }
+  return @{ Code = $code; Out = (($out | ForEach-Object { "$_" }) -join "`n").Trim() }
+}
+# Prompts read the console; when input is piped (automation), they read the next line of it instead.
+function Read-Answer([string]$Prompt) {
+  if ([Console]::IsInputRedirected) { Write-Host "${Prompt}: " -NoNewline; $a = [Console]::In.ReadLine(); Write-Host ''; return "$a" }
+  return (Read-Host -Prompt $Prompt)
+}
+function Read-Secret([string]$Prompt) {
+  if ([Console]::IsInputRedirected) { Write-Host "${Prompt}: " -NoNewline; $a = [Console]::In.ReadLine(); Write-Host ''; return "$a" }   # never echoed
+  $sec = Read-Host -Prompt $Prompt -AsSecureString
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr); $sec.Dispose() }
+}
+function Clear-Secrets { foreach ($v in $SecretVars) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue } }
+function Get-Json([string]$Url) {
+  try {
+    $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 70 -Headers @{ 'Cache-Control' = 'no-cache' }
+    return ($r.Content | ConvertFrom-Json)
+  } catch { return $null }
+}
+
+# ---------- settings (deploy.local.json: not secret) ----------
+function Get-Settings {
+  $s = $null
+  if (Test-Path $LocalConfig) { $s = Get-Content -Raw -Path $LocalConfig | ConvertFrom-Json }
+  if ($DryRun) { return $s }
+  $changed = $false
+  if (-not $s) { $s = New-Object PSObject; $changed = $true }
+  # Render's default URLs come from the service names in render.yaml.
+  $names = @(Select-String -Path (Join-Path $Root 'render.yaml') -Pattern '^\s*name:\s*(learnifyx-\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+  $defaults = [ordered]@{
+    tidb_host = ''; tidb_port = '4000'; tidb_user = ''
+    api_url = 'https://' + ($names | Where-Object { $_ -like '*-api' } | Select-Object -First 1) + '.onrender.com'
+    ml_url = 'https://' + ($names | Where-Object { $_ -like '*-ml' } | Select-Object -First 1) + '.onrender.com'
+    web_url = 'https://' + ($names | Where-Object { $_ -like '*-web' } | Select-Object -First 1) + '.onrender.com'
+  }
+  foreach ($k in $defaults.Keys) {
+    if (-not ($s.PSObject.Properties.Name -contains $k) -or -not $s.$k) {
+      $d = $defaults[$k]
+      $hint = if ($d) { " (Enter = $d)" } else { '' }
+      $v = (Read-Answer "First run: $k$hint").Trim()
+      if (-not $v) { $v = $d }
+      if (-not $v) { Stop-Deploy "$k is required (saved in deploy.local.json once entered)" }
+      $s | Add-Member -NotePropertyName $k -NotePropertyValue $v -Force
+      $changed = $true
+    }
+  }
+  if ($changed) {
+    [System.IO.File]::WriteAllText($LocalConfig, ($s | ConvertTo-Json), $Utf8)
+    Write-Log "  saved TiDB host/port/user and the Render URLs to deploy.local.json (no password)"
+  }
+  return $s
+}
+
+$failure = $null
+$exitCode = 0
+try {
+  Write-Log ("LearnifyX deploy {0} - log {1}" -f $(if ($DryRun) { 'DRY RUN (local database, nothing pushed)' } else { 'REAL (TiDB + Render)' }), $LogFile) 'Green'
+  Push-Location $Root
+
+  # ---------------- 0. checks ----------------
+  Start-Step '0' 'Checks'
+  $cur = (Get-Git @('branch', '--show-current')).Out
+  if ($cur -ne $Branch) { Stop-Deploy "current branch is '$cur', not '$Branch'. Run: git switch $Branch" }
+  Write-Log "  ok   branch is $Branch"
+  $dirty = (Get-Git @('status', '--porcelain', '--untracked-files=no')).Out
+  if ($dirty) { Stop-Deploy "the working tree has uncommitted changes:`n$dirty`nCommit or stash them first." }
+  $untracked = @((Get-Git @('ls-files', '--others', '--exclude-standard')).Out -split "`n" | Where-Object { $_ })
+  Write-Log ("  ok   working tree clean (untracked files ignored: {0})" -f $untracked.Count)
+  if ((Get-Git @('merge-base', '--is-ancestor', 'master', $Branch)).Code -ne 0) { Stop-Deploy "master is not an ancestor of $Branch, so master cannot fast-forward to it" }
+  Write-Log "  ok   master is an ancestor of $Branch (fast-forward possible)"
+  $fetch = Invoke-Logged 'git' @('fetch', 'origin', 'master')
+  if ($fetch.Code -ne 0) {
+    if ($DryRun) { Write-Log "  warn could not fetch origin/master (dry run goes on)" 'Yellow' } else { Stop-Deploy 'git fetch origin master failed (network or GitHub sign-in)' }
+  } elseif ((Get-Git @('merge-base', '--is-ancestor', 'origin/master', $Branch)).Code -ne 0) {
+    Stop-Deploy "origin/master has commits that $Branch does not, so the push would be rejected. Merge them first."
+  } else { Write-Log "  ok   origin/master is an ancestor of $Branch (the push will fast-forward)" }
+  $node = Invoke-Logged 'node' @('--version')
+  if ($node.Code -ne 0) { Stop-Deploy 'node is not available on PATH' }
+  Write-Log "  ok   node $($node.Text)"
+
+  $settings = Get-Settings
+  foreach ($v in $DbVars) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue }
+  if ($DryRun) {
+    $env:DB_SESSION_SQL_MODE = $TidbSqlMode   # TiDB's sql_mode on every local connection
+    $pw = Read-Secret 'Local database password (Enter = the one in backend\.env)'
+    if ($pw) { $env:DB_PASSWORD = $pw }
+    $pw = $null
+    $expect = 'local'
+  } else {
+    $env:DB_HOST = $settings.tidb_host
+    $env:DB_PORT = "$($settings.tidb_port)"
+    $env:DB_USER = $settings.tidb_user
+    $env:DB_NAME = 'learnifyx_db'
+    $env:DB_SSL = 'true'
+    $pw = Read-Secret ("TiDB password for {0} at {1}" -f $settings.tidb_user, $settings.tidb_host)
+    if (-not $pw) { Stop-Deploy 'no TiDB password entered' }
+    $env:DB_PASSWORD = $pw
+    $pw = $null
+    $expect = 'tidb'
+  }
+  $chk = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'check', '--expect', $expect) $Backend
+  if ($chk.Code -ne 0) { Stop-Deploy ("the {0} database connection check failed (see the FAILED line above)" -f $(if ($DryRun) { 'local' } else { 'TiDB' })) }
+  Set-State 'database' $(if ($DryRun) { 'local (TiDB sql_mode)' } else { "TiDB $($settings.tidb_host)" })
+
+  # ---------------- 1. tags ----------------
+  Start-Step '1' 'Tags'
+  $tags = [ordered]@{ 'pre-logic-fixes' = 'master'; 'final-pass-2' = $Branch }
+  $newTags = @()
+  foreach ($tag in $tags.Keys) {
+    $at = (Get-Git @('rev-parse', '--short', $tags[$tag])).Out
+    $has = Get-Git @('rev-parse', '-q', '--verify', "refs/tags/$tag")
+    if ($has.Code -eq 0) { Write-Log ("  skip {0} already exists ({1})" -f $tag, $has.Out.Substring(0, 7)); $newTags += $tag; continue }
+    if ($DryRun) { Write-Log ("  DRY RUN: would create tag {0} on {1} ({2}); not created, so the real run tags the right commit" -f $tag, $tags[$tag], $at) 'Yellow'; continue }
+    $r = Invoke-Logged 'git' @('tag', $tag, $tags[$tag])
+    if ($r.Code -ne 0) { Stop-Deploy "could not create tag $tag" }
+    Write-Log ("  ok   tag {0} on {1} ({2})" -f $tag, $tags[$tag], $at)
+    $newTags += $tag
+  }
+  Set-State 'tags' $(if ($DryRun) { 'not created (dry run)' } else { ($newTags -join ', ') + ' (local only, not pushed yet)' })
+
+  # ---------------- 2. backup ----------------
+  Start-Step '2' 'Backup'
+  $backupDir = Join-Path $Root ('backups\{0}_{1}' -f $(if ($DryRun) { 'local' } else { 'tidb' }), $Stamp)
+  $b = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'backup', $backupDir) $Backend
+  if ($b.Code -ne 0) { Stop-Deploy "the backup failed (see the BAD lines above). Partial files are in $backupDir. The database was not changed." }
+  Set-State 'backup' $backupDir
+
+  # ---------------- 3. migration ----------------
+  Start-Step '3' 'Migration tidb_29_logic_fixes.sql'
+  $m = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'migrate', $Migration, '--skip', 'chk_aq_options_by_type') $Backend
+  if ($m.Code -ne 0) { Stop-Deploy "the migration stopped at a statement that failed (see ERROR above). Statements before it are applied; the backup is in $backupDir." }
+  Set-State 'migration' (($m.Text -split "`n" | Where-Object { $_ -like 'OK: *' } | Select-Object -Last 1) -replace '^OK: ', '')
+
+  # ---------------- 4. tasks ----------------
+  Start-Step '4' 'Tasks and TiDB audit'
+  $l = Invoke-Logged 'node' @('scripts/load_tasks.mjs') $Backend
+  if ($l.Code -ne 0 -or $l.Text -notmatch 'tasks: \d+ added, \d+ updated') { Stop-Deploy 'load_tasks.mjs failed. The schema is migrated; the task bank may be partly loaded (re-running it is safe).' }
+  $vk = Invoke-Logged 'node' @('scripts/verify_task_keys.mjs', '--mark') $Backend
+  if ($vk.Code -ne 0 -or $vk.Text -notmatch '\b20/20 tasks verified \(0 problems\)') { Stop-Deploy 'verify_task_keys.mjs --mark did not report "20/20 tasks verified (0 problems)". Unverified tasks are not served.' }
+  $au = Invoke-Logged 'node' @('scripts/tidb_audit.mjs') $Backend
+  if ($au.Code -ne 0 -or $au.Text -notmatch ':\s*0 error\(s\)') { Stop-Deploy 'tidb_audit.mjs did not report 0 errors. Nothing is pushed.' }
+  Set-State 'tasks' 'loaded, 20/20 verified, tidb_audit 0 errors'
+  foreach ($v in $DbVars) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue }   # no database step after this one
+  Write-Log '  the database password is cleared from this process (no later step needs it)'
+
+  # ---------------- summary + the one question ----------------
+  Start-Step '-' 'Summary'
+  $range = (Get-Git @('log', '--oneline', "master..$Branch")).Out
+  $count = @($range -split "`n" | Where-Object { $_ }).Count
+  $head = (Get-Git @('rev-parse', $Branch)).Out
+  Write-Log ("  master moves to {0} ({1}): {2} new commit(s). Latest:" -f $Branch, $head.Substring(0, 7), $count)
+  ($range -split "`n" | Select-Object -First 8) | ForEach-Object { if ($_) { Write-Log "    $_" } }
+  foreach ($k in $State.Keys) { Write-Log ("  {0}: {1}" -f $k, $State[$k]) }
+  if ($DryRun) {
+    Write-Log '  DRY RUN: the real run asks "Continue? (y/n)" here.' 'Yellow'
+  } else {
+    Write-Log ("  Render: {0} | {1} | {2}" -f $settings.api_url, $settings.ml_url, $settings.web_url)
+    $answer = (Read-Answer 'Continue? (y/n)').Trim().ToLower()
+    Write-Log "  Continue? (y/n) -> $answer"
+    if ($answer -ne 'y') { Stop-Deploy 'you answered no to "Continue?". Nothing was pushed; the TiDB changes above stay (they are additive).' }
+  }
+
+  # ---------------- 5. git ----------------
+  Start-Step '5' 'Git: master fast-forward + push'
+  if ($DryRun) {
+    Write-Log '  DRY RUN: skipped "git fetch . logic-fixes:master", "git push origin master" and the tag push.' 'Yellow'
+  } else {
+    $f = Invoke-Logged 'git' @('fetch', '.', "${Branch}:master")
+    if ($f.Code -ne 0) { Stop-Deploy "git fetch . ${Branch}:master failed; master was not moved. Nothing pushed." }
+    Set-State 'local master' $head.Substring(0, 7)
+    $p = Invoke-Logged 'git' @('push', 'origin', 'master')
+    if ($p.Code -ne 0) { Stop-Deploy 'git push origin master failed. Local master is moved; origin and Render are unchanged.' }
+    Set-State 'pushed' "master $($head.Substring(0, 7))"
+    if ($newTags.Count) {
+      $pt = Invoke-Logged 'git' (@('push', 'origin') + $newTags)
+      if ($pt.Code -ne 0) { Stop-Deploy ("pushing the tags {0} failed. master IS pushed and Render is deploying." -f ($newTags -join ', ')) }
+      Set-State 'tags pushed' ($newTags -join ', ')
+    }
+  }
+
+  # ---------------- 6. wait for Render ----------------
+  Start-Step '6' 'Wait for Render'
+  if ($DryRun) {
+    Write-Log '  DRY RUN: skipped (nothing was pushed).' 'Yellow'
+  } else {
+    $svc = [ordered]@{
+      api = ($settings.api_url.TrimEnd('/') + '/api/health/live')
+      ml  = ($settings.ml_url.TrimEnd('/') + '/health/live')
+      web = ($settings.web_url.TrimEnd('/') + '/version.json')
+    }
+    $done = @{}
+    $deadline = (Get-Date).AddMinutes(20)
+    while ($done.Count -lt $svc.Count) {
+      if ((Get-Date) -gt $deadline) {
+        $left = ($svc.Keys | Where-Object { -not $done.ContainsKey($_) }) -join ', '
+        Stop-Deploy "Render did not report the new commit within 20 minutes for: $left. master is pushed; check those services' Events in Render (a failed build keeps the old version live)."
+      }
+      $line = @()
+      foreach ($k in $svc.Keys) {
+        if ($done.ContainsKey($k)) { $line += "${k}: new"; continue }
+        $r = Get-Json ($svc[$k] + '?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+        if ($null -eq $r) { $line += "${k}: waking/building"; continue }
+        $hasField = $r.PSObject.Properties.Name -contains 'commit'
+        if ($hasField -and $r.commit -eq $head) { $done[$k] = $true; $line += "${k}: new"; continue }
+        if ($hasField -and -not $r.commit) {
+          Write-Log ("  {0} answers but reports no commit (RENDER_GIT_COMMIT is empty)." -f $k) 'Yellow'
+          Read-Answer "Check in Render that learnifyx-$k shows the deploy of $($head.Substring(0, 7)) as Live, then press Enter" | Out-Null
+          Write-Log "  ${k}: confirmed by you in Render"
+          $done[$k] = $true; $line += "${k}: new (confirmed)"; continue
+        }
+        $was = if ($hasField) { $r.commit.Substring(0, [Math]::Min(7, $r.commit.Length)) } else { 'old build' }
+        $line += "${k}: $was"
+      }
+      Write-Log ("  {0:mm\:ss} elapsed - {1}" -f ((Get-Date) - $deadline.AddMinutes(-20)), ($line -join ' | '))
+      if ($done.Count -lt $svc.Count) { Start-Sleep -Seconds 20 }
+    }
+    Set-State 'render' "api, ml and web run $($head.Substring(0, 7))"
+  }
+
+  # ---------------- 7. live checks ----------------
+  Start-Step '7' 'Live smoke test + live UI check'
+  if ($DryRun) {
+    Write-Log '  DRY RUN: skipped smoke_live.mjs and smoke_live_ui.mjs (they run against the live site).' 'Yellow'
+  } else {
+    $env:SMOKE_ADMIN_EMAIL = (Read-Answer 'Teacher/admin email for the live checks').Trim()
+    $env:SMOKE_ADMIN_PASSWORD = Read-Secret 'Password (hidden)'
+    $s1 = Invoke-Logged 'node' @('scripts/smoke_live.mjs', $settings.api_url) $Backend
+    if ($s1.Code -ne 0 -or $s1.Text -notmatch 'ALL PASSED') { Stop-Deploy 'smoke_live.mjs did not end with ALL PASSED. The new version IS live; see the FAIL lines, and Render rollback below if needed.' }
+    $uiDir = Join-Path $LogDir "ui_$Stamp"
+    $s2 = Invoke-Logged 'node' @('scripts/smoke_live_ui.mjs', $settings.web_url, $settings.api_url, '--out', $uiDir) $Backend
+    if ($s2.Code -ne 0 -or $s2.Text -notmatch 'ALL PASSED') { Stop-Deploy "smoke_live_ui.mjs had a FAIL (screenshots in $uiDir). The new version IS live." }
+    Clear-Secrets
+    Set-State 'live checks' "smoke_live ALL PASSED, UI check ALL PASSED (screenshots $uiDir)"
+  }
+
+  # ---------------- 8. real phone ----------------
+  Start-Step '8' 'Real phone check'
+  if ($DryRun) {
+    Write-Log '  DRY RUN: skipped the phone question and the demo-saturday tag.' 'Yellow'
+  } else {
+    $ok = (Read-Answer 'Quick real-phone check: open the site on your phone, join nothing, just log in and open one task page. Layout OK and no errors? (y/n)').Trim().ToLower()
+    Write-Log "  phone check -> $ok"
+    if ($ok -eq 'y') {
+      $r = Invoke-Logged 'git' @('tag', 'demo-saturday', 'master')
+      if ($r.Code -ne 0) { Stop-Deploy 'could not create tag demo-saturday (does it exist already?)' }
+      $r = Invoke-Logged 'git' @('push', 'origin', 'demo-saturday')
+      if ($r.Code -ne 0) { Stop-Deploy 'pushing tag demo-saturday failed (the deploy itself is fine)' }
+      Set-State 'demo tag' 'demo-saturday pushed'
+    } else {
+      Write-Log '  Roll back on Render, for each service (learnifyx-api, learnifyx-ml, learnifyx-web):' 'Yellow'
+      Write-Log '    open the service -> Events (or Deploys) -> the previous successful deploy -> Rollback.' 'Yellow'
+      Write-Log "  The TiDB backup taken before the migration is in: $backupDir" 'Yellow'
+      Write-Log '  The migration only added columns and tables, so the old version runs on the migrated database.' 'Yellow'
+      Stop-Deploy 'the real-phone check failed; follow the rollback steps above.'
+    }
+  }
+
+  # ---------------- 9. pinger ----------------
+  Start-Step '9' 'Keep-awake pinger'
+  $api = if ($settings -and $settings.PSObject.Properties.Name -contains 'api_url') { $settings.api_url.TrimEnd('/') } else { 'https://learnifyx-api.onrender.com' }
+  $ml = if ($settings -and $settings.PSObject.Properties.Name -contains 'ml_url') { $settings.ml_url.TrimEnd('/') } else { 'https://learnifyx-ml.onrender.com' }
+  Write-Log ''
+  Write-Log 'DONE.' 'Green'
+  Write-Log ("Set up the cron-job.org pinger: every 10 minutes GET {0}/api/health/live and {1}/health/live" -f $api, $ml) 'Green'
+} catch {
+  $failure = $_
+} finally {
+  Clear-Secrets
+  foreach ($v in $DbVars) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue }
+  Pop-Location -ErrorAction SilentlyContinue
+  if ($failure) {
+    $msg = "$($failure.Exception.Message)"
+    if ($msg.StartsWith('DEPLOYFAIL|')) { $msg = $msg.Substring(11) } else { $msg = "unexpected error: $msg (line $($failure.InvocationInfo.ScriptLineNumber))" }
+    Write-Log ''
+    Write-Log ("FAILED at step {0}: {1}" -f $script:CurrentStep, $msg) 'Red'
+    Write-Log 'State now:' 'Red'
+    if ($State.Count) { foreach ($k in $State.Keys) { Write-Log ("  {0}: {1}" -f $k, $State[$k]) 'Red' } } else { Write-Log '  nothing was changed' 'Red' }
+    if (-not $State.Contains('pushed')) { Write-Log '  nothing was pushed; Render still runs the previous version' 'Red' }
+    Write-Log "Log: $LogFile" 'Red'
+    $exitCode = 1
+  } else {
+    Write-Log "Log: $LogFile"
+  }
+  [Console]::OutputEncoding = $PrevOutputEncoding
+}
+exit $exitCode

@@ -31,3 +31,8 @@ npm-debug.log*
 # Local machine junk (added 19 Oct)
 Microsoft/
 *.err
+
+# deploy.ps1 (local settings, logs with screenshots, database backups)
+deploy.local.json
+deploy_logs/
+backups/

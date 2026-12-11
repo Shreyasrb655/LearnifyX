@@ -118,7 +118,9 @@ export async function buildCard(attemptId) {
   let index = 0; let focus = 'in'; let idle = false; let connected = false; let focusLost = 0; let lastSeen = null;
   for (const e of events) {
     const p = json(e.payload) ?? {};
-    if (Number.isInteger(p.index)) index = p.index;
+    // The question on screen comes from position events. An 'answered' event is debounced (0.7 s), so it can
+    // arrive after the student moved on: its index is the question answered, not the one on screen.
+    if (Number.isInteger(p.index) && e.type !== 'answered') index = p.index;
     switch (e.type) {
       case 'focus_lost': focus = 'out'; focusLost += 1; break;
       case 'focus_regained': focus = 'in'; break;

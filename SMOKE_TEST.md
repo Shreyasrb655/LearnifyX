@@ -32,6 +32,8 @@ If the dashboard-level step says `ML service waking`, that is expected on a cold
 
 ## 2. Manual: phone + laptop (10 steps)
 
+`backend/scripts/smoke_live_ui.mjs <web URL> <API URL>` runs these 10 steps automatically in real browsers (an emulated Pixel 7 for the student, a desktop for the teacher) and cleans up after itself. It takes about 12 minutes, and `deploy.ps1` runs it after `smoke_live.mjs`. Note that it schedules its class test for ISE semester 4, so that class sees the test and its notifications for about 10 minutes until the cleanup deletes them. The manual steps below are the same checks by hand.
+
 You need:
 - The laptop signed in as a teacher.
 - A phone signed in as a test student whose evaluation is done, in the branch and semester you pick in step 1. Use a throwaway student, not demo.student or the persona accounts.

@@ -15,6 +15,7 @@ adminClassTestRoutes.post('/', catchAsync(async (req, res) => ApiResponse.create
 adminClassTestRoutes.get('/:id', catchAsync(async (req, res) => ApiResponse.success(res, await ct.getClassTest(req.params.id), 'Class test fetched')));
 adminClassTestRoutes.put('/:id', catchAsync(async (req, res) => ApiResponse.success(res, await ct.updateClassTest(req.user, req.params.id, req.body ?? {}), 'Class test updated')));
 adminClassTestRoutes.post('/:id/cancel', catchAsync(async (req, res) => ApiResponse.success(res, await ct.cancelClassTest(req.user, req.params.id), 'Class test cancelled')));
+adminClassTestRoutes.delete('/:id', catchAsync(async (req, res) => ApiResponse.success(res, await ct.deleteClassTest(req.user, req.params.id), 'Class test deleted')));
 adminClassTestRoutes.get('/:id/results', catchAsync(async (req, res) => ApiResponse.success(res, await ct.classTestResults(req.params.id), 'Results fetched')));
 adminClassTestRoutes.get('/:id/attempts/:attemptId/trace', catchAsync(async (req, res) => ApiResponse.success(res, await ct.classTestTrace(req.params.id, req.params.attemptId), 'Trace fetched')));
 adminClassTestRoutes.get('/:id/results.csv', catchAsync(async (req, res) => {

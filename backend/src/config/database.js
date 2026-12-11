@@ -60,6 +60,14 @@ if (env.DB_TIMEZONE) {
   });
 }
 
+// deploy.ps1 -DryRun: DB_SESSION_SQL_MODE gives every connection TiDB's sql_mode on the local MariaDB.
+const SESSION_SQL_MODE = (process.env.DB_SESSION_SQL_MODE || '').trim();
+if (SESSION_SQL_MODE) {
+  pool.pool.on('connection', (conn) => {
+    conn.query('SET SESSION sql_mode = ?', [SESSION_SQL_MODE]);
+  });
+}
+
 // Test the connection on startup
 export async function testConnection() {
   try {
