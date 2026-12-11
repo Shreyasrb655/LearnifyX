@@ -3,6 +3,7 @@ import { cachedMl } from '../services/monitorService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { evaluationStarts } from '../services/personalise/personaliseService.js';
 import { ktStateOrFallback } from '../services/ktStateStore.js';
+import { tooNewIds, tooNewRisk } from '../services/riskAge.js';
 
 const studentId = (req) => {
   const id = Number(req.params.studentId);
@@ -84,6 +85,18 @@ export const getAtRiskMetrics = async (req, res) => {
  */
 export const getAtRiskCohort = async (req, res) => {
   const data = await mlRequest('/atrisk/cohort', { query: { include_synthetic: req.query.include_synthetic } });
+  // decision #5: students registered under 7 days ago read "Too new to tell" and are counted apart.
+  const young = await tooNewIds((data?.students ?? []).map((s) => s.id));
+  if (young.size) {
+    data.students = data.students.map((s) => (young.has(s.id) ? { ...s, ...tooNewRisk(young.get(s.id)) } : s));
+    const counted = data.students.filter((s) => !s.too_new);
+    Object.assign(data.summary ?? (data.summary = {}), {
+      at_risk: counted.filter((s) => s.at_risk).length,
+      high: counted.filter((s) => s.level === 'high').length,
+      real_at_risk: counted.filter((s) => s.at_risk && !s.is_synthetic).length,
+    });
+  }
+  if (data) data.summary = { ...(data.summary ?? {}), too_new: young.size };
   res.json({ success: true, data });
 };
 
@@ -92,7 +105,11 @@ export const getAtRiskCohort = async (req, res) => {
  * One student's risk and the signals behind it.
  */
 export const getAtRiskStudent = async (req, res) => {
-  const data = await cachedMl(`/atrisk/student/${studentId(req)}`);
+  const id = studentId(req);
+  // decision #5: no risk level for a student registered under 7 days ago (the model is not asked).
+  const young = await tooNewIds([id]);
+  if (young.has(id)) return res.json({ success: true, data: tooNewRisk(young.get(id)) });
+  const data = await cachedMl(`/atrisk/student/${id}`);
   res.json({ success: true, data });
 };
 

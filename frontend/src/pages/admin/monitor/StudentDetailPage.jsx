@@ -199,8 +199,12 @@ export default function StudentDetailPage() {
           </div>
         </Panel>
         <Panel title="At-risk factors"
-          subtitle={risk ? `${risk.model.classifier} early-warning model · points = change in risk if the signal were typical` : undefined}>
-          {risk ? (
+          subtitle={risk && !risk.too_new ? `${risk.model.classifier} early-warning model · points = change in risk if the signal were typical` : undefined}>
+          {risk?.too_new ? (
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              <strong>Too new to tell.</strong> This student registered less than {risk.too_new_days ?? 7} days ago, so there is too little activity to judge their risk yet.
+            </p>
+          ) : risk ? (
             <>
               <div className="flex items-center justify-between gap-3 mb-4">
                 <div>

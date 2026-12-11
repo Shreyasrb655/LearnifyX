@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { COHORT_SLOT, saveCohort, loadCohort, cohortRowsFromStarts } from './ktStateStore.js';
 import { mlRequest } from './mlService.js';
+import { isTooNew, tooNewRisk } from './riskAge.js';
 
 // Engagement = share of the last ENGAGEMENT_DAYS days with any learning activity
 // (a completed assessment or a study session). Observed behaviour only, never sim_labels.
@@ -168,7 +169,8 @@ export async function cohort({ includeSynthetic, adminId }) {
       weak_topics: k ? k.summary.weak : null,
       knowledge_summary: k?.summary ?? null,
       weakest_topics: k?.weakest ?? [],
-      risk: riskOf(riskById.get(s.id)),
+      // decision #5: under 7 days since registration -> "Too new to tell", whatever the model says
+      risk: isTooNew(s.joined_at) ? tooNewRisk(s.joined_at) : riskOf(riskById.get(s.id)),
     };
   });
   const assessed = students.filter((s) => s.knowledge !== null);
@@ -185,6 +187,7 @@ export async function cohort({ includeSynthetic, adminId }) {
       topics_total: topics.length,
       at_risk: risk ? students.filter((s) => s.risk?.at_risk).length : null,
       at_risk_high: risk ? students.filter((s) => s.risk?.level === 'high').length : null,
+      too_new: students.filter((s) => s.risk?.too_new).length,
     },
     students,
     topics,

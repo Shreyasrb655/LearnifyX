@@ -84,7 +84,7 @@ export default function OverviewPage() {
           hint="At least 2 in 3 assessed students weak in them" />
         <Kpi label="At-risk students" value={kpis.at_risk ?? '—'} icon={ShieldAlert} accent="pink" to="/admin/monitor/students?sort=risk"
           hint={kpis.at_risk === null ? 'At-risk model unavailable'
-            : `${kpis.at_risk_high} high risk · ${Math.round((100 * kpis.at_risk) / Math.max(1, kpis.total_students))}% of students`} />
+            : `${kpis.at_risk_high} high risk · ${Math.round((100 * kpis.at_risk) / Math.max(1, kpis.total_students - (kpis.too_new ?? 0)))}% of students${kpis.too_new ? ` · ${kpis.too_new} too new to tell` : ''}`} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">

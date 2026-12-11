@@ -11,6 +11,15 @@ export const riskPct = (p) => `${Math.round(100 * p)}%`;
 /** "High · 84%" style badge; a dash when there is no prediction. */
 export function RiskBadge({ risk, showProbability = true }) {
   if (!risk) return <span className="text-slate-300 dark:text-slate-600">—</span>;
+  // decision #5: registered under 7 days ago -> no risk level
+  if (risk.too_new) {
+    return (
+      <span title={`Registered less than ${risk.too_new_days ?? 7} days ago: too little activity to judge risk`}
+        className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+        Too new to tell
+      </span>
+    );
+  }
   const s = RISK_STYLES[risk.level] ?? RISK_STYLES.low;
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap tabular-nums ${s.pill}`}>

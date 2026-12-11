@@ -117,6 +117,7 @@ export default function StudentsPage() {
           <option value="at_risk">At risk (any)</option>
           <option value="high">High risk</option>
           <option value="low">Low risk</option>
+          <option value="too_new">Too new to tell</option>
         </select>
       </div>
 
@@ -183,7 +184,7 @@ export default function StudentsPage() {
       </StackTable>
 
       <div className="flex items-center justify-between mt-4 text-sm text-slate-500 dark:text-slate-400">
-        <p>Engagement is the share of the last {data.engagement_window_days} days with a test or a study session. Risk is the early-warning model's probability (#4); hover a badge for its top factors.</p>
+        <p>Engagement is the share of the last {data.engagement_window_days} days with a test or a study session. Risk is the early-warning model's probability (#4); hover a badge for its top factors. Students registered less than 7 days ago read "Too new to tell".</p>
         {pages > 1 && (
           <div className="flex items-center gap-2 shrink-0 ml-4">
             <button type="button" disabled={shown === 0} onClick={() => setPage(shown - 1)} aria-label="Previous page"
