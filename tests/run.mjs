@@ -94,10 +94,15 @@ async function runSuite(s, env) {
 async function serve(vars) {
   fs.writeFileSync(path.join(RUN_DIR, 'serve.json'), JSON.stringify(vars));
   let timer = null; let queue = Promise.resolve();
+  const content = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
+  let last = content(path.join(BACKEND, 'src')); // a sync client also touches files without changing them
   const api = children.findIndex((c) => c.logFile?.endsWith('api.log'));
   fs.watch(path.join(BACKEND, 'src'), { recursive: true }, () => {
     clearTimeout(timer);
     timer = setTimeout(() => { queue = queue.then(async () => {
+      const now = content(path.join(BACKEND, 'src'));
+      if (now === last) return;
+      last = now;
       await stop(children[api]);
       const u = (k) => new URL(vars[k]).port;
       children[api] = (await startApi({ db, port: Number(u('TEST_API_URL')), mlUrl: vars.TEST_ML_URL, webUrl: vars.TEST_WEB_URL, smtpPort: Number(vars.TEST_SMTP_PORT) })).child;

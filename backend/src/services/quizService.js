@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { env } from '../config/environment.js';
 import { paging } from '../utils/sqlInt.js';
+import { parseId } from '../utils/idParams.js';
 
 // The only columns a request may change: the keys become SQL, so nothing else is let through.
 const QUIZ_FIELDS = ['topic_id', 'title', 'description', 'difficulty', 'time_limit', 'total_questions'];
@@ -77,66 +78,56 @@ export const quizService = {
     return newAttempt[0];
   },
 
-  submitQuiz: async (userId, quizId, attemptId, answers) => {
-    const [attempts] = await pool.execute('SELECT * FROM quiz_attempts WHERE id = ? AND user_id = ? AND quiz_id = ?', [attemptId, userId, quizId]);
-    if (attempts.length === 0) throw new ApiError(404, 'Quiz attempt not found or invalid');
-    const attempt = attempts[0];
-    if (attempt.completed_at) throw new ApiError(400, 'Quiz attempt already completed');
+  submitQuiz: async (userId, quizId, rawAttemptId, answers) => {
+    const attemptId = parseId(rawAttemptId, 'attemptId');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      // The row lock makes a second submit of the same attempt wait, then find it completed.
+      const [[attempt]] = await conn.execute(
+        'SELECT completed_at, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS seconds FROM quiz_attempts WHERE id = ? AND user_id = ? AND quiz_id = ? FOR UPDATE',
+        [attemptId, userId, quizId]);
+      if (!attempt) throw new ApiError(404, 'Quiz attempt not found or invalid');
+      if (attempt.completed_at) throw new ApiError(400, 'Quiz attempt already completed');
 
-    const [quizzes] = await pool.execute('SELECT time_limit, topic_id FROM quizzes WHERE id = ?', [quizId]);
-    if (quizzes.length === 0) throw new ApiError(404, 'Quiz not found');
-    const quiz = quizzes[0];
-    
-    const timeLimit = quiz.time_limit;
-    const graceSeconds = env.QUIZ_TIMER_GRACE_SECONDS || 10;
-    
-    const [[{ actual_duration }]] = await pool.execute('SELECT TIMESTAMPDIFF(SECOND, started_at, NOW()) as actual_duration FROM quiz_attempts WHERE id = ?', [attemptId]);
-    
-    if (actual_duration > timeLimit + graceSeconds) {
-      throw new ApiError(400, 'Quiz time limit exceeded');
+      const [[quiz]] = await conn.execute('SELECT time_limit, topic_id FROM quizzes WHERE id = ?', [quizId]);
+      if (attempt.seconds > quiz.time_limit + (env.QUIZ_TIMER_GRACE_SECONDS || 10)) throw new ApiError(400, 'Quiz time limit exceeded');
+
+      const [questions] = await conn.execute('SELECT id, correct_option FROM questions WHERE quiz_id = ?', [quizId]);
+      const key = new Map(questions.map((q) => [q.id, q.correct_option]));
+      const ids = answers.map((a) => Number(a.question_id));
+      if (ids.some((id) => !key.has(id))) throw new ApiError(400, 'An answer is for a question that is not in this quiz');
+      if (new Set(ids).size !== ids.length) throw new ApiError(400, 'A question is answered twice');
+
+      let correct = 0;
+      for (const a of answers) {
+        const isCorrect = key.get(Number(a.question_id)) === a.selected_option;
+        if (isCorrect) correct += 1;
+        await conn.execute(
+          'INSERT INTO quiz_answers (attempt_id, question_id, selected_option, is_correct, time_taken) VALUES (?, ?, ?, ?, ?)',
+          [attemptId, a.question_id, a.selected_option, isCorrect, a.time_taken || 0]);
+      }
+
+      const total = questions.length;
+      const percentage = total > 0 ? (correct / total) * 100 : 0;
+      await conn.execute(
+        'UPDATE quiz_attempts SET completed_at = NOW(), score = ?, percentage = ?, correct_answers = ?, wrong_answers = ?, total_questions = ? WHERE id = ?',
+        [correct, percentage, correct, total - correct, total, attemptId]);
+      // average_score is assigned first: it uses the count from before this quiz.
+      await conn.execute(
+        `INSERT INTO learning_progress (user_id, topic_id, quizzes_completed, average_score) VALUES (?, ?, 1, ?)
+         ON DUPLICATE KEY UPDATE average_score = (average_score * quizzes_completed + VALUES(average_score)) / (quizzes_completed + 1),
+           quizzes_completed = quizzes_completed + 1`,
+        [userId, quiz.topic_id, percentage]);
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
     }
-
-    const [questions] = await pool.execute('SELECT id, correct_option FROM questions WHERE quiz_id = ?', [quizId]);
-    const questionsMap = questions.reduce((acc, q) => {
-      acc[q.id] = q.correct_option;
-      return acc;
-    }, {});
-
-    let correctAnswersCount = 0;
-    
-    for (const ans of answers) {
-      const correctOption = questionsMap[ans.question_id];
-      const isCorrect = correctOption === ans.selected_option;
-      if (isCorrect) correctAnswersCount++;
-      
-      await pool.execute(
-        'INSERT INTO quiz_answers (attempt_id, question_id, selected_option, is_correct, time_taken) VALUES (?, ?, ?, ?, ?)',
-        [attemptId, ans.question_id, ans.selected_option, isCorrect, ans.time_taken || 0]
-      );
-    }
-
-    const totalQuestions = questions.length;
-    const wrongAnswersCount = totalQuestions - correctAnswersCount;
-    const score = correctAnswersCount;
-    const percentage = totalQuestions > 0 ? (correctAnswersCount / totalQuestions) * 100 : 0;
-
-    await pool.execute(
-      'UPDATE quiz_attempts SET completed_at = NOW(), score = ?, percentage = ?, correct_answers = ?, wrong_answers = ?, total_questions = ? WHERE id = ?',
-      [score, percentage, correctAnswersCount, wrongAnswersCount, totalQuestions, attemptId]
-    );
-
-    const [progress] = await pool.execute('SELECT id, quizzes_completed, average_score FROM learning_progress WHERE user_id = ? AND topic_id = ?', [userId, quiz.topic_id]);
-    if (progress.length > 0) {
-      const p = progress[0];
-      const newCompleted = p.quizzes_completed + 1;
-      const newAvgScore = ((p.average_score * p.quizzes_completed) + percentage) / newCompleted;
-      await pool.execute('UPDATE learning_progress SET quizzes_completed = ?, average_score = ? WHERE id = ?', [newCompleted, newAvgScore, p.id]);
-    } else {
-      await pool.execute('INSERT INTO learning_progress (user_id, topic_id, quizzes_completed, average_score) VALUES (?, ?, ?, ?)', [userId, quiz.topic_id, 1, percentage]);
-    }
-
-    const [finalAttempt] = await pool.execute('SELECT * FROM quiz_attempts WHERE id = ?', [attemptId]);
-    return finalAttempt[0];
+    const [[done]] = await pool.execute('SELECT * FROM quiz_attempts WHERE id = ?', [attemptId]);
+    return done;
   },
 
   getAttemptResult: async (attemptId, userId) => {

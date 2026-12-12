@@ -33,6 +33,9 @@ export async function student({ cleared = true, ageDays = 0, ...over } = {}) {
   return { id: user.id, email: form.email, password: form.password, name: `${form.first_name} ${form.last_name}`, token, device_id };
 }
 
+/** Signs a user in again, on their registered device unless told otherwise. Returns the raw response. */
+export const signIn = (u, over = {}) => api('POST', '/auth/login', { body: { email: u.email, password: u.password, device_id: u.device_id, device: 'Test device', ...over } });
+
 export async function admin(over = {}) {
   const form = { role: 'ADMIN', first_name: 'Test', last_name: 'Teacher', email: `${unique('t')}@test.local`, password: PASSWORD, admin_access_code: TEST_ADMIN_CODE, ...over };
   const r = await api('POST', '/auth/register', { body: form });
