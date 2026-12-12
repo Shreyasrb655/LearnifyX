@@ -7,7 +7,7 @@ Branch `logic-fixes`, one commit per fix (e1b29b5 to e61b2b6, then the decisions
 
 ## One-command deploy (12 Dec 2026)
 
-Run `.\deploy.ps1` in PowerShell from the repo root, on branch `logic-fixes` with a clean tree. Use `.\deploy.ps1 -DryRun` for the same steps against the local database with TiDB's sql_mode, with no tags, push or live checks.
+Run `.\deploy.ps1` in PowerShell from the repo root, on branch `logic-fixes` with a clean tree. Use `.\deploy.ps1 -DryRun` for the same steps against the local database with TiDB's sql_mode, with no tags, push or live checks. `.\deploy.ps1 -CheckOnly` runs step 0 exactly as the real run does, including the settings prompts and save, the TiDB connection check and `git fetch origin`, then stops. Run it first.
 
 **What it asks:**
 - **First run only:** TiDB host, port and user, and the three Render URLs. Press Enter to accept the default `https://learnifyx-*.onrender.com` URLs. They are saved in `deploy.local.json`, which is gitignored.
