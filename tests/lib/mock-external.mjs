@@ -2,11 +2,20 @@
 // Gemini, the YouTube Data API and YouTube oEmbed are answered here; any other host is refused.
 // Also: a "stop" message from the runner exits cleanly, so V8 writes its coverage files.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const LOG = process.env.TEST_EXTERNAL_LOG;
 const log = (line) => { if (LOG) try { fs.appendFileSync(LOG, `${JSON.stringify(line)}\n`); } catch { /* folder gone */ } };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const realFetch = globalThis.fetch;
+
+// A server started as production must have a DB_PASSWORD, but the test databases may have none.
+if (process.env.DB_PASSWORD === 'test-none') {
+  const mysql = createRequire(path.resolve(process.argv[1]))('mysql2/promise');
+  const create = mysql.createPool;
+  mysql.createPool = (o) => create({ ...o, password: '' });
+}
 
 // 12 fallback search results: every level and pace, plus ones the gates must drop.
 const FALLBACK = [

@@ -126,7 +126,8 @@ test('analytics answer with numbers and lists', async () => {
   shape(await get('/admin/analytics/performance'), { difficult_topics: 'array', popular_resources: 'array', most_difficult_topics: 'array', most_popular_subjects: 'array', active_students: 'number' });
   const t = await get('/admin/analytics/trends');
   shape(t, { active_students: 'array', daily_attempts: 'array', daily_registrations: 'array' });
-  assert.equal(t.active_students[0].quizzes_taken, 11);
+  const [[top]] = await db().query("SELECT COUNT(*) AS n FROM assessment_attempts WHERE kind = 'topic' AND status = 'completed' GROUP BY user_id ORDER BY n DESC LIMIT 1");
+  assert.equal(t.active_students[0].quizzes_taken, top.n);
 });
 
 test('the monitor lists every student once, without the teacher, and matches the single-student page', async () => {

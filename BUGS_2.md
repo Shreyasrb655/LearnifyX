@@ -25,3 +25,6 @@ Branch `test-suite`. Every bug has a test that failed before the fix. Severity: 
 | 19 | Messages | A message or title that is not text was saved as "[object Object]" | low | fixed `ae63a44`, tests/live/monitor |
 | 20 | Live tests | A malformed socket message answered with internal error text | low | fixed `f36e8cd`, tests/live/monitor |
 | 21 | Migrations | The database could not be built from empty: the base tables had no migration | medium | fixed `7ead8e1`, tests/db |
+| 22 | Starting levels | The ML service rounded 61.25 to 61.2 and the app to 61.3: two numbers for one student | low | fixed `05ba593`, tests/ml, tests/unit |
+| 23 | Interactive tasks | One SQL-task answer such as `SELECT hex(zeroblob(400000000))` used over 1 GB: the hosted server (512 MB) would crash for everyone | high | fixed `5b2550a`, tests/api/security |
+| 24 | CORS (local only) | `http://127.0.0.1.evil.example` was accepted as a local network address; production was not affected | low | fixed `a2c6988`, tests/api/security |
