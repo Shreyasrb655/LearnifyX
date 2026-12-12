@@ -28,8 +28,9 @@ const SUITES = [
   { name: 'network', what: 'Real YouTube oEmbed (optional)', needs: [], optional: true },
   { name: 'gates', what: 'Coverage gates over the whole run', needs: [], allOnly: true },
 ];
+const unknown = args.slice(1).concat(args[0]?.startsWith('--') ? args[0] : []).filter((a) => !/^--(db|only|grep)=|^--web$/.test(a));
 const picked = wanted === 'all' ? SUITES.filter((s) => !s.optional) : SUITES.filter((s) => s.name === wanted);
-if ((!picked.length && wanted !== 'serve') || !['local', 'tidb'].includes(target)) {
+if (unknown.length || (!picked.length && wanted !== 'serve') || !['local', 'tidb'].includes(target)) {
   console.error(`Usage: node tests/run.mjs <${['all', ...SUITES.map((s) => s.name)].join('|')}> [--db=local|tidb]`);
   process.exit(2);
 }
