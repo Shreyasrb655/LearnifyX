@@ -31,6 +31,8 @@ import {
   createQuestionValidator, updateQuestionValidator
 } from '../validators/questionValidators.js';
 
+import { registerValidator } from '../validators/authValidators.js';
+
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { deviceLockSettings, resetDevice, setDeviceLock } from '../services/deviceLockService.js';
@@ -53,7 +55,7 @@ router.post('/students/:id/reset-device', catchAsync(async (req, res) => ApiResp
 // Students
 router.get('/students', getStudents);
 router.get('/students/:id', getStudentById);
-router.post('/students', createStudent);
+router.post('/students', registerValidator, validate, createStudent);
 router.delete('/students/:id', deleteStudent);
 
 // Subjects

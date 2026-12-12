@@ -3,6 +3,9 @@ import { body } from 'express-validator';
 export const BRANCHES = ['CSE', 'CSAI', 'CSDS', 'CSBS', 'ISE', 'CE', 'CSE-AIML', 'CSE-IOT', 'CV', 'ECE', 'ME'];
 export const CYCLES = ['physics', 'chemistry'];
 
+// Text fields only take text: anything else (a number, a list, an object) counts as missing.
+const textOnly = (v) => (typeof v === 'string' ? v : '');
+
 export const registerValidator = [
   // Only ADMIN gets a different path; any other non-student value is refused rather than ignored.
   body('role')
@@ -14,14 +17,17 @@ export const registerValidator = [
     .trim()
     .isLength({ max: 100 }).withMessage('Name must be at most 100 characters'),
   body('first_name')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('First name is required').bail()
     .isLength({ min: 1, max: 100 }).withMessage('First name must be 1-100 characters'),
   body('last_name')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('Last name is required').bail()
     .isLength({ min: 1, max: 100 }).withMessage('Last name must be 1-100 characters'),
   body('email')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('Email is required').bail()
     .isEmail().withMessage('Please provide a valid email')
@@ -35,6 +41,7 @@ export const registerValidator = [
     .notEmpty().withMessage('Branch is required').bail()
     .isIn(BRANCHES).withMessage(`Branch must be one of: ${BRANCHES.join(', ')}`),
   body('usn')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('USN is required').bail()
     .isLength({ min: 1, max: 20 }).withMessage('USN must be 1-20 characters'),
@@ -56,6 +63,7 @@ export const registerValidator = [
       return true;
     }),
   body('password')
+    .customSanitizer(textOnly)
     .notEmpty().withMessage('Password is required').bail()
     .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
     .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
@@ -71,19 +79,23 @@ export const registerValidator = [
 
 export const adminRegisterValidator = [
   body('first_name')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('First name is required').bail()
     .isLength({ min: 1, max: 100 }).withMessage('First name must be 1-100 characters'),
   body('last_name')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('Last name is required').bail()
     .isLength({ min: 1, max: 100 }).withMessage('Last name must be 1-100 characters'),
   body('email')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('Email is required').bail()
     .isEmail().withMessage('Please provide a valid email')
     .normalizeEmail(),
   body('password')
+    .customSanitizer(textOnly)
     .notEmpty().withMessage('Password is required').bail()
     .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
     .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
@@ -97,18 +109,32 @@ export const adminRegisterValidator = [
     }),
 ];
 
+// Profile page: only the fields sent are checked, with the sign-up rules (the email is stored in the form login looks up).
+export const updateProfileValidator = [
+  ...['first_name', 'last_name'].map((f) => body(f).optional({ values: 'falsy' }).isString().withMessage('Name must be text').trim()
+    .isLength({ min: 1, max: 100 }).withMessage('Name must be 1-100 characters')),
+  body('name').optional({ values: 'falsy' }).isString().trim().isLength({ max: 100 }).withMessage('Name must be at most 100 characters'),
+  body('email').optional({ values: 'falsy' }).isString().trim().isEmail().withMessage('Please provide a valid email').normalizeEmail(),
+  body('education_level').optional({ values: 'falsy' }).isString().trim().isLength({ max: 100 }).withMessage('Education level must be at most 100 characters'),
+  body('bio').optional({ values: 'falsy' }).isString().trim().isLength({ max: 2000 }).withMessage('Bio must be at most 2000 characters'),
+  body('profile_image').optional({ values: 'falsy' }).isString().trim().isLength({ max: 500 }).withMessage('Image link must be at most 500 characters'),
+];
+
 export const loginValidator = [
   body('email')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('Email is required')
     .isEmail().withMessage('Please provide a valid email')
     .normalizeEmail(),
   body('password')
+    .isString().withMessage('Password is required').bail()
     .notEmpty().withMessage('Password is required'),
 ];
 
 export const forgotPasswordValidator = [
   body('email')
+    .customSanitizer(textOnly)
     .trim()
     .notEmpty().withMessage('Email is required')
     .isEmail().withMessage('Please provide a valid email')
@@ -126,6 +152,7 @@ export const resetPasswordValidator = [
   resetTokenRule(),
   // Same rules as registration, so a reset can't set a weaker password than sign-up allows.
   body('newPassword')
+    .customSanitizer(textOnly)
     .notEmpty().withMessage('New password is required').bail()
     .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
     .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')

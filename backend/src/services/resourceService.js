@@ -88,7 +88,7 @@ class ResourceService {
     const [result] = await pool.execute(
       `INSERT INTO learning_resources (topic_id, title, description, resource_type, resource_url, thumbnail, difficulty, duration)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [topic_id, title, description || null, resource_type, resource_url, thumbnail || null, difficulty || null, duration || null]
+      [topic_id, title, description || null, resource_type, resource_url, thumbnail || null, difficulty || 'BEGINNER', duration || null]
     );
     return { id: result.insertId, ...data };
   }
