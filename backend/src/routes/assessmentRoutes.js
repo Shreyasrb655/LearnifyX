@@ -1,10 +1,11 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { validate } from '../middleware/validate.js';
 import { attemptIdParamValidator, topicIdParamValidator, topicTestPoolValidator, submitAttemptValidator } from '../validators/assessmentValidators.js';
 import { startEvaluation, startTopicTest, getTopicTestPools, submitAttempt, getAttemptResult, getMastery, getEvaluationStatus } from '../controllers/assessmentController.js';
 
-const router = Router();
+const router = numericIds(Router());
 
 router.get('/evaluation/status', authenticate, getEvaluationStatus);
 router.post('/evaluation/start', authenticate, startEvaluation);

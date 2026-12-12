@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { catchAsync } from '../utils/catchAsync.js';
@@ -8,7 +9,7 @@ import { onClassTestSubmitted } from '../services/classTestService.js';
 
 // Phase 13 C: the admin "Live tests" page. Live updates come over Socket.IO; this restores the view
 // after a reload and carries the two logged admin actions.
-const router = Router();
+const router = numericIds(Router());
 router.use(authenticate, authorize('ADMIN'));
 
 router.get('/', catchAsync(async (req, res) => {

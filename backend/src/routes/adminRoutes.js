@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { validate } from '../middleware/validate.js';
@@ -34,7 +35,7 @@ import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { deviceLockSettings, resetDevice, setDeviceLock } from '../services/deviceLockService.js';
 
-const router = Router();
+const router = numericIds(Router());
 
 router.use(authenticate, authorize('ADMIN'));
 

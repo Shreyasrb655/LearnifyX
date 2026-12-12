@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { catchAsync } from '../utils/catchAsync.js';
@@ -7,7 +8,7 @@ import * as ct from '../services/classTestService.js';
 
 // class-tests: teacher-hosted live tests.
 // Admin: /api/admin/class-tests (schedule, edit before start, cancel, list, results + CSV).
-export const adminClassTestRoutes = Router();
+export const adminClassTestRoutes = numericIds(Router());
 adminClassTestRoutes.use(authenticate, authorize('ADMIN'));
 adminClassTestRoutes.get('/', catchAsync(async (req, res) => ApiResponse.success(res, await ct.listClassTests(), 'Class tests fetched')));
 adminClassTestRoutes.get('/options', catchAsync(async (req, res) => ApiResponse.success(res, await ct.pickerOptions(), 'Options fetched')));
@@ -26,7 +27,7 @@ adminClassTestRoutes.get('/:id/results.csv', catchAsync(async (req, res) => {
 }));
 
 // Students: /api/class-tests (behind the evaluation gate, see routes/index.js).
-export const studentClassTestRoutes = Router();
+export const studentClassTestRoutes = numericIds(Router());
 studentClassTestRoutes.use(authenticate, authorize('STUDENT'));
 studentClassTestRoutes.get('/mine', catchAsync(async (req, res) => ApiResponse.success(res, await ct.myClassTests(req.user.id), 'Class tests fetched')));
 studentClassTestRoutes.get('/:id', catchAsync(async (req, res) => ApiResponse.success(res, await ct.myClassTest(req.user.id, req.params.id), 'Class test fetched')));

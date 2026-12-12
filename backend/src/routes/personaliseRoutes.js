@@ -1,9 +1,10 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { adminStudent, mission, misconception, profile, start, switchApproach } from '../controllers/personaliseController.js';
 
-const router = Router();
+const router = numericIds(Router());
 
 router.post('/topics/:topicId/start', authenticate, authorize('STUDENT'), start);
 router.put('/topics/:topicId/approach', authenticate, authorize('STUDENT'), switchApproach);

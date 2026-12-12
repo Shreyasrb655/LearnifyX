@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import {
@@ -8,7 +9,7 @@ import {
 } from '../controllers/mlController.js';
 
 // Proxies to the internal Python ML service. Every route sits behind the normal JWT auth.
-const router = Router();
+const router = numericIds(Router());
 
 router.get('/health', authenticate, authorize('ADMIN'), getMlHealth);
 

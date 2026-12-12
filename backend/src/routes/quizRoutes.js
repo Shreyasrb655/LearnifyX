@@ -1,11 +1,12 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { getByTopic, getHistory, getById, startQuiz, submitQuiz, getAttemptResult } from '../controllers/quizController.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { validate } from '../middleware/validate.js';
 import { submitQuizValidator } from '../validators/quizValidators.js';
 
-const router = Router();
+const router = numericIds(Router());
 
 router.get('/', authenticate, getByTopic);
 router.get('/history', authenticate, authorize('STUDENT'), getHistory);

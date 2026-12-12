@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { numericIds } from '../utils/idParams.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { catchAsync } from '../utils/catchAsync.js';
@@ -7,7 +8,7 @@ import * as nt from '../services/notificationService.js';
 
 // class-tests Part 3: the bell (/api/notifications, any signed-in user; not behind the evaluation
 // gate) and admin announcements (/api/admin/announcements).
-export const notificationRoutes = Router();
+export const notificationRoutes = numericIds(Router());
 notificationRoutes.use(authenticate);
 notificationRoutes.get('/', catchAsync(async (req, res) => ApiResponse.success(res, await nt.listNotifications(req.user.id, req.query.limit), 'Notifications fetched')));
 notificationRoutes.post('/read-all', catchAsync(async (req, res) => ApiResponse.success(res, await nt.markAllRead(req.user.id), 'All marked read')));

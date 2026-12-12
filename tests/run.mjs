@@ -29,7 +29,7 @@ const SUITES = [
   { name: 'gates', what: 'Coverage gates over the whole run', needs: [], allOnly: true },
 ];
 const picked = wanted === 'all' ? SUITES.filter((s) => !s.optional) : SUITES.filter((s) => s.name === wanted);
-if (!picked.length || !['local', 'tidb'].includes(target)) {
+if ((!picked.length && wanted !== 'serve') || !['local', 'tidb'].includes(target)) {
   console.error(`Usage: node tests/run.mjs <${['all', ...SUITES.map((s) => s.name)].join('|')}> [--db=local|tidb]`);
   process.exit(2);
 }
@@ -90,6 +90,24 @@ async function runSuite(s, env) {
     ...(grep ? [`--test-name-pattern=${grep}`] : []), ...testFiles(path.join(ROOT, 'tests', s.name))], { cwd: RUN_DIR, env: { ...process.env, ...env.vars } });
 }
 
+/** "serve": keeps everything running for tests/one.mjs; restarts the API when backend/src changes. */
+async function serve(vars) {
+  fs.writeFileSync(path.join(RUN_DIR, 'serve.json'), JSON.stringify(vars));
+  let timer = null;
+  const api = children.findIndex((c) => c.logFile?.endsWith('api.log'));
+  fs.watch(path.join(BACKEND, 'src'), { recursive: true }, () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      await stop(children[api]);
+      const u = (k) => new URL(vars[k]).port;
+      children[api] = (await startApi({ db, port: Number(u('TEST_API_URL')), mlUrl: vars.TEST_ML_URL, webUrl: vars.TEST_WEB_URL, smtpPort: Number(vars.TEST_SMTP_PORT) })).child;
+      console.log('  API restarted');
+    }, 300);
+  });
+  console.log('Ready. Run one file with: node tests/one.mjs <file>. Ctrl+C stops everything.');
+  await new Promise(() => {});
+}
+
 // ---------- run ----------
 let container = null; let db; const children = []; let smtp = null; const results = []; let fatal = null;
 const cleanup = async () => { for (const c of children.splice(0).reverse()) await stop(c); smtp?.close(); smtp = null; if (container) spawnSync('docker', ['rm', '-f', container], { stdio: 'ignore' }); container = null; };
@@ -98,7 +116,7 @@ process.on('SIGINT', () => { cleanup().finally(() => process.exit(130)); });
 try {
   fs.rmSync(RESULTS, { recursive: true, force: true, maxRetries: 5 });
   fs.mkdirSync(path.join(RESULTS, 'junit'), { recursive: true }); fs.mkdirSync(RUN_DIR, { recursive: true });
-  const needs = new Set(picked.flatMap((s) => s.needs));
+  const needs = new Set(wanted === 'serve' ? ['ml', 'api', ...(args.includes('--web') ? ['web'] : [])] : picked.flatMap((s) => s.needs));
   const coverage = path.join(RUN_DIR, 'v8');
   const vars = { TEST_DB_TARGET: target, NODE_V8_COVERAGE: coverage, TEST_RUN_ALL: wanted === 'all' && !only && !grep ? '1' : '', FORCE_COLOR: process.env.FORCE_COLOR ?? (process.stdout.isTTY ? '1' : '0') };
   if (needs.size || picked.some((s) => s.name === 'db')) {
@@ -125,6 +143,7 @@ try {
     Object.assign(vars, { TEST_ML_URL: mlUrl, TEST_API_URL: apiUrl, TEST_WEB_URL: webUrl, TEST_SMTP_PORT: String(smtpPort) });
     console.log(`  API ${apiUrl}  ML ${mlUrl}${needs.has('web') ? `  web ${webUrl}` : ''}`);
   }
+  if (wanted === 'serve') await serve(vars);
   for (const s of picked) {
     if (s.allOnly) {
       await cleanupServicesForCoverage();
