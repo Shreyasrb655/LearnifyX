@@ -6,5 +6,9 @@ import { RUN_DIR } from './lib/env.mjs';
 
 const vars = JSON.parse(fs.readFileSync(path.join(RUN_DIR, 'serve.json'), 'utf8'));
 delete vars.NODE_V8_COVERAGE;
+for (let up = 0, i = 0; up < 3 && i < 100; i += 1) { // the API may be restarting after an edit
+  await new Promise((r) => setTimeout(r, 300));
+  up = await fetch(`${vars.TEST_API_URL}/api/health/live`).then(() => up + 1, () => 0);
+}
 const args = process.argv.slice(2).map((a) => (a.startsWith('--') ? a : path.resolve(a)));
 spawn(process.execPath, ['--test', '--test-concurrency=1', ...args.filter((a) => a.startsWith('--')), ...args.filter((a) => !a.startsWith('--'))], { cwd: RUN_DIR, env: { ...process.env, ...vars }, stdio: 'inherit' }).once('close', (c) => process.exit(c ?? 1));

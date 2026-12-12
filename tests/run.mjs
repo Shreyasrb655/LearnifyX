@@ -93,16 +93,16 @@ async function runSuite(s, env) {
 /** "serve": keeps everything running for tests/one.mjs; restarts the API when backend/src changes. */
 async function serve(vars) {
   fs.writeFileSync(path.join(RUN_DIR, 'serve.json'), JSON.stringify(vars));
-  let timer = null;
+  let timer = null; let queue = Promise.resolve();
   const api = children.findIndex((c) => c.logFile?.endsWith('api.log'));
   fs.watch(path.join(BACKEND, 'src'), { recursive: true }, () => {
     clearTimeout(timer);
-    timer = setTimeout(async () => {
+    timer = setTimeout(() => { queue = queue.then(async () => {
       await stop(children[api]);
       const u = (k) => new URL(vars[k]).port;
       children[api] = (await startApi({ db, port: Number(u('TEST_API_URL')), mlUrl: vars.TEST_ML_URL, webUrl: vars.TEST_WEB_URL, smtpPort: Number(vars.TEST_SMTP_PORT) })).child;
       console.log('  API restarted');
-    }, 300);
+    }).catch((e) => console.error(e.message)); }, 300);
   });
   console.log('Ready. Run one file with: node tests/one.mjs <file>. Ctrl+C stops everything.');
   await new Promise(() => {});
