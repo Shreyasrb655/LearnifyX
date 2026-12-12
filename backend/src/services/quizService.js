@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { env } from '../config/environment.js';
+import { sqlInt } from '../utils/sqlInt.js';
 
 export const quizService = {
   getByTopic: async (topicId, userId) => {
@@ -153,8 +154,8 @@ export const quizService = {
       JOIN subjects s ON t.subject_id = s.id
       WHERE qa.user_id = ?
       ORDER BY qa.started_at DESC
-      LIMIT ? OFFSET ?
-    `, [userId, parseInt(limit, 10), parseInt(offset, 10)]);
+      LIMIT ${sqlInt(limit, { min: 1, max: 500, fallback: 10 })} OFFSET ${sqlInt(offset)}
+    `, [userId]);
     
     const [countRows] = await pool.execute('SELECT COUNT(*) as total FROM quiz_attempts WHERE user_id = ?', [userId]);
     

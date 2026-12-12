@@ -7,6 +7,7 @@ import resourceService from '../services/resourceService.js';
 import { quizService } from '../services/quizService.js';
 import analyticsService from '../services/analyticsService.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
+import { sqlInt } from '../utils/sqlInt.js';
 
 // Student management
 export const getStudents = catchAsync(async (req, res) => {
@@ -76,15 +77,16 @@ export const deleteTopic = catchAsync(async (req, res) => {
 // Resource management
 export const getResources = catchAsync(async (req, res) => {
   const { page = 1, limit = 10 } = req.query;
-  const offset = (parseInt(page) - 1) * parseInt(limit);
+  const lim = sqlInt(limit, { min: 1, max: 500, fallback: 10 });
+  const offset = (sqlInt(page, { min: 1, fallback: 1 }) - 1) * lim;
   const [rows] = await pool.execute(`
     SELECT r.*, t.name as topic_name, s.name as subject_name
     FROM learning_resources r
     JOIN topics t ON r.topic_id = t.id
     JOIN subjects s ON t.subject_id = s.id
     ORDER BY r.created_at DESC
-    LIMIT ? OFFSET ?
-  `, [parseInt(limit), offset]);
+    LIMIT ${lim} OFFSET ${offset}
+  `);
   ApiResponse.success(res, rows, 'Resources fetched successfully');
 });
 

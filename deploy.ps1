@@ -197,7 +197,7 @@ try {
   }
   $chk = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'check', '--expect', $expect) $Backend
   if ($chk.Code -ne 0) { Stop-Deploy ("the {0} database connection check failed (see the FAILED line above)" -f $(if ($DryRun) { 'local' } else { 'TiDB' })) }
-  Set-State 'database' $(if ($DryRun) { 'local (TiDB sql_mode)' } else { "$($settings.tidb_host) (checked only)" })
+  Set-State 'database' $(if ($DryRun) { 'local (TiDB sql_mode)' } elseif ($CheckOnly) { "$($settings.tidb_host) (checked only)" } else { "TiDB $($settings.tidb_host)" })
   if ($CheckOnly) {
     Write-Log ''
     Write-Log 'CHECK ONLY: step 0 passed. Stopping here: nothing was changed, nothing was pushed.' 'Green'

@@ -31,6 +31,12 @@ const RULES = [
     why: 'Comment inside a prepared statement (was in the failing live-tests query). Keep comments in JS.',
   },
   {
+    id: 'placeholder-in-limit',
+    level: 'error',
+    test: (sql) => /\b(LIMIT|OFFSET)\s+\?/i.test(sql),
+    why: 'Bound parameter in LIMIT/OFFSET (12 Dec: the live admin Students page failed on TiDB). Inline a clamped integer: sqlInt() in src/utils/sqlInt.js.',
+  },
+  {
     id: 'returning',
     level: 'error',
     test: (sql) => /\b(INSERT|DELETE)\b[\s\S]*\bRETURNING\b/i.test(sql),

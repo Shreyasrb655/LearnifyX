@@ -250,7 +250,7 @@ async function main() {
     const total = await countRows(src, t);
     let copied = 0;
     for (let offset = 0; offset < total; offset += BATCH) {
-      const [rows] = await src.query({ sql: `SELECT ${colList} FROM \`${t}\`${order} LIMIT ? OFFSET ?`, rowsAsArray: true }, [BATCH, offset]);
+      const [rows] = await src.query({ sql: `SELECT ${colList} FROM \`${t}\`${order} LIMIT ${Number(BATCH)} OFFSET ${Number(offset)}`, rowsAsArray: true });
       if (!rows.length) break;
       // Split into INSERTs of at most ~4 MB, well under TiDB's packet and transaction limits.
       let chunk = [];

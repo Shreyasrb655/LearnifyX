@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { deleteUserSideRows } from './userCleanup.js';
+import { sqlInt } from '../utils/sqlInt.js';
 
 class UserService {
   async getProfile(userId) {
@@ -71,7 +72,7 @@ class UserService {
   async getAllStudents(page = 1, limit = 10) {
     const offset = (page - 1) * limit;
     
-    // In mysql2 execute, numbers are cast properly if the types are set, otherwise toString avoids syntax errors
+    // LIMIT / OFFSET are inlined integers: TiDB rejects bound LIMIT parameters (live Students page, 12 Dec).
     const [students] = await pool.execute(
       `SELECT u.id, u.name, u.email, u.created_at, sp.education_level, sp.bio, sp.profile_image,
               u.is_synthetic, u.device_label, u.device_registered_at,
@@ -80,11 +81,10 @@ class UserService {
        LEFT JOIN student_profiles sp ON u.id = sp.user_id
        WHERE u.role = 'STUDENT'
        ORDER BY u.is_synthetic, u.created_at DESC
-       LIMIT ? OFFSET ?`,
-      [String(limit), String(offset)]
+       LIMIT ${sqlInt(limit, { min: 1, max: 500, fallback: 10 })} OFFSET ${sqlInt(offset)}`
     );
     
-    const [countResult] = await pool.execute('SELECT COUNT(*) as total FROM users WHERE role = "STUDENT"');
+    const [countResult] = await pool.execute("SELECT COUNT(*) as total FROM users WHERE role = 'STUDENT'");
     const total = countResult[0].total;
     
     return {

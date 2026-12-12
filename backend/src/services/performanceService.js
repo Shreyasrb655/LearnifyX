@@ -1,5 +1,6 @@
 import pool from '../config/database.js';
 import { getPerformanceLabel } from '../config/performance.js';
+import { sqlInt } from '../utils/sqlInt.js';
 
 /**
  * Performance analysis service.
@@ -109,8 +110,8 @@ export const performanceService = {
        JOIN subjects s ON t.subject_id = s.id
        WHERE qa.user_id = ?
        ORDER BY qa.completed_at DESC
-       LIMIT ?`,
-      [userId, limit]
+       LIMIT ${sqlInt(limit, { min: 1, max: 500, fallback: 10 })}`,
+      [userId]
     );
 
     return rows;

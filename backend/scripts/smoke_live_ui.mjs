@@ -351,7 +351,13 @@ try {
   check(refusedStatus === 403 && refusedShown, 'device lock: a second device (desktop) is refused with the message', `HTTP ${refusedStatus}, message ${refusedShown ? 'shown' : 'missing'}`);
   await t.goto(`${WEB}/admin/students`, { waitUntil: 'networkidle' });
   const resetBtn = `${tid('reset-device')}[data-student="${S.id}"]`;
-  await t.waitForSelector(resetBtn, { timeout: 30000 });
+  const listed = await t.waitForSelector(resetBtn, { timeout: 30000 }).then(() => true).catch(() => false);
+  if (!listed) {
+    const shown = (await t.innerText('main').catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 120);
+    await shot(t, 'teacher_students_page');
+    check(false, "teacher's Students page lists the student (for Reset device)", shown || 'row not found');
+    throw new Error('stop');
+  }
   await t.click(resetBtn);
   await t.waitForFunction((id) => document.querySelector(`[data-testid="student-device"][data-student="${id}"]`)?.textContent.includes('None yet'), S.id, { timeout: 20000 }).catch(() => {});
   await shot(t, 'teacher_reset_device');
