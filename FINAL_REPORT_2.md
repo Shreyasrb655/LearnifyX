@@ -5,6 +5,35 @@ Branch `logic-fixes`, one commit per fix (e1b29b5 to e61b2b6, then the decisions
 - All test students, class tests and their rows are deleted, and the device lock is back **on**.
 - Every numbered item is ticked in PROGRESS.md (section "FINAL PASS"). Every finding is in BUGS.md.
 
+## One-command deploy (12 Dec 2026)
+
+Run `.\deploy.ps1` in PowerShell from the repo root, on branch `logic-fixes` with a clean tree. Use `.\deploy.ps1 -DryRun` for the same steps against the local database with TiDB's sql_mode, with no tags, push or live checks.
+
+**What it asks:**
+- **First run only:** TiDB host, port and user, and the three Render URLs. Press Enter to accept the default `https://learnifyx-*.onrender.com` URLs. They are saved in `deploy.local.json`, which is gitignored.
+- **Every run:**
+  - The TiDB password, hidden.
+  - "Continue? (y/n)" before the push.
+  - The teacher email and hidden password for the live checks.
+  - The real-phone question.
+
+**Steps:**
+1. Checks.
+2. Tags.
+3. TiDB backup to `backups\tidb_<timestamp>\`, with every table's count checked.
+4. The `tidb_29` migration, skipping `chk_aq_options_by_type`. "already applied" counts as OK.
+5. `load_tasks`, `verify_task_keys --mark` (20/20) and `tidb_audit` (0 errors).
+6. Push master and the tags.
+7. Wait up to 20 minutes for Render. The API and ML service report `commit` on `/health/live`, and the web build serves `/version.json`.
+8. `smoke_live.mjs`, then `smoke_live_ui.mjs`, which takes about 12 minutes.
+9. The phone question, then the `demo-saturday` tag.
+10. The cron-job.org pinger URLs.
+
+**Other details:**
+- **Logs:** every run writes `deploy_logs\deploy_<timestamp>.log`.
+- **GitHub sign-in:** this PC has no saved GitHub sign-in, so Git Credential Manager will ask you to sign in during step 0's `git fetch` and again at the push.
+- **Who sees the UI check:** it schedules its class test for **ISE semester 4**, the only class with an evaluation. That class, including demo.student and the personas, sees the test and its notifications for about 10 minutes. Cleanup then deletes them through the new `DELETE /api/admin/class-tests/:id`. Two teacher alerts about the throwaway student stay in every teacher's bell: one tab-switch alert and one refused-device alert. There is no API to delete them.
+
 ## Decisions applied (11 Dec 2026, evening)
 
 Your decisions on the open items, one commit each on `logic-fixes` (92f1dc0 to dcc8568). Nothing is pushed, and there is no schema change.
