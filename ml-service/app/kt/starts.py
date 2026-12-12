@@ -6,6 +6,8 @@ has any other graded answer on it (a topic test). Class tests never count, as fo
 """
 from __future__ import annotations
 
+import math
+
 from .. import db
 
 AT = {0: 30.0, 50: 55.0, 100: 80.0}
@@ -20,7 +22,7 @@ def start_from(score: float, items: int) -> float:
         v = AT[0] + (AT[50] - AT[0]) * (s / 50)
     else:
         v = AT[50] + (AT[100] - AT[50]) * ((s - 50) / 50)
-    return round(v, 1)
+    return math.floor(v * 10 + 0.5) / 10  # halves go up, as Math.round does in Node (round() gave 61.2 for 61.25)
 
 
 _SQL = """
