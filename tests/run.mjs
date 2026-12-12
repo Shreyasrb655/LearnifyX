@@ -86,7 +86,7 @@ async function runSuite(s, env) {
   if (s.name === 'e2e') {
     return run(process.execPath, [path.join(ROOT, 'node_modules/@playwright/test/cli.js'), 'test', '-c', path.join(ROOT, 'tests/e2e/playwright.config.mjs'), '--trace', 'off', ...(only ? [only] : []), ...(grep ? ['-g', grep] : [])], { cwd: ROOT, env: { ...process.env, ...env.vars } });
   }
-  return run(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${junitFile(s.name)}`,
+  return run(process.execPath, ['--test', '--test-concurrency=1', '--test-timeout=120000', '--test-force-exit', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${junitFile(s.name)}`,
     ...(grep ? [`--test-name-pattern=${grep}`] : []), ...testFiles(path.join(ROOT, 'tests', s.name))], { cwd: RUN_DIR, env: { ...process.env, ...env.vars } });
 }
 

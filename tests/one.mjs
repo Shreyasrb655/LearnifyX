@@ -11,4 +11,4 @@ for (let up = 0, i = 0; up < 3 && i < 100; i += 1) { // the API may be restartin
   up = await fetch(`${vars.TEST_API_URL}/api/health/live`).then(() => up + 1, () => 0);
 }
 const args = process.argv.slice(2).map((a) => (a.startsWith('--') ? a : path.resolve(a)));
-spawn(process.execPath, ['--test', '--test-concurrency=1', ...args.filter((a) => a.startsWith('--')), ...args.filter((a) => !a.startsWith('--'))], { cwd: RUN_DIR, env: { ...process.env, ...vars }, stdio: 'inherit' }).once('close', (c) => process.exit(c ?? 1));
+spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-timeout=120000', '--test-force-exit', ...args.filter((a) => a.startsWith('--')), ...args.filter((a) => !a.startsWith('--'))], { cwd: RUN_DIR, env: { ...process.env, ...vars }, stdio: 'inherit' }).once('close', (c) => process.exit(c ?? 1));
