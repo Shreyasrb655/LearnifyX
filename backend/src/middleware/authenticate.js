@@ -14,14 +14,14 @@ export async function verifyAccessToken(token, ctx = {}) {
     }
     throw ApiError.unauthorized('Invalid token.');
   }
-  const problem = await deviceSessionService.check(decoded, ctx);
+  const { problem, role } = await deviceSessionService.check(decoded, ctx);
   if (problem) {
     throw ApiError.unauthorized('This device was signed out. Please log in again.');
   }
   return {
     id: decoded.id,
     email: decoded.email,
-    role: decoded.role,
+    role,
     sid: decoded.sid || null,
   };
 }

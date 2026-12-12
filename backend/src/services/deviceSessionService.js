@@ -51,32 +51,33 @@ export const deviceSessionService = {
   },
 
   /**
-   * Checks a verified JWT payload against the DB. Returns null when valid, else a reason.
+   * Checks a verified JWT payload against the DB. Returns { role } (the account's role now, which is what
+   * counts, not the one written in the token) when valid, else { problem }.
    * Tokens from before Phase 13 have no sid: they pass only while token_version is still 0.
    */
   async check(decoded, ctx = {}) {
     if (!decoded.sid) {
-      const [[u]] = await pool.execute('SELECT token_version FROM users WHERE id = ?', [decoded.id]);
-      if (!u) return 'user_missing';
-      return u.token_version === 0 ? null : 'token_version';
+      const [[u]] = await pool.execute('SELECT token_version, role FROM users WHERE id = ?', [decoded.id]);
+      if (!u) return { problem: 'user_missing' };
+      return u.token_version === 0 ? { role: u.role } : { problem: 'token_version' };
     }
     const [[r]] = await pool.execute(
-      `SELECT u.token_version, s.id AS found_sid, s.revoked_at
+      `SELECT u.token_version, u.role, s.id AS found_sid, s.revoked_at
          FROM users u LEFT JOIN user_sessions s ON s.id = ? AND s.user_id = u.id
         WHERE u.id = ?`,
       [decoded.sid, decoded.id]
     );
-    if (!r) return 'user_missing';
-    if ((decoded.tv ?? 0) !== r.token_version) return 'token_version';
-    if (!r.found_sid) return 'unknown_session';
-    if (r.revoked_at) return 'revoked';
+    if (!r) return { problem: 'user_missing' };
+    if ((decoded.tv ?? 0) !== r.token_version) return { problem: 'token_version' };
+    if (!r.found_sid) return { problem: 'unknown_session' };
+    if (r.revoked_at) return { problem: 'revoked' };
     // Fire-and-forget activity stamp, throttled in SQL.
     pool.execute(
       `UPDATE user_sessions SET last_active_at = NOW(), ip = COALESCE(?, ip)
         WHERE id = ? AND last_active_at < NOW() - INTERVAL ${ACTIVE_TOUCH_SECONDS} SECOND`,
       [ctx.ip || null, decoded.sid]
     ).catch(() => {});
-    return null;
+    return { role: r.role };
   },
 
   async list(userId, currentSid) {

@@ -58,7 +58,7 @@ test('an admin is never gated and a cleared student is let through', async () =>
   for (const t of [a.token, s.token]) assert.equal((await api('GET', '/subjects/mine', { token: t })).status, 200);
 });
 
-test('a token signed with the right secret but claiming another role keeps the real role', async () => {
+test('the role comes from the account, not from the token', async () => {
   const [[u]] = await db().execute('SELECT token_version FROM users WHERE id = ?', [s.id]);
   const forged = jwt.sign({ ...jwt.read(s.token), role: 'ADMIN', tv: u.token_version }, jwt.SECRET);
   await fails('GET', '/admin/students', { token: forged }, 403);
