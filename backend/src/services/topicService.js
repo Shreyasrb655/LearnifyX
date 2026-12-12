@@ -8,7 +8,7 @@ class TopicService {
 
     if (userId) {
       query = `
-        SELECT t.*, lp.completion_percentage, lp.status as progress_status, lp.score, lp.resources_completed, lp.total_resources, lp.last_accessed_at
+        SELECT t.*, lp.completion_percentage, lp.average_score, lp.resources_completed, lp.quizzes_completed, lp.last_accessed
         FROM topics t
         LEFT JOIN learning_progress lp ON t.id = lp.topic_id AND lp.user_id = ?
         WHERE t.subject_id = ?
