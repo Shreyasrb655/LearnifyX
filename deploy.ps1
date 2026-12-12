@@ -6,6 +6,8 @@
   .\deploy.ps1           real deploy to TiDB + Render (asks the TiDB password; one "Continue? (y/n)" before the push)
   .\deploy.ps1 -DryRun   the same steps against the LOCAL database with TiDB's sql_mode; no tags, no push,
                          no Render wait, no live checks (each is said clearly)
+  .\deploy.ps1 -CheckOnly  step 0 exactly as the real run does it (deploy.local.json prompts/save, TiDB
+                         connection check, git fetch origin), then stops: changes nothing, pushes nothing
 
   Stops at the first failure and says what failed and what state things are in.
   Secrets: the TiDB password and the teacher password are read hidden, passed to child processes only in
@@ -14,7 +16,7 @@
   Log of every step (no secrets): deploy_logs\deploy_<timestamp>.log (gitignored).
 #>
 [CmdletBinding()]
-param([switch]$DryRun)
+param([switch]$DryRun, [switch]$CheckOnly)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
@@ -31,7 +33,7 @@ $DbVars = @('DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_SSL',
 
 $LogDir = Join-Path $Root 'deploy_logs'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
-$LogFile = Join-Path $LogDir ('deploy_{0}{1}.log' -f $Stamp, $(if ($DryRun) { '_dryrun' } else { '' }))
+$LogFile = Join-Path $LogDir ('deploy_{0}{1}.log' -f $Stamp, $(if ($DryRun) { '_dryrun' } elseif ($CheckOnly) { '_checkonly' } else { '' }))
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $PrevOutputEncoding = [Console]::OutputEncoding
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -87,6 +89,14 @@ function Read-Secret([string]$Prompt) {
   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr); $sec.Dispose() }
 }
+# StrictMode-safe property reads (a missing property is $null, never an error).
+function Test-Prop($Obj, [string]$Name) {
+  return ($null -ne $Obj -and $Obj -is [System.Management.Automation.PSCustomObject] -and $null -ne $Obj.PSObject.Properties[$Name])
+}
+function Get-Prop($Obj, [string]$Name) {
+  if (Test-Prop $Obj $Name) { return $Obj.PSObject.Properties[$Name].Value }
+  return $null
+}
 function Clear-Secrets { foreach ($v in $SecretVars) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue } }
 function Get-Json([string]$Url) {
   try {
@@ -98,10 +108,12 @@ function Get-Json([string]$Url) {
 # ---------- settings (deploy.local.json: not secret) ----------
 function Get-Settings {
   $s = $null
-  if (Test-Path $LocalConfig) { $s = Get-Content -Raw -Path $LocalConfig | ConvertFrom-Json }
+  if (Test-Path $LocalConfig) {
+    try { $s = Get-Content -Raw -Path $LocalConfig | ConvertFrom-Json } catch { Stop-Deploy "deploy.local.json is not valid JSON ($($_.Exception.Message)). Fix or delete it." }
+  }
   if ($DryRun) { return $s }
   $changed = $false
-  if (-not $s) { $s = New-Object PSObject; $changed = $true }
+  if ($s -isnot [System.Management.Automation.PSCustomObject]) { $s = [PSCustomObject]@{}; $changed = $true }
   # Render's default URLs come from the service names in render.yaml.
   $names = @(Select-String -Path (Join-Path $Root 'render.yaml') -Pattern '^\s*name:\s*(learnifyx-\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
   $defaults = [ordered]@{
@@ -111,7 +123,7 @@ function Get-Settings {
     web_url = 'https://' + ($names | Where-Object { $_ -like '*-web' } | Select-Object -First 1) + '.onrender.com'
   }
   foreach ($k in $defaults.Keys) {
-    if (-not ($s.PSObject.Properties.Name -contains $k) -or -not $s.$k) {
+    if (-not "$(Get-Prop $s $k)".Trim()) {
       $d = $defaults[$k]
       $hint = if ($d) { " (Enter = $d)" } else { '' }
       $v = (Read-Answer "First run: $k$hint").Trim()
@@ -131,7 +143,8 @@ function Get-Settings {
 $failure = $null
 $exitCode = 0
 try {
-  Write-Log ("LearnifyX deploy {0} - log {1}" -f $(if ($DryRun) { 'DRY RUN (local database, nothing pushed)' } else { 'REAL (TiDB + Render)' }), $LogFile) 'Green'
+  if ($DryRun -and $CheckOnly) { Stop-Deploy 'use -DryRun or -CheckOnly, not both' }
+  Write-Log ("LearnifyX deploy {0} - log {1}" -f $(if ($DryRun) { 'DRY RUN (local database, nothing pushed)' } elseif ($CheckOnly) { 'CHECK ONLY (step 0 of the real run, then stop)' } else { 'REAL (TiDB + Render)' }), $LogFile) 'Green'
   Push-Location $Root
 
   # ---------------- 0. checks ----------------
@@ -145,7 +158,7 @@ try {
   Write-Log ("  ok   working tree clean (untracked files ignored: {0})" -f $untracked.Count)
   if ((Get-Git @('merge-base', '--is-ancestor', 'master', $Branch)).Code -ne 0) { Stop-Deploy "master is not an ancestor of $Branch, so master cannot fast-forward to it" }
   Write-Log "  ok   master is an ancestor of $Branch (fast-forward possible)"
-  if ($DryRun) { $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never' }   # a dry run never waits for a GitHub sign-in
+  if ($DryRun -or [Console]::IsInputRedirected) { $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never' }   # never wait for a sign-in nobody can answer
   $fetch = Invoke-Logged 'git' @('fetch', 'origin', 'master')
   Remove-Item Env:GIT_TERMINAL_PROMPT, Env:GCM_INTERACTIVE -ErrorAction SilentlyContinue
   if ($fetch.Code -ne 0) {
@@ -171,15 +184,25 @@ try {
     $env:DB_USER = $settings.tidb_user
     $env:DB_NAME = 'learnifyx_db'
     $env:DB_SSL = 'true'
-    $pw = Read-Secret ("TiDB password for {0} at {1}" -f $settings.tidb_user, $settings.tidb_host)
-    if (-not $pw) { Stop-Deploy 'no TiDB password entered' }
-    $env:DB_PASSWORD = $pw
-    $pw = $null
     $expect = 'tidb'
+    if ($CheckOnly -and @('localhost', '127.0.0.1', '::1') -contains $settings.tidb_host) {
+      # Lets -CheckOnly be tried against the local database; a real run always requires TiDB.
+      $env:DB_SSL = 'false'; $expect = 'local'
+      Write-Log '  CHECK ONLY: tidb_host is local, so this checks a local database without TLS (a real run refuses it)' 'Yellow'
+    }
+    $pw = Read-Secret ("Database password for {0} at {1}" -f $settings.tidb_user, $settings.tidb_host)
+    if (-not $pw -and $expect -eq 'tidb') { Stop-Deploy 'no TiDB password entered' }
+    if ($pw) { $env:DB_PASSWORD = $pw }
+    $pw = $null
   }
   $chk = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'check', '--expect', $expect) $Backend
   if ($chk.Code -ne 0) { Stop-Deploy ("the {0} database connection check failed (see the FAILED line above)" -f $(if ($DryRun) { 'local' } else { 'TiDB' })) }
-  Set-State 'database' $(if ($DryRun) { 'local (TiDB sql_mode)' } else { "TiDB $($settings.tidb_host)" })
+  Set-State 'database' $(if ($DryRun) { 'local (TiDB sql_mode)' } else { "$($settings.tidb_host) (checked only)" })
+  if ($CheckOnly) {
+    Write-Log ''
+    Write-Log 'CHECK ONLY: step 0 passed. Stopping here: nothing was changed, nothing was pushed.' 'Green'
+    throw (New-Object System.Exception 'DEPLOYCHECKONLY')
+  }
 
   # ---------------- 1. tags ----------------
   Start-Step '1' 'Tags'
@@ -279,15 +302,16 @@ try {
         if ($done.ContainsKey($k)) { $line += "${k}: new"; continue }
         $r = Get-Json ($svc[$k] + '?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
         if ($null -eq $r) { $line += "${k}: waking/building"; continue }
-        $hasField = $r.PSObject.Properties.Name -contains 'commit'
-        if ($hasField -and $r.commit -eq $head) { $done[$k] = $true; $line += "${k}: new"; continue }
-        if ($hasField -and -not $r.commit) {
+        $hasField = Test-Prop $r 'commit'
+        $commit = "$(Get-Prop $r 'commit')"
+        if ($hasField -and $commit -eq $head) { $done[$k] = $true; $line += "${k}: new"; continue }
+        if ($hasField -and -not $commit) {
           Write-Log ("  {0} answers but reports no commit (RENDER_GIT_COMMIT is empty)." -f $k) 'Yellow'
           Read-Answer "Check in Render that learnifyx-$k shows the deploy of $($head.Substring(0, 7)) as Live, then press Enter" | Out-Null
           Write-Log "  ${k}: confirmed by you in Render"
           $done[$k] = $true; $line += "${k}: new (confirmed)"; continue
         }
-        $was = if ($hasField) { $r.commit.Substring(0, [Math]::Min(7, $r.commit.Length)) } else { 'old build' }
+        $was = if ($hasField) { $commit.Substring(0, [Math]::Min(7, $commit.Length)) } else { 'old build' }
         $line += "${k}: $was"
       }
       Write-Log ("  {0:mm\:ss} elapsed - {1}" -f ((Get-Date) - $deadline.AddMinutes(-20)), ($line -join ' | '))
@@ -336,13 +360,14 @@ try {
 
   # ---------------- 9. pinger ----------------
   Start-Step '9' 'Keep-awake pinger'
-  $api = if ($settings -and $settings.PSObject.Properties.Name -contains 'api_url') { $settings.api_url.TrimEnd('/') } else { 'https://learnifyx-api.onrender.com' }
-  $ml = if ($settings -and $settings.PSObject.Properties.Name -contains 'ml_url') { $settings.ml_url.TrimEnd('/') } else { 'https://learnifyx-ml.onrender.com' }
+  $api = if (Get-Prop $settings 'api_url') { "$(Get-Prop $settings 'api_url')".TrimEnd('/') } else { 'https://learnifyx-api.onrender.com' }
+  $ml = if (Get-Prop $settings 'ml_url') { "$(Get-Prop $settings 'ml_url')".TrimEnd('/') } else { 'https://learnifyx-ml.onrender.com' }
   Write-Log ''
   Write-Log 'DONE.' 'Green'
   Write-Log ("Set up the cron-job.org pinger: every 10 minutes GET {0}/api/health/live and {1}/health/live" -f $api, $ml) 'Green'
 } catch {
   $failure = $_
+  if ("$($failure.Exception.Message)" -eq 'DEPLOYCHECKONLY') { $failure = $null }
 } finally {
   Clear-Secrets
   foreach ($v in $DbVars) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue }
