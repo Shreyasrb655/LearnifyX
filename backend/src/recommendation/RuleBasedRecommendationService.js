@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { withTransaction } from '../utils/transaction.js';
 import { ApiError } from '../utils/ApiError.js';
 import { RecommendationService } from './RecommendationService.js';
 import { evaluationStartsOf } from '../services/evaluationStarts.js';
@@ -15,18 +16,7 @@ export class RuleBasedRecommendationService extends RecommendationService {
    */
   async generateRecommendations(userId) {
     const starts = await evaluationStartsOf(userId);
-    const conn = await pool.getConnection();
-    try {
-      await conn.beginTransaction();
-      const list = await this.rebuild(conn, userId, starts);
-      await conn.commit();
-      return list;
-    } catch (err) {
-      await conn.rollback();
-      throw err;
-    } finally {
-      conn.release();
-    }
+    return withTransaction((conn) => this.rebuild(conn, userId, starts));
   }
 
   // The lock on the student's row makes two pages opened at the same moment rebuild one after the other

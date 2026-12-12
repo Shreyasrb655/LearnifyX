@@ -1,5 +1,6 @@
 import pool from '../config/database.js';
 import { evaluationStartsOf, startFrom } from './evaluationStarts.js';
+import { withTransaction } from '../utils/transaction.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
@@ -274,9 +275,10 @@ export async function buildTopicTestBlueprint(topicId, seed, conn = pool, testPo
 async function startAttempt(userId, kind, topicId = null, testPool = 'standard') {
   // A topic test is always the interactive ('visual') one; the evaluation is always stored as 'standard'.
   const poolName = kind === 'topic' ? 'visual' : 'standard';
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
+  return withTransaction(async (conn) => {
+    // One start at a time per student. Locking only the (not yet existing) attempt let two tabs opened
+    // together deadlock, and one of them showed an error page.
+    await conn.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
     const [[existing]] = await conn.execute(
       `SELECT * FROM assessment_attempts
        WHERE user_id = ? AND kind = ? AND status = 'in_progress' AND topic_id <=> ? AND test_pool = ?
@@ -285,7 +287,6 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
     );
     if (existing) {
       const questions = await servedQuestions(conn, existing);
-      await conn.commit();
       return attemptPayload(existing, questions, true);
     }
 
@@ -309,14 +310,8 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
       [questions.length, JSON.stringify(questions.map((q) => q.id)), attemptId]
     );
     const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
-    await conn.commit();
     return attemptPayload(attempt, questions, false);
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
-  }
+  });
 }
 
 export const startEvaluation = (userId) => startAttempt(userId, 'evaluation');
@@ -351,15 +346,12 @@ async function drawClassTestTasks(conn, classTest, userId) {
 }
 
 export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
+  return withTransaction(async (conn) => {
     const [[existing]] = await conn.execute(
       'SELECT * FROM assessment_attempts WHERE class_test_id = ? AND user_id = ? FOR UPDATE', [classTest.id, userId]);
     if (existing) {
       if (existing.status !== 'in_progress') throw ApiError.conflict('You have already taken this class test');
       const questions = await servedQuestions(conn, existing);
-      await conn.commit();
       return attemptPayload(existing, questions, true);
     }
     // logic-fixes 1.6: a new class test names topics + a number of tasks; each student gets their own
@@ -375,26 +367,15 @@ export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
     }
     if (!served.length) throw ApiError.notFound('This class test has no questions');
     const limit = Math.max(60, Math.round((new Date(windowEndsAt).getTime() - Date.now()) / 1000));
-    let ins;
-    try {
-      [ins] = await conn.execute(
-        `INSERT INTO assessment_attempts (user_id, kind, test_pool, class_test_id, status, time_limit_seconds, total_questions, served_question_ids)
-         VALUES (?, 'class_test', 'standard', ?, 'in_progress', ?, ?, ?)`,
-        [userId, classTest.id, limit, served.length, JSON.stringify(served)]);
-    } catch (err) {
-      if (err?.code === 'ER_DUP_ENTRY') throw ApiError.conflict('You have already joined this class test');
-      throw err;
-    }
+    // A double tap on Join: the second insert hits the unique key, runs again and finds the first attempt.
+    const [ins] = await conn.execute(
+      `INSERT INTO assessment_attempts (user_id, kind, test_pool, class_test_id, status, time_limit_seconds, total_questions, served_question_ids)
+       VALUES (?, 'class_test', 'standard', ?, 'in_progress', ?, ?, ?)`,
+      [userId, classTest.id, limit, served.length, JSON.stringify(served)]);
     const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [ins.insertId]);
     const questions = await servedQuestions(conn, attempt);
-    await conn.commit();
     return attemptPayload(attempt, questions, false);
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
-  }
+  }, { alsoRetry: ['ER_DUP_ENTRY'] });
 }
 export const startTopicTest = (userId, topicId, testPool = 'standard') => startAttempt(userId, 'topic', topicId, testPool);
 
@@ -628,9 +609,7 @@ export function lateBySeconds(attempt) {
 }
 
 export async function submitAttempt(userId, attemptId, answers) {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
+  return withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
       'SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed_s FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
     if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
@@ -647,7 +626,6 @@ export async function submitAttempt(userId, attemptId, answers) {
         `UPDATE assessment_attempts SET status = 'abandoned', ended_reason = 'not_accepted', correct_count = ?, score_pct = ?,
            completed_at = NOW(), time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW()) WHERE id = ?`,
         [graded.correctCount, graded.overallPct, attemptId]);
-      await conn.commit();
       return notAccepted(attempt.id, answeredCount, graded.totalQuestions);
     }
     await conn.execute(
@@ -662,7 +640,6 @@ export async function submitAttempt(userId, attemptId, answers) {
     // no KT input (the KT loader skips kind 'class_test'), no XP, no gate.
     if (attempt.kind === 'class_test') {
       const topics = graded.topics.map((t) => ({ ...t, skipped: false, state: band(t.score), mastery_score: null }));
-      await conn.commit();
       return {
         ...resultPayload(attempt, graded.overallPct, graded.correctCount, graded.totalQuestions, topics),
         answered_count: graded.outcomes.filter((o) => o.answered).length,
@@ -689,7 +666,6 @@ export async function submitAttempt(userId, attemptId, answers) {
     // eval-gate: a submitted evaluation (also one the timer or an admin ended) unlocks the learning pages.
     if (attempt.kind === 'evaluation') await markEvaluationCleared(conn, userId);
     const extras = await evaluationExtras(conn, attempt);
-    await conn.commit();
 
     return {
       ...resultPayload(attempt, graded.overallPct, graded.correctCount, graded.totalQuestions, topics),
@@ -698,12 +674,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       ...rewards,
       ...(lateBy ? { late: true, late_by_seconds: lateBy } : {}),
     };
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
-  }
+  });
 }
 
 /**

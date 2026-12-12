@@ -3,6 +3,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { env } from '../config/environment.js';
 import { paging } from '../utils/sqlInt.js';
 import { parseId } from '../utils/idParams.js';
+import { withTransaction } from '../utils/transaction.js';
 
 // The only columns a request may change: the keys become SQL, so nothing else is let through.
 const QUIZ_FIELDS = ['topic_id', 'title', 'description', 'difficulty', 'time_limit', 'total_questions'];
@@ -80,9 +81,7 @@ export const quizService = {
 
   submitQuiz: async (userId, quizId, rawAttemptId, answers) => {
     const attemptId = parseId(rawAttemptId, 'attemptId');
-    const conn = await pool.getConnection();
-    try {
-      await conn.beginTransaction();
+    await withTransaction(async (conn) => {
       // The row lock makes a second submit of the same attempt wait, then find it completed.
       const [[attempt]] = await conn.execute(
         'SELECT completed_at, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS seconds FROM quiz_attempts WHERE id = ? AND user_id = ? AND quiz_id = ? FOR UPDATE',
@@ -119,13 +118,7 @@ export const quizService = {
          ON DUPLICATE KEY UPDATE average_score = (average_score * quizzes_completed + VALUES(average_score)) / (quizzes_completed + 1),
            quizzes_completed = quizzes_completed + 1`,
         [userId, quiz.topic_id, percentage]);
-      await conn.commit();
-    } catch (err) {
-      await conn.rollback();
-      throw err;
-    } finally {
-      conn.release();
-    }
+    });
     const [[done]] = await pool.execute('SELECT * FROM quiz_attempts WHERE id = ?', [attemptId]);
     return done;
   },
