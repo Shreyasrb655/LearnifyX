@@ -36,3 +36,6 @@ Microsoft/
 deploy.local.json
 deploy_logs/
 backups/
+
+# Test suite output (npm run test:*)
+test-results/

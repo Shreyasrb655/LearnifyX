@@ -78,3 +78,36 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261211_210023.sql
 - [x] 4 "Joined (incl. finished in last 30 min)", empty Progress wording (9977166)
 - [x] 5 deleting a student removes kt_state_cache + device_lock_events rows (dcc8568)
 - [x] 6 smoke_live unchanged checks, 21/21; all suites + tidb_audit green; FINAL_REPORT_2.md "Decisions applied"
+
+# TEST SUITE (branch test-suite, started 2026-12-12 07:06 IST). Resume from the first unticked item.
+
+Backup: C:\Users\Shreyas\learnifyx_db_backup_20261212_070648.sql
+Rules: learnifyx_test only, external services mocked, fix the app and not the test, nothing pushed. Bugs in BUGS_2.md.
+
+## Part 0
+- [x] 0.1 Inventory of routes, socket events, pages, ML endpoints, migrations, content, scripts (tests/inventory.mjs, TEST_PLAN.md)
+
+## Part 1
+- [ ] 1.1 One command, summary table, JUnit/HTML report, exit code
+- [ ] 1.2 --db=local and --db=tidb
+- [ ] 1.3 GitHub Actions workflow
+- [ ] 1.4 Coverage gates + backend line coverage
+
+## Part 2
+- [ ] 2.1 DB and migrations
+- [ ] 2.2 API, every route
+- [ ] 2.3 Business logic
+- [ ] 2.4 Live tests and sockets
+- [ ] 2.5 Auth and device lock
+- [ ] 2.6 ML service
+- [ ] 2.7 E2E
+- [ ] 2.8 Content
+- [ ] 2.9 Security basics
+- [ ] 2.10 Accessibility
+
+## Part 3
+- [ ] 3.1 Run on local and TiDB, fix every bug (BUGS_2.md)
+- [ ] 3.2 Three runs in a row
+- [ ] 3.3 test:live runs the three live scripts
+- [ ] 3.4 TESTING.md
+- [ ] FINAL_REPORT_3.md
