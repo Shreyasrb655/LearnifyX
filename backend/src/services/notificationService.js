@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { textOf } from '../utils/text.js';
 import { ApiError } from '../utils/ApiError.js';
 import { audienceIds, hooks as classTestHooks } from './classTestService.js';
 import { strikeHooks } from './liveTestService.js';
@@ -70,8 +71,8 @@ export async function markAllRead(userId) {
 // ---------- announcements ----------
 
 export async function sendAnnouncement(admin, body) {
-  const title = String(body.title ?? '').trim();
-  const message = String(body.body ?? '').trim();
+  const title = textOf(body.title).trim();
+  const message = textOf(body.body).trim();
   if (title.length < 3 || title.length > 120) throw ApiError.badRequest('Give the announcement a title (3-120 characters)');
   if (message.length < 1 || message.length > 500) throw ApiError.badRequest('Write a message (up to 500 characters)');
   const branch = body.branch ? String(body.branch).trim() : null;

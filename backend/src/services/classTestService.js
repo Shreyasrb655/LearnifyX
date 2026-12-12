@@ -1,6 +1,8 @@
 import pool from '../config/database.js';
+import { textOf } from '../utils/text.js';
 import { clearClassTestMessages } from './testMessageService.js';
 import { ApiError } from '../utils/ApiError.js';
+import { BRANCHES } from '../validators/authValidators.js';
 import { assessmentService } from './assessmentService.js';
 import { onStarted, submitExpired, tabPolicy } from './liveTestService.js';
 
@@ -107,7 +109,7 @@ export async function pickerOptions() {
 // ---------- admin: create / edit / cancel ----------
 
 async function validate(body, conn = pool) {
-  const title = String(body.title ?? '').trim();
+  const title = textOf(body.title).trim();
   if (title.length < 3 || title.length > 160) throw ApiError.badRequest('Give the class test a title (3-160 characters)');
   const subjectId = Number(body.subject_id);
   const [[subject]] = await conn.execute('SELECT id, branch, semester FROM subjects WHERE id = ?', [subjectId || 0]);
@@ -132,7 +134,7 @@ async function validate(body, conn = pool) {
   if (startsAt.getTime() < Date.now() - 60000) throw ApiError.badRequest('The start time is in the past');
   const branch = String(body.branch ?? subject.branch ?? '').trim();
   const semester = Number(body.semester ?? subject.semester);
-  if (!branch || !Number.isInteger(semester) || semester < 1 || semester > 8) throw ApiError.badRequest('Pick the audience: branch and semester');
+  if (!BRANCHES.includes(branch) || !Number.isInteger(semester) || semester < 1 || semester > 8) throw ApiError.badRequest('Pick the audience: branch and semester');
   const maxWarnings = body.max_warnings == null || body.max_warnings === '' ? 2 : Math.round(Number(body.max_warnings));
   if (!Number.isInteger(maxWarnings) || maxWarnings < 0 || maxWarnings > 5) throw ApiError.badRequest('Tab-switch chances must be 0-5');
   return { title, subjectId, taskCount, minutes, startsAt, branch, semester, topicIds, maxWarnings, tightTime: minutes < taskCount * WARN_MINUTES_PER_TASK };

@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { textOf } from '../utils/text.js';
 import { ApiError } from '../utils/ApiError.js';
 
 // logic-fixes 3.4: teacher -> student messages during a live test, to one student (attempt_id) or to
@@ -10,7 +11,7 @@ export const MAX_MESSAGE = 300;
 
 export function cleanMessage(body) {
   // eslint-disable-next-line no-control-regex
-  const text = String(body ?? '').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').trim();
+  const text = textOf(body).replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').trim();
   if (!text) throw ApiError.badRequest('Write a message first');
   if (text.length > MAX_MESSAGE) throw ApiError.badRequest(`A message can be at most ${MAX_MESSAGE} characters`);
   return text;
