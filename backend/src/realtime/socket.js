@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import { verifyAccessToken } from '../middleware/authenticate.js';
 import { corsOriginAllowed } from '../app.js';
+import { ApiError } from '../utils/ApiError.js';
 import * as live from '../services/liveTestService.js';
 import * as notifications from '../services/notificationService.js';
 import { onClassTestSubmitted } from '../services/classTestService.js';
@@ -50,9 +51,9 @@ export function initSocket(httpServer) {
       return socket.data.liveChain;
     };
   };
-  const handle = (socket, fn) => async (payload = {}, ack) => {
+  const handle = (socket, fn) => async (payload, ack) => {
     try {
-      const out = await fn(payload);
+      const out = await fn(payload && typeof payload === 'object' ? payload : {});
       if (typeof ack === 'function') ack({ ok: true, ...(out ?? {}) });
     } catch (err) {
       // class-fix Part 1: a failed handler (e.g. monitor:join hitting a DB error) used to vanish into
@@ -60,7 +61,7 @@ export function initSocket(httpServer) {
       if (!err?.statusCode || err.statusCode >= 500) {
         console.error('[socket] handler failed:', err?.code ?? '', err?.message, err?.sqlTemplate ? `SQL: ${err.sqlTemplate.replace(/\s+/g, ' ')}` : '');
       }
-      if (typeof ack === 'function') ack({ ok: false, message: err.message });
+      if (typeof ack === 'function') ack({ ok: false, message: err?.statusCode && err.statusCode < 500 ? err.message : 'That did not work. Please try again.' });
     }
   };
 
@@ -70,13 +71,13 @@ export function initSocket(httpServer) {
     socket.join(notifications.userRoom(user.id));
 
     socket.on('monitor:join', handle(socket, async () => {
-      if (user.role !== 'ADMIN') throw new Error('Admins only');
+      if (user.role !== 'ADMIN') throw ApiError.forbidden('Admins only');
       socket.join(live.ADMIN_ROOM);
       return { cards: await live.liveCards() };
     }));
 
     socket.on('test:join', handle(socket, async ({ attemptId, device }) => {
-      if (user.role !== 'STUDENT') throw new Error('Students only');
+      if (user.role !== 'STUDENT') throw ApiError.forbidden('Students only');
       const id = Number(attemptId);
       // Validate first (theirs, monitored), then join: the room carries "time added" / "ended".
       const status = await live.canJoin(user, id);
@@ -94,8 +95,9 @@ export function initSocket(httpServer) {
     socket.on('test:focus', handle(socket, (p) => live.reportFocus(user, p)));
     socket.on('test:idle', handle(socket, (p) => live.reportIdle(user, p)));
     // class-fix Part 4: the class-test page came back after being hidden; counted on the server.
-    socket.on('test:away', handle(socket, async (p) => {
-      if (user.role !== 'STUDENT') throw new Error('Students only');
+    // In order with the answers: a test handed in here holds every answer sent before it.
+    socket.on('test:away', inOrder(socket, async (p) => {
+      if (user.role !== 'STUDENT') throw ApiError.forbidden('Students only');
       const out = await live.reportAway(user, p);
       if (out.auto_submitted) await onClassTestSubmitted(Number(p.attemptId)).catch(() => {});
       return out;
