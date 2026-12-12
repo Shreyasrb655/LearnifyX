@@ -14,10 +14,28 @@ export class RuleBasedRecommendationService extends RecommendationService {
    * (weakest first) and the reason says so.
    */
   async generateRecommendations(userId) {
-    const [[user]] = await pool.execute('SELECT branch, semester, cycle FROM users WHERE id = ?', [userId]);
+    const starts = await evaluationStartsOf(userId);
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const list = await this.rebuild(conn, userId, starts);
+      await conn.commit();
+      return list;
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
+  // The lock on the student's row makes two pages opened at the same moment rebuild one after the other
+  // (they used to insert the same topics several times).
+  async rebuild(conn, userId, starts) {
+    const [[user]] = await conn.execute('SELECT branch, semester, cycle FROM users WHERE id = ? FOR UPDATE', [userId]);
 
     // Clear old non-dismissed recommendations; dismissed ones stay so they aren't regenerated
-    await pool.execute(
+    await conn.execute(
       `DELETE FROM recommendations WHERE user_id = ? AND is_dismissed = 0`,
       [userId]
     );
@@ -27,7 +45,7 @@ export class RuleBasedRecommendationService extends RecommendationService {
       ? ['s.semester IS NULL AND s.cycle = ?', [user.cycle]]
       : ['s.semester = ? AND s.cycle IS NULL', [user.semester]];
 
-    const [candidates] = await pool.execute(
+    const [candidates] = await conn.execute(
       `SELECT t.id AS topic_id, s.name AS subject_name,
               tm.state, COALESCE(tm.mastery_score, 0) AS mastery_score, tm.evaluation_score
        FROM topics t
@@ -43,7 +61,6 @@ export class RuleBasedRecommendationService extends RecommendationService {
       [userId, user.branch, ...subjectParams, userId]
     );
 
-    const starts = await evaluationStartsOf(userId);
     const recommendations = candidates.map((c, i) => {
       const developing = c.state === 'developing';
       const start = !developing ? starts.get(Number(c.topic_id))?.level ?? null : null;
@@ -62,7 +79,7 @@ export class RuleBasedRecommendationService extends RecommendationService {
     });
 
     for (const rec of recommendations) {
-      await pool.execute(
+      await conn.execute(
         `INSERT INTO recommendations (user_id, topic_id, resource_id, recommendation_type, reason, priority)
          VALUES (?, ?, NULL, ?, ?, ?)`,
         [rec.user_id, rec.topic_id, rec.type, rec.reason, rec.priority]

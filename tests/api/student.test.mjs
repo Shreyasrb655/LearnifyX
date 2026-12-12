@@ -134,7 +134,9 @@ test('recommendations: own subjects only, dismissing sticks, parallel loads neve
   await refuse('POST', `/recommendations/${first[0].id}/dismiss`, undefined, 404, other);
   const again = await get('/recommendations', x);
   await send('POST', `/recommendations/${again[0].id}/dismiss`, undefined, x);
-  await Promise.all([1, 2, 3, 4].map(() => get('/recommendations', x)));
+  for (const list of await Promise.all(Array.from({ length: 8 }, () => get('/recommendations', x)))) {
+    assert.equal(new Set(list.map((r) => r.topic_id)).size, list.length, 'pages loaded at the same moment show a topic twice');
+  }
   const now = await get('/recommendations', x);
   assert.equal(new Set(now.map((r) => r.topic_id)).size, now.length, 'a topic is recommended twice');
   const [[{ n }]] = await db().execute('SELECT COUNT(*) AS n FROM recommendations WHERE user_id = ? AND is_dismissed = 0', [x.id]);
