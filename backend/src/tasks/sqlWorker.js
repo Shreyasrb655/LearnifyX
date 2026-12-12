@@ -10,6 +10,8 @@ try {
   const SQL = await initSqlJs({ locateFile: (f) => path.join(dist, f) });
   const db = new SQL.Database();
   db.run(schema);
+  // One query like SELECT hex(zeroblob(400000000)) took over 1 GB, more than the hosted server has.
+  db.run('PRAGMA hard_heap_limit = 33554432');
   // final-pass B5: rows are read one at a time and reading stops past maxRows, so a huge cross join
   // never builds millions of rows in memory before the timeout.
   const stmt = db.prepare(sql);

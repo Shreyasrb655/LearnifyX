@@ -12,8 +12,8 @@ export function checkQuery(sql) {
   const text = String(sql ?? '').trim().replace(/;+\s*$/, '');
   if (!text) return 'Write a query first.';
   if (text.length > MAX_QUERY_LENGTH) return `Keep the query under ${MAX_QUERY_LENGTH} characters.`;
-  if (text.includes(';')) return 'Run one statement at a time.';
   const noStrings = text.replace(/'(?:[^']|'')*'/g, "''");
+  if (noStrings.includes(';')) return 'Run one statement at a time.';
   if (!/^(select|with)\b/i.test(noStrings)) return 'Only SELECT queries can be run here.';
   if (/\b(attach|detach|pragma|insert|update|delete|drop|create|alter|replace|vacuum|recursive|load_extension|readfile|writefile)\b/i.test(noStrings)) return 'That keyword is not allowed here.';
   if (/--|\/\*/.test(noStrings)) return 'Comments are not needed here: remove them.';
