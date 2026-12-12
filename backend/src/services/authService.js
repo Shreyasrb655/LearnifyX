@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 import jwt from 'jsonwebtoken';
 import pool from '../config/database.js';
+import { withTransaction } from '../utils/transaction.js';
 import { env } from '../config/environment.js';
 import { ApiError } from '../utils/ApiError.js';
 import { emailService } from './emailService.js';
@@ -73,47 +74,27 @@ export const authService = {
     // Cycle only applies to semesters 1-2
     const userCycle = semester <= 2 ? cycle : null;
 
-    const connection = await pool.getConnection();
-    try {
-      await connection.beginTransaction();
-
-      // Insert user
-      const [result] = await connection.execute(
+    const userId = await withTransaction(async (conn) => {
+      const [result] = await conn.execute(
         `INSERT INTO users
            (name, first_name, last_name, email, password_hash, role, age, usn, branch, semester, cycle)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [name, first_name, last_name, email, password_hash, 'STUDENT', age, usn, branch, semester, userCycle]
       );
-
-      const userId = result.insertId;
-
       // Create an empty student profile (profile endpoints read it via JOIN)
-      await connection.execute(
-        'INSERT INTO student_profiles (user_id) VALUES (?)',
-        [userId]
-      );
+      await conn.execute('INSERT INTO student_profiles (user_id) VALUES (?)', [result.insertId]);
+      return result.insertId;
+    });
 
-      await connection.commit();
+    // Only now, with the connection given back: these use the pool themselves. Doing it while still holding
+    // one meant that 10 sign-ups at the same moment each waited for an 11th connection, for ever.
+    const [[user]] = await pool.execute(USER_PROFILE_SELECT, [userId]);
+    if (!user) throw ApiError.notFound('User not found');
+    // logic-fixes 3.2: signing up is the first login (ctx.device is absent when a teacher adds a student).
+    const deviceId = ctx.device ? await admitDevice(user, ctx.device) : null;
+    const token = await generateToken(user, ctx);
 
-      // Fetch the created user
-      const [users] = await pool.execute(USER_PROFILE_SELECT, [userId]);
-
-      if (users.length === 0) {
-        throw ApiError.notFound('User not found');
-      }
-
-      const user = users[0];
-      // logic-fixes 3.2: signing up is the first login (ctx.device is absent when a teacher adds a student).
-      const deviceId = ctx.device ? await admitDevice(user, ctx.device) : null;
-      const token = await generateToken(user, ctx);
-
-      return { user, token, ...(deviceId && { device_id: deviceId }) };
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
+    return { user, token, ...(deviceId && { device_id: deviceId }) };
   },
 
   // Separate from register so the unvalidated callers of register can never reach the ADMIN role.

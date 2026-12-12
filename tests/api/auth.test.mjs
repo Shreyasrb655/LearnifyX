@@ -50,6 +50,15 @@ test('sign-up: an email or USN works once, capitals make no difference', async (
   assert.deepEqual(both.map((r) => r.status).sort(), [201, 409], 'a double click made two accounts or an error page');
 });
 
+test('a whole class signs up at the same moment and the server keeps answering', async () => {
+  const rs = await Promise.all(Array.from({ length: 25 }, () => Promise.race([
+    api('POST', '/auth/register', { body: studentForm() }).then((r) => r.status),
+    new Promise((r) => setTimeout(() => r('no answer'), 30000).unref()),
+  ])));
+  assert.deepEqual([...new Set(rs)], [201]);
+  assert.equal((await api('GET', '/health')).status, 200);
+});
+
 test('teacher sign-up needs the access code', async () => {
   const form = { role: 'ADMIN', first_name: 'T', last_name: 'T', email: `${unique('t')}@test.local`, password: PASSWORD };
   await fails('POST', '/auth/register', { body: form }, 403, /code is required/);
