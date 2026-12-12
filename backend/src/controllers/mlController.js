@@ -134,7 +134,7 @@ const BAND = { weak: 'Weak', developing: 'Developing', strong: 'Strong' };
  * as the recommender itself leaves off strong topics. The KNN model and its ranking are unchanged.
  */
 export function withEvaluationStarts(data, starts, limit) {
-  if (!data || !Array.isArray(data.recommendations) || !starts.size) return data;
+  if (!data || !Array.isArray(data.recommendations)) return data;
   const recs = [];
   for (const r of data.recommendations) {
     const st = starts.get(Number(r.topic_id));

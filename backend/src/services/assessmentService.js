@@ -403,6 +403,8 @@ export const startTopicTest = (userId, topicId, testPool = 'standard') => startA
  * default when a topic has one ({ standard, visual }). Read-only: no attempt is created.
  */
 export async function getTopicTestPools(topicId) {
+  const [[topic]] = await pool.execute('SELECT id FROM topics WHERE id = ?', [topicId]);
+  if (!topic) throw ApiError.notFound('Topic not found');
   const [[row]] = await pool.execute(
     `SELECT COUNT(*) AS visual FROM assessment_questions
      WHERE topic_id = ? AND is_active = 1 AND is_evaluation = 0 AND qtype = 'task' AND task_verified = 1`,

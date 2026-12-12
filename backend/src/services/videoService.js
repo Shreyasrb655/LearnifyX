@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import db from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
+import { requireStudent } from './userService.js';
 import { mlRequest } from './mlService.js';
 import { gatherSignals, buildProfile } from './personalise/personaliseService.js';
 import { selectApproach } from './personalise/profileRules.js';
@@ -399,6 +400,7 @@ export async function adminAddVideo(topicId, body = {}) {
 
 /** Admin student detail: "Videos watched" (title, topic, date, helpful?, test score before/after). */
 export async function adminStudentVideos(studentId) {
+  await requireStudent(studentId);
   const [rows] = await db.query(
     `SELECT f.video_id, v.title, v.channel, v.topic_id, t.name AS topic_name, f.watched_at, f.opened_at, f.helpful,
             f.watch_seconds, f.context, f.approach, f.score_before, ${AFTER_SQL} AS score_after,

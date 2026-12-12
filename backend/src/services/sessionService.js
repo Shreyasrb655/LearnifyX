@@ -1,8 +1,12 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
+import { parseId } from '../utils/idParams.js';
 
 class SessionService {
-  async startSession(userId, topicId) {
+  async startSession(userId, rawTopicId) {
+    const topicId = parseId(rawTopicId, 'topic_id');
+    const [[topic]] = await pool.execute('SELECT id FROM topics WHERE id = ?', [topicId]);
+    if (!topic) throw new ApiError(404, 'Topic not found');
     const [result] = await pool.execute(
       `INSERT INTO learning_sessions (user_id, topic_id, started_at) VALUES (?, ?, NOW())`,
       [userId, topicId]

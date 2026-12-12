@@ -2,6 +2,7 @@ import pool from '../../config/database.js';
 import { mlRequest } from '../mlService.js';
 import { evaluationStartsOf } from '../evaluationStarts.js';
 import { ktStateOrFallback } from '../ktStateStore.js';
+import { requireStudent } from '../userService.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
@@ -249,9 +250,15 @@ export async function switchApproach(userId, topicId, approach) {
 }
 
 /** A mission finished or abandoned; the profile is recomputed after it. */
+async function requireTopic(topicId) {
+  const [[t]] = await pool.execute('SELECT id FROM topics WHERE id = ?', [topicId]);
+  if (!t) throw new ApiError(404, 'Topic not found');
+}
+
 export async function recordMission(userId, topicId, e) {
   if (!APPROACHES.includes(e.approach)) throw new ApiError(400, 'unknown approach');
   if (!['completed', 'abandoned'].includes(e.outcome)) throw new ApiError(400, 'outcome must be completed or abandoned');
+  await requireTopic(topicId);
   const str = (v, n = 64) => String(v ?? '').slice(0, n);
   const int = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
   await pool.execute(
@@ -266,6 +273,7 @@ export async function recordMission(userId, topicId, e) {
 export async function recordMisconception(userId, topicId, { misconception_id: id, mission_id: missionId, approach, event = 'fired' }) {
   if (!id || typeof id !== 'string' || id.length > 64) throw new ApiError(400, 'misconception_id is required');
   if (!['fired', 'remediated'].includes(event)) throw new ApiError(400, 'event must be fired or remediated');
+  await requireTopic(topicId);
   await pool.execute(
     'INSERT INTO misconception_events (user_id, topic_id, misconception_id, event, approach, mission_id) VALUES (?, ?, ?, ?, ?, ?)',
     [userId, topicId, id, event, APPROACHES.includes(approach) ? approach : null, missionId ? String(missionId).slice(0, 64) : null],
@@ -285,6 +293,7 @@ export async function getProfile(userId, topicId) {
 
 /** Admin: every profiled topic for a student, with the choice log (switch history). */
 export async function studentOverview(userId) {
+  await requireStudent(userId);
   const [profiles] = await pool.execute(
     `SELECT lp.*, t.name AS topic_name FROM learner_profiles lp JOIN topics t ON t.id = lp.topic_id WHERE lp.user_id = ? ORDER BY lp.computed_at DESC`,
     [userId],
