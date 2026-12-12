@@ -1,7 +1,13 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { deleteUserSideRows } from './userCleanup.js';
-import { sqlInt } from '../utils/sqlInt.js';
+import { paging } from '../utils/sqlInt.js';
+
+/** 404 unless this is a student's id (a teacher's id is not one). */
+export async function requireStudent(id) {
+  const [[u]] = await pool.execute("SELECT id FROM users WHERE id = ? AND role = 'STUDENT'", [id]);
+  if (!u) throw new ApiError(404, 'Student not found');
+}
 
 class UserService {
   async getProfile(userId) {
@@ -69,8 +75,8 @@ class UserService {
     return this.getProfile(userId);
   }
 
-  async getAllStudents(page = 1, limit = 10) {
-    const offset = (page - 1) * limit;
+  async getAllStudents(rawPage = 1, rawLimit = 10) {
+    const { page, limit, offset } = paging(rawPage, rawLimit);
     
     // LIMIT / OFFSET are inlined integers: TiDB rejects bound LIMIT parameters (live Students page, 12 Dec).
     const [students] = await pool.execute(
@@ -80,8 +86,8 @@ class UserService {
        FROM users u
        LEFT JOIN student_profiles sp ON u.id = sp.user_id
        WHERE u.role = 'STUDENT'
-       ORDER BY u.is_synthetic, u.created_at DESC
-       LIMIT ${sqlInt(limit, { min: 1, max: 500, fallback: 10 })} OFFSET ${sqlInt(offset)}`
+       ORDER BY u.is_synthetic, u.created_at DESC, u.id DESC
+       LIMIT ${limit} OFFSET ${offset}`
     );
     
     const [countResult] = await pool.execute("SELECT COUNT(*) as total FROM users WHERE role = 'STUDENT'");

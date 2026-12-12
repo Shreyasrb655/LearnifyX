@@ -1,7 +1,18 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { env } from '../config/environment.js';
-import { sqlInt } from '../utils/sqlInt.js';
+import { paging } from '../utils/sqlInt.js';
+
+// The only columns a request may change: the keys become SQL, so nothing else is let through.
+const QUIZ_FIELDS = ['topic_id', 'title', 'description', 'difficulty', 'time_limit', 'total_questions'];
+const QUESTION_FIELDS = ['question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option', 'difficulty', 'explanation'];
+async function updateRow(table, fields, id, data, missing) {
+  const keys = fields.filter((k) => data[k] !== undefined);
+  if (keys.length) await pool.execute(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => data[k]), id]);
+  const [[row]] = await pool.execute(`SELECT * FROM ${table} WHERE id = ?`, [id]);
+  if (!row) throw new ApiError(404, missing);
+  return row;
+}
 
 export const quizService = {
   getByTopic: async (topicId, userId) => {
@@ -144,8 +155,8 @@ export const quizService = {
     return attempt;
   },
 
-  getHistory: async (userId, page = 1, limit = 10) => {
-    const offset = (page - 1) * limit;
+  getHistory: async (userId, rawPage, rawLimit) => {
+    const { page, limit, offset } = paging(rawPage, rawLimit);
     const [rows] = await pool.execute(`
       SELECT qa.*, q.title as quiz_title, t.name as topic_name, s.name as subject_name
       FROM quiz_attempts qa
@@ -153,8 +164,8 @@ export const quizService = {
       JOIN topics t ON q.topic_id = t.id
       JOIN subjects s ON t.subject_id = s.id
       WHERE qa.user_id = ?
-      ORDER BY qa.started_at DESC
-      LIMIT ${sqlInt(limit, { min: 1, max: 500, fallback: 10 })} OFFSET ${sqlInt(offset)}
+      ORDER BY qa.started_at DESC, qa.id DESC
+      LIMIT ${limit} OFFSET ${offset}
     `, [userId]);
     
     const [countRows] = await pool.execute('SELECT COUNT(*) as total FROM quiz_attempts WHERE user_id = ?', [userId]);
@@ -162,8 +173,8 @@ export const quizService = {
     return {
       data: rows,
       total: countRows[0].total,
-      page: parseInt(page, 10),
-      limit: parseInt(limit, 10)
+      page,
+      limit
     };
   },
 
@@ -177,24 +188,11 @@ export const quizService = {
     return newQuiz[0];
   },
 
-  update: async (id, data) => {
-    const updates = [];
-    const params = [];
-    for (const [key, value] of Object.entries(data)) {
-      if (value !== undefined) {
-        updates.push(`${key} = ?`);
-        params.push(value);
-      }
-    }
-    if (updates.length === 0) return true;
-    params.push(id);
-    await pool.execute(`UPDATE quizzes SET ${updates.join(', ')} WHERE id = ?`, params);
-    const [updated] = await pool.execute('SELECT * FROM quizzes WHERE id = ?', [id]);
-    return updated[0];
-  },
+  update: (id, data) => updateRow('quizzes', QUIZ_FIELDS, id, data, 'Quiz not found'),
 
   delete: async (id) => {
-    await pool.execute('DELETE FROM quizzes WHERE id = ?', [id]);
+    const [r] = await pool.execute('DELETE FROM quizzes WHERE id = ?', [id]);
+    if (r.affectedRows === 0) throw new ApiError(404, 'Quiz not found');
     return true;
   },
 
@@ -209,28 +207,13 @@ export const quizService = {
     return newQuestion[0];
   },
 
-  updateQuestion: async (id, data) => {
-    const updates = [];
-    const params = [];
-    for (const [key, value] of Object.entries(data)) {
-      if (value !== undefined && key !== 'quiz_id') {
-        updates.push(`${key} = ?`);
-        params.push(value);
-      }
-    }
-    if (updates.length === 0) return true;
-    params.push(id);
-    await pool.execute(`UPDATE questions SET ${updates.join(', ')} WHERE id = ?`, params);
-    const [updated] = await pool.execute('SELECT * FROM questions WHERE id = ?', [id]);
-    return updated[0];
-  },
+  updateQuestion: (id, data) => updateRow('questions', QUESTION_FIELDS, id, data, 'Question not found'),
 
   deleteQuestion: async (id) => {
     const [q] = await pool.execute('SELECT quiz_id FROM questions WHERE id = ?', [id]);
-    if (q.length > 0) {
-      await pool.execute('DELETE FROM questions WHERE id = ?', [id]);
-      await pool.execute('UPDATE quizzes SET total_questions = total_questions - 1 WHERE id = ?', [q[0].quiz_id]);
-    }
+    if (q.length === 0) throw new ApiError(404, 'Question not found');
+    await pool.execute('DELETE FROM questions WHERE id = ?', [id]);
+    await pool.execute('UPDATE quizzes SET total_questions = GREATEST(total_questions - 1, 0) WHERE id = ?', [q[0].quiz_id]);
     return true;
   },
 

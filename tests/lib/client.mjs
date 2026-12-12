@@ -43,3 +43,17 @@ export async function fails(method, route, opts, status, message) {
   if (message) assert.match(r.json.message, message instanceof RegExp ? message : new RegExp(message), what);
   return r.json;
 }
+
+/** Asserts an object has at least these keys, with these types: shape(x, { id: 'number', name: 'string?' }). */
+export function shape(value, spec, where = 'response') {
+  assert.ok(value && typeof value === 'object', `${where}: not an object`);
+  for (const [k, t] of Object.entries(spec)) {
+    const v = value[k];
+    if (t.endsWith('?') && v === null) continue;
+    const want = t.replace('?', '');
+    const got = Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
+    assert.equal(got, want, `${where}.${k}`);
+    if (want === 'number') assert.ok(Number.isFinite(v), `${where}.${k} is ${v}`);
+  }
+  return value;
+}
