@@ -28,15 +28,32 @@ function logServerError(err, req, status) {
   console.error(`[5xx] ${JSON.stringify(entry)}`);
 }
 
-// eslint-disable-next-line no-unused-vars
+// Requests Express itself refuses (body-parser, broken URL encoding) and database conflicts are the caller's
+// mistake: they answer 4xx and are not logged as server errors.
+const DB_CONFLICTS = {
+  ER_DUP_ENTRY: [409, 'A record with this information already exists.'],
+  ER_ROW_IS_REFERENCED_2: [409, 'Cannot delete this record because it is referenced by other records.'],
+  ER_NO_REFERENCED_ROW_2: [400, 'Referenced record does not exist.'],
+  ER_DATA_TOO_LONG: [400, 'One of the fields is too long.'],
+};
+function callerError(err) {
+  if (err.type === 'entity.parse.failed') return [400, 'The request body is not valid JSON.'];
+  if (err.type === 'entity.too.large') return [413, 'The request is too large.'];
+  if (DB_CONFLICTS[err.code]) return DB_CONFLICTS[err.code];
+  const status = Number(err.status ?? err.statusCode);
+  return status >= 400 && status < 500 ? [status, 'Bad request.'] : null;
+}
 
+// Express needs all four arguments to see this as an error handler.
+// eslint-disable-next-line no-unused-vars
 export const errorHandler = (err, req, res, next) => {
   // Log error in development
   if (env.NODE_ENV === 'development') {
     console.error('❌ Error:', err);
   }
 
-  const status = err instanceof ApiError ? err.statusCode : 500;
+  const caller = err instanceof ApiError ? null : callerError(err);
+  const status = err instanceof ApiError ? err.statusCode : caller ? caller[0] : 500;
   if (status >= 500 && env.NODE_ENV !== 'development') logServerError(err, req, status);
 
   // Handle known operational errors
@@ -48,30 +65,7 @@ export const errorHandler = (err, req, res, next) => {
     });
   }
 
-  // Handle MySQL duplicate entry
-  if (err.code === 'ER_DUP_ENTRY') {
-    console.error('ER_DUP_ENTRY details:', err.message);
-    return res.status(409).json({
-      success: false,
-      message: 'A record with this information already exists.',
-    });
-  }
-
-  // Handle MySQL foreign key constraint
-  if (err.code === 'ER_ROW_IS_REFERENCED_2') {
-    return res.status(409).json({
-      success: false,
-      message: 'Cannot delete this record because it is referenced by other records.',
-    });
-  }
-
-  // Handle MySQL no referenced row
-  if (err.code === 'ER_NO_REFERENCED_ROW_2') {
-    return res.status(400).json({
-      success: false,
-      message: 'Referenced record does not exist.',
-    });
-  }
+  if (caller) return res.status(caller[0]).json({ success: false, message: caller[1] });
 
   // Handle JWT errors
   if (err.name === 'JsonWebTokenError') {
