@@ -33,11 +33,14 @@ function launch(name, cmd, args, { cwd, env, ipc = false }) {
   const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', out, out, ...(ipc ? ['ipc'] : [])], windowsHide: true });
   fs.closeSync(out);
   child.logFile = logFile;
+  // A crash with no output of its own (for example a native fault) still leaves a line in the log.
+  child.once('exit', (code, signal) => { if (!child.stopping) fs.appendFileSync(logFile, `\n[test runner] ${name} exited by itself: code ${code} signal ${signal} at ${new Date().toISOString()}\n`); });
   return child;
 }
 
 export async function stop(child) {
   if (!child || child.exitCode !== null) return;
+  child.stopping = true;
   const gone = new Promise((r) => child.once('exit', r));
   if (child.connected) child.send('stop'); else child.kill();
   const t = setTimeout(() => child.kill('SIGKILL'), 8000);
@@ -46,7 +49,7 @@ export async function stop(child) {
 
 /** env: extra variables for this server (e.g. { AUTH_RATE_LIMIT: 'on' }). Returns { url, child }. */
 export async function startApi({ db, port, mlUrl, webUrl, smtpPort, env = {}, name = 'api', coverage = null }) {
-  const full = apiEnv(db, { port, mlUrl, webUrl, smtpPort, extra: { ...(coverage ? { NODE_V8_COVERAGE: coverage } : {}), ...env } });
+  const full = apiEnv(db, { port, mlUrl, webUrl, smtpPort, extra: { ...(coverage && process.env.TEST_COVERAGE !== 'off' ? { NODE_V8_COVERAGE: coverage } : {}), ...env } });
   const child = launch(name, process.execPath, ['--import', MOCKS, path.join(BACKEND, 'server.js')], { cwd: RUN_DIR, env: full, ipc: true });
   const url = `http://127.0.0.1:${port}`;
   await until(`${url}/api/health/live`, child, name);

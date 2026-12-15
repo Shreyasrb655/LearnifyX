@@ -33,3 +33,4 @@ Branch `test-suite`. Every bug has a test that failed before the fix. Severity: 
 | 27 | Evaluation page | Before the evaluation every page load asked a closed route (403 in the console) | low | fixed ``, tests/e2e/pages |
 | 28 | Accessibility | Confirm dialogs were not announced as dialogs; close, menu and theme buttons had no name | medium | fixed `923381c`, tests/e2e/teacher |
 | 29 | Accessibility | axe serious/critical on Profile, Login, Dashboard, lesson: unlabeled inputs, unnamed progress bars and buttons, low contrast red link and locked badges, names not matching visible text | medium | fixed `c61ac73`, tests/e2e/a11y |
+| 30 | SQL tasks / performance | A class handing in at once started one sql.js engine per SQL answer: ~1 GB for 90 answers, the API crashed (0xC0000005) under the 30-student load test, hand-in p95 7.8 s | high | fixed `d18955a`, tests/unit/sql-runner, tests/live/load |
