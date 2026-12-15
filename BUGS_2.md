@@ -28,3 +28,6 @@ Branch `test-suite`. Every bug has a test that failed before the fix. Severity: 
 | 22 | Starting levels | The ML service rounded 61.25 to 61.2 and the app to 61.3: two numbers for one student | low | fixed `05ba593`, tests/ml, tests/unit |
 | 23 | Interactive tasks | One SQL-task answer such as `SELECT hex(zeroblob(400000000))` used over 1 GB: the hosted server (512 MB) would crash for everyone | high | fixed `5b2550a`, tests/api/security |
 | 24 | CORS (local only) | `http://127.0.0.1.evil.example` was accepted as a local network address; production was not affected | low | fixed `a2c6988`, tests/api/security |
+| 25 | Phones | Switches, icon buttons, pagers and several links were 13-40 px, under the 44 px tap size | medium | fixed `71cdaf5`, tests/e2e/pages |
+| 26 | Accessibility | Labels on sign-up, sign-in, forgot and reset password were not tied to their fields | medium | fixed `827155a`, tests/e2e/journey |
+| 27 | Evaluation page | Before the evaluation every page load asked a closed route (403 in the console) | low | fixed ``, tests/e2e/pages |

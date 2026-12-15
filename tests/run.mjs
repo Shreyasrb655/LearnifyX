@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { BACKEND, DB_NAME, ML, RESULTS, ROOT, RUN_DIR, TIDB_IMAGE, TIDB_SQL_MODE, baseEnv, dbTarget, mlEnv, pythonExe } from './lib/env.mjs';
+import { BACKEND, DB_NAME, FRONTEND, ML, RESULTS, ROOT, RUN_DIR, TIDB_IMAGE, TIDB_SQL_MODE, baseEnv, dbTarget, mlEnv, pythonExe } from './lib/env.mjs';
 import { connect, migrateFromEmpty } from './lib/db.mjs';
 import { buildWeb, freePort, startApi, startMl, startWeb, stop } from './lib/services.mjs';
 import { startSmtp } from './lib/smtp.mjs';
@@ -95,7 +95,7 @@ async function runSuite(s, env) {
 async function serve(vars) {
   fs.writeFileSync(path.join(RUN_DIR, 'serve.json'), JSON.stringify(vars));
   let timer = null; let queue = Promise.resolve();
-  const content = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
+  const content = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => /\.(js|jsx|css|mjs)$/.test(f) && !f.endsWith('.test.mjs')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
   let last = content(path.join(BACKEND, 'src')); // a sync client also touches files without changing them
   const api = children.findIndex((c) => c.logFile?.endsWith('api.log'));
   fs.watch(path.join(BACKEND, 'src'), { recursive: true }, () => {
@@ -110,6 +110,25 @@ async function serve(vars) {
       console.log('  API restarted');
     }).catch((e) => console.error(e.message)); }, 300);
   });
+  // With --web: a change in frontend/src rebuilds the app and restarts the preview server.
+  const web = children.findIndex((c) => c.logFile?.endsWith('web.log'));
+  if (web >= 0) {
+    let wtimer = null; let wlast = content(path.join(FRONTEND, 'src'));
+    fs.watch(path.join(FRONTEND, 'src'), { recursive: true }, () => {
+      clearTimeout(wtimer);
+      wtimer = setTimeout(() => { queue = queue.then(async () => {
+        const now = content(path.join(FRONTEND, 'src'));
+        if (now === wlast) return;
+        wlast = now;
+        console.log('  rebuilding the web app');
+        await buildWeb();
+        await stop(children[web]);
+        children[web] = (await startWeb({ port: Number(new URL(vars.TEST_WEB_URL).port), apiUrl: vars.TEST_API_URL })).child;
+        fs.writeFileSync(path.join(RUN_DIR, 'web-built.txt'), String(Date.now()));
+        console.log('  web restarted');
+      }).catch((e) => console.error(e.message)); }, 500);
+    });
+  }
   console.log('Ready. Run one file with: node tests/one.mjs <file>. Ctrl+C stops everything.');
   await new Promise(() => {});
 }
