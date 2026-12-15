@@ -36,7 +36,12 @@ if (unknown.length || (!picked.length && wanted !== 'serve') || !['local', 'tidb
 }
 
 const say = (t) => console.log(`\n\x1b[1m${t}\x1b[0m`);
-const run = (cmd, argv, opts) => new Promise((res) => { const p = spawn(cmd, argv, { stdio: 'inherit', windowsHide: true, ...opts }); p.once('error', (e) => { console.error(e.message); res(1); }); p.once('close', (code) => res(code ?? 1)); });
+const run = (cmd, argv, { log, ...opts } = {}) => new Promise((res) => {
+  const fd = log ? fs.openSync(log, 'w') : null;
+  const p = spawn(cmd, argv, { stdio: fd === null ? 'inherit' : ['ignore', fd, fd], windowsHide: true, ...opts });
+  if (fd !== null) fs.closeSync(fd);
+  p.once('error', (e) => { console.error(e.message); res(1); }); p.once('close', (code) => res(code ?? 1));
+});
 
 /** --db=tidb uses the server named by TEST_TIDB_HOST (the CI service container), else starts one with Docker. */
 async function tidb() {
@@ -80,15 +85,15 @@ function counts(name, code) {
 
 const testFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && (!only || f.includes(only))).sort().map((f) => path.join(dir, f)) : []);
 
-async function runSuite(s, env) {
+async function runSuite(s, env, log) {
   if (s.name === 'ml') {
-    return run(pythonExe(), ['-m', 'pytest', path.join(ROOT, 'tests/ml'), '-q', '-p', 'no:cacheprovider', `--junitxml=${junitFile('ml')}`, ...(grep ? ['-k', grep] : [])], { cwd: ML, env: { ...mlEnv(env.db), ...env.vars, PYTHONPATH: ML } });
+    return run(pythonExe(), ['-m', 'pytest', path.join(ROOT, 'tests/ml'), '-q', '-p', 'no:cacheprovider', `--junitxml=${junitFile('ml')}`, ...(grep ? ['-k', grep] : [])], { cwd: ML, env: { ...mlEnv(env.db), ...env.vars, PYTHONPATH: ML }, log });
   }
   if (s.name === 'e2e') {
-    return run(process.execPath, [path.join(ROOT, 'node_modules/@playwright/test/cli.js'), 'test', '-c', path.join(ROOT, 'tests/e2e/playwright.config.mjs'), '--trace', 'off', ...(only ? [only] : []), ...(grep ? ['-g', grep] : [])], { cwd: ROOT, env: { ...process.env, ...env.vars } });
+    return run(process.execPath, [path.join(ROOT, 'node_modules/@playwright/test/cli.js'), 'test', '-c', path.join(ROOT, 'tests/e2e/playwright.config.mjs'), '--trace', 'off', ...(only ? [only] : []), ...(grep ? ['-g', grep] : [])], { cwd: ROOT, env: { ...process.env, ...env.vars }, log });
   }
   return run(process.execPath, ['--test', '--test-concurrency=1', '--test-timeout=120000', '--test-force-exit', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${junitFile(s.name)}`,
-    ...(grep ? [`--test-name-pattern=${grep}`] : []), ...testFiles(path.join(ROOT, 'tests', s.name))], { cwd: RUN_DIR, env: { ...process.env, ...env.vars } });
+    ...(grep ? [`--test-name-pattern=${grep}`] : []), ...testFiles(path.join(ROOT, 'tests', s.name))], { cwd: RUN_DIR, env: { ...process.env, ...env.vars }, log });
 }
 
 /** "serve": keeps everything running for tests/one.mjs; restarts the API when backend/src changes. */
@@ -149,6 +154,13 @@ try {
     db = dbTarget(target);
     await waitForDb(db);
   }
+  // Speed: the suites that need no server (unit, db) run while the database is built and the services
+  // start; their output is printed when their turn comes.
+  const early = new Map();
+  if (needs.size) for (const s of picked.filter((x) => x.needs.length === 0 && !x.allOnly && !x.optional)) {
+    const log = path.join(RUN_DIR, `suite-${s.name}.log`); const t = Date.now();
+    early.set(s.name, runSuite(s, { db, vars: { ...vars } }, log).then((code) => ({ code, log, seconds: Math.round((Date.now() - t) / 1000) })));
+  }
   if (needs.size) {
     say(`Building ${DB_NAME} on ${target}`);
     await migrateFromEmpty({ target: db });
@@ -176,6 +188,12 @@ try {
       await run(process.execPath, [path.join(ROOT, 'node_modules/c8/bin/c8.js'), 'report', '--temp-directory', coverage, '--reports-dir', path.join(RESULTS, 'coverage'), '--src', BACKEND, '--all', '--include', 'backend/src/**/*.js', '--exclude', 'backend/scripts/**', '--reporter', 'json-summary', '--reporter', 'json', '--reporter', 'html'], { cwd: ROOT, env: { ...baseEnv() } });
     }
     say(`${s.name}: ${s.what}`);
+    if (early.has(s.name)) {
+      const e = await early.get(s.name);
+      process.stdout.write(fs.readFileSync(e.log, 'utf8'));
+      results.push({ ...s, ...counts(s.name, e.code), seconds: e.seconds });
+      continue;
+    }
     const t = Date.now();
     const code = await runSuite(s, { db, vars });
     results.push({ ...s, ...counts(s.name, code), seconds: Math.round((Date.now() - t) / 1000) });

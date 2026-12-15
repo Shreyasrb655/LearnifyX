@@ -253,3 +253,11 @@ test('announcements reach the right students; the bell counts, opens one, opens 
   assert.equal((await ok('GET', '/admin/announcements', { token: a.token }))[0].title, 'Lab moved');
   for (const bad of [{}, { title: { a: 1 }, body: 'Fine' }, { title: 'Fine title', body: ['x'] }, { title: 'x', body: 'Too short a title' }, { title: 'Fine title', body: '' }, { title: 'Fine title', body: 'x'.repeat(501) }, { title: 'Fine title', body: 'Fine', branch: 'XX', semester: 4 }]) await refuse('POST', '/admin/announcements', bad, 400, a);
 });
+
+test('profile: a student with no profile row yet gets one on the first change', async () => {
+  const x = await student();
+  await db().execute('DELETE FROM student_profiles WHERE user_id = ?', [x.id]);
+  await send('PUT', '/students/profile', { bio: 'Likes SQL' }, x);
+  const [[row]] = await db().execute('SELECT bio FROM student_profiles WHERE user_id = ?', [x.id]);
+  assert.equal(row?.bio, 'Likes SQL');
+});

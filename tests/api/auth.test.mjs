@@ -223,3 +223,16 @@ test('rate limits: 20 wrong passwords, then 429; right passwords are not counted
     assert.equal(reg.status, 429);
   } finally { await stop(child); }
 });
+
+test('a token from before sessions (no sid) works until token_version moves, then it is refused', async () => {
+  const s = await student();
+  const old = jwt.sign({ id: s.id, role: 'STUDENT' }, jwt.SECRET);
+  assert.equal((await api('GET', '/auth/me', { token: old })).status, 200);
+  await db().execute('UPDATE users SET token_version = token_version + 1 WHERE id = ?', [s.id]);
+  await fails('GET', '/auth/me', { token: old }, 401);
+});
+
+test('health: the cheap liveness check answers without the database', async () => {
+  const r = await api('GET', '/health/live');
+  assert.equal(r.status, 200);
+});

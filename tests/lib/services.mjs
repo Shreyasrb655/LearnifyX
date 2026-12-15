@@ -1,5 +1,6 @@
 // Starts and stops the processes under test: API, ML service, built frontend.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -66,7 +67,35 @@ export async function startMl({ db, port, env = {}, name = 'ml' }) {
 const viteBin = () => path.join(FRONTEND, 'node_modules/vite/bin/vite.js');
 export const WEB_DIST = path.join(RUN_DIR, 'web');
 
+/** The production build of the web app; reused from tests/.cache when nothing it is built from changed. */
 export async function buildWeb() {
+  const hash = webSourceHash();
+  const cached = path.join(ROOT, 'tests', '.cache', `web-${hash}`);
+  if (fs.existsSync(path.join(cached, 'index.html'))) {
+    fs.rmSync(WEB_DIST, { recursive: true, force: true });
+    fs.cpSync(cached, WEB_DIST, { recursive: true });
+    fs.writeFileSync(path.join(RUN_DIR, 'web-build.log'), `reused ${cached}\n`);
+    return;
+  }
+  await viteBuild();
+  fs.rmSync(path.join(ROOT, 'tests', '.cache'), { recursive: true, force: true }); // keep one build only
+  fs.cpSync(WEB_DIST, cached, { recursive: true });
+}
+
+function webSourceHash() {
+  const h = crypto.createHash('sha256');
+  const add = (p) => {
+    const st = fs.statSync(p);
+    if (st.isDirectory()) { for (const n of fs.readdirSync(p).sort()) if (n !== 'node_modules') add(path.join(p, n)); return; }
+    h.update(path.relative(FRONTEND, p)); h.update(fs.readFileSync(p));
+  };
+  for (const p of ['src', 'public', 'index.html', 'package-lock.json', ...fs.readdirSync(FRONTEND).filter((f) => /^(vite|postcss|tailwind)\.config\./.test(f))]) {
+    if (fs.existsSync(path.join(FRONTEND, p))) add(path.join(FRONTEND, p));
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
+async function viteBuild() {
   const child = launch('web-build', process.execPath, [viteBin(), 'build', '--outDir', WEB_DIST, '--emptyOutDir'], {
     cwd: FRONTEND, env: { ...baseEnv(), RENDER_GIT_COMMIT: 'testcommit0000000000000000000000000000000' } });
   const code = await new Promise((r) => child.once('exit', r));

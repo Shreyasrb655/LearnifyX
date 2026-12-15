@@ -39,3 +39,6 @@ backups/
 
 # Test suite output (npm run test:*)
 test-results/
+
+# Test suite: cached web build
+tests/.cache/

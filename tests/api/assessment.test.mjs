@@ -38,6 +38,8 @@ test('an evaluation with too few answers is not accepted: no rewards, no levels,
   const res = await submit(u, at, answers);
   assert.equal(res.accepted, false); assert.match(JSON.stringify(res), new RegExp(`Answer at least ${need} of ${at.total_questions}`));
   assert.equal(await xp(u), 0);
+  const again = await get(`/assessments/${at.attempt_id}`, u); // reopening the result says the same
+  assert.equal(again.accepted, false); assert.equal(again.answered_count, need - 1);
   const r = await get('/rewards', u);
   assert.equal(r.current_streak, 0); assert.ok(r.badges.every((b) => !b.earned)); assert.ok(r.quests.every((q) => q.progress === 0));
   await fails('GET', '/subjects/mine', { token: u.token }, 403);

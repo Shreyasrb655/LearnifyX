@@ -1,5 +1,16 @@
 {
   "routes": {},
-  "queries": [],
-  "serverErrors": ["POST /api/steve/chat 503 # tests/api: the model is down on purpose"]
+  "queries": [
+    "src/services/assessmentService.js:const [rows] = ids.length ? await conn.query('SELECT id FROM assessment_questions WHERE id # class tests saved before the task bank (question_ids); none can be made now. Not tested: see FINAL_REPORT_3",
+    "src/services/authService.js:await pool.execute('DELETE FROM password_resets WHERE token_hash # only when the mail server refuses; the test SMTP sink always accepts. Not tested",
+    "src/services/rewardService.js:const [b] = await conn.execute('INSERT IGNORE INTO user_badges # the 7-day streak quest badge needs a 7-day streak. Not tested",
+    "src/services/quizService.js:const [quizzes] = await pool.execute('SELECT * FROM quizzes WHERE id = ?' # quizService.getByIdFull: no caller (dead code)",
+    "src/services/quizService.js:const [questions] = await pool.execute('SELECT * FROM questions WHERE quiz_id = ?' # quizService.getByIdFull: no caller (dead code)",
+    "src/services/videoService.js:const [r] = await db.query('UPDATE videos SET approved # adminSetApproved: no caller (dead code; PATCH uses adminUpdateVideo)",
+    "src/services/youtubeVideos.js: # the live YouTube Data API path needs YOUTUBE_API_KEY; tests run without keys (catalogue + mocked oEmbed)",
+    "src/utils/setupDb.js: # a manual, guarded database reset script; never called by the API"
+  ],
+  "serverErrors": [
+    "POST /api/steve/chat 503 # tests/api: the model is down on purpose"
+  ]
 }

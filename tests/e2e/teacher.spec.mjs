@@ -41,6 +41,7 @@ test('class test: teacher schedules, two students take it, monitor and results',
     const p = await as(browser, s, { touch: true });
     await p.page.goto(`/class-tests/${row.id}`);
     await p.page.getByTestId('class-test-join').click();
+    await expect(p.page.getByTestId('test-header')).toBeVisible(); // joined: the test is on screen
     students.push(p);
   }
   // Both show on the monitor while they work.

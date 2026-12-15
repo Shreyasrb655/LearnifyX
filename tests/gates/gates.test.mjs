@@ -56,7 +56,7 @@ test('every topic x approach has a lesson test, every misconception a mini-lesso
   const has = (prefix) => names.some((n) => n.startsWith(prefix));
   const { lessons } = await contentItems();
   const missing = [];
-  for (const l of lessons) {
+  for (const l of lessons.filter((x) => x.approaches.length)) { // topics with a scene lesson
     const id = TOPICS.find((t) => t[2] === l.topic)?.[0];
     for (const a of APPROACHES) {
       if (!has(`lesson ${id} ${a}: `)) missing.push(`${l.topic} ${a}: served and selectable`);
