@@ -156,7 +156,7 @@ function DockStrip({ pose, poseKey, towards, moodName, result, puff, caption, sp
               <p className="pl-2 text-xs font-semibold text-scene-wrong-ink">Listening… let go when you're done.</p>
             ) : caption ? (
               <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-                aria-label={open ? 'Hide the full message' : 'Show the full message'} className="block w-full text-left">
+                title={open ? 'Hide the full message' : 'Show the full message'} className="block w-full text-left">
                 {!open && (
                   <AnimatePresence mode="wait">
                     <Caption key={caption.id} caption={caption} speaking={speaking} compact clamp />

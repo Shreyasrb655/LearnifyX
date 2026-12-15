@@ -140,8 +140,8 @@ export default function SubjectPath({ active, single, nextTopicId }) {
           </p>
         </div>
         <Link to={`/subjects/${active.id}`} className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-accent-ink hover:underline underline-offset-4"
-          aria-label={`Open ${active.name}`}>
-          <BookOpen className="h-4 w-4" aria-hidden="true" /> Topics
+          title={`Open ${active.name}`}>
+          <BookOpen className="h-4 w-4" aria-hidden="true" /> Topics<span className="sr-only"> in {active.name}</span>
         </Link>
       </div>
 

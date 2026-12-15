@@ -23,7 +23,7 @@ export default function SteveSuggests({ topicId, state }) {
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {videos.map((v) => (
           <li key={v.id} className="scene-card edge-result overflow-hidden" data-testid="suggested-video" data-video-id={v.id}>
-            <button type="button" onClick={() => setOpen(v)} className="flex w-full items-stretch gap-3 text-left" aria-label={`Play ${v.title}`}>
+            <button type="button" onClick={() => setOpen(v)} className="flex w-full items-stretch gap-3 text-left">
               <span className="relative w-36 shrink-0 sm:w-40">
                 <img src={v.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover" style={{ aspectRatio: '16 / 9' }} />
                 <span className="absolute inset-0 flex items-center justify-center">
@@ -31,7 +31,7 @@ export default function SteveSuggests({ topicId, state }) {
                 </span>
               </span>
               <span className="min-w-0 py-2 pr-3">
-                <span className="block font-extrabold leading-snug text-scene-ink line-clamp-2">{v.title}</span>
+                <span className="block font-extrabold leading-snug text-scene-ink line-clamp-2"><span className="sr-only">Play </span>{v.title}</span>
                 <span className="mt-0.5 block text-xs font-semibold text-scene-ink-soft">{v.channel}{v.durationSec != null ? ` · ${fmtDuration(v.durationSec)}` : ''}</span>
                 {v.source === 'youtube' && <FromYouTube className="mt-1 border border-scene-line" />}
                 <span className="mt-1 block text-sm text-scene-ink line-clamp-3" data-testid="why-line">{v.whyLine}</span>

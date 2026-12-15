@@ -191,7 +191,7 @@ export function NextVideo({ topicId, topicName, compact = false }) {
         <div className={`m-4 rounded-2xl bg-app-bg motion-safe:animate-pulse ${compact ? "h-24" : "aspect-video"}`} />
       ) : (
         <div className={compact ? "flex flex-col gap-3 p-4 @sm:flex-row @sm:items-center" : "p-4 flex flex-col gap-3 @lg:flex-row @lg:items-start @lg:gap-4"}>
-          <button type="button" onClick={() => setOpen(v)} className={`group relative block shrink-0 overflow-hidden rounded-2xl text-left ${compact ? "w-full @sm:w-[clamp(7rem,30%,9rem)]" : "w-full @lg:w-[48%]"}`} aria-label={`Play ${v.title}`}>
+          <button type="button" onClick={() => setOpen(v)} className={`group relative block shrink-0 overflow-hidden rounded-2xl text-left ${compact ? "w-full @sm:w-[clamp(7rem,30%,9rem)]" : "w-full @lg:w-[48%]"}`} aria-label={`Play ${v.title}${v.durationSec != null ? `, ${fmtDuration(v.durationSec)}` : ''}`}>
             <img src={v.thumbnail} alt="" loading="lazy" className="w-full object-cover" style={{ aspectRatio: '16 / 9' }} />
             <span className="absolute inset-0 grid place-items-center">
               <span className={`grid ${compact ? "h-10 w-10" : "h-14 w-14"} place-items-center rounded-full bg-black/60 text-white transition-transform group-hover:scale-110 motion-reduce:transition-none`}>

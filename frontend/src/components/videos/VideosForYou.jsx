@@ -13,7 +13,7 @@ function VideoCard({ v, approach, label, onOpen }) {
   return (
     <li className="scene-card edge-result overflow-hidden flex flex-col" data-testid="video-card" data-video-id={v.id}
       data-source={v.source} data-kind={v.kind} data-level={v.level} data-pace={v.pace} data-misconception={v.forMisconception ? v.misconceptionId : ''}>
-      <button type="button" onClick={() => onOpen(v)} className="group relative block w-full text-left" aria-label={`Play ${v.title}`}>
+      <button type="button" onClick={() => onOpen(v)} className="group relative block w-full text-left" aria-label={`Play ${v.title}${v.durationSec != null ? `, ${fmtDuration(v.durationSec)}` : ''}`}>
         <img src={v.thumbnail} alt="" loading="lazy" className="w-full object-cover" style={{ aspectRatio: '16 / 9' }} />
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-scene-scrim/75 text-white transition-transform group-hover:scale-110 motion-reduce:transition-none">

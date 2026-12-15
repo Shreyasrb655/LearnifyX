@@ -113,33 +113,33 @@ const ProfilePage = () => {
         <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-text-main">First Name</label>
+              <label htmlFor="profile-firstName" className="text-sm font-semibold text-text-main">First Name</label>
               <div className="relative">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <input 
-                  type="text" name="firstName" value={profile.firstName} onChange={handleChange} required
+                  id="profile-firstName" type="text" name="firstName" value={profile.firstName} onChange={handleChange} required
                   className="w-full pl-12 pr-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
                 />
               </div>
             </div>
             
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-text-main">Last Name</label>
+              <label htmlFor="profile-lastName" className="text-sm font-semibold text-text-main">Last Name</label>
               <div className="relative">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <input 
-                  type="text" name="lastName" value={profile.lastName} onChange={handleChange} required
+                  id="profile-lastName" type="text" name="lastName" value={profile.lastName} onChange={handleChange} required
                   className="w-full pl-12 pr-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-text-main">Email Address</label>
+              <label htmlFor="profile-email" className="text-sm font-semibold text-text-main">Email Address</label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
                 <input 
-                  type="email" name="email" value={profile.email} onChange={handleChange} required
+                  id="profile-email" type="email" name="email" value={profile.email} onChange={handleChange} required
                   className="w-full pl-12 pr-4 py-3 bg-app-bg border border-card-border text-text-main rounded-xl focus:ring-2 focus:ring-sage-accent/50 focus:border-sage-accent outline-none transition-all placeholder:text-text-muted/50 font-medium"
                 />
               </div>

@@ -16,7 +16,7 @@ export default function XpJourney({ rewards }) {
 
   return (
     <div>
-      <div className="relative px-4 pt-2 pb-1 overflow-x-auto custom-scrollbar">
+      <div className="relative px-4 pt-2 pb-1 overflow-x-auto custom-scrollbar" tabIndex={0} role="region" aria-label="Levels and the looks they unlock">
         <div className="relative min-w-[30rem]">
           <div className="absolute left-5 right-5 top-5 h-1.5 rounded-full bg-card-border" />
           <div className="absolute left-5 top-5 h-1.5 rounded-full bg-gradient-to-r from-sage-accent to-accent-2 transition-[width] duration-700"

@@ -122,7 +122,7 @@ export default function YourDevices() {
                 type="button"
                 onClick={() => revoke(s)}
                 disabled={busy !== null}
-                className="shrink-0 ml-[3.25rem] @md:ml-0 text-left @md:text-right text-sm font-semibold text-red-500 hover:underline underline-offset-4 disabled:opacity-50"
+                className="shrink-0 ml-[3.25rem] @md:ml-0 text-left @md:text-right text-sm font-semibold text-red-400 hover:underline underline-offset-4 disabled:opacity-50"
               >
                 {busy === s.id || (s.current && busy === 'current') ? <Loader2 className="w-4 h-4 animate-spin" /> : (s.current ? 'Log out this device' : 'Log out')}
               </button>

@@ -74,7 +74,7 @@ export default function RewardsShowcase() {
                 <span>Level {level.level} · {level.level_xp} XP</span>
                 <span>Level {level.level + 1} · {level.next_level_xp} XP</span>
               </div>
-              <ProgressBar progress={level.progress_pct} height="h-3" color="bg-gradient-to-r from-sage-accent to-accent-2" className="!bg-card-border" />
+              <ProgressBar label={`Progress to level ${level.level + 1}`} progress={level.progress_pct} height="h-3" color="bg-gradient-to-r from-sage-accent to-accent-2" className="!bg-card-border" />
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-400">
@@ -119,7 +119,7 @@ export default function RewardsShowcase() {
                 </span>
               </div>
               <div className="mt-3 flex items-center gap-3">
-                <ProgressBar progress={(q.progress / q.target) * 100} color={q.completed ? 'bg-positive' : 'bg-sage-accent'} className="!bg-card-border" />
+                <ProgressBar label={`${q.name} progress`} progress={(q.progress / q.target) * 100} color={q.completed ? 'bg-positive' : 'bg-sage-accent'} className="!bg-card-border" />
                 <span className="text-xs text-text-muted tabular-nums shrink-0">{q.progress}/{q.target}</span>
               </div>
             </li>
@@ -144,7 +144,7 @@ export default function RewardsShowcase() {
             return (
               <li key={s.key}>
                 <button type="button" onClick={() => pick(s)} disabled={!s.unlocked || saving !== null}
-                  aria-pressed={s.selected} aria-label={`${label}, ${kind}${s.unlocked ? '' : `, locked: unlocks at level ${s.level_required}`}`}
+                  aria-pressed={s.selected}
                   className={`w-full text-left rounded-2xl border-2 p-4 transition-colors ${s.selected ? 'border-sage-accent ring-1 ring-sage-accent' : 'border-card-border'} ${s.unlocked ? 'hover:border-sage-accent/50' : 'cursor-not-allowed'}`}>
                   <div className={`relative h-24 rounded-xl flex items-center justify-center mb-3 ${look.tint}`}>
                     <SteveCharacter skin={s.key} mood={s.selected ? 'wave' : 'idle'} size={68}
@@ -179,8 +179,8 @@ export default function RewardsShowcase() {
         <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {rewards.badges.map((b) => (
             <li key={b.key}
-              className={`rounded-2xl border-2 p-4 ${b.earned ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-card-border opacity-60'}`}>
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-3 ${b.earned ? 'bg-yellow-500/15' : 'bg-card-border'}`}>
+              className={`rounded-2xl border-2 p-4 ${b.earned ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-card-border'}`}>
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-3 ${b.earned ? 'bg-yellow-500/15' : 'bg-card-border opacity-60'}`}>
                 {b.earned ? <Medal className="h-5 w-5 text-yellow-400" /> : <Lock className="h-4 w-4 text-text-muted" />}
               </div>
               <p className="font-semibold text-text-main text-sm">{b.name}</p>
