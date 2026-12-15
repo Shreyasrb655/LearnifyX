@@ -1,0 +1,5 @@
+{
+  "routes": {},
+  "queries": [],
+  "serverErrors": ["POST /api/steve/chat 503 # tests/api: the model is down on purpose"]
+}

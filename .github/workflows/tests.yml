@@ -1,0 +1,65 @@
+# The whole test suite against a real TiDB (the version TiDB Cloud Starter runs), on every push and PR.
+# No secrets: external services are mocked, the database is a throw-away container.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      tidb:
+        image: pingcap/tidb:v8.5.3
+        ports: ['4000:4000']
+    env:
+      TEST_TIDB_HOST: 127.0.0.1
+      TEST_TIDB_PORT: '4000'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: ml-service/requirements-test.txt
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix backend
+          npm ci --prefix frontend
+          python -m pip install -r ml-service/requirements-test.txt
+          echo "TEST_PYTHON=$(which python)" >> "$GITHUB_ENV"
+
+      - name: Browsers (Chromium, and WebKit for the iPhone journey)
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Test (builds learnifyx_test on TiDB from every migration, starts ML + API + web)
+        run: node tests/run.mjs all --db=tidb
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results/
+            !test-results/.run/v8/
+          retention-days: 14
