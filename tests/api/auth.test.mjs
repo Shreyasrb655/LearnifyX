@@ -226,6 +226,7 @@ test('rate limits: 20 wrong passwords, then 429; right passwords are not counted
 
 test('a token from before sessions (no sid) works until token_version moves, then it is refused', async () => {
   const s = await student();
+  await db().execute('UPDATE users SET token_version = 0 WHERE id = ?', [s.id]); // an account from then: never bumped
   const old = jwt.sign({ id: s.id, role: 'STUDENT' }, jwt.SECRET);
   assert.equal((await api('GET', '/auth/me', { token: old })).status, 200);
   await db().execute('UPDATE users SET token_version = token_version + 1 WHERE id = ?', [s.id]);
