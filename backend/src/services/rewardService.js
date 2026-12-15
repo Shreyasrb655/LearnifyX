@@ -12,8 +12,8 @@ const scoreBonus = (pct) => (pct == null ? 0 : Math.round(pct / 10));
 
 export const BADGES = [
   { key: 'first_evaluation', name: 'First Steps', description: 'Complete your first evaluation test' },
-  { key: 'first_strong', name: 'Topic Mastered', description: 'Reach Strong mastery in a topic' },
-  { key: 'three_strong', name: 'Triple Threat', description: 'Reach Strong mastery in 3 topics' },
+  { key: 'first_strong', name: 'Topic Mastered', description: 'Score 80% or more on a topic test' },
+  { key: 'three_strong', name: 'Triple Threat', description: 'Score 80% or more on 3 topic tests' },
   { key: 'perfect_score', name: 'Perfectionist', description: 'Score 100% on a topic test' },
   { key: 'streak_3', name: 'On a Roll', description: 'Complete a test 3 days in a row' },
   // Earned through the 7-day streak quest, not checked directly.

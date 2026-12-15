@@ -105,3 +105,13 @@ test('a name with markup is never HTML; numbers for SQL are whole numbers in ran
   const { paging } = await import(fs.existsSync(root('backend/src/utils/sqlInt.js')) ? '../../backend/src/utils/sqlInt.js' : '../../backend/src/utils/paging.js');
   for (const v of [0, -1, 'x', '1; DROP', NaN, 1e99, null, undefined, [], {}]) { const p = paging(v, v); assert.ok(Number.isInteger(p.page) && p.page >= 1 && Number.isInteger(p.limit) && p.limit >= 1 && Number.isInteger(p.offset) && p.offset >= 0, String(v)); }
 });
+
+test('a test score never gets a knowledge word (Weak / Developing / Strong)', async () => {
+  const { PERFORMANCE_THRESHOLDS } = await import('../../backend/src/config/performance.js');
+  const { BADGES } = await import('../../backend/src/services/rewardService.js');
+  const words = /\b(Weak|Developing|Strong)\b/;
+  for (const t of PERFORMANCE_THRESHOLDS) assert.doesNotMatch(t.label, words, `quiz score label ${t.label}`);
+  for (const b of BADGES) assert.doesNotMatch(b.description, words, `badge ${b.key}`);
+  const quizPage = fs.readFileSync(new URL('../../frontend/src/pages/student/QuizResultPage.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(quizPage.match(/performanceTag:.*$/m)[0], words);
+});

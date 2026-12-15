@@ -26,7 +26,7 @@ export default function QuizResultPage() {
           wrongCount: raw.wrong_answers,
           timeTakenSeconds: raw.time_taken || 0,
           percentage: Math.round(raw.percentage) || 0,
-          performanceTag: raw.percentage >= 80 ? 'Excellent' : raw.percentage >= 60 ? 'Strong' : raw.percentage >= 40 ? 'Intermediate' : 'Needs Improvement',
+          performanceTag: raw.percentage >= 80 ? 'Excellent' : raw.percentage >= 60 ? 'Good' : raw.percentage >= 40 ? 'Intermediate' : 'Needs Improvement',
           recommendation: null,
           reviewQuestions: (raw.answers || []).map(a => ({
             id: a.question_id,
@@ -97,7 +97,7 @@ export default function QuizResultPage() {
   const getTagColor = (tag) => {
     switch (tag?.toLowerCase()) {
       case 'excellent': return 'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-positive/15 dark:text-positive dark:border-positive/40';
-      case 'strong': return 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800';
+      case 'good': return 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800';
       case 'intermediate': return 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800';
       default: return 'bg-gray-100 text-gray-800 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700';
     }
