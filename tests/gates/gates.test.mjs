@@ -58,12 +58,15 @@ test('every topic x approach has a lesson test, every misconception a mini-lesso
   const missing = [];
   for (const l of lessons.filter((x) => x.approaches.length)) { // topics with a scene lesson
     const id = TOPICS.find((t) => t[2] === l.topic)?.[0];
+    // The lesson-engine tests name a topic by a short key (SQL, ai_agents); find it by a misconception id.
+    const m0 = l.misconceptions[0];
+    const alias = (m0 && names.find((n) => n.includes(` misconception ${m0}: `))?.split(` misconception ${m0}: `)[0]) || l.topic;
     for (const a of APPROACHES) {
       if (!has(`lesson ${id} ${a}: `)) missing.push(`${l.topic} ${a}: served and selectable`);
-      if (a !== 'discovery' && !has(`${l.topic} ${a} `)) missing.push(`${l.topic} ${a}: plays`);
+      if (a !== 'discovery' && !has(`${alias} ${a} `)) missing.push(`${l.topic} ${a}: plays`);
     }
-    if (!has(`${l.topic}: discovery is the scene`)) missing.push(`${l.topic} discovery: plays`);
-    for (const m of l.misconceptions) if (!has(`${l.topic} misconception ${m}: `)) missing.push(`${l.topic} misconception ${m}`);
+    if (!has(`${alias}: discovery is the scene`)) missing.push(`${l.topic} discovery: plays`);
+    for (const m of l.misconceptions) if (!has(`${alias} misconception ${m}: `)) missing.push(`${l.topic} misconception ${m}`);
   }
   assert.deepEqual(missing, [], 'lessons without a passing test');
 });
@@ -96,7 +99,7 @@ test('every SQL statement in the backend ran at least once against the test data
     }
     src.forEach((text, i) => {
       if (!/\.(query|execute)\(/.test(text) || /^\s*(\/\/|\*)/.test(text)) return;
-      const key = `${rel}:${text.trim().slice(0, 80)}`;
+      const key = `${rel}:${text.trim()}`;
       if (hit.get(i + 1) === false && !ALLOW.queries.some((a) => key.startsWith(a.split(' # ')[0]))) missing.push(`${rel}:${i + 1} ${text.trim().slice(0, 90)}`);
     });
   }
