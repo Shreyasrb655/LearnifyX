@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { X } from 'lucide-react';
 
 export const Modal = ({ isOpen, onClose, title, children, className = '' }) => {
+  const titleId = useId();
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -23,14 +24,17 @@ export const Modal = ({ isOpen, onClose, title, children, className = '' }) => {
         aria-hidden="true"
       />
       <div 
+        role="dialog" aria-modal="true" aria-labelledby={titleId}
         className={`relative w-full max-w-md bg-white dark:bg-gray-800 rounded-lg shadow-xl ${className}`}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
+          <h3 id={titleId} className="text-xl font-semibold text-gray-900 dark:text-white">
             {title}
           </h3>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             className="text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors p-1"
           >

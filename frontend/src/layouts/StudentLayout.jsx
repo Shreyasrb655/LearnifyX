@@ -22,7 +22,7 @@ export default function StudentLayout() {
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
           <header data-steve-avoid data-steve-edge="top" className="h-16 bg-app-bg border-b border-card-border flex items-center justify-between px-4 lg:px-8 z-10">
             <div className="flex items-center gap-4 lg:hidden">
-              <button 
+              <button type="button" aria-label="Open menu"
                 onClick={() => setSidebarOpen(true)}
                 className="p-2 -ml-2 rounded-lg text-text-muted hover:bg-card-bg hover:text-text-main transition-colors"
               >
