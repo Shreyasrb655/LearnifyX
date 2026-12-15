@@ -5,9 +5,12 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const initSqlJs = require('sql.js');
 const dist = path.dirname(require.resolve('sql.js/dist/sql-wasm.js'));
-const { schema, sql, maxRows } = workerData;
+const { schema, sql, maxRows, module } = workerData;
 try {
-  const SQL = await initSqlJs({ locateFile: (f) => path.join(dist, f) });
+  // The parent compiles the engine once and hands it over; this only instantiates it.
+  const SQL = await initSqlJs(module
+    ? { instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then((i) => done(i, module)); return {}; } }
+    : { locateFile: (f) => path.join(dist, f) });
   const db = new SQL.Database();
   db.run(schema);
   // One query like SELECT hex(zeroblob(400000000)) took over 1 GB, more than the hosted server has.
