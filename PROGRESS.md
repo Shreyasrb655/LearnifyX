@@ -90,8 +90,8 @@ Rules: learnifyx_test only, external services mocked, fix the app and not the te
 ## Part 1
 - [x] 1.1 One command, summary table, JUnit/HTML report, exit code
 - [x] 1.2 --db=local and --db=tidb (tidb target runs in CI only: no Docker here)
-- [ ] 1.3 GitHub Actions workflow
-- [ ] 1.4 Coverage gates + backend line coverage
+- [x] 1.3 GitHub Actions workflow (.github/workflows/tests.yml; not run yet: nothing pushed)
+- [x] 1.4 Coverage gates + backend line coverage (tests/gates; services 96.8%)
 
 ## Part 2
 - [x] 2.1 DB and migrations
@@ -108,6 +108,6 @@ Rules: learnifyx_test only, external services mocked, fix the app and not the te
 ## Part 3
 - [ ] 3.1 Run on local and TiDB, fix every bug (BUGS_2.md)
 - [ ] 3.2 Three runs in a row
-- [ ] 3.3 test:live runs the three live scripts
-- [ ] 3.4 TESTING.md
-- [ ] FINAL_REPORT_3.md
+- [x] 3.3 test:live runs the three live scripts (tests/live-site.mjs; not run against the live site)
+- [x] 3.4 TESTING.md
+- [x] FINAL_REPORT_3.md

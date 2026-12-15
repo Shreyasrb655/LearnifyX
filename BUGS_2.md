@@ -30,7 +30,7 @@ Branch `test-suite`. Every bug has a test that failed before the fix. Severity: 
 | 24 | CORS (local only) | `http://127.0.0.1.evil.example` was accepted as a local network address; production was not affected | low | fixed `a2c6988`, tests/api/security |
 | 25 | Phones | Switches, icon buttons, pagers and several links were 13-40 px, under the 44 px tap size | medium | fixed `71cdaf5`, tests/e2e/pages |
 | 26 | Accessibility | Labels on sign-up, sign-in, forgot and reset password were not tied to their fields | medium | fixed `827155a`, tests/e2e/journey |
-| 27 | Evaluation page | Before the evaluation every page load asked a closed route (403 in the console) | low | fixed ``, tests/e2e/pages |
+| 27 | Evaluation page | Before the evaluation every page load asked a closed route (403 in the console) | low | fixed `71ac725`, tests/e2e/pages |
 | 28 | Accessibility | Confirm dialogs were not announced as dialogs; close, menu and theme buttons had no name | medium | fixed `923381c`, tests/e2e/teacher |
 | 29 | Accessibility | axe serious/critical on Profile, Login, Dashboard, lesson: unlabeled inputs, unnamed progress bars and buttons, low contrast red link and locked badges, names not matching visible text | medium | fixed `c61ac73`, tests/e2e/a11y |
 | 30 | SQL tasks / performance | A class handing in at once started one sql.js engine per SQL answer: ~1 GB for 90 answers, the API crashed (0xC0000005) under the 30-student load test, hand-in p95 7.8 s | high | fixed `d18955a`, tests/unit/sql-runner, tests/live/load |
