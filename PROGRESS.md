@@ -88,18 +88,18 @@ Rules: learnifyx_test only, external services mocked, fix the app and not the te
 - [x] 0.1 Inventory of routes, socket events, pages, ML endpoints, migrations, content, scripts (tests/inventory.mjs, TEST_PLAN.md)
 
 ## Part 1
-- [ ] 1.1 One command, summary table, JUnit/HTML report, exit code
-- [ ] 1.2 --db=local and --db=tidb
+- [x] 1.1 One command, summary table, JUnit/HTML report, exit code
+- [x] 1.2 --db=local and --db=tidb (tidb target runs in CI only: no Docker here)
 - [ ] 1.3 GitHub Actions workflow
 - [ ] 1.4 Coverage gates + backend line coverage
 
 ## Part 2
-- [ ] 2.1 DB and migrations
-- [ ] 2.2 API, every route
-- [ ] 2.3 Business logic
-- [ ] 2.4 Live tests and sockets
+- [x] 2.1 DB and migrations
+- [x] 2.2 API, every route
+- [x] 2.3 Business logic
+- [x] 2.4 Live tests and sockets
 - [ ] 2.5 Auth and device lock
-- [ ] 2.6 ML service
+- [x] 2.6 ML service
 - [ ] 2.7 E2E
 - [ ] 2.8 Content
 - [ ] 2.9 Security basics
