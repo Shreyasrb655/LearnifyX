@@ -13,7 +13,7 @@ import pool from '../config/database.js';
  */
 
 export const GATE_MESSAGE = 'Take a short check first so Steve can personalise your lessons';
-export const NO_CONTENT_NOTICE = "There's no evaluation for your branch and semester yet, so your lessons start at the usual level. Steve will learn from your topic tests instead.";
+export const NO_CONTENT_NOTICE = "Your evaluation is coming soon. Until then your lessons start at the usual level, and Steve learns from your topic tests.";
 
 // Once through, a student stays through: remember it so the gate costs no query per request.
 const cleared = new Set();

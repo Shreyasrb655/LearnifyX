@@ -254,3 +254,12 @@ test('the right answers built from the stored keys really are right, for every t
   assert.ok(r.quests.find((q) => q.key === 'master_3').completed);
   assert.equal(typeof rightAnswer, 'function');
 });
+
+test('no evaluation for a class yet: no gate, and the student is told it is coming soon', async () => {
+  const u = await student({ cleared: false, branch: 'ECE', semester: 3 });
+  const st = await get('/assessments/evaluation/status', u);
+  assert.equal(st.required, false); assert.equal(st.reason, 'no_content');
+  assert.match(st.notice, /^Your evaluation is coming soon\./);
+  await get('/subjects/mine', u); // learning routes answer, no 403
+  await fails('POST', '/assessments/evaluation/start', { token: u.token }, 404);
+});
