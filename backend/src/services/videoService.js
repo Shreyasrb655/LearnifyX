@@ -358,13 +358,6 @@ export async function adminVideosForTopic(topicId) {
   };
 }
 
-/** Approve (approved=1) or remove (approved=0) a video. Removal is reversible; the row is kept. */
-export async function adminSetApproved(videoId, approved) {
-  const [r] = await db.query('UPDATE videos SET approved = ? WHERE id = ?', [approved ? 1 : 0, videoId]);
-  if (!r.affectedRows) throw ApiError.notFound('Video not found');
-  return { id: videoId, approved: Boolean(approved) };
-}
-
 /**
  * Add a video by URL. The id is parsed from the URL, then verified with YouTube oEmbed (exists and
  * embeddable); the real title and channel come from oEmbed, never from the admin. Duration comes from

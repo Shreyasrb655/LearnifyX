@@ -53,16 +53,6 @@ export const quizService = {
     return quiz;
   },
 
-  getByIdFull: async (id) => {
-    const [quizzes] = await pool.execute('SELECT * FROM quizzes WHERE id = ?', [id]);
-    if (quizzes.length === 0) throw new ApiError(404, 'Quiz not found');
-    const quiz = quizzes[0];
-    
-    const [questions] = await pool.execute('SELECT * FROM questions WHERE quiz_id = ?', [id]);
-    quiz.questions = questions;
-    return quiz;
-  },
-
   startQuiz: async (userId, quizId) => {
     const [quizzes] = await pool.execute('SELECT id FROM quizzes WHERE id = ?', [quizId]);
     if (quizzes.length === 0) throw new ApiError(404, 'Quiz not found');
