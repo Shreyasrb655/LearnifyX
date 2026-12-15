@@ -5,6 +5,7 @@ import { STEVE_LINES, pickLine, routeLines, greetingLines, topicOpener } from '.
 import { steveService } from '../../services/steveService';
 import { rewardService } from '../../services/rewardService';
 import { assessmentService } from '../../services/assessmentService';
+import { useEvaluationGate } from '../evaluation/evaluationGateContext';
 
 const DEFAULT_SKIN = { key: 'default', name: 'Steve' };
 const IDLE_REST_MS = 3 * 60 * 1000; // no input for this long -> Steve naps
@@ -145,14 +146,18 @@ export default function SteveProvider({ children }) {
 
   // ---- new vs returning student (same rule as the dashboard greeting); null until known ----
   const isNew = useRef(null);
+  // Before the evaluation the mastery route answers 403 (the gate): such a student is new by definition.
+  const { status: gate, loading: gateLoading } = useEvaluationGate();
+  const gated = gateLoading || Boolean(gate?.required);
   const loadActivity = useCallback(() => {
+    if (gated) { if (gate?.required) isNew.current = true; return; }
     assessmentService.getMastery()
       .then((res) => {
         const m = res.data;
         isNew.current = (m.tests_completed?.evaluation ?? 0) === 0 && (m.attempts ?? []).length === 0;
       })
       .catch(() => {}); // stay neutral
-  }, []);
+  }, [gated, gate?.required]);
   useEffect(loadActivity, [loadActivity]);
 
   // Layout effect so the subscription exists before children's effects fire (the companion
