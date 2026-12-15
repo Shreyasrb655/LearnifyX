@@ -98,12 +98,12 @@ Rules: learnifyx_test only, external services mocked, fix the app and not the te
 - [x] 2.2 API, every route
 - [x] 2.3 Business logic
 - [x] 2.4 Live tests and sockets
-- [ ] 2.5 Auth and device lock
+- [x] 2.5 Auth and device lock (tests/api/auth.test.mjs; sleeping-server retry in tests/e2e/teacher.spec.mjs)
 - [x] 2.6 ML service
-- [ ] 2.7 E2E
-- [ ] 2.8 Content
-- [ ] 2.9 Security basics
-- [ ] 2.10 Accessibility
+- [x] 2.7 E2E (pages, journey in chromium + webkit-iphone, teacher)
+- [x] 2.8 Content
+- [x] 2.9 Security basics (tests/api/security, jwt, probes; tests/e2e/bundle; XSS rendered as text in tests/e2e/teacher)
+- [x] 2.10 Accessibility (tests/e2e/a11y: 0 violations on 12 pages x 2 widths)
 
 ## Part 3
 - [ ] 3.1 Run on local and TiDB, fix every bug (BUGS_2.md)
