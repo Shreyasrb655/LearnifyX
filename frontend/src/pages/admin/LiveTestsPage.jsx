@@ -10,6 +10,7 @@ import { formatSeconds } from '../../hooks/useElapsedTimer';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useToast } from '../../components/ui/Toast';
 import { Kpi } from '../../components/admin/monitor/MonitorUI';
+import { makeLiveCards } from './liveCards';
 import { PageHero } from '../../components/admin/AdminGame';
 
 /**
@@ -306,16 +307,19 @@ export default function LiveTestsPage() {
   useEffect(() => { soundRef.current = sound; localStorage.setItem(SOUND_KEY, sound ? 'on' : 'off'); }, [sound]);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
 
-  const replaceAll = useCallback((list) => setCards(new Map(list.map((c) => [c.attempt_id, c]))), []);
+  // A snapshot never wipes a card that arrived by event after the snapshot was asked for (see liveCards.js).
+  const live = useMemo(() => makeLiveCards(), []);
+  const replaceAll = useCallback((list, since) => setCards((prev) => live.applySnapshot(prev, list, since)), [live]);
 
   // Restore the live view (events are persisted), then follow it over the socket.
   useEffect(() => {
     let alive = true;
+    const listSince = live.begin();
     liveTestService.list()
       .then((res) => {
         if (!alive) return;
         setOffset(new Date(res.data.server_time).getTime() - Date.now());
-        replaceAll(res.data.cards);
+        replaceAll(res.data.cards, listSince);
         setError('');
         setLoaded(true);
       })
@@ -330,10 +334,11 @@ export default function LiveTestsPage() {
     // say so (with a retry) instead of showing "Connecting..." for ever.
     const socket = openSocket();
     const join = async () => {
+      const since = live.begin();
       const res = await request(socket, 'monitor:join');
       if (!alive) return;
       setLinked(res?.ok ? 'live' : 'failed');
-      if (res?.ok) { replaceAll(res.cards); setError(''); setLoaded(true); }
+      if (res?.ok) { replaceAll(res.cards, since); setError(''); setLoaded(true); }
       else setTimeout(() => { if (alive && socket.connected) join(); }, 5000);
     };
     socket.on('connect', join);
@@ -341,7 +346,8 @@ export default function LiveTestsPage() {
     socket.io.on('reconnect_attempt', () => setLinked((l) => (l === 'live' ? l : false)));
     socket.on('disconnect', () => setLinked(false));
     socket.on('live:card', ({ card, cause }) => {
-      setCards((prev) => new Map(prev).set(card.attempt_id, card));
+      live.noteEvent(card);
+      setCards((prev) => live.applyEvent(prev, card));
       if (['focus_lost', 'tab_switch', 'auto_submitted'].includes(cause?.type)) {
         setFlash((f) => ({ ...f, [card.attempt_id]: Date.now() }));
         if (soundRef.current) beep();

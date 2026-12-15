@@ -116,3 +116,36 @@ test('sleeping server: the waking banner shows, then the page loads', async ({ b
   await expect(p.page.getByText('Database Management Systems').first()).toBeVisible();
   w.check(); await p.ctx.close();
 });
+
+// The race behind "1 of 2 students" under load: the monitor's first REST list is slow, two students
+// join while it is in flight, and the stale list then arrives. Forced here by holding that answer.
+test('monitor: a slow first list does not wipe students who joined meanwhile', async ({ browser }) => {
+  const { ok } = await import('../lib/client.mjs');
+  const { classTest, connect, ask, closeSockets } = await import('../lib/live.mjs');
+  const a = await admin();
+  const ct = (await classTest(a, { title: `Race ${unique('ct')}` }));
+  const t = await as(browser, a);
+  let release; const held = new Promise((r) => { release = r; });
+  let stale = null;
+  await t.page.route('**/api/admin/live-tests', async (route) => {
+    const res = await route.fetch(); // taken now, before anyone joins
+    stale = { status: res.status(), body: await res.text(), headers: res.headers() };
+    await held;
+    await route.fulfill(stale);
+  });
+  await t.page.goto(`/admin/live-tests?classTest=${ct.id}`);
+  await expect.poll(() => stale !== null).toBe(true);
+  for (const s of [await student(), await student()]) {
+    const at = await ok('POST', `/class-tests/${ct.id}/join`, { token: s.token });
+    const sock = await connect(s.token);
+    await ask(sock, 'test:join', { attemptId: at.attempt_id });
+  }
+  await expect(t.page.locator('[data-testid=live-card]')).toHaveCount(2, { timeout: 15000 });
+  const answered = t.page.waitForResponse('**/api/admin/live-tests');
+  release();
+  await answered;
+  await t.page.waitForTimeout(500); // let React apply the stale list
+  await expect(t.page.locator('[data-testid=live-card]')).toHaveCount(2);
+  closeSockets();
+  await t.ctx.close();
+});
