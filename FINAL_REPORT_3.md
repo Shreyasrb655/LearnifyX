@@ -22,27 +22,52 @@ How to run everything is in `TESTING.md`. In short: `npm run test:all`.
 
 ## Suite results (local, MariaDB with the TiDB sql_mode)
 
-From the last full runs on this PC (`node tests/run.mjs all`, about 10 minutes):
+Latest: two full runs in a row on **Node 24.24.0** (the version Render runs), after the follow-ups of
+15 Dec. Both passed everything, with no server crash. Times 726 s and 578 s.
 
-| Suite | Passed / total |
+| Suite | Passed / total (both runs) |
 |---|---|
-| unit | 91 / 91 |
+| unit | 95 / 95 |
 | db | 8 / 8 |
-| api | 88 / 88 |
+| api | 89 / 89 |
 | live | 20 / 20 |
 | content | 490 / 490 |
 | ml | 22 / 22 |
-| e2e (Chromium + iPhone WebKit) | 81 / 81 |
+| e2e (Chromium + iPhone WebKit) | 82 / 82 |
 | gates | 7 / 7 |
 | network (optional, real YouTube) | 1 / 1 (137 of 137 curated videos still online) |
 
-Three runs in a row: see "Not done / open" below. Run 1 of the final three had the test API crash
-once more (the problem fixed in bug 30 below, seen once more since); the run-by-run results are in the
-thread's last message.
+Backend line coverage: services 97.2%, all 95.8%.
+
+Earlier, on Node 25.6.1: of the three runs on 15 Dec, run 1 had the test API crash (0xC0000005) and runs
+2 and 3 each had two tests fail under load (api 87/88, e2e 80/81). The e2e one was the monitor race fixed
+below; the api one (30 sign-ups at once, 30 s timeout) has not failed on Node 24.
 
 **TiDB:** not run here, because Docker is not installed on this PC. The GitHub Actions workflow runs
 the whole suite on TiDB `v8.5.3` (what TiDB Cloud Starter reports) on every push. It has not run yet
 because nothing is pushed.
+
+## Follow-ups of 15 Dec (your decisions, applied)
+
+| Item | Commit | What changed |
+|---|---|---|
+| 1.1 No level word on a test score | ef5dcc1 | Quiz result tag 60-79% "Strong" -> "Good"; quiz label 75-89% -> "Very good"; badges "Reach Strong mastery" -> "Score 80% or more on a topic test". Thresholds unchanged. |
+| 1.2 No pool, no gate | 8820dfd | The gate already let them through; the notice now starts "Your evaluation is coming soon." New API test. |
+| 1.3 Blank tasks | f30cba5 | Topic and class tests store a blank task with 0 marks and is_correct NULL, as the evaluation does. |
+| 1.4 Dead code | a537a51 | quizService.getByIdFull, videoService.adminSetApproved (both sides), frontend quizService.js, resourceService.getByTopic. |
+| 2 Monitor "1 of 2" | be7f789 | A real race: a slow snapshot (REST list or join ack) replaced every card, wiping students who joined meanwhile. Snapshots now keep newer live cards. The new e2e test holds the first list until two students join: 0 of 2 cards before the fix, 2 of 2 after. |
+| 3 Node | 56a6143 | render.yaml sets NODE_VERSION=24 (Render takes the newest 24.x). engines "24.x" in package.json and backend/package.json. No crash in two full runs on 24.24.0. |
+
+**Schema changes since master (item 4):** one file, `database/migrations/02_baseline_onboarding.sql`:
+6 `ALTER TABLE users ADD COLUMN IF NOT EXISTS` (first_name, last_name, branch, semester, cycle,
+onboarding_completed), 5 on subjects (branch, semester, cycle, is_elective, needs_review),
+`CREATE UNIQUE INDEX IF NOT EXISTS uk_subjects_branch_sem_cycle_name`, `DROP INDEX IF EXISTS uk_subjects_name`,
+and `CREATE TABLE IF NOT EXISTS` question_bank, question_bank_options, user_subject_focus. It rebuilds
+what the never-committed migrations 02/03 made, so a new database can be built from scratch.
+deploy.ps1 does **not** run it (it runs only tidb_29_logic_fixes.sql), and doesn't need to: the live
+database already has all of it, so every statement would do nothing. Checked on the local copy (all 11
+columns, 3 tables and the index present, old index gone); TiDB itself not checked from here. Decision 1.3
+needed no schema change: assessment_answers.is_correct is already nullable (migration 08).
 
 ## Bugs found and fixed
 
@@ -59,20 +84,9 @@ The biggest one found today is bug 30. Every SQL answer started its own copy of 
 for 90 answers went from 978 MB to 119 MB, and the slowest hand-ins in the 30-student test went from
 7.8 s to 1.9 s. On Render's 512 MB server the old code would have been killed mid-class.
 
-## Decisions needed from you
+## Decisions
 
-1. **Test-score bands vs knowledge bands.** Topic test results use 50/80 for weak/strong, while the
-   knowledge model uses 62/80. It's deliberate in the code, but one student can be "OK" in one place
-   and "weak" in the other. Keep it, or use one set of bands?
-2. **Semester 1-2 evaluation pool.** Only ISE semester 4 has evaluation items. Students in other
-   semesters can't clear the gate in a way that means anything.
-3. **Unanswered topic-test tasks** count as wrong in the score. Should they count as "not assessed",
-   the way the evaluation treats them?
-4. **Dead code** (no caller): `quizService.getByIdFull`, `videoService.adminSetApproved`, and the
-   frontend `quizService`/`resourceService.getByTopic`, which call routes that don't exist. Remove
-   them?
-5. **Migrations in MariaDB syntax** need the translator to run on TiDB (deploy_db.mjs does this). Fine
-   as long as deploys go through deploy_db.mjs.
+All five decided on 15 Dec: see "Follow-ups of 15 Dec" above. Decision 5 (migrations through deploy_db.mjs) is unchanged.
 
 ## Not covered, and why
 
@@ -93,11 +107,7 @@ for 90 answers went from 978 MB to 119 MB, and the slowest hand-ins in the 30-st
 
 ## Not done / open
 
-- **3.2, three clean runs in a row:** the test API crashed with a Windows access violation (0xC0000005)
-  in one full run after the bug 30 fix. It's intermittent: other full runs were clean. This PC had
-  only 1-3 GB of memory free during the runs because of other open apps. The fault is inside Node
-  25.6.1 itself, not in app code. The runner now writes a line to `test-results/.run/api.log` when a
-  server dies, so the next occurrence is easy to spot. Not marked flaky-fixed.
+- **3.2, clean runs in a row:** two in a row on Node 24.24.0, none on Node 25.6.1 (one API crash, a memory fault inside Node 25, and the monitor race since fixed). A third Node 24 run was not done.
 - **3.3:** `npm run test:live -- <API URL> <web URL>` is ready, but I didn't run it against the live
   site: that's yours to run.
 
