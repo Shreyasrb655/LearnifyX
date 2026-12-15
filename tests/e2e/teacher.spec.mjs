@@ -1,0 +1,117 @@
+// The teacher's side, end to end in the browser: a class test (schedule -> two students take it ->
+// live monitor -> results), an announcement reaching the students' bell, Ask Steve (mocked model),
+// and the "waking the server" banner when the API does not answer.
+import { test, expect } from '@playwright/test';
+import { admin, closeDb, db, student, unique } from '../lib/users.mjs';
+import { closePopups, takeTest } from './steps.mjs';
+import { signInAs, visited, watch } from './lib.mjs';
+
+test.afterAll(closeDb);
+
+async function as(browser, user, { touch = false } = {}) {
+  const ctx = await browser.newContext(touch ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1366, height: 900 } });
+  const page = await ctx.newPage();
+  await signInAs(page, user);
+  return { ctx, page, w: watch(page) };
+}
+
+test('class test: teacher schedules, two students take it, monitor and results', async ({ browser }) => {
+  test.setTimeout(240000);
+  const a = await admin();
+  const s1 = await student(); const s2 = await student();
+  const t = await as(browser, a);
+  const title = `E2E check ${unique('ct')}`;
+  await t.page.goto('/admin/class-tests');
+  await t.page.getByTestId('new-class-test').click();
+  const form = t.page.getByTestId('class-test-form');
+  await form.locator('[data-field=title]').fill(title);
+  await form.locator('[data-field=subject]').selectOption('410');
+  await form.locator('[data-topic="42"]').click();
+  await form.locator('[data-field=task-count]').fill('2');
+  await form.locator('[data-field=audience]').selectOption('ISE|4');
+  await form.locator('[data-action=save]').click();
+  await expect(t.page.getByRole('heading', { name: title })).toBeVisible();
+  const [[row]] = await db().query('SELECT id FROM class_tests WHERE title = ?', [title]);
+  // The clock: the test was scheduled minutes ahead; open it now instead of waiting.
+  await db().execute('UPDATE class_tests SET starts_at = ? WHERE id = ?', [new Date(Date.now() - 5000), row.id]);
+
+  await t.page.goto(`/admin/live-tests?classTest=${row.id}`);
+  const students = [];
+  for (const s of [s1, s2]) {
+    const p = await as(browser, s, { touch: true });
+    await p.page.goto(`/class-tests/${row.id}`);
+    await p.page.getByTestId('class-test-join').click();
+    students.push(p);
+  }
+  // Both show on the monitor while they work.
+  await expect(t.page.locator(`[data-testid=live-card]`)).toHaveCount(2, { timeout: 20000 });
+  for (const p of students) { await takeTest(p.page); await expect(p.page.getByTestId('class-test-result')).toBeVisible(); }
+  await expect(t.page.locator('[data-testid=live-card][data-status=submitted]')).toHaveCount(2, { timeout: 20000 });
+
+  await t.page.goto(`/admin/class-tests/${row.id}`);
+  const rows = t.page.getByTestId('results-table').locator('tbody tr');
+  for (const s of [s1, s2]) {
+    const r = rows.filter({ hasText: s.email });
+    await expect(r).toHaveCount(1);
+    await expect(r).toContainText('Submitted');
+    await expect(r).toContainText('2 / 2');
+  }
+  await expect(rows.filter({ hasText: 'Submitted' })).toHaveCount(2); // everyone else in the class: did not join
+  for (const p of students) { p.w.check(); await p.ctx.close(); }
+  t.w.check(); await t.ctx.close();
+  visited('/admin/class-tests', 'admin', 1366); visited('/admin/live-tests', 'admin', 1366); visited('/class-tests/:id', 'student', 390);
+});
+
+test('announcement: sent by the teacher, shown in the student bell, marked read', async ({ browser }) => {
+  const a = await admin(); const s = await student();
+  const t = await as(browser, a);
+  const title = `Lab moved ${unique('an')}`;
+  await t.page.goto('/admin/announcements');
+  const form = t.page.getByTestId('announcement-form');
+  await form.locator('[data-field=title]').fill(title);
+  await form.locator('[data-field=body]').fill('<img src=x onerror=alert(1)> Friday, room 4.');
+  await form.locator('[data-field=audience]').selectOption({ index: 0 });
+  await form.locator('[data-action=send]').click();
+  await t.page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+  await expect(t.page.getByText(title).first()).toBeVisible();
+
+  const p = await as(browser, s, { touch: true });
+  let dialogs = 0; p.page.on('dialog', (d) => { dialogs += 1; d.dismiss(); });
+  await p.page.goto('/dashboard');
+  const bell = p.page.getByTestId('notification-bell');
+  await expect(bell.getByTestId('bell-count')).toBeVisible();
+  await bell.getByRole('button', { name: /Notifications/ }).click();
+  await expect(bell.getByText(title)).toBeVisible();
+  await expect(bell.getByText('<img src=x onerror=alert(1)> Friday, room 4.')).toBeVisible(); // shown as text
+  await bell.getByTestId('mark-all-read').click();
+  await expect(bell.getByTestId('bell-count')).toHaveCount(0);
+  expect(dialogs).toBe(0);
+  p.w.check(); t.w.check();
+  await p.ctx.close(); await t.ctx.close();
+});
+
+test('Ask Steve opens and answers (mocked model)', async ({ browser }) => {
+  const s = await student();
+  const p = await as(browser, s, { touch: true });
+  await p.page.goto('/topics/42');
+  await expect(p.page.getByTestId('scene-lesson')).toBeVisible();
+  await p.page.getByRole('button', { name: /^(Chat with Steve|Ask Steve)$/ }).first().click();
+  const panel = p.page.getByRole('region', { name: 'Chat with Steve' }).or(p.page.locator('section[aria-label="Chat with Steve"]')).first();
+  await panel.getByLabel('Message Steve').fill('What is a tuple?');
+  await panel.getByRole('button', { name: 'Send' }).click();
+  await expect(panel.getByText(/Mock Steve here \(lesson open\)\. You said: What is a tuple\?/)).toBeVisible({ timeout: 15000 });
+  p.w.check(); await p.ctx.close();
+});
+
+test('sleeping server: the waking banner shows, then the page loads', async ({ browser }) => {
+  const s = await student();
+  const p = await as(browser, s);
+  let held = 2; // the first two calls of /api/subjects get a bare 503, as from a sleeping host
+  await p.page.route('**/api/subjects**', (r) => (held-- > 0 ? r.fulfill({ status: 503, body: 'Service Unavailable' }) : r.continue()));
+  const w = watch(p.page, { allow: [/503/, /Service Unavailable/, /status of 503/] });
+  await p.page.goto('/subjects');
+  await expect(p.page.getByTestId('waking-banner')).toBeVisible();
+  await expect(p.page.getByTestId('waking-banner')).toBeHidden({ timeout: 30000 });
+  await expect(p.page.getByText('Database Management Systems').first()).toBeVisible();
+  w.check(); await p.ctx.close();
+});

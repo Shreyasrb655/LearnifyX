@@ -31,3 +31,4 @@ Branch `test-suite`. Every bug has a test that failed before the fix. Severity: 
 | 25 | Phones | Switches, icon buttons, pagers and several links were 13-40 px, under the 44 px tap size | medium | fixed `71cdaf5`, tests/e2e/pages |
 | 26 | Accessibility | Labels on sign-up, sign-in, forgot and reset password were not tied to their fields | medium | fixed `827155a`, tests/e2e/journey |
 | 27 | Evaluation page | Before the evaluation every page load asked a closed route (403 in the console) | low | fixed ``, tests/e2e/pages |
+| 28 | Accessibility | Confirm dialogs were not announced as dialogs; close, menu and theme buttons had no name | medium | fixed `923381c`, tests/e2e/teacher |
