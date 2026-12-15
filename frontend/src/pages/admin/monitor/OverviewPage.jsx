@@ -126,7 +126,7 @@ export default function OverviewPage() {
             <Legend counts={byStudent} order={['weak', 'developing', 'strong', 'unassessed']} />
           </Panel>
           <Panel icon={Siren} tone="red" title="Needs attention" subtitle="Ranked by at-risk probability, with the signals behind it"
-            action={<Link to="/admin/monitor/students?sort=risk" className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap">All by risk</Link>}>
+            action={<Link to="/admin/monitor/students?sort=risk" className="tap-link text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap">All by risk</Link>}>
             {data.risk_error ? (
               <p className="text-sm text-amber-700 dark:text-amber-300">The at-risk model is unavailable: {data.risk_error}</p>
             ) : shortlist.length ? (

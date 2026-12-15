@@ -218,3 +218,15 @@ html:has(.theme-public) {
   .stack-table tbody td[data-label=""] { text-align: center; }
   .stack-table tbody td[data-label=""] > div { justify-content: center; }
 }
+
+/* Touch screens: every control is at least 44 px to tap (test suite 2.7, WCAG 2.5.5). :where() keeps
+   this weaker than any class, and min-* only grows what is smaller, so desktop layouts are unchanged. */
+@media (pointer: coarse) {
+  :where(button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"])) { min-height: 44px; }
+  :where(button, [role="button"]) { min-width: 44px; }
+  :where(a.inline-flex, a.flex) { min-height: 44px; }
+}
+@media (pointer: coarse) {
+  /* A link that stands alone (not inside a sentence) */
+  .tap-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+}

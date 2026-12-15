@@ -47,12 +47,13 @@ export default function LoginPage() {
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-text-muted mb-1">Email</label>
+            <label htmlFor="login-email" className="block text-sm font-medium text-text-muted mb-1">Email</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Mail className="h-5 w-5 text-text-muted" />
               </div>
               <input
+                id="login-email"
                 type="email"
                 required
                 className="block w-full pl-10 pr-3 py-2.5 border border-card-border rounded-xl bg-app-bg text-text-main placeholder-text-muted/50 focus:outline-none focus:ring-1 focus:ring-sage-accent focus:border-sage-accent"
@@ -64,12 +65,13 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-text-muted mb-1">Password</label>
+            <label htmlFor="login-password" className="block text-sm font-medium text-text-muted mb-1">Password</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Lock className="h-5 w-5 text-text-muted" />
               </div>
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
                 required
                 className="block w-full pl-10 pr-10 py-2.5 border border-card-border rounded-xl bg-app-bg text-text-main placeholder-text-muted/50 focus:outline-none focus:ring-1 focus:ring-sage-accent focus:border-sage-accent"
@@ -90,7 +92,7 @@ export default function LoginPage() {
 
         <div className="flex items-center justify-end">
           <div className="text-sm">
-            <Link to="/forgot-password" className="font-medium text-accent-ink hover:underline">
+            <Link to="/forgot-password" className="tap-link font-medium text-accent-ink hover:underline">
               Forgot your password?
             </Link>
           </div>

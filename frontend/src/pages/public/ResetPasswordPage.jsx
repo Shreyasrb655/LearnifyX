@@ -78,7 +78,7 @@ export default function ResetPasswordPage() {
             <AlertCircle className="h-5 w-5 shrink-0" />
             <p>{error}</p>
           </div>
-          <Link to="/forgot-password" className="block text-sm font-medium text-accent-ink hover:underline">
+          <Link to="/forgot-password" className="tap-link block text-sm font-medium text-accent-ink hover:underline">
             Request a new reset link
           </Link>
         </div>
@@ -106,12 +106,13 @@ export default function ResetPasswordPage() {
               ['confirmPassword', 'Confirm new password'],
             ].map(([field, label]) => (
               <div key={field}>
-                <label className="block text-sm font-medium text-text-muted mb-1">{label}</label>
+                <label htmlFor={`reset-${field}`} className="block text-sm font-medium text-text-muted mb-1">{label}</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <Lock className="h-5 w-5 text-text-muted" />
                   </div>
                   <input
+                    id={`reset-${field}`}
                     type={showPassword ? 'text' : 'password'}
                     required
                     autoComplete="new-password"

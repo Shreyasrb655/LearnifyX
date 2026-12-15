@@ -123,7 +123,7 @@ export default function AdminVideosPage() {
             {data.videos.map((v) => (
               <tr key={v.id} className={`border-t border-card-border align-top ${v.approved ? '' : 'opacity-60'}`} data-testid="admin-video-row">
                 <td className="p-3 max-w-md">
-                  <a href={`https://www.youtube.com/watch?v=${v.youtubeId}`} target="_blank" rel="noreferrer" className="font-medium text-text-main hover:underline">{v.title}</a>
+                  <a href={`https://www.youtube.com/watch?v=${v.youtubeId}`} target="_blank" rel="noreferrer" className="tap-link font-medium text-text-main hover:underline">{v.title}</a>
                   <p className="text-xs text-text-muted">{v.channel} · {fmt(v.durationSec)} · {v.source}{v.misconceptionId ? ` · fixes ${v.misconceptionId}` : ''}</p>
                   <p className="text-xs text-text-muted">Concepts: {v.concepts.join(', ') || '-'}. Assumes: {v.prerequisites.join('; ') || '-'}.</p>
                   <details className="text-xs text-text-muted"><summary className="cursor-pointer">Why this level and pace{v.classifiedBy === 'admin' ? ' (set by an admin)' : ''}</summary>{v.reason || '-'}</details>

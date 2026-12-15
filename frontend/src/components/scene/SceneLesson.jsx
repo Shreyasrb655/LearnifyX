@@ -966,7 +966,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       {/* Slim top bar (vibrant: the topic gradient band on top, the mission line on white below) */}
       <header className={`rounded-scene bg-scene-panel shadow-scene ${vibrant ? '' : 'px-3 sm:px-5 py-3'}`}>
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${vibrant ? 'topic-band rounded-t-scene px-3 sm:px-5 py-3' : ''}`} data-testid="lesson-band">
-          <Link to={`/subjects/${topic.subject_id}`} className={`inline-flex items-center ${vibrant ? 'text-white/90 hover:text-white' : 'text-scene-ink-soft hover:text-scene-ink'}`} aria-label={`Back to ${topic.subject_name}`}>
+          <Link to={`/subjects/${topic.subject_id}`} className={`tap-link inline-flex items-center ${vibrant ? 'text-white/90 hover:text-white' : 'text-scene-ink-soft hover:text-scene-ink'}`} aria-label={`Back to ${topic.subject_name}`}>
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <h1 className={`font-bold truncate ${vibrant ? 'max-w-[24rem]' : 'max-w-[16rem]'} ${vibrant ? 'text-white text-lg sm:text-xl font-extrabold' : 'text-scene-ink'}`}>{topic.name}</h1>

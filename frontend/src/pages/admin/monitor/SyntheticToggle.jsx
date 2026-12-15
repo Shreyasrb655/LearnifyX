@@ -11,9 +11,9 @@ export default function SyntheticToggle() {
         role="switch"
         aria-checked={include}
         onClick={() => setInclude(!include)}
-        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${include ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'}`}
+        className="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center"
       >
-        <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${include ? 'translate-x-4' : 'translate-x-0.5'}`} />
+        <span aria-hidden="true" className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${include ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'}`}><span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${include ? 'translate-x-4' : 'translate-x-0.5'}`} /></span>
       </button>
     </label>
   );
