@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { Children, cloneElement, useCallback, useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Mail, Lock, User, AlertCircle, Eye, EyeOff, Hash, IdCard, GraduationCap,
@@ -62,15 +62,19 @@ const inputClass = (hasError, withRightPad = false) =>
       : 'border-card-border focus:ring-sage-accent focus:border-sage-accent'
   }`;
 
+// The label names its input (screen readers, tapping the label): the first child gets the id.
 function Field({ label, icon: Icon, error, children }) {
+  const id = useId();
+  const [input, ...rest] = Children.toArray(children);
   return (
     <div>
-      <label className="block text-sm font-medium text-text-muted mb-1">{label}</label>
+      <label htmlFor={id} className="block text-sm font-medium text-text-muted mb-1">{label}</label>
       <div className="relative">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
           <Icon className="h-5 w-5 text-text-muted" />
         </div>
-        {children}
+        {cloneElement(input, { id })}
+        {rest}
       </div>
       {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
     </div>

@@ -52,12 +52,13 @@ export default function ForgotPasswordPage() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-text-muted mb-1">Email</label>
+            <label htmlFor="forgot-email" className="block text-sm font-medium text-text-muted mb-1">Email</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Mail className="h-5 w-5 text-text-muted" />
               </div>
               <input
+                id="forgot-email"
                 type="email"
                 required
                 className="block w-full pl-10 pr-3 py-2.5 border border-card-border rounded-xl bg-app-bg text-text-main placeholder-text-muted/50 focus:outline-none focus:ring-1 focus:ring-sage-accent focus:border-sage-accent"
