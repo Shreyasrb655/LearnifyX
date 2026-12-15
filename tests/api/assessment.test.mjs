@@ -157,14 +157,14 @@ test('a topic test: no answers in the payload, outcomes after it, resumes, and o
   await fails('POST', '/assessments/topic/42/start', { token: u.token, body: { pool: 'secret' } }, 400);
 });
 
-// Unlike in the evaluation, a blank topic-test task counts as wrong practice (a product decision, listed
-// in FINAL_REPORT_3.md; this test only pins today's behaviour).
-test('an unanswered task in a topic test is stored without a response and scores zero', async () => {
+// Decision 1.3: a blank task scores 0 in every test kind and is never evidence for knowledge tracing.
+test('an unanswered task in a topic test scores zero and is stored as not evidence (is_correct NULL)', async () => {
   const u = await student();
   const at = await startTopic(u, 42);
-  await submit(u, at, await answersFor(at.questions, (i) => (i === 0 ? true : null)));
+  const res = await submit(u, at, await answersFor(at.questions, (i) => (i === 0 ? true : null)));
+  assert.equal(res.correct_count, 1); assert.ok(res.overall_pct < 40, `blank tasks score 0: ${res.overall_pct}`);
   const [rows] = await db().execute('SELECT is_correct, response FROM assessment_answers WHERE attempt_id = ? ORDER BY position', [at.attempt_id]);
-  assert.deepEqual(rows.map((r) => [r.is_correct, r.response === null]), [[1, false], [0, true], [0, true]]);
+  assert.deepEqual(rows.map((r) => [r.is_correct, r.response === null]), [[1, false], [null, true], [null, true]]);
 });
 
 test('submitting: double clicks count once, other people’s and unknown attempts are 404, wrong answers lists are refused', async () => {

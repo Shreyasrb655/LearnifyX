@@ -496,9 +496,10 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
       `INSERT INTO assessment_answers
          (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at, rubric)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      // logic-fixes 2.2: an unanswered evaluation task scores 0 but is_correct stays NULL, so knowledge tracing never reads it.
+      // An unanswered task scores 0 but is_correct stays NULL in every test kind (evaluation since logic-fixes 2.2,
+      // topic and class tests since test-suite decision 1.3), so knowledge tracing never reads it.
       [attemptId, q.id, q.topic_id, position, answer && isAnswered(response) ? JSON.stringify(response) : null,
-        attempt.kind === 'evaluation' && !isAnswered(response) ? null : is_correct ? 1 : 0,
+        !isAnswered(response) ? null : is_correct ? 1 : 0,
         Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null, rubric ? JSON.stringify(rubric) : null]
     );
   }

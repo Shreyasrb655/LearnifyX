@@ -142,7 +142,14 @@ test('time runs out with the page closed: the server hands in the answers it saw
   await db().execute('UPDATE assessment_attempts SET started_at = started_at - INTERVAL 11 MINUTE WHERE id = ?', [at.attempt_id]);
   for (let i = 0; i < 100; i++) {
     const [[r]] = await db().execute('SELECT status, ended_reason, correct_count FROM assessment_attempts WHERE id = ?', [at.attempt_id]);
-    if (r.status !== 'in_progress' && r.ended_reason) { assert.deepEqual({ ...r }, { status: 'completed', ended_reason: 'time_up', correct_count: 1 }); return; }
+    if (r.status !== 'in_progress' && r.ended_reason) {
+      assert.deepEqual({ ...r }, { status: 'completed', ended_reason: 'time_up', correct_count: 1 });
+      // Decision 1.3: the tasks never answered score 0 and are not evidence (is_correct NULL).
+      const [rows] = await db().execute('SELECT is_correct, partial_score, response IS NULL AS blank FROM assessment_answers WHERE attempt_id = ? ORDER BY position', [at.attempt_id]);
+      assert.ok(rows.length > 1);
+      for (const b of rows.filter((q) => q.blank)) { assert.equal(b.is_correct, null); assert.equal(Number(b.partial_score), 0); }
+      return;
+    }
     await new Promise((q) => setTimeout(q, 250));
   }
   assert.fail('the test never ended');
