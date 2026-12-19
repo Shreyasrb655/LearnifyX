@@ -129,7 +129,9 @@ async function validate(body, conn = pool) {
   }
   const minutes = Math.round(Number(body.duration_minutes ?? taskCount * MINUTES_PER_TASK));
   if (!Number.isFinite(minutes) || minutes < MIN_MINUTES || minutes > MAX_MINUTES) throw ApiError.badRequest(`Duration must be ${MIN_MINUTES}-${MAX_MINUTES} minutes`);
-  const startsAt = new Date(body.starts_at);
+  // Whole seconds: starts_at is DATETIME(0), and MySQL/TiDB ROUND fractional seconds, so 12:00:00.600
+  // was stored as 12:00:01 and a join in that gap was refused "not started yet" (first CI run on TiDB).
+  const startsAt = new Date(Math.floor(new Date(body.starts_at).getTime() / 1000) * 1000);
   if (Number.isNaN(startsAt.getTime())) throw ApiError.badRequest('Give a valid start time');
   if (startsAt.getTime() < Date.now() - 60000) throw ApiError.badRequest('The start time is in the past');
   const branch = String(body.branch ?? subject.branch ?? '').trim();
