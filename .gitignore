@@ -42,3 +42,6 @@ test-results/
 
 # Test suite: cached web build
 tests/.cache/
+
+# CI run downloads (job logs + test-results artifact)
+ci_run_*/

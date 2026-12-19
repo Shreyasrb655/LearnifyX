@@ -5,7 +5,8 @@
     "src/services/authService.js:await pool.execute('DELETE FROM password_resets WHERE token_hash # only when the mail server refuses; the test SMTP sink always accepts. Not tested",
     "src/services/rewardService.js:const [b] = await conn.execute('INSERT IGNORE INTO user_badges # the 7-day streak quest badge needs a 7-day streak. Not tested",
     "src/services/youtubeVideos.js: # the live YouTube Data API path needs YOUTUBE_API_KEY; tests run without keys (catalogue + mocked oEmbed)",
-    "src/utils/setupDb.js: # a manual, guarded database reset script; never called by the API"
+    "src/utils/setupDb.js: # a manual, guarded database reset script; never called by the API",
+    "src/config/database.js:conn.query('SET SESSION sql_mode = ?' # runs only when DB_SESSION_SQL_MODE is set: TiDB's sql_mode on a local database (local runs, deploy.ps1 -DryRun). A run on real TiDB (CI --db=tidb) has TiDB's own mode and never sets it"
   ],
   "serverErrors": [
     "POST /api/steve/chat 503 # tests/api: the model is down on purpose"
