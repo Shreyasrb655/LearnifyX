@@ -329,8 +329,13 @@ try {
   $m = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'migrate', $Migration, '--skip', 'chk_aq_options_by_type') $Backend
   if ($m.Code -ne 0) { Stop-Deploy "the migration stopped at a statement that failed (see ERROR above). Statements before it are applied; the backup is in $backupDir." }
   $mOk = (($m.Text -split "`n" | Where-Object { $_ -like 'OK: *' } | Select-Object -Last 1) -replace '^OK: ', '')
-  # tidb_29 is already on TiDB: every statement must report "already applied" (or the one skipped check).
-  if ($mOk -notmatch '\b0 applied, [1-9]\d* already applied') { Stop-Deploy "the migration did not report `"0 applied, N already applied`" (got: $mOk). tidb_29 was expected to be applied already; stopping before any push. The backup is in $backupDir." }
+  # tidb_29 is already on TiDB: every ADD/CREATE must report "already applied". USE and the idempotent
+  # MODIFY COLUMN always run ("OK ... affected rows: 0"); anything that really changed something stops here.
+  $newWork = @($m.Text -split "`n" | Where-Object { $_ -match '^OK\s+\[' -and ($_ -cmatch '\b(ADD|CREATE|DROP)\b' -or $_ -notmatch 'affected rows: 0\b') })
+  if ($mOk -notmatch '\b[1-9]\d* already applied' -or $newWork.Count) {
+    $newWork | ForEach-Object { Write-Log "  not already applied: $_" 'Red' }
+    Stop-Deploy "tidb_29 was expected to be fully applied already, but the migration changed something (got: $mOk). Stopping before any push; the backup is in $backupDir."
+  }
   Write-Log "  ok   tidb_29 already applied: $mOk"
   Set-State 'migration' $mOk
 
