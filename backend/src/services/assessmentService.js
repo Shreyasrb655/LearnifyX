@@ -1,6 +1,6 @@
 import pool from '../config/database.js';
 import { evaluationStartsOf, startFrom } from './evaluationStarts.js';
-import { withTransaction } from '../utils/transaction.js';
+import { lockParentRows, withTransaction } from '../utils/transaction.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
@@ -467,6 +467,10 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   if (new Set(ids).size !== ids.length) throw ApiError.badRequest('Each question can only be answered once');
 
   const byQuestion = new Map(answers.map((a) => [a.question_id, a]));
+  // The answer rows below point at these topics and questions, which other students handing in at the
+  // same moment point at too: lock them first, in id order, so TiDB's foreign-key locks queue, not deadlock.
+  await lockParentRows(conn, 'topics', questions.map((q) => q.topic_id));
+  await lockParentRows(conn, 'assessment_questions', questions.map((q) => q.id));
   const perTopic = new Map();
   let correctCount = 0;
   let partialSum = 0;

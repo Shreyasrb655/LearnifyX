@@ -4,6 +4,25 @@ import pool from '../config/database.js';
 // the whole transaction and says "run it again".
 const RETRY_ERRNO = new Set([1213, 8002, 8022, 8028, 9007]);
 
+// Parent rows a transaction may lock up front, and the column they are locked by.
+const LOCKABLE = { topics: 'id', assessment_questions: 'id' };
+
+/**
+ * Lock parent rows in ascending id order, inside a transaction, before inserting child rows that point
+ * at them. TiDB checks a foreign key by locking the parent row EXCLUSIVELY until commit (MySQL takes a
+ * shared lock). 30 students handing in a class test insert answers whose question/topic parents are the
+ * same rows in different orders (each student gets the bank in their own order), so on TiDB they
+ * deadlocked each other: 100 deadlocks and 17 failed submits in the first CI run on TiDB. Taking the
+ * shared parents first, always in the same order, makes them queue instead of deadlock.
+ */
+export async function lockParentRows(conn, table, ids) {
+  const col = LOCKABLE[table];
+  if (!col) throw new Error(`lockParentRows: ${table} is not lockable`);
+  const sorted = [...new Set(ids.map(Number).filter(Number.isInteger))].sort((a, b) => a - b);
+  if (!sorted.length) return;
+  await conn.query(`SELECT ${col} FROM ${table} WHERE ${col} IN (?) ORDER BY ${col} FOR UPDATE`, [sorted]);
+}
+
 /**
  * Runs fn(conn) in a transaction: commit when it returns, rollback when it throws. A transaction the
  * database gave up on is run again (5 tries), so fn must do nothing outside `conn` that cannot be repeated.
