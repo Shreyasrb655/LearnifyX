@@ -31,12 +31,27 @@ const pool = mysql.createPool({
 // Phase 14: remember the SQL *template* (placeholders, no values) on a failed query, so the
 // production error log can show which statement failed without leaking parameter values.
 // mysql2's own err.sql has the values filled in, so it is never logged.
+//
+// CI on TiDB, 19 Dec: a plain object or array bound to execute() goes out as a JSON-typed parameter
+// (MySQL type 245). MariaDB/MySQL accept it, TiDB answers errno 8051 "stmt unknown field type 245",
+// so a request body like { name: [] } was a 500 on TiDB only. Refuse it on every database, with the
+// same errno, so the local suite sees what production would. Bind JSON.stringify(value) instead.
+function jsonTypedParam(values) {
+  if (!Array.isArray(values)) return -1;
+  return values.findIndex((v) => v !== null && typeof v === 'object' && !(v instanceof Date) && !Buffer.isBuffer(v));
+}
 function tagSqlErrors(target) {
   for (const method of ['query', 'execute']) {
     const original = target[method].bind(target);
     const wrapped = (sql, ...rest) => {
       const site = {};
       Error.captureStackTrace(site, wrapped); // where in our code the query was made
+      const bad = method === 'execute' ? jsonTypedParam(rest[0] ?? sql?.values) : -1;
+      if (bad >= 0) {
+        const err = new Error(`execute(): parameter ${bad + 1} is an object/array; TiDB rejects JSON-typed parameters (errno 8051). Bind JSON.stringify(value) or validate the input.`);
+        Object.assign(err, { errno: 8051, sqlState: 'HY000', sqlTemplate: typeof sql === 'string' ? sql : sql?.sql, callSite: site.stack });
+        return Promise.reject(err);
+      }
       return original(sql, ...rest).catch((err) => {
         if (err && typeof err === 'object' && !err.sqlTemplate) {
           err.sqlTemplate = typeof sql === 'string' ? sql : sql?.sql;

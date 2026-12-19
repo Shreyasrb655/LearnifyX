@@ -3,6 +3,7 @@ import { BRANCHES, CYCLES } from './authValidators.js';
 
 export const createSubjectValidator = [
   body('name')
+    .isString().withMessage('Subject name must be text')
     .trim()
     .notEmpty().withMessage('Subject name is required')
     .isLength({ min: 2, max: 200 }).withMessage('Name must be 2-200 characters'),
@@ -17,6 +18,7 @@ export const createSubjectValidator = [
 export const updateSubjectValidator = [
   body('name')
     .optional()
+    .isString().withMessage('Subject name must be text')
     .trim()
     .isLength({ min: 2, max: 200 }).withMessage('Name must be 2-200 characters'),
   body('description')
