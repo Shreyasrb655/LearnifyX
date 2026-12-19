@@ -11,7 +11,7 @@ import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from .. import db
+from .. import config, db
 from ..kt import data as kt_data
 from ..kt.api import WEAK_BELOW, _params_for, load_model
 from ..kt.logit import State, knowledge_at, step
@@ -98,7 +98,7 @@ def labels() -> dict[int, dict]:
 
 def data_end(raws: list[Raw]) -> datetime:
     """The end of the recorded timeline: the end of the day of the latest activity."""
-    latest = max((t for r in raws for t in _activity(r, None)), default=datetime.now())
+    latest = max((t for r in raws for t in _activity(r, None)), default=config.db_now())
     return latest.replace(hour=23, minute=59, second=59, microsecond=0)
 
 

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException
 
+from .. import config
 from . import data
 from .starts import starts_for
 from .events import ANSWER, STUDY, answers
@@ -104,7 +105,7 @@ def _knowledge(seq, params: Params, topic_ids: list[int], catalog: dict, starts:
         if x.kind == ANSWER:
             correct[x.topic] += x.correct
 
-    now = data.to_days(datetime.now())
+    now = data.to_days(config.db_now())
     topics = []
     for k, tid in enumerate(topic_ids):
         score = _pct(knowledge_at(st, params, k, now))
@@ -149,7 +150,7 @@ def state(user_id: int):
     _, ranked, summary, overall = _knowledge(seq, params, topic_ids, catalog, starts_for([user_id]).get(user_id))
     return {
         "student": _student_label(info),
-        "as_of": datetime.now().isoformat(timespec="seconds"),
+        "as_of": config.db_now().isoformat(timespec="seconds"),
         "answers": len(answers(seq)),
         "overall": overall,
         "summary": summary,
@@ -171,7 +172,7 @@ def trajectory(user_id: int, days: int = 42, points_per_day: int = 4):
     info, model, topic_ids, catalog, params, seq = _student(user_id)
     starts = starts_for([user_id]).get(user_id, {})
     per_day = max(1, min(points_per_day, 24))
-    now = datetime.now()
+    now = config.db_now()
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - timedelta(days=max(1, min(days, 365)) - 1)
     if seq:
@@ -266,7 +267,7 @@ def cohort(include_synthetic: bool = True):
     topics.sort(key=lambda a: (-(a["weak_share"] or 0), a["mean_knowledge"] if a["mean_knowledge"] is not None else 101))
     distribution = {lvl: sum(r["summary"][lvl] for r in rows) for lvl in ("strong", "developing", "weak", "unassessed")}
     return {
-        "as_of": datetime.now().isoformat(timespec="seconds"),
+        "as_of": config.db_now().isoformat(timespec="seconds"),
         "students": rows,
         "topics": topics,
         "distribution": distribution,

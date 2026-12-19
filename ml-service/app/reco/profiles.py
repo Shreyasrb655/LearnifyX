@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from .. import config
 from ..atrisk import features as F
 from ..kt import data as kt_data
 from ..kt.api import STRONG_FROM, WEAK_BELOW, _params_for, load_model
@@ -127,5 +128,5 @@ def current(user_id: int) -> tuple[dict | None, Snapshot | None]:
     if not raws:
         return None, None
     raw = raws[0]
-    snaps = _snapshots(raw, [datetime.now()], load_model(), {}, outcome=False)
+    snaps = _snapshots(raw, [config.db_now()], load_model(), {}, outcome=False)
     return raw.info, (snaps[0] if snaps else None)

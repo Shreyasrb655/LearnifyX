@@ -50,6 +50,19 @@ DB_TIMEZONE = os.environ.get("DB_TIMEZONE", "").strip()
 if DB_TIMEZONE and not re.fullmatch(r"[+-](0\d|1[0-4]):[0-5]\d", DB_TIMEZONE):
     raise RuntimeError("DB_TIMEZONE must look like +05:30 or -04:00 (or be empty).")
 
+
+def db_now():
+    """Now as a naive datetime on the database's clock (DB_TIMEZONE), the clock every date read from
+    the database is in. datetime.now() is the process's own zone: UTC on Render and in CI, so it was
+    5.5 hours behind the dates read back and the last 5.5 hours of answers counted as "in the future"
+    (a new student had no profile; recent work was left out of knowledge, recommendations and at-risk)."""
+    from datetime import datetime, timedelta, timezone
+    if not DB_TIMEZONE:
+        return datetime.now()
+    sign = -1 if DB_TIMEZONE[0] == "-" else 1
+    tz = timezone(sign * timedelta(hours=int(DB_TIMEZONE[1:3]), minutes=int(DB_TIMEZONE[4:6])))
+    return datetime.now(tz).replace(tzinfo=None)
+
 # Hosted (Render sets RENDER=true) or NODE_ENV=production: the service is on the public internet.
 PRODUCTION = _bool("RENDER") or os.environ.get("NODE_ENV", "") == "production"
 

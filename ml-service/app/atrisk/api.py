@@ -9,7 +9,6 @@ import json
 import threading
 import time
 import traceback
-from datetime import datetime
 
 import joblib
 import numpy as np
@@ -50,7 +49,7 @@ def _predict(raws: list[F.Raw]) -> list[dict]:
     """Probability, band and per-feature contributions for each student, as of now."""
     bundle = load_bundle()
     keys, ref, model, thr = bundle["features"], bundle["reference"], bundle["model"], bundle["threshold"]
-    now = datetime.now()
+    now = config.db_now()
     ids, rows = F.build(raws, lambda r: now)
     if not ids:
         return []
@@ -119,7 +118,7 @@ def cohort(include_synthetic: bool = True):
     students.sort(key=lambda s: -s["probability"])
     labelled = [s for s in students if s["label"] is not None]
     return {
-        "as_of": datetime.now().isoformat(timespec="seconds"),
+        "as_of": config.db_now().isoformat(timespec="seconds"),
         "students": students,
         "summary": {"students": len(students), "at_risk": sum(s["at_risk"] for s in students),
                     "high": sum(s["level"] == "high" for s in students),
@@ -141,7 +140,7 @@ def student(user_id: int):
         raise HTTPException(404, "Student not found")
     r = _predict(rows)[0]
     return r | {
-        "as_of": datetime.now().isoformat(timespec="seconds"),
+        "as_of": config.db_now().isoformat(timespec="seconds"),
         "model": {"classifier": bundle["classifier"], "trained_at": bundle["trained_at"],
                   "threshold": bundle["threshold"], "high_from": HIGH_FROM},
         "explanation": "contribution = drop in risk probability if this signal were at the typical "
@@ -176,7 +175,7 @@ def _run_training():
         _job.update(state="failed", error=f"{type(exc).__name__}: {exc}")
         _job["log"].extend(traceback.format_exc().splitlines()[-5:])
     finally:
-        _job["finished_at"] = datetime.now().isoformat(timespec="seconds")
+        _job["finished_at"] = config.db_now().isoformat(timespec="seconds")
         _cache.clear()
 
 
@@ -189,7 +188,7 @@ def start_training():
     with _job_lock:
         if _job["state"] == "running":
             raise HTTPException(409, "Training is already running")
-        _job.update(state="running", started_at=datetime.now().isoformat(timespec="seconds"),
+        _job.update(state="running", started_at=config.db_now().isoformat(timespec="seconds"),
                     finished_at=None, error=None, log=[])
         threading.Thread(target=_run_training, daemon=True).start()
     return _job_status()

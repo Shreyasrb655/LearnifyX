@@ -77,3 +77,16 @@ def test_practice_helps_and_fades_but_ability_stays(params):
 def test_bands():
     assert [api._band(x, 1) for x in (61.9, 62, 79.9, 80)] == ["weak", "developing", "developing", "strong"]
     assert api._band(99, 0) == "unassessed"
+
+
+def test_now_is_on_the_database_clock(monkeypatch):
+    """CI on TiDB, 19 Dec: in a UTC process datetime.now() was 5.5 h behind the dates read from the
+    database (DB_TIMEZONE +05:30), so recent answers were "in the future" and a new student had no profile."""
+    from datetime import datetime, timedelta, timezone
+
+    from app import config
+    monkeypatch.setattr(config, "DB_TIMEZONE", "+05:30")
+    ist = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=5, minutes=30)
+    assert abs((config.db_now() - ist).total_seconds()) < 5
+    monkeypatch.setattr(config, "DB_TIMEZONE", "-04:00")
+    assert abs((config.db_now() - (ist - timedelta(hours=9, minutes=30))).total_seconds()) < 5

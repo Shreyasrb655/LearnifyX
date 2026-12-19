@@ -8,11 +8,11 @@ from __future__ import annotations
 import json
 import threading
 import time
-from datetime import datetime
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
 
+from .. import config
 from ..kt import data as kt_data
 from ..kt.api import STRONG_FROM, WEAK_BELOW, load_model
 from ..kt.train import MODEL_PATH as KT_MODEL_PATH
@@ -99,7 +99,7 @@ def student(user_id: int, limit: int = 5):
         if info["role"] != "STUDENT":
             raise HTTPException(400, "Recommendations are only available for students")
     label = {"id": int(info["id"]), "name": info["name"], "is_synthetic": bool(info["is_synthetic"])}
-    base = {"student": label, "as_of": datetime.now().isoformat(timespec="seconds"),
+    base = {"student": label, "as_of": config.db_now().isoformat(timespec="seconds"),
             "bands": {"weak_below": WEAK_BELOW, "strong_from": STRONG_FROM}, "model": _model_summary()}
     if snap is None:
         return base | {"status": "no_profile", "min_answers": profiles.MIN_ANSWERS, "recommendations": [],
