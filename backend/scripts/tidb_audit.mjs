@@ -37,6 +37,12 @@ const RULES = [
     why: 'Bound parameter in LIMIT/OFFSET (12 Dec: the live admin Students page failed on TiDB). Inline a clamped integer: sqlInt() in src/utils/sqlInt.js.',
   },
   {
+    id: 'lock-shared-content-row',
+    level: 'error',
+    test: (sql) => /\bFROM\s+(topics|assessment_questions|subjects|class_tests)\b[\s\S]*\bFOR\s+UPDATE\b/i.test(sql),
+    why: 'FOR UPDATE on a row every student shares (19 Dec CI runs 1-2: a class handing in at once deadlocked, then hit "pessimistic lock retry limit reached"). Lock only the student\'s own rows; for foreign keys to shared rows use withTransaction(fn, { foreignKeyChecks: false }).',
+  },
+  {
     id: 'returning',
     level: 'error',
     test: (sql) => /\b(INSERT|DELETE)\b[\s\S]*\bRETURNING\b/i.test(sql),
