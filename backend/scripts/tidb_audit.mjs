@@ -56,6 +56,24 @@ const RULES = [
   },
 ];
 
+// Rules over source lines (not SQL): code shapes that broke on TiDB or on Render's UTC clock.
+const CODE_RULES = [
+  {
+    id: 'process-clock-now',
+    level: 'error',
+    files: /\.py$/,
+    test: (line, file) => /\b(datetime\.now\(\)|date\.today\(\))/.test(line) && !/config\.py$/.test(file) && !/^\s*#/.test(line),
+    why: 'datetime.now()/date.today() is the process clock: UTC on Render and in CI, while database dates are in DB_TIMEZONE (+05:30). 19 Dec CI run: recent answers counted as "in the future". Use config.db_now().',
+  },
+  {
+    id: 'fractional-start-time',
+    level: 'error',
+    files: /\.m?js$/,
+    test: (line) => /=\s*new Date\(body\.(starts_at|ends_at|start|end)\)/.test(line),
+    why: 'A start/end time from a request goes into a DATETIME(0) column, which ROUNDS fractional seconds (19 Dec CI run: a test created for "now" was stored a second later and joins were refused). Floor it to whole seconds.',
+  },
+];
+
 function* files(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -80,6 +98,13 @@ let scanned = 0;
 for (const [label, ROOT] of ROOTS) for (const file of files(ROOT)) {
   const src = readFileSync(file, 'utf8');
   scanned += 1;
+  src.split(/\r?\n/).forEach((text, i) => {
+    for (const rule of CODE_RULES) {
+      if (!rule.files.test(file) || !rule.test(text, file)) continue;
+      if (rule.level === 'error') errors++; else warnings++;
+      console.log(`${rule.level.toUpperCase()} ${rule.id}  ${label}/${relative(ROOT, file).replace(/\\/g, '/')}:${i + 1}\n  ${rule.why}\n  ${text.trim().slice(0, 160)}\n`);
+    }
+  });
   for (const { text, line } of statements(src)) {
     for (const rule of RULES) {
       if (!rule.test(text)) continue;
