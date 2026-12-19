@@ -20,6 +20,10 @@ const pool = mysql.createPool({
   ssl: sslOptions(),
   // With DB_TIMEZONE set, JS Dates are written/read in that offset (instead of the server's own zone).
   ...(env.DB_TIMEZONE ? { timezone: env.DB_TIMEZONE } : {}),
+  // JSON columns come back as text on every database. MariaDB (local) has no JSON type, so they always
+  // did there; on TiDB/MySQL the driver parsed them, and a JSON string such as "A" came back as A, which
+  // the code's JSON.parse then refused (CI run 2: '[live] card failed: "A" is not valid JSON').
+  jsonStrings: true,
   connectionLimit: env.DB_CONNECTION_LIMIT,
   waitForConnections: true,
   queueLimit: 0,
