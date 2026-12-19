@@ -212,6 +212,13 @@ try {
   const pct = ([c, t]) => Math.round((1000 * c) / t) / 10;
   cov = { all: pct(sum(() => true)), services: pct(sum((f) => f.includes('/src/services/'))) };
 } catch { /* no coverage in this run */ }
+// The load test's measured p95 per step (tests/live/load.test.mjs), when it ran in this run.
+let load = null;
+try {
+  const f = path.join(RUN_DIR, 'load.json');
+  if (fs.statSync(f).mtimeMs >= started) load = JSON.parse(fs.readFileSync(f, 'utf8'));
+} catch { /* the load test did not run */ }
+const loadLine = load ? `Load (${load.students} students at once) p95: ${Object.entries(load.p95_ms).map(([k, v]) => `${k} ${v} ms`).join(', ')}; limit ${load.limit_ms} ms${load.ci ? ' (CI)' : ''}` : null;
 const seconds = Math.round((Date.now() - started) / 1000);
 const pad = (s, n) => String(s).padEnd(n);
 say(`Summary (${target}, ${seconds} s)`);
@@ -219,15 +226,16 @@ console.log(`  ${pad('Suite', 10)}${pad('Result', 9)}${pad('Passed', 10)}${pad('
 for (const r of results) console.log(`  ${pad(r.name, 10)}${pad(r.failed ? 'FAILED' : 'ok', 9)}${pad(`${r.passed}/${r.total}`, 10)}${pad(r.failed, 8)}${pad(r.skipped, 9)}${r.seconds} s`);
 for (const r of results.filter((x) => x.failed)) for (const f of r.failures.slice(0, 40)) console.log(`  \x1b[31mx\x1b[0m ${r.name}: ${f}`);
 if (cov) console.log(`  Backend line coverage: services ${cov.services}%, all ${cov.all}%`);
+if (loadLine) console.log(`  ${loadLine}`);
 if (fatal) console.log(`  Stopped early: ${fatal.message}`);
 console.log(`  Report: test-results/index.html`);
 
 const esc = (s) => String(s).replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+);)/g, '&amp;').replace(/</g, '&lt;');
-fs.writeFileSync(path.join(RESULTS, 'summary.json'), JSON.stringify({ target, seconds, ok: !bad, coverage: cov, suites: results.map(({ needs: _n, ...r }) => r) }, null, 2));
+fs.writeFileSync(path.join(RESULTS, 'summary.json'), JSON.stringify({ target, seconds, ok: !bad, coverage: cov, load, suites: results.map(({ needs: _n, ...r }) => r) }, null, 2));
 fs.writeFileSync(path.join(RESULTS, 'index.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>LearnifyX tests</title>
 <style>body{font:16px/1.5 system-ui;margin:2rem auto;max-width:60rem;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #ccc}.bad{color:#b00020;font-weight:600}.ok{color:#0a6b2d;font-weight:600}</style>
 <h1>LearnifyX tests: <span class="${bad ? 'bad' : 'ok'}">${bad ? 'failed' : 'all passed'}</span></h1>
-<p>Database: ${target}. ${new Date(started).toISOString()}, ${seconds} s.${cov ? ` Backend line coverage: services ${cov.services}%, all ${cov.all}%.` : ''}</p>
+<p>Database: ${target}. ${new Date(started).toISOString()}, ${seconds} s.${cov ? ` Backend line coverage: services ${cov.services}%, all ${cov.all}%.` : ''}${loadLine ? ` ${esc(loadLine)}.` : ''}</p>
 <table><tr><th>Suite<th>What<th>Passed<th>Failed<th>Skipped<th>Time<th>Details</tr>${results.map((r) => `<tr><td>${r.name}<td>${r.what}<td class="${r.failed ? 'bad' : 'ok'}">${r.passed}/${r.total}<td>${r.failed}<td>${r.skipped}<td>${r.seconds} s<td><a href="junit/${r.name}.xml">JUnit</a>${r.name === 'e2e' ? ' <a href="e2e/index.html">Playwright</a>' : ''}</tr>`).join('')}</table>
 ${results.filter((r) => r.failed).map((r) => `<h2>${r.name}: failed</h2><ul>${r.failures.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`).join('')}
 ${fatal ? `<p class="bad">Stopped early: ${esc(fatal.message)}</p>` : ''}${cov ? '<p><a href="coverage/index.html">Coverage by file</a></p>' : ''}</html>`);
