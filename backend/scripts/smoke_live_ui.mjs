@@ -14,6 +14,9 @@
 // Cleanup runs even if a check fails. Screenshots go to --out (default deploy_logs/ui_<timestamp>).
 // Takes about 12 minutes (the class test window has to close before results open).
 // Exit code 0 = every check passed.
+// The Device lock setting (GET /api/admin/device-lock) is read first: when it is OFF, the device-lock
+// checks print "SKIP  device lock is off (admin setting): <check>" and everything else still runs (the
+// desktop then simply signs in for the results step). A skipped check is not a failure.
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -44,6 +47,8 @@ const t0 = Date.now();
 const clock = () => `${String(Math.floor((Date.now() - t0) / 60000)).padStart(2, '0')}:${String(Math.floor((Date.now() - t0) / 1000) % 60).padStart(2, '0')}`;
 const info = (m) => console.log(`${clock()}       ${m}`);
 let failed = 0;
+let skipped = 0;
+const skip = (name) => { skipped += 1; console.log(`${clock()} SKIP  device lock is off (admin setting): ${name}`); };
 const check = (ok, name, note = '') => {
   if (!ok) failed += 1;
   console.log(`${clock()} ${ok ? 'PASS' : 'FAIL'}  ${name}${note ? `  (${note})` : ''}`);
@@ -150,6 +155,10 @@ if (!check(lg.status === 200 && lg.data?.user?.role === 'ADMIN', 'teacher signs 
   process.exit(1);
 }
 const admin = { token: lg.data.token };
+const setting = await call('GET', '/admin/device-lock', { token: admin.token });
+const lockKnown = setting.status === 200 && typeof setting.data?.enabled === 'boolean';
+check(lockKnown, 'read the Device lock setting (admin)', lockKnown ? (setting.data.enabled ? 'ON' : 'OFF') : `${setting.status} ${setting.json?.message ?? setting.error ?? ''}; running every check as if it is ON`);
+const lockOn = !lockKnown || setting.data.enabled;
 
 const ts = Date.now();
 const S = {
@@ -345,25 +354,33 @@ try {
     await sleep(1500);
     return r.status();
   };
-  const refusedStatus = await signIn();
-  const refusedShown = (await d.innerText('body')).includes(REFUSED);
-  await shot(d, 'device_refused_desktop');
-  check(refusedStatus === 403 && refusedShown, 'device lock: a second device (desktop) is refused with the message', `HTTP ${refusedStatus}, message ${refusedShown ? 'shown' : 'missing'}`);
-  await t.goto(`${WEB}/admin/students`, { waitUntil: 'networkidle' });
-  const resetBtn = `${tid('reset-device')}[data-student="${S.id}"]`;
-  const listed = await t.waitForSelector(resetBtn, { timeout: 30000 }).then(() => true).catch(() => false);
-  if (!listed) {
-    const shown = (await t.innerText('main').catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 120);
-    await shot(t, 'teacher_students_page');
-    check(false, "teacher's Students page lists the student (for Reset device)", shown || 'row not found');
-    throw new Error('stop');
+  if (!lockOn) {
+    skip('device lock: a second device (desktop) is refused with the message');
+    skip('teacher resets the device -> the desktop can log in');
+    const inStatus = await signIn();
+    const inPath = new URL(d.url()).pathname;
+    check(inStatus === 200 && !inPath.startsWith('/login'), 'the desktop signs in (needed for the results step)', `HTTP ${inStatus}, now on ${inPath}`);
+  } else {
+    const refusedStatus = await signIn();
+    const refusedShown = (await d.innerText('body')).includes(REFUSED);
+    await shot(d, 'device_refused_desktop');
+    check(refusedStatus === 403 && refusedShown, 'device lock: a second device (desktop) is refused with the message', `HTTP ${refusedStatus}, message ${refusedShown ? 'shown' : 'missing'}`);
+    await t.goto(`${WEB}/admin/students`, { waitUntil: 'networkidle' });
+    const resetBtn = `${tid('reset-device')}[data-student="${S.id}"]`;
+    const listed = await t.waitForSelector(resetBtn, { timeout: 30000 }).then(() => true).catch(() => false);
+    if (!listed) {
+      const shown = (await t.innerText('main').catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 120);
+      await shot(t, 'teacher_students_page');
+      check(false, "teacher's Students page lists the student (for Reset device)", shown || 'row not found');
+      throw new Error('stop');
+    }
+    await t.click(resetBtn);
+    await t.waitForFunction((id) => document.querySelector(`[data-testid="student-device"][data-student="${id}"]`)?.textContent.includes('None yet'), S.id, { timeout: 20000 }).catch(() => {});
+    await shot(t, 'teacher_reset_device');
+    const inStatus = await signIn();
+    const inPath = new URL(d.url()).pathname;
+    check(inStatus === 200 && !inPath.startsWith('/login'), 'teacher resets the device -> the desktop can log in', `HTTP ${inStatus}, now on ${inPath}`);
   }
-  await t.click(resetBtn);
-  await t.waitForFunction((id) => document.querySelector(`[data-testid="student-device"][data-student="${id}"]`)?.textContent.includes('None yet'), S.id, { timeout: 20000 }).catch(() => {});
-  await shot(t, 'teacher_reset_device');
-  const inStatus = await signIn();
-  const inPath = new URL(d.url()).pathname;
-  check(inStatus === 200 && !inPath.startsWith('/login'), 'teacher resets the device -> the desktop can log in', `HTTP ${inStatus}, now on ${inPath}`);
 
   // 10. Results: open when the window closes; the student's numbers match the teacher's
   const wait = endsAt + 5000 - Date.now();
@@ -412,6 +429,6 @@ try {
   }
   await call('POST', '/auth/logout', { token: admin.token });
   console.log(`\nScreenshots: ${OUT}`);
-  console.log(`\n${failed ? `${failed} check(s) FAILED` : 'ALL PASSED'}`);
+  console.log(`\n${failed ? `${failed} check(s) FAILED` : skipped ? `ALL PASSED (${skipped} skipped: device lock is off)` : 'ALL PASSED'}`);
   process.exitCode = failed ? 1 : 0;
 }

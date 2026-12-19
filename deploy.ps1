@@ -112,6 +112,13 @@ function Get-Prop($Obj, [string]$Name) {
   return $null
 }
 function Clear-Secrets { foreach ($v in $SecretVars) { Remove-Item -Path "Env:$v" -ErrorAction SilentlyContinue } }
+# Live checks: a SKIP line (device lock is off in the admin settings) is a pass, not a failure; the
+# scripts still end with "ALL PASSED (N skipped: ...)". Returns how many steps were skipped.
+function Get-Skips([string]$Text) {
+  $sk = @($Text -split "`n" | Where-Object { $_ -match '\bSKIP\s+device lock is off' })
+  foreach ($l in $sk) { Write-Log ("  skipped (counts as pass): " + ($l -replace '^\s*\d\d:\d\d\s+', '')) 'Yellow' }
+  return $sk.Count
+}
 function Get-Json([string]$Url) {
   try {
     $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 70 -Headers @{ 'Cache-Control' = 'no-cache' }
@@ -448,10 +455,13 @@ try {
     $uiDir = Join-Path $LogDir "ui_$Stamp"
     $s2 = Invoke-Logged 'node' @('scripts/smoke_live_ui.mjs', $settings.web_url, $settings.api_url, '--out', $uiDir) $Backend
     if ($s2.Code -ne 0 -or $s2.Text -notmatch 'ALL PASSED') { Stop-Deploy "smoke_live_ui.mjs had a FAIL (screenshots in $uiDir). The new version IS live." }
+    $skUi = Get-Skips $s2.Text
     $s3 = Invoke-Logged 'node' @('scripts/check_device_reset_live.mjs', $settings.api_url) $Backend
     if ($s3.Code -ne 0 -or $s3.Text -notmatch 'ALL PASSED') { Stop-Deploy 'check_device_reset_live.mjs did not end with ALL PASSED. The new version IS live.' }
+    $skDev = Get-Skips $s3.Text
     Clear-Secrets
-    Set-State 'live checks' "smoke_live ALL PASSED, UI check ALL PASSED (screenshots $uiDir), device reset ALL PASSED"
+    $skNote = if ($skUi + $skDev) { " ($($skUi + $skDev) device-lock step(s) skipped: device lock is off)" } else { '' }
+    Set-State 'live checks' "smoke_live ALL PASSED, UI check ALL PASSED (screenshots $uiDir), device reset ALL PASSED$skNote"
   }
 
   # ---------------- 8. real phone ----------------
