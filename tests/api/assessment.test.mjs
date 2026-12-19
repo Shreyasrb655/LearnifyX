@@ -263,3 +263,33 @@ test('no evaluation for a class yet: no gate, and the student is told it is comi
   await get('/subjects/mine', u); // learning routes answer, no 403
   await fails('POST', '/assessments/evaluation/start', { token: u.token }, 404);
 });
+
+test('a hand-in never waits for the shared topics/questions rows another transaction holds (TiDB locks them for foreign keys)', async () => {
+  // CI runs 1 and 2 on TiDB: with foreign key checks on, every student's hand-in locked the same topics and
+  // questions rows, so a class handing in at once deadlocked or hit "pessimistic lock retry limit reached".
+  // Here another transaction holds those rows for the whole hand-in; the hand-in must not wait for them.
+  const runs = [];
+  for (const kind of ['evaluation', 'topic']) {
+    const u = await student({ cleared: kind === 'topic' });
+    const at = kind === 'evaluation' ? await startEval(u) : await startTopic(u, 42);
+    runs.push({ kind, u, at, answers: await answersFor(at.questions, (i) => i % 2 === 0) });
+  }
+  const qids = runs.flatMap((r) => r.at.questions.map((q) => q.question_id));
+  const [rows] = await db().query('SELECT DISTINCT topic_id FROM assessment_questions WHERE id IN (?)', [qids]);
+  const holder = await db().getConnection();
+  try {
+    await holder.query('SET SESSION innodb_lock_wait_timeout = 10').catch(() => {}); // a regression fails fast
+    await holder.beginTransaction();
+    await holder.query('SELECT id FROM topics WHERE id IN (?) FOR UPDATE', [rows.map((r) => r.topic_id)]);
+    await holder.query('SELECT id FROM assessment_questions WHERE id IN (?) FOR UPDATE', [qids]);
+    for (const { kind, u, at, answers } of runs) {
+      const t0 = Date.now();
+      const r = await api('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers } });
+      assert.equal(r.status, 200, `${kind}: ${r.status} ${r.text.slice(0, 200)}`);
+      assert.ok(Date.now() - t0 < 5000, `${kind} hand-in took ${Date.now() - t0} ms behind the held rows`);
+    }
+  } finally {
+    await holder.rollback().catch(() => {});
+    holder.release();
+  }
+});

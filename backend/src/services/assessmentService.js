@@ -1,6 +1,6 @@
 import pool from '../config/database.js';
 import { evaluationStartsOf, startFrom } from './evaluationStarts.js';
-import { lockParentRows, withTransaction } from '../utils/transaction.js';
+import { withTransaction } from '../utils/transaction.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
@@ -500,11 +500,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
       Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null, rubric ? JSON.stringify(rubric) : null]);
   }
 
-  // The answer rows point at topics and questions that other students handing in at the same moment point
-  // at too. Lock them first, in id order, so TiDB's foreign-key locks queue instead of deadlocking; only
-  // after grading, so the slow part (task solvers) never runs while holding them.
-  await lockParentRows(conn, 'topics', questions.map((q) => q.topic_id));
-  await lockParentRows(conn, 'assessment_questions', questions.map((q) => q.id));
+  // Inserted after grading, so the slow part (task solvers) never runs while this attempt's rows are locked.
   for (const r of rows) {
     await conn.execute(
       `INSERT INTO assessment_answers
@@ -617,6 +613,19 @@ export function lateBySeconds(attempt) {
   return over > LATE_GRACE_SECONDS ? over : 0;
 }
 
+/**
+ * Hand in an attempt (evaluation, topic test, class test: every submit path, also the server's own
+ * hand-ins, comes here). One transaction, rows locked in this order, all of them the student's own:
+ *   1 assessment_attempts (this attempt, FOR UPDATE)  2 assessment_answers (this attempt)
+ *   3 assessment_attempts (update)  4 topic_mastery (this student, ascending topic id)
+ *   5 user_rewards (FOR UPDATE) -> user_badges, user_quests  6 users (evaluation gate).
+ * Foreign key checks are off for it (see withTransaction): every topic/question id written was read
+ * from the database inside this transaction, and with the checks on TiDB made every student in a class
+ * wait for the same topics/questions rows. Retried whole on a deadlock; the status check in step 1 and
+ * the rewards inside the transaction keep a retry from giving a second result or reward.
+ * Nothing is written outside the transaction here; notifications about hand-ins are sent by the
+ * callers after it commits (liveTestService strike hooks).
+ */
 export async function submitAttempt(userId, attemptId, answers) {
   return withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
@@ -656,7 +665,8 @@ export async function submitAttempt(userId, attemptId, answers) {
     }
 
     const topics = [];
-    for (const t of graded.topics) {
+    // Ascending topic id: the same order in every hand-in, so two of one student's never cross.
+    for (const t of [...graded.topics].sort((x, y) => x.topic_id - y.topic_id)) {
       // An evaluation topic the student skipped entirely says nothing about them: leave its
       // diagnostic as it was instead of recording a 0.
       if (attempt.kind === 'evaluation' && t.answered === 0) {
@@ -671,6 +681,8 @@ export async function submitAttempt(userId, attemptId, answers) {
       topics.push({ ...t, skipped: false, state: m.state, mastery_score: m.mastery_score, prev_best_topic_test_score: m.prev_best_topic_test_score,
         ...(attempt.kind === 'evaluation' ? { start: startFrom(t.answered_score, t.answered) } : {}) });
     }
+    const served = new Map(graded.topics.map((t, k) => [t.topic_id, k]));
+    topics.sort((x, y) => served.get(x.topic_id) - served.get(y.topic_id)); // back to the order the student saw
     const rewards = await awardForAttempt(conn, userId, { kind: attempt.kind, overallPct: graded.overallPct, topics });
     // eval-gate: a submitted evaluation (also one the timer or an admin ended) unlocks the learning pages.
     if (attempt.kind === 'evaluation') await markEvaluationCleared(conn, userId);
@@ -683,7 +695,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       ...rewards,
       ...(lateBy ? { late: true, late_by_seconds: lateBy } : {}),
     };
-  });
+  }, { foreignKeyChecks: false });
 }
 
 /**
