@@ -467,11 +467,8 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   if (new Set(ids).size !== ids.length) throw ApiError.badRequest('Each question can only be answered once');
 
   const byQuestion = new Map(answers.map((a) => [a.question_id, a]));
-  // The answer rows below point at these topics and questions, which other students handing in at the
-  // same moment point at too: lock them first, in id order, so TiDB's foreign-key locks queue, not deadlock.
-  await lockParentRows(conn, 'topics', questions.map((q) => q.topic_id));
-  await lockParentRows(conn, 'assessment_questions', questions.map((q) => q.id));
   const perTopic = new Map();
+  const rows = []; // assessment_answers rows, inserted after grading (see below)
   let correctCount = 0;
   let partialSum = 0;
   const outcomes = []; // per question, in served order: right/wrong only, never the answer key
@@ -496,16 +493,23 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     if (isAnswered(response)) { t.answered++; t.answeredSum = (t.answeredSum ?? 0) + partial_score; if (is_correct) t.correct = (t.correct ?? 0) + 1; }
     perTopic.set(q.topic_id, t);
 
+    // An unanswered task scores 0 but is_correct stays NULL in every test kind (evaluation since logic-fixes 2.2,
+    // topic and class tests since test-suite decision 1.3), so knowledge tracing never reads it.
+    rows.push([attemptId, q.id, q.topic_id, position, answer && isAnswered(response) ? JSON.stringify(response) : null,
+      !isAnswered(response) ? null : is_correct ? 1 : 0,
+      Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null, rubric ? JSON.stringify(rubric) : null]);
+  }
+
+  // The answer rows point at topics and questions that other students handing in at the same moment point
+  // at too. Lock them first, in id order, so TiDB's foreign-key locks queue instead of deadlocking; only
+  // after grading, so the slow part (task solvers) never runs while holding them.
+  await lockParentRows(conn, 'topics', questions.map((q) => q.topic_id));
+  await lockParentRows(conn, 'assessment_questions', questions.map((q) => q.id));
+  for (const r of rows) {
     await conn.execute(
       `INSERT INTO assessment_answers
          (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at, rubric)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      // An unanswered task scores 0 but is_correct stays NULL in every test kind (evaluation since logic-fixes 2.2,
-      // topic and class tests since test-suite decision 1.3), so knowledge tracing never reads it.
-      [attemptId, q.id, q.topic_id, position, answer && isAnswered(response) ? JSON.stringify(response) : null,
-        !isAnswered(response) ? null : is_correct ? 1 : 0,
-        Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null, rubric ? JSON.stringify(rubric) : null]
-    );
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r);
   }
 
   return {
