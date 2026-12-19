@@ -21,7 +21,7 @@ function checkApiUrl(mode) {
 }
 
 // The build writes dist/version.json with the commit it was built from (Render sets RENDER_GIT_COMMIT
-// at build time), so deploy.ps1 can tell when the new static site is live.
+// at build time), so deploy.ps1 can tell when the new static site is live; node: the Node version that built it.
 function versionFile() {
   return {
     name: 'learnifyx-version-json',
@@ -30,7 +30,7 @@ function versionFile() {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: JSON.stringify({ commit: process.env.RENDER_GIT_COMMIT || null, built_at: new Date().toISOString() }) + '\n',
+        source: JSON.stringify({ commit: process.env.RENDER_GIT_COMMIT || null, node: process.version, built_at: new Date().toISOString() }) + '\n',
       })
     },
   }

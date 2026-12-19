@@ -1,11 +1,21 @@
 <#
 .SYNOPSIS
-  One-command LearnifyX deploy: TiDB backup + migration + tasks, push master, wait for Render, live checks.
+  One-command LearnifyX deploy of the CURRENT branch (not master): push the branch and wait for the GitHub
+  Actions run "tests" on that commit, then TiDB backup + migration + tasks, fast-forward and push master,
+  wait for Render, live checks.
 
 .DESCRIPTION
   .\deploy.ps1           real deploy to TiDB + Render (asks the TiDB password; one "Continue? (y/n)" before the push)
   .\deploy.ps1 -DryRun   the same steps against the LOCAL database with TiDB's sql_mode; no tags, no push,
-                         no Render wait, no live checks (each is said clearly)
+                         no GitHub Actions wait, no Render wait, no live checks (each is said clearly)
+
+  Deploys whatever branch is checked out (e.g. test-suite); refuses master and a detached HEAD.
+  Step 0b (real run only, before any database or Render change): git push origin <branch>, then waits for
+  the GitHub Actions workflow "tests" on that exact commit: with the gh CLI (gh auth status, gh run watch)
+  if it is installed and signed in, otherwise it prints the Actions URL and asks "Is the run green? (y/n)".
+  Red or cancelled = stop, print the failing jobs/tests, change nothing.
+  If anything fails after master is pushed, Render's rollback steps are printed with the commit that was
+  live before this deploy (origin/master at the start).
   .\deploy.ps1 -CheckOnly  step 0 exactly as the real run does it (deploy.local.json prompts/save, TiDB
                          connection check, git fetch origin), then stops: changes nothing, pushes nothing
 
@@ -24,7 +34,9 @@ Set-StrictMode -Version 2.0
 $Root = $PSScriptRoot
 $Backend = Join-Path $Root 'backend'
 $Stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-$Branch = 'logic-fixes'
+$Branch = $null                 # the checked-out branch, read in step 0
+$ExpectedRollback = '3719fa0'   # what origin/master (= live on Render) was when this script was last updated
+$Workflow = 'tests.yml'         # .github/workflows/tests.yml, name: tests
 $Migration = Join-Path $Root 'database\migrations\tidb_29_logic_fixes.sql'
 $LocalConfig = Join-Path $Root 'deploy.local.json'
 $TidbSqlMode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
@@ -40,6 +52,8 @@ $PrevOutputEncoding = [Console]::OutputEncoding
 
 # What has happened so far, for the failure message.
 $State = [ordered]@{}
+$RollbackTo = $null
+$backupDir = $null
 $script:CurrentStep = 'start'
 
 function Write-Log {
@@ -150,8 +164,10 @@ try {
   # ---------------- 0. checks ----------------
   Start-Step '0' 'Checks'
   $cur = (Get-Git @('branch', '--show-current')).Out
-  if ($cur -ne $Branch) { Stop-Deploy "current branch is '$cur', not '$Branch'. Run: git switch $Branch" }
-  Write-Log "  ok   branch is $Branch"
+  if (-not $cur) { Stop-Deploy 'HEAD is detached. Switch to the branch you want to deploy (git switch <branch>).' }
+  if ($cur -eq 'master') { Stop-Deploy 'the current branch is master. Deploy from the feature branch (e.g. git switch test-suite); this script never pushes master directly.' }
+  $Branch = $cur
+  Write-Log "  ok   deploying branch $Branch"
   $dirty = (Get-Git @('status', '--porcelain', '--untracked-files=no')).Out
   if ($dirty) { Stop-Deploy "the working tree has uncommitted changes:`n$dirty`nCommit or stash them first." }
   $untracked = @((Get-Git @('ls-files', '--others', '--exclude-standard')).Out -split "`n" | Where-Object { $_ })
@@ -166,6 +182,11 @@ try {
   } elseif ((Get-Git @('merge-base', '--is-ancestor', 'origin/master', $Branch)).Code -ne 0) {
     Stop-Deploy "origin/master has commits that $Branch does not, so the push would be rejected. Merge them first."
   } else { Write-Log "  ok   origin/master is an ancestor of $Branch (the push will fast-forward)" }
+  # The commit Render runs now = what to roll back to if the new version misbehaves.
+  $RollbackTo = (Get-Git @('rev-parse', '--short=7', 'origin/master')).Out
+  if (-not $RollbackTo) { $RollbackTo = $ExpectedRollback }
+  if ($RollbackTo -ne $ExpectedRollback) { Write-Log ("  note origin/master is {0}, not {1}: {0} is the rollback commit" -f $RollbackTo, $ExpectedRollback) 'Yellow' }
+  Write-Log "  ok   rollback commit (live now, origin/master): $RollbackTo"
   $node = Invoke-Logged 'node' @('--version')
   if ($node.Code -ne 0) { Stop-Deploy 'node is not available on PATH' }
   Write-Log "  ok   node $($node.Text)"
@@ -204,6 +225,82 @@ try {
     throw (New-Object System.Exception 'DEPLOYCHECKONLY')
   }
 
+  # ---------------- 0b. push the branch + GitHub Actions "tests" ----------------
+  Start-Step '0b' "Push $Branch + GitHub Actions `"tests`""
+  $head = (Get-Git @('rev-parse', 'HEAD')).Out
+  $repo = ''
+  $originUrl = (Get-Git @('remote', 'get-url', 'origin')).Out
+  if ($originUrl -match 'github\.com[:/]+([^/]+)/([^/]+?)(\.git)?/?$') { $repo = "$($Matches[1])/$($Matches[2])" }
+  if (-not $repo) { Stop-Deploy "origin ($originUrl) is not a GitHub repository, so the GitHub Actions run cannot be checked" }
+  $actionsUrl = "https://github.com/$repo/actions/workflows/$Workflow`?query=branch%3A$Branch"
+  $gh = Get-Command gh -ErrorAction SilentlyContinue
+  if ($DryRun) {
+    Write-Log ("  DRY RUN: skipped `"git push origin {0}`" and the wait for the `"tests`" run on {1}." -f $Branch, $head.Substring(0, 7)) 'Yellow'
+    Write-Log ("  DRY RUN: the real run would use {0}" -f $(if ($gh) { "gh ($($gh.Source)): gh auth status, then gh run watch" } else { "no gh CLI on PATH -> it prints $actionsUrl and asks `"Is the run green? (y/n)`"" })) 'Yellow'
+  } else {
+    if ($Branch -eq 'master') { Stop-Deploy 'refusing to push master in this step' }   # checked in step 0 too
+    if ([Console]::IsInputRedirected) { $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never' }
+    $pb = Invoke-Logged 'git' @('push', 'origin', $Branch)
+    Remove-Item Env:GIT_TERMINAL_PROMPT, Env:GCM_INTERACTIVE -ErrorAction SilentlyContinue
+    if ($pb.Code -ne 0) { Stop-Deploy "git push origin $Branch failed (network or GitHub sign-in). Nothing else was done." }
+    Set-State 'branch pushed' "$Branch $($head.Substring(0, 7)) (master and Render unchanged)"
+
+    $useGh = $false
+    if ($gh) {
+      $au = Invoke-Logged 'gh' @('auth', 'status')
+      if ($au.Code -eq 0) { $useGh = $true } else { Write-Log '  gh is installed but not signed in (gh auth login); asking you instead.' 'Yellow' }
+    } else { Write-Log '  gh CLI not found on PATH; asking you instead.' 'Yellow' }
+
+    if ($useGh) {
+      # Find the run for this exact commit (it can take a few seconds to appear after the push).
+      $run = $null
+      $findUntil = (Get-Date).AddMinutes(5)
+      while (-not $run) {
+        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { $js = & gh run list -R $repo --workflow $Workflow --branch $Branch --limit 30 --json 'databaseId,headSha,status,conclusion,url,event,createdAt' 2>$null } finally { $ErrorActionPreference = $old }
+        if ($LASTEXITCODE -eq 0 -and $js) {
+          $run = @(("$js" | ConvertFrom-Json) | Where-Object { $_.headSha -eq $head } | Sort-Object createdAt -Descending) | Select-Object -First 1
+        }
+        if ($run) { break }
+        if ((Get-Date) -gt $findUntil) { Stop-Deploy "no `"tests`" run for $($head.Substring(0, 7)) appeared within 5 minutes. Check $actionsUrl. Nothing else was done." }
+        Write-Log '  waiting for the "tests" run of this commit to appear...'
+        Start-Sleep -Seconds 10
+      }
+      Write-Log ("  run {0} ({1}): {2}" -f $run.databaseId, $run.event, $run.url)
+      Write-Log '  > gh run watch (live view below; the run takes ~15-25 minutes)'
+      $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+      try { & gh run watch $run.databaseId -R $repo --exit-status --interval 30 } finally { $ErrorActionPreference = $old }
+      $view = Invoke-Logged 'gh' @('run', 'view', "$($run.databaseId)", '-R', $repo, '--json', 'status,conclusion,url,jobs')
+      $v = $null
+      try { $v = $view.Text | ConvertFrom-Json } catch { }
+      if ($null -eq $v) { Stop-Deploy "could not read the result of run $($run.databaseId) ($($run.url)). Nothing else was done." }
+      if ($v.status -ne 'completed' -or $v.conclusion -ne 'success') {
+        Write-Log ("  run {0}: status {1}, conclusion {2}" -f $run.databaseId, $v.status, $v.conclusion) 'Red'
+        foreach ($j in @($v.jobs)) {
+          if (@('success', 'skipped') -contains "$($j.conclusion)") { continue }
+          Write-Log ("  job '{0}': {1}" -f $j.name, $(if ($j.conclusion) { $j.conclusion } else { $j.status })) 'Red'
+          foreach ($st in @($j.steps)) { if (@('failure', 'cancelled', 'timed_out') -contains "$($st.conclusion)") { Write-Log ("    step '{0}': {1}" -f $st.name, $st.conclusion) 'Red' } }
+        }
+        # The failing tests: tests/run.mjs prints "x <suite>: <test>" lines and a summary table.
+        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { $lf = @(& gh run view $run.databaseId -R $repo --log-failed 2>$null) } finally { $ErrorActionPreference = $old }
+        $esc = [char]27
+        $hits = @($lf | ForEach-Object { ("$_" -replace "$esc\[[0-9;]*m", '') } | Where-Object { $_ -match '\sx \S+: |FAILED|Stopped early|##\[error\]' } | Select-Object -Last 50)
+        if ($hits.Count) { Write-Log '  failing tests / errors (from gh run view --log-failed):' 'Red'; $hits | ForEach-Object { Write-Log ("    " + ($_ -replace '^[^\t]*\t[^\t]*\t', '')) 'Red' } }
+        Write-Log "  full run: $($v.url) (report artifact: test-results)" 'Red'
+        Stop-Deploy ("the GitHub Actions run `"tests`" on {0} is {1}. No database, master or Render change was made." -f $head.Substring(0, 7), $(if ($v.conclusion) { $v.conclusion } else { $v.status }))
+      }
+      Set-State 'github actions' "tests run $($run.databaseId) green on $($head.Substring(0, 7))"
+    } else {
+      Write-Log "  Open: $actionsUrl" 'Yellow'
+      Write-Log ("  Wait for the `"tests`" run of commit {0} to FINISH (about 15-25 minutes), then answer." -f $head.Substring(0, 7)) 'Yellow'
+      $g = (Read-Answer 'Is the run green? (y/n)').Trim().ToLower()
+      Write-Log "  Is the run green? (y/n) -> $g"
+      if ($g -ne 'y') { Stop-Deploy "the `"tests`" run is not green (your answer). Look at the failing jobs at $actionsUrl. No database, master or Render change was made." }
+      Set-State 'github actions' "tests run on $($head.Substring(0, 7)) green (confirmed by you)"
+    }
+  }
+
   # ---------------- 1. tags ----------------
   Start-Step '1' 'Tags'
   $tags = [ordered]@{ 'pre-logic-fixes' = 'master'; 'final-pass-2' = $Branch }
@@ -231,7 +328,11 @@ try {
   Start-Step '3' 'Migration tidb_29_logic_fixes.sql'
   $m = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'migrate', $Migration, '--skip', 'chk_aq_options_by_type') $Backend
   if ($m.Code -ne 0) { Stop-Deploy "the migration stopped at a statement that failed (see ERROR above). Statements before it are applied; the backup is in $backupDir." }
-  Set-State 'migration' (($m.Text -split "`n" | Where-Object { $_ -like 'OK: *' } | Select-Object -Last 1) -replace '^OK: ', '')
+  $mOk = (($m.Text -split "`n" | Where-Object { $_ -like 'OK: *' } | Select-Object -Last 1) -replace '^OK: ', '')
+  # tidb_29 is already on TiDB: every statement must report "already applied" (or the one skipped check).
+  if ($mOk -notmatch '\b0 applied, [1-9]\d* already applied') { Stop-Deploy "the migration did not report `"0 applied, N already applied`" (got: $mOk). tidb_29 was expected to be applied already; stopping before any push. The backup is in $backupDir." }
+  Write-Log "  ok   tidb_29 already applied: $mOk"
+  Set-State 'migration' $mOk
 
   # ---------------- 4. tasks ----------------
   Start-Step '4' 'Tasks and TiDB audit'
@@ -265,7 +366,7 @@ try {
   # ---------------- 5. git ----------------
   Start-Step '5' 'Git: master fast-forward + push'
   if ($DryRun) {
-    Write-Log '  DRY RUN: skipped "git fetch . logic-fixes:master", "git push origin master" and the tag push.' 'Yellow'
+    Write-Log ("  DRY RUN: skipped `"git fetch . {0}:master`", `"git push origin master`" and the tag push." -f $Branch) 'Yellow'
   } else {
     $f = Invoke-Logged 'git' @('fetch', '.', "${Branch}:master")
     if ($f.Code -ne 0) { Stop-Deploy "git fetch . ${Branch}:master failed; master was not moved. Nothing pushed." }
@@ -318,12 +419,22 @@ try {
       if ($done.Count -lt $svc.Count) { Start-Sleep -Seconds 20 }
     }
     Set-State 'render' "api, ml and web run $($head.Substring(0, 7))"
+    # Runtime versions: API and the web build on Node 24 (render.yaml NODE_VERSION 24, engines 24.x);
+    # the ML service is Python (PYTHON_VERSION in render.yaml), so it reports python, not node.
+    $apiLive = Get-Json ($svc['api'] + '?t=v' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+    $webLive = Get-Json ($svc['web'] + '?t=v' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+    $mlLive = Get-Json ($svc['ml'] + '?t=v' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+    $apiNode = "$(Get-Prop $apiLive 'node')"; $webNode = "$(Get-Prop $webLive 'node')"; $mlPy = "$(Get-Prop $mlLive 'python')"
+    Write-Log ("  runtimes: api node {0} | web built with node {1} | ml python {2}" -f $apiNode, $webNode, $mlPy)
+    if ($apiNode -notmatch '^v24\.') { Stop-Deploy "the API reports Node '$apiNode', not 24.x. The new version IS live." }
+    if ($webNode -notmatch '^v24\.') { Stop-Deploy "the web build reports Node '$webNode', not 24.x. The new version IS live." }
+    Set-State 'runtimes' "api node $apiNode, web node $webNode, ml python $mlPy"
   }
 
   # ---------------- 7. live checks ----------------
-  Start-Step '7' 'Live smoke test + live UI check'
+  Start-Step '7' 'Live smoke test + live UI check + device reset check'
   if ($DryRun) {
-    Write-Log '  DRY RUN: skipped smoke_live.mjs and smoke_live_ui.mjs (they run against the live site).' 'Yellow'
+    Write-Log '  DRY RUN: skipped smoke_live.mjs, smoke_live_ui.mjs and check_device_reset_live.mjs (they run against the live site).' 'Yellow'
   } else {
     $env:SMOKE_ADMIN_EMAIL = (Read-Answer 'Teacher/admin email for the live checks').Trim()
     $env:SMOKE_ADMIN_PASSWORD = Read-Secret 'Password (hidden)'
@@ -332,8 +443,10 @@ try {
     $uiDir = Join-Path $LogDir "ui_$Stamp"
     $s2 = Invoke-Logged 'node' @('scripts/smoke_live_ui.mjs', $settings.web_url, $settings.api_url, '--out', $uiDir) $Backend
     if ($s2.Code -ne 0 -or $s2.Text -notmatch 'ALL PASSED') { Stop-Deploy "smoke_live_ui.mjs had a FAIL (screenshots in $uiDir). The new version IS live." }
+    $s3 = Invoke-Logged 'node' @('scripts/check_device_reset_live.mjs', $settings.api_url) $Backend
+    if ($s3.Code -ne 0 -or $s3.Text -notmatch 'ALL PASSED') { Stop-Deploy 'check_device_reset_live.mjs did not end with ALL PASSED. The new version IS live.' }
     Clear-Secrets
-    Set-State 'live checks' "smoke_live ALL PASSED, UI check ALL PASSED (screenshots $uiDir)"
+    Set-State 'live checks' "smoke_live ALL PASSED, UI check ALL PASSED (screenshots $uiDir), device reset ALL PASSED"
   }
 
   # ---------------- 8. real phone ----------------
@@ -343,18 +456,16 @@ try {
   } else {
     $ok = (Read-Answer 'Quick real-phone check: open the site on your phone, join nothing, just log in and open one task page. Layout OK and no errors? (y/n)').Trim().ToLower()
     Write-Log "  phone check -> $ok"
-    if ($ok -eq 'y') {
+    if ($ok -eq 'y' -and (Get-Git @('rev-parse', '-q', '--verify', 'refs/tags/demo-saturday')).Code -eq 0) {
+      Write-Log '  skip demo-saturday already exists (from an earlier deploy); not moved'
+    } elseif ($ok -eq 'y') {
       $r = Invoke-Logged 'git' @('tag', 'demo-saturday', 'master')
       if ($r.Code -ne 0) { Stop-Deploy 'could not create tag demo-saturday (does it exist already?)' }
       $r = Invoke-Logged 'git' @('push', 'origin', 'demo-saturday')
       if ($r.Code -ne 0) { Stop-Deploy 'pushing tag demo-saturday failed (the deploy itself is fine)' }
       Set-State 'demo tag' 'demo-saturday pushed'
     } else {
-      Write-Log '  Roll back on Render, for each service (learnifyx-api, learnifyx-ml, learnifyx-web):' 'Yellow'
-      Write-Log '    open the service -> Events (or Deploys) -> the previous successful deploy -> Rollback.' 'Yellow'
-      Write-Log "  The TiDB backup taken before the migration is in: $backupDir" 'Yellow'
-      Write-Log '  The migration only added columns and tables, so the old version runs on the migrated database.' 'Yellow'
-      Stop-Deploy 'the real-phone check failed; follow the rollback steps above.'
+      Stop-Deploy 'the real-phone check failed; follow the Render rollback steps below.'
     }
   }
 
@@ -379,7 +490,21 @@ try {
     Write-Log ("FAILED at step {0}: {1}" -f $script:CurrentStep, $msg) 'Red'
     Write-Log 'State now:' 'Red'
     if ($State.Count) { foreach ($k in $State.Keys) { Write-Log ("  {0}: {1}" -f $k, $State[$k]) 'Red' } } else { Write-Log '  nothing was changed' 'Red' }
-    if (-not $State.Contains('pushed')) { Write-Log '  nothing was pushed; Render still runs the previous version' 'Red' }
+    if ($State.Contains('pushed')) {
+      # master is pushed, so Render runs (or is building) the new version: how to go back.
+      $rb = if ($RollbackTo) { $RollbackTo } else { $ExpectedRollback }
+      Write-Log ''
+      Write-Log ("ROLLBACK on Render to commit {0} (the version that was live before this deploy):" -f $rb) 'Yellow'
+      Write-Log '  For each service, learnifyx-api, learnifyx-ml and learnifyx-web, in the Render Dashboard:' 'Yellow'
+      Write-Log ("    open the service -> Events -> the successful deploy of commit {0} -> Rollback -> confirm." -f $rb) 'Yellow'
+      Write-Log '  Wait until each shows that deploy as Live (the API health check is /api/health/live).' 'Yellow'
+      Write-Log '  A Dashboard rollback turns OFF auto-deploy for that service; turn it back on in Settings once a fix is pushed.' 'Yellow'
+      if ($backupDir) { Write-Log "  TiDB backup taken before the migration: $backupDir" 'Yellow' }
+      Write-Log '  The migration only adds columns and tables, so the old version runs on the migrated database.' 'Yellow'
+      Write-Log '  GitHub master stays on the new commit; do not force-push it. Fix forward and deploy again.' 'Yellow'
+    } elseif ($State.Contains('branch pushed')) {
+      Write-Log "  only $Branch was pushed (for GitHub Actions); master and Render are unchanged" 'Red'
+    } else { Write-Log '  nothing was pushed; Render still runs the previous version' 'Red' }
     Write-Log "Log: $LogFile" 'Red'
     $exitCode = 1
   } else {
