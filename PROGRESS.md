@@ -120,7 +120,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261221_182454.sql
 - [x] 2 Roadmap / today's lesson reasons match the real level (topicReason.js, ML reco reasons)
 - [x] 3 One-item topics (Intro DBMS, Informed Search, ML): rule left as is, viva note in the report (their only items are visual tap_rows / having_slider items; the task engine has no solver kind for them: a second verified item needs a new task kind)
 - [x] 4 Submit dialog wording (evaluation vs topic/class tests)
-- [ ] 5 Dashboard stuck after the evaluation + test
+- [x] 5 Dashboard stuck after the evaluation + test (cause: Render ML_SERVICE_TIMEOUT_MS 30 s > browser 25 s, ML asleep after the evaluation; fix: student reads wait 8 s then stale state, ML woken on submit, stale re-ask every 10 s; tests/unit/ml-wait.test.mjs)
 - [ ] 6 Steve chat models (live error, STEVE_MODELS)
 - [ ] 7 Steve bubble contrast (AA, light + dark)
 - [ ] VERIFY 3 throwaway students (weak / average / strong), table, 360 px + desktop shots

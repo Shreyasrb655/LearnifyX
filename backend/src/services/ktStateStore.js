@@ -56,16 +56,16 @@ export async function fallbackKtState(userId) {
 }
 
 /** ML state via `fetch`; saved on success. If the ML service is down (502/503/timeout), the fallback. */
-export async function ktStateOrFallback(userId, fetch) {
+export async function ktStateOrFallback(userId, fetch, fallback = fallbackKtState) {
   try {
     const state = await fetch();
     saveKtState(userId, state).catch(() => {});
     return state;
   } catch (err) {
     if (![502, 503].includes(err?.statusCode)) throw err;
-    const fallback = await fallbackKtState(userId).catch(() => null);
-    if (!fallback) throw err;
-    return fallback;
+    const saved = await fallback(userId).catch(() => null);
+    if (!saved) throw err;
+    return saved;
   }
 }
 

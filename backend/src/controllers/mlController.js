@@ -1,4 +1,4 @@
-import { mlRequest } from '../services/mlService.js';
+import { mlRequest, STUDENT_ML_WAIT_MS } from '../services/mlService.js';
 import { cachedMl } from '../services/monitorService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { evaluationStarts } from '../services/personalise/personaliseService.js';
@@ -30,8 +30,9 @@ export const getKtMetrics = async (req, res) => {
 };
 
 // Final pass A3: with the ML service asleep, the last saved state comes back marked stale ("updating...").
+// personalise-fixes 5: pages wait at most STUDENT_ML_WAIT_MS, then get the saved state marked stale.
 const ktState = async (id, res) => {
-  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`));
+  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`, { timeoutMs: STUDENT_ML_WAIT_MS }));
   res.json({ success: true, data });
 };
 
@@ -49,7 +50,7 @@ const ktTrajectory = async (id, req, res) => {
 export const getKtState = async (req, res) => {
   const id = studentId(req);
   // Final pass B2: not the 1-5 minute cache, so the teacher sees the same knowledge as the student right after a test.
-  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`));
+  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`, { timeoutMs: STUDENT_ML_WAIT_MS }));
   res.json({ success: true, data });
 };
 
@@ -154,7 +155,8 @@ export function withEvaluationStarts(data, starts, limit) {
 const recommendations = async (id, req, res) => {
   const limit = Number(req.query.limit) > 0 ? Number(req.query.limit) : null;
   // Ask for a few more, since evaluation-strong topics may drop out.
-  const data = await mlRequest(`/reco/student/${id}`, { query: { limit: limit ? limit + 6 : undefined } });
+  // A slow ML service answers 503 in STUDENT_ML_WAIT_MS; the dashboard then orders topics by knowledge.
+  const data = await mlRequest(`/reco/student/${id}`, { query: { limit: limit ? limit + 6 : undefined }, timeoutMs: STUDENT_ML_WAIT_MS });
   const starts = await evaluationStarts(id).catch(() => new Map());
   res.json({ success: true, data: withEvaluationStarts(data, starts, limit) });
 };

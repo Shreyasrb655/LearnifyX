@@ -34,12 +34,27 @@ export function loadMyKnowledge() {
   return pending;
 }
 
+// personalise-fixes 5: while the page shows the saved knowledge ("Updating..."), ask again every
+// STALE_RETRY_MS (up to STALE_RETRIES times) so it turns fresh by itself once the ML service is awake.
+export const STALE_RETRY_MS = 10000;
+export const STALE_RETRIES = 9;
+
 export function useMyKnowledge() {
   const [k, setK] = useState(undefined);
   useEffect(() => {
     let alive = true;
-    loadMyKnowledge().then((r) => { if (alive) setK(r); });
-    return () => { alive = false; };
+    let timer = null;
+    let tries = 0;
+    const load = () => loadMyKnowledge().then((r) => {
+      if (!alive) return;
+      setK((prev) => (r === null && prev ? prev : r)); // a failed re-ask keeps what is shown
+      if ((r?.stale || (r === null && tries > 0)) && tries < STALE_RETRIES) {
+        tries += 1;
+        timer = setTimeout(load, STALE_RETRY_MS);
+      }
+    });
+    load();
+    return () => { alive = false; clearTimeout(timer); };
   }, []);
   return k;
 }

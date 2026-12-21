@@ -2,6 +2,20 @@ import { env } from '../config/environment.js';
 import { ApiError } from '../utils/ApiError.js';
 
 /**
+ * personalise-fixes 5: how long a page the student is waiting on (dashboard knowledge, roadmap) waits for
+ * the ML service before it shows the last saved knowledge ("Updating...") instead. It must stay well
+ * under the browser's own 25 s limit (frontend/src/services/api.js): on Render ML_SERVICE_TIMEOUT_MS
+ * is 30 s, so a sleeping ML service (it sleeps during a 30-minute evaluation) made the browser give
+ * up first and retry the same slow call for minutes, leaving the dashboard on grey placeholders.
+ */
+export const STUDENT_ML_WAIT_MS = Math.min(env.ML_SERVICE_TIMEOUT_MS, 8000);
+
+/** Wake the ML service without waiting for it (after an evaluation, before the dashboard asks). */
+export function wakeMl() {
+  mlRequest('/health', { timeoutMs: 90000 }).catch(() => {});
+}
+
+/**
  * Thin client for the internal Python ML service (ml-service/).
  * The browser never calls it directly; controllers call this after auth.
  */
