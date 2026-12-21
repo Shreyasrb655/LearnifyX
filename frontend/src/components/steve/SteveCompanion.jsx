@@ -7,6 +7,7 @@ import SteveChatPanel from './SteveChatPanel';
 import { useSteve } from './steveContext';
 import { steveEvents } from './steveBus';
 import { isLessonFlowLayout, lessonFlowLayout } from './lessonFlowLayout';
+import { useFixedBottom } from './fixedBottom';
 
 const MARGIN = 12; // the edge band Steve lives in
 const PAD = 12; // breathing room he keeps around anything he must not cover
@@ -572,14 +573,16 @@ export default function SteveCompanion() {
 /**
  * Phase 15: Steve on phones and small tablets. One slim bar along the bottom (56 px plus the
  * phone's safe area): Steve, his latest line (two lines; tap it to read all of it), and the chat
- * button. StudentLayout pads every page by the bar's height, so at the end of a page nothing sits
+ * button. StudentLayout pads every page by the bar's measured height (--fixed-bottom, fixedBottom.js), so at the end of a page nothing sits
  * under it, and he never floats over a card or a button.
  */
 function SteveBar({ mood, pose, poseKey, bubble, body, openPanel }) {
   const [openId, setOpenId] = useState(null);
   const expanded = Boolean(bubble) && openId === bubble.id;
+  const barRef = useRef(null);
+  useFixedBottom(barRef);
   return (
-    <div data-steve-root data-steve-bar className="fixed inset-x-0 bottom-0 z-40">
+    <div ref={barRef} data-steve-root data-steve-bar data-fixed-bottom className="fixed inset-x-0 bottom-0 z-40">
       {expanded && (
         <div className="steve-bubble mx-2 mb-2 rounded-2xl border border-card-border bg-card-bg px-3.5 py-2.5 text-sm text-text-main shadow-xl shadow-black/40">
           {body}

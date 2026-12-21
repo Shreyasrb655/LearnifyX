@@ -126,3 +126,4 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261221_182454.sql
 - [x] VERIFY 3 throwaway students (weak / average / strong), table, 360 px + desktop shots (C:\Users\Shreyas\learnifyx_pf_shots)
 - [x] VERIFY full suite (8/8 suites green), verify_task_keys 20/20, tidb_audit 0/0; throwaway students 2667-2670 deleted
 - [x] REPORT (PERSONALISE_FIXES_REPORT.md)
+- [x] FOLLOW-UP mobile overlap: --fixed-bottom padding, worked card clears the dock, tests/e2e/overlap.spec.mjs 14/14; videos 447-452 unapproved locally

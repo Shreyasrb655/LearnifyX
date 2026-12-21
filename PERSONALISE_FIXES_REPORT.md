@@ -67,3 +67,12 @@ git switch personalise-fixes
 ```
 
 Render redeploys all three services from the push; the script checks api, ml and web report the new commit.
+
+## Follow-up: mobile overlap + videos 447-452
+
+- The overlap in `average__dashboard_360` / `average__topics_42_360` was partly the full-page screenshot (a fixed bar is painted where the first screen ends). In a real 360 px screen the end of the page already cleared the bar, but the padding was a guessed 88 px and the lesson dock covered the worked-example lines while Steve played them.
+- Every bar fixed to the bottom (Steve's phone bar, the lesson dock) now reports its measured height as `--fixed-bottom` (`frontend/src/components/steve/fixedBottom.js`). StudentLayout pads the page by it, and `html { scroll-padding-bottom }` uses it.
+- Worked example: as Steve plays each line, the example card scrolls clear of his dock (the whole card when it fits, otherwise the current line).
+- New e2e `tests/e2e/overlap.spec.mjs`: 7 student pages at 360 and 390 px check that the padding is at least the bar's height, that nothing fixed covers content at the end of the page, and that the current worked-example line stays above the dock. 14/14 pass.
+- Videos 447-452 (topic 46, off-topic YouTube cache rows) were unapproved through the admin API on the local DB. The YouTube refresh never resets `approved`. **On the live site, unapprove them in Admin > Videos**: TiDB has its own cache rows, and their ids may differ. The fallback classifier let "search" match SEO and binary search, so new off-topic rows can still appear. That would be a separate fix.
+- Suite after the change: unit, db, api, content, ml, e2e (96/96) and gates are green. In the full run, live failed the 30-student load limit once (submit p95 5420 ms vs 5000 ms) while my dev servers were also running. Run alone, it passed 20/20 (p95 submit 3084 ms). No backend code changed in this follow-up.

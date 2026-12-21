@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { fixedBottomHeight, keepAboveFixedBottom } from '../../steve/fixedBottom';
 import {
   ArrowRight, BookOpen, Check, Database, Flame, FlaskConical, GraduationCap, HelpCircle, Landmark, Mail, Map as MapIcon, Pause, Play,
   RotateCcw, ShieldCheck, ShoppingCart, SkipForward, Snowflake, Sparkles, Stethoscope, Sun, Timer, UserRound, Users, Wrench, X,
@@ -89,6 +90,16 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.id]);
 
+  // Steve's dock is fixed to the bottom on phones: the example card scrolls clear of it as Steve
+  // talks (the whole card when it fits on the screen, else the line he is saying).
+  const cardRef = useRef(null);
+  useEffect(() => {
+    const card = cardRef.current;
+    if (beat < 0 || !card) return;
+    const fits = card.getBoundingClientRect().height <= window.innerHeight - fixedBottomHeight() - 80;
+    keepAboveFixedBottom(fits ? card : card.querySelector(`[data-testid="worked-beat-${beat}"]`));
+  }, [beat, done]);
+
   // Guided: the beats Steve skipped still happen to the scene, so the next mission starts where the full demo ends.
   const finish = () => {
     if (step.rest?.length) apply(step.rest);
@@ -106,7 +117,7 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
   };
 
   return (
-    <div className="scene-card edge-formula mb-3 px-4 py-3" data-testid="worked-player" data-beat={beat} data-done={done ? 'true' : 'false'} data-guided={step.guided ? 'true' : 'false'} data-beats={step.script.length}>
+    <div ref={cardRef} className="scene-card edge-formula mb-3 px-4 py-3" data-testid="worked-player" data-beat={beat} data-done={done ? 'true' : 'false'} data-guided={step.guided ? 'true' : 'false'} data-beats={step.script.length}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-scene-accent/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-scene-accent-ink">
           <GraduationCap className="h-3.5 w-3.5" /> {step.guided ? 'Guided example' : 'Worked example'}

@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Mic, MicOff, MessageCircle, Volume2, VolumeX } from 'lucide-react';
 import SteveCharacter from '../../steve/SteveCharacter';
 import StevePose from '../../steve/StevePose';
+import { useFixedBottom } from '../../steve/fixedBottom';
 
 // Steve inside a scene lesson: the character, his caption bubble with the spoken words lighting up,
 // prediction chips, the push-to-talk mic (or tap chips where the browser can't listen), and the voice
@@ -90,6 +91,7 @@ function DockStrip({ pose, poseKey, towards, moodName, result, puff, caption, sp
     ro?.observe(el);
     return () => { ro?.disconnect(); onDockHeight(0); };
   }, [onDockHeight]);
+  useFixedBottom(ref);
   // Phase 15: the strip is one slim row (60 px): Steve, his caption clamped to two lines, and the
   // mic / ask / mute buttons side by side. Tapping the caption opens the full line (and, on the
   // narrowest phones, the mute button) above the row; prediction chips get a row of their own only
@@ -107,7 +109,7 @@ function DockStrip({ pose, poseKey, towards, moodName, result, puff, caption, sp
     </button>
   );
   return (
-    <aside ref={ref} data-testid="steve-stage" data-steve-layout="dock" data-steve-pose-name={pose} data-steve-mood={moodName} data-steve-result={result} data-speaking={speaking ? 'true' : 'false'}
+    <aside ref={ref} data-testid="steve-stage" data-steve-layout="dock" data-fixed-bottom data-steve-pose-name={pose} data-steve-mood={moodName} data-steve-result={result} data-speaking={speaking ? 'true' : 'false'}
       className="scene-surface fixed inset-x-0 bottom-0 z-50 border-t border-scene-line bg-scene-panel/95 backdrop-blur shadow-scene-lift px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
       <div className="max-w-[1240px] mx-auto">
         {open && (
