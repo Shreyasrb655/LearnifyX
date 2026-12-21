@@ -13,7 +13,9 @@
 //                  learned with it (first test after the approach vs where the student started).
 //
 // Approach rules (first match wins, as written in the Phase 11 spec):
-//   1 knowledge weak                                         -> worked_example
+//   1 knowledge weak, below 45                               -> worked_example (full demo, then "Your turn")
+//     knowledge weak, 45-61                                  -> worked_example, guided variant (Steve
+//                                                                starts each example, the student finishes it)
 //   2 disengaged: 7+ days idle or 2+ abandoned missions      -> story
 //   3 rushing (pace fast + 1.5+ wrong moves a mission)
 //     or exam-revision mode                                  -> recap_drill
@@ -40,6 +42,18 @@ export const STEVE_ROLE = {
 
 export const KT_WEAK_BELOW = 62;
 export const KT_STRONG_FROM = 80;
+// personalise-fixes 1: inside Weak (< 62) the number still matters. Below 45 = still building the
+// basics; 45-61 = has the basics. One rule for the approach, the video ranker and the dashboard.
+export const KT_GUIDED_FROM = 45;
+/** 'basics' (< 45) or 'guided' (45-61) for a weak score; null for any other band or no score. */
+export const weakTier = (score) => {
+  const s = Number(score);
+  if (score == null || !Number.isFinite(s) || s >= KT_WEAK_BELOW) return null;
+  return s >= KT_GUIDED_FROM ? 'guided' : 'basics';
+};
+export const VARIANT_LABEL = { guided: 'Guided worked examples' };
+/** The label shown for an approach (+ its variant). */
+export const approachLabel = (approach, variant = null) => (variant && approach === 'worked_example' && VARIANT_LABEL[variant]) || APPROACH_LABEL[approach];
 export const PACE_FAST_BELOW = 0.6;
 export const PACE_SLOW_ABOVE = 1.5;
 export const PACE_MIN_MISSIONS = 3;
@@ -130,19 +144,19 @@ export function knowledgeFrom({ kt, mastery, topicName, evaluation = null }) {
   if (!startFromEval && kt && kt.level && kt.level !== 'unassessed' && Number.isFinite(Number(kt.knowledge))) {
     const score = r1(kt.knowledge);
     const band = kt.level;
-    return { band, score, source: 'kt', reason: `Knowledge estimate for ${topicName}: ${k0(score)} (${BAND_LABEL[band]}), from knowledge tracing` };
+    return { band, score, tier: weakTier(band === 'weak' ? score : null), source: 'kt', reason: `Knowledge estimate for ${topicName}: ${k0(score)} (${BAND_LABEL[band]}), from knowledge tracing` };
   }
   if (mastery && mastery.state && mastery.state !== 'unassessed') {
     const score = r1(mastery.mastery_score ?? 0);
     const band = mastery.state;
-    return { band, score, source: 'topic_test', reason: `Test score in ${topicName}: ${r1(score)}%${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
+    return { band, score, tier: band === 'weak' ? weakTier(Math.min(score, KT_WEAK_BELOW - 0.1)) : null, source: 'topic_test', reason: `Test score in ${topicName}: ${r1(score)}%${kt === null ? '; knowledge tracing was unavailable, so the test score is used' : ''}` };
   }
   if (evalScore !== null) {
     const score = r1(evaluationStart(evalScore, evaluation.answers ?? 2));
     const band = bandOf(score);
-    return { band, score, source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${k0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
+    return { band, score, tier: weakTier(band === 'weak' ? score : null), source: 'evaluation', reason: `Starting knowledge estimate for ${topicName}: ${k0(score)} (${BAND_LABEL[band]}), from your evaluation test` };
   }
-  return { band: 'unknown', score: null, source: 'none', reason: `${topicName} is not assessed yet, so the default approach is used` };
+  return { band: 'unknown', score: null, tier: null, source: 'none', reason: `${topicName} is not assessed yet, so the default approach is used` };
 }
 
 /**
@@ -252,7 +266,15 @@ export function ruleFor(profile, { revision = false } = {}) {
   const k = profile.knowledge;
   const e = profile.engagement;
   const p = profile.pace;
-  if (k.band === 'weak') return { approach: 'worked_example', rule: 'weak', why: knowledgePhrase(k, profile.topicName) };
+  if (k.band === 'weak') {
+    // personalise-fixes 1: a weak student who already has the basics (45-61) gets the guided variant.
+    const tier = k.tier ?? weakTier(k.score) ?? 'basics';
+    if (tier === 'guided') {
+      return { approach: 'worked_example', variant: 'guided', rule: 'weak_guided',
+        why: `${knowledgePhrase(k, profile.topicName)}, so you've got the basics: Steve starts each example and you finish it` };
+    }
+    return { approach: 'worked_example', rule: 'weak', why: `${knowledgePhrase(k, profile.topicName)}, so Steve shows each example in full first` };
+  }
   if (e.disengaged) return { approach: 'story', rule: 'disengaged', why: e.reason.charAt(0).toLowerCase() + e.reason.slice(1) };
   const rushing = p.pace === 'fast' && (p.wrongPerMission ?? 0) >= RUSH_WRONG_PER_MISSION;
   if (rushing) return { approach: 'recap_drill', rule: 'rushing', why: `you finish missions in ${timeShare(p.ratio)} but make ${p.wrongPerMission} wrong moves a mission` };
@@ -299,12 +321,15 @@ export function selectApproach(profile, { revision = false, available = APPROACH
   const best = gains.sort((a, b) => eff[b].meanGain - eff[a].meanGain)[0];
   const progress = best === approach && eff[approach].meanGain > 0 ? ' and you made the most progress with this approach last time' : '';
 
+  const variant = approach === base.approach ? base.variant ?? null : null;
+  const label = approachLabel(approach, variant);
   const reason = source === 'effectiveness'
-    ? `${APPROACH_LABEL[approach]}: ${base.why}, but ${loopNote}${progress ? `; you made the most progress with it before` : ''}${unavailable}`
-    : `${APPROACH_LABEL[approach]}: ${base.why}${progress}${unavailable}`;
+    ? `${label}: ${base.why}, but ${loopNote}${progress ? `; you made the most progress with it before` : ''}${unavailable}`
+    : `${label}: ${base.why}${progress}${unavailable}`;
   return {
     approach,
-    label: APPROACH_LABEL[approach],
+    variant,
+    label,
     role: STEVE_ROLE[approach],
     rule: base.rule,
     source,

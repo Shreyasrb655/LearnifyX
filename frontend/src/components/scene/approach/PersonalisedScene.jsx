@@ -60,7 +60,9 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
 
   const data = state.data;
   const approach = data?.approach ?? 'discovery';
-  const plan = useMemo(() => buildPlan(lesson, approach, SCENES), [lesson, approach]);
+  // personalise-fixes 1: the server's variant (guided worked examples for weak 45-61).
+  const variant = approach === 'worked_example' ? data?.choice?.variant ?? null : null;
+  const plan = useMemo(() => buildPlan(lesson, approach, SCENES, { variant }), [lesson, approach, variant]);
 
   const personal = useMemo(() => data && ({
     choice: data.choice,
@@ -83,5 +85,5 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
       </div>
     );
   }
-  return <SceneLesson key={`${topic.id}:${approach}`} topic={topic} lesson={lesson} mastery={mastery} test={test} plan={plan} personal={personal} />;
+  return <SceneLesson key={`${topic.id}:${approach}:${variant ?? ''}`} topic={topic} lesson={lesson} mastery={mastery} test={test} plan={plan} personal={personal} />;
 }

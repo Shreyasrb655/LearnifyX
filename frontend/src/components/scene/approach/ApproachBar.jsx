@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Compass, GraduationCap, BookOpen, Swords, Zap, Star } from 'lucide-react';
-import { APPROACH_META } from './approachPlan';
+import { APPROACH_META, VARIANT_META } from './approachPlan';
 
 // Phase 11 lesson header row: which approach this lesson uses and why (the selector's reason, in
 // words), Steve's role in it, and a switcher. Switching is always allowed; the rules' pick stays
@@ -16,7 +16,10 @@ export default function ApproachBar({ personal, current }) {
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   const { choice, recommended, available = [], onSwitch, revision, onRevision, busy } = personal;
-  const meta = APPROACH_META[current] ?? APPROACH_META.discovery;
+  const base = APPROACH_META[current] ?? APPROACH_META.discovery;
+  // personalise-fixes 1: a variant (guided worked examples) has its own label and blurb.
+  const variant = current === 'worked_example' ? choice?.variant ?? null : null;
+  const meta = variant && VARIANT_META[variant] ? { ...base, ...VARIANT_META[variant] } : base;
   const Icon = APPROACH_ICON[current] ?? Compass;
 
   useEffect(() => {
@@ -46,7 +49,7 @@ export default function ApproachBar({ personal, current }) {
   }, [why, expanded]);
 
   return (
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-scene-line/70 px-3 py-2.5 sm:px-5" data-testid="approach-bar" data-approach={current} data-source={choice?.source ?? 'none'}>
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b border-scene-line/70 px-3 py-2.5 sm:px-5" data-testid="approach-bar" data-approach={current} data-variant={variant ?? ''} data-source={choice?.source ?? 'none'}>
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-scene-accent px-3 py-1 text-sm font-extrabold text-scene-on-accent" data-testid="approach-chip">
         <Icon className="h-4 w-4" /> {meta.label}
       </span>

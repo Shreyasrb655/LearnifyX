@@ -6,7 +6,7 @@ import { requireStudent } from '../userService.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
-  bandOf, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
+  approachLabel, bandOf, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
 } from './profileRules.js';
 
 // Phase 11 personalisation: gathers a student's signals for one topic, builds the learner profile
@@ -197,6 +197,7 @@ const slim = (p) => ({ knowledge: p.knowledge, pace: { pace: p.pace.pace, ratio:
 async function lastChoice(userId, topicId) {
   const [[c]] = await pool.execute(
     `SELECT approach, source, rule, reason, created_at, NULLIF(JSON_UNQUOTE(JSON_EXTRACT(profile, '$.knowledge.band')), 'null') AS band,
+            NULLIF(JSON_UNQUOTE(JSON_EXTRACT(profile, '$.knowledge.tier')), 'null') AS tier,
             (SELECT COUNT(*) FROM assessment_attempts a WHERE a.user_id = c.user_id AND a.topic_id = c.topic_id AND a.kind = 'topic'
                AND a.status = 'completed' AND a.completed_at >= c.created_at) AS tests_since
      FROM approach_choices c WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
@@ -213,7 +214,9 @@ async function logChoice(userId, topicId, choice, profile, mastery) {
   );
 }
 
-const describe = (approach, extra) => ({ approach, label: APPROACH_LABEL[approach], role: STEVE_ROLE[approach], ...extra });
+const describe = (approach, extra = {}) => ({ approach, label: approachLabel(approach, extra.variant), role: STEVE_ROLE[approach], ...extra });
+// personalise-fixes 1: the guided variant is stored as its rule, so a kept choice keeps its variant.
+const variantOfRule = (rule) => (rule === 'weak_guided' ? 'guided' : null);
 
 /**
  * Lesson start: recompute the profile, pick the approach, log the choice when it changed.
@@ -230,9 +233,10 @@ export async function startLesson(userId, topicId, { revision = false, kt } = {}
   // Turning on exam-revision mode is a fresh request: the rules run again over any sticky choice.
   if (!revision && last?.source === 'student' && topic.available.includes(last.approach)) {
     choice = describe(last.approach, { source: 'student', rule: 'student', reason: last.reason });
-  } else if (!revision && last && topic.available.includes(last.approach) && last.band === profile.knowledge.band && Number(last.tests_since) === 0
+  } else if (!revision && last && topic.available.includes(last.approach) && last.band === profile.knowledge.band
+    && (last.tier ?? null) === (profile.knowledge.tier ?? null) && Number(last.tests_since) === 0
     && (last.approach !== rec.approach || last.rule !== rec.rule)) {
-    choice = describe(last.approach, { source: last.source, rule: last.rule, reason: last.reason, kept: true });
+    choice = describe(last.approach, { variant: variantOfRule(last.rule), source: last.source, rule: last.rule, reason: last.reason, kept: true });
   } else {
     choice = rec;
     if (!last || last.approach !== rec.approach || last.rule !== rec.rule) await logChoice(userId, topicId, rec, profile, mastery);

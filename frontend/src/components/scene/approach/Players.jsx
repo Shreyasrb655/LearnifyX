@@ -47,6 +47,11 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
 
   const run = useCallback(async (from) => {
     const t = ++token.current;
+    // personalise-fixes 1: the guided variant opens with why Steve only starts the example.
+    if (from === 0 && step.intro) {
+      await say(step.intro, { pose: 'talk' });
+      if (t !== token.current) return;
+    }
     for (let i = from; i < step.script.length; i += 1) {
       if (t !== token.current) return;
       const b = step.script[i];
@@ -84,6 +89,11 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.id]);
 
+  // Guided: the beats Steve skipped still happen to the scene, so the next mission starts where the full demo ends.
+  const finish = () => {
+    if (step.rest?.length) apply(step.rest);
+    onDone();
+  };
   const pause = () => { token.current += 1; setPlaying(false); };
   const resume = () => { setPlaying(true); run(Math.max(0, at.current + 1)); };
   const next = () => {
@@ -96,10 +106,10 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
   };
 
   return (
-    <div className="scene-card edge-formula mb-3 px-4 py-3" data-testid="worked-player" data-beat={beat} data-done={done ? 'true' : 'false'}>
+    <div className="scene-card edge-formula mb-3 px-4 py-3" data-testid="worked-player" data-beat={beat} data-done={done ? 'true' : 'false'} data-guided={step.guided ? 'true' : 'false'} data-beats={step.script.length}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-scene-accent/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-scene-accent-ink">
-          <GraduationCap className="h-3.5 w-3.5" /> Worked example
+          <GraduationCap className="h-3.5 w-3.5" /> {step.guided ? 'Guided example' : 'Worked example'}
         </span>
         <p className="font-bold text-scene-ink">{step.title}</p>
       </div>
@@ -113,10 +123,17 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
             <span>{i <= beat || done ? b.line : '…'}</span>
           </li>
         ))}
+        {step.guided && step.faded > 0 && (
+          <li data-testid="worked-faded" className="flex gap-2 rounded-lg border border-dashed border-scene-line px-2 py-1 text-sm text-scene-ink-soft">
+            <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-scene-line text-[11px] font-black text-scene-ink-soft">{step.script.length + 1}</span>
+            <span>Steve stops here. You do the next one yourself.</span>
+          </li>
+        )}
       </ol>
+      {step.guided && step.intro && <p className="mt-2 text-sm text-scene-ink" data-testid="worked-guided-intro">{step.intro}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {done ? (
-          <Primary onClick={onDone} testid="worked-your-turn">Your turn <ArrowRight className="h-4 w-4" /></Primary>
+          <Primary onClick={finish} testid="worked-your-turn">Your turn <ArrowRight className="h-4 w-4" /></Primary>
         ) : playing ? (
           <Ghost onClick={pause} testid="worked-pause"><Pause className="h-4 w-4" /> Pause</Ghost>
         ) : (

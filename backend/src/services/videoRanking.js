@@ -3,7 +3,9 @@
  * tested and explained. Hard filters first, then a score:
  *
  *  a. LEVEL, from the Phase 11 knowledge band for the topic (KT estimate, else topic test):
- *       weak -> basic only; developing -> intermediate (basic allowed as the 3rd pick only);
+ *       weak below 45 -> basic only, shortest first (personalise-fixes 1);
+ *       weak 45-61 ("guided", same rule as the lesson) -> basic or intermediate, step-by-step first;
+ *       developing -> intermediate (basic allowed as the 3rd pick only);
  *       strong -> advanced (intermediate allowed); not measured yet -> basic only.
  *     Never above the student's level, except one step up right after they passed the
  *     understanding check at their level.
@@ -41,6 +43,8 @@ export const APPROACH_LABEL = {
   recap_drill: 'Recap and drill',
 };
 
+export const APPROACH_VARIANT_LABEL = { guided: 'Guided worked examples' };
+
 export const MISCONCEPTION_BOOST = 20;
 
 export const PACE_ALLOWED = {
@@ -54,24 +58,26 @@ export const PACE_ALLOWED = {
  * Which video levels a student may get. lastCheck = { passed, level } of their latest understanding
  * check on this topic (or null). Returns { primary, lower, stepUp }.
  */
-export function levelGate(band, lastCheck = null) {
+export function levelGate(band, lastCheck = null, tier = null) {
   let primary;
   let lower = null;
+  let also = null;
   if (band === 'strong') { primary = 'advanced'; lower = 'intermediate'; }
+  else if (band === 'weak' && tier === 'guided') { primary = 'basic'; also = 'intermediate'; }
   else if (band === 'developing') { primary = 'intermediate'; lower = 'basic'; }
   else primary = 'basic'; // weak, or not measured yet
   let stepUp = null;
   // Passing at your level (or on the step-up video itself) keeps one level up open; never two.
   const next = LEVELS[LEVELS.indexOf(primary) + 1] ?? null;
   if (lastCheck?.passed && (lastCheck.level === primary || lastCheck.level === next)) stepUp = next;
-  return { primary, lower, stepUp };
+  return { primary, lower, also, stepUp };
 }
 
 export const paceGate = (pace) => PACE_ALLOWED[pace] || PACE_ALLOWED.unknown;
 
 /** Does a video pass the hard filters (level, then pace)? */
 export function passesGates(v, gate, paces) {
-  return [gate.primary, gate.lower, gate.stepUp].includes(v.level) && paces.includes(v.pace);
+  return [gate.primary, gate.lower, gate.also, gate.stepUp].includes(v.level) && paces.includes(v.pace);
 }
 
 const conceptCount = (v) => (Array.isArray(v.concepts) ? v.concepts.length : 1);
@@ -81,10 +87,10 @@ const conceptCount = (v) => (Array.isArray(v.concepts) ? v.concepts.length : 1);
  * ctx = { approach, pace, gate, fired, mine, knn, lastCheck }
  */
 export function scoreVideo(v, ctx) {
-  const { approach, pace, gate, fired, mine, knn, lastCheck } = ctx;
+  const { approach, pace, gate, fired, mine, knn, lastCheck, tier = null } = ctx;
   const parts = {};
   parts.misconception = v.misconception_id && fired?.has(v.misconception_id) && mine?.helpful !== 0 ? MISCONCEPTION_BOOST : 0;
-  parts.level = v.level === gate.stepUp ? 5 : v.level === gate.primary ? 4 : 0;
+  parts.level = v.level === gate.stepUp ? 5 : v.level === gate.primary || v.level === gate.also ? 4 : 0;
   const kinds = APPROACH_KINDS[approach] || APPROACH_KINDS.discovery;
   const ki = kinds.indexOf(v.kind);
   parts.style = ki === 0 ? 3 : ki === 1 ? 2 : 0;
@@ -100,6 +106,19 @@ export function scoreVideo(v, ctx) {
     if (['recap', 'worked_example'].includes(v.kind) && v.duration_sec != null && v.duration_sec < 480) parts.pace += 1;
     if (v.duration_sec != null) parts.pace += 1 - Math.min(v.duration_sec, 1200) / 1200 - (v.duration_sec > 900 ? 1 : 0);
   }
+  // personalise-fixes 1: inside Weak the number decides the kind of video.
+  //   basics (< 45): the shortest, most basic ones (up to +2 for short, +1 for one concept).
+  //   guided (45-61): step-by-step (+1.5 a slow video, +1 a worked example), intermediate +0.5 over basic.
+  parts.tier = 0;
+  if (tier === 'basics') {
+    if (v.duration_sec != null) parts.tier += 2 * (1 - Math.min(v.duration_sec, 900) / 900);
+    if (conceptCount(v) <= 1) parts.tier += 1;
+  } else if (tier === 'guided') {
+    if (v.pace === 'slow') parts.tier += 1.5;
+    if (v.kind === 'worked_example') parts.tier += 1;
+    if (v.level === 'intermediate') parts.tier += 0.5;
+  }
+  parts.tier = Math.round(parts.tier * 100) / 100;
   parts.check = 0;
   if (lastCheck && !lastCheck.passed) {
     if (v.id === lastCheck.videoId) parts.check -= 4;
@@ -121,12 +140,13 @@ export function scoreVideo(v, ctx) {
  * Developing learners: basic only as the 3rd pick. Ties: catalogue before YouTube, shorter, id.
  */
 export function rankVideos(videos, learner, { fired = new Set(), feedback = new Map(), knn = new Map(), lastCheck = null } = {}, n = 3) {
-  const gate = levelGate(learner.band, lastCheck);
+  const tier = learner.band === 'weak' ? learner.tier ?? null : null;
+  const gate = levelGate(learner.band, lastCheck, tier);
   const paces = paceGate(learner.pace);
   const yt = (v) => (v.source === 'youtube' ? 1 : 0);
   const scored = videos
     .filter((v) => passesGates(v, gate, paces))
-    .map((v) => ({ ...v, ...scoreVideo(v, { approach: learner.approach, pace: learner.pace, gate, fired, mine: feedback.get(v.id), knn: knn.get(v.id), lastCheck }) }))
+    .map((v) => ({ ...v, ...scoreVideo(v, { approach: learner.approach, pace: learner.pace, tier, gate, fired, mine: feedback.get(v.id), knn: knn.get(v.id), lastCheck }) }))
     .sort((a, b) => b.score - a.score || yt(a) - yt(b) || (a.duration_sec ?? 1e9) - (b.duration_sec ?? 1e9) || a.id - b.id);
   // A step up after a passed check is one video, first; the rest stay at the student's level.
   const up = scored.filter((v) => v.level === gate.stepUp).slice(0, 1);
@@ -156,6 +176,7 @@ export function bandPhrase(knowledge, topicShort) {
   if (k.source === 'topic_test' && ['weak', 'developing', 'strong'].includes(k.band)) return `You scored ${r}% on your ${topicShort} test`;
   const src = k.source === 'kt' ? `knowledge ${r}` : k.source === 'topic_test' ? `test score ${r}%`
     : k.source === 'evaluation' ? `starting estimate ${r} from your evaluation test` : null;
+  if (k.band === 'weak' && k.tier === 'guided') return `You've got the basics of ${topicShort} (${src}, Weak)`;
   if (k.band === 'weak') return `You're still building ${topicShort} (${src}, Weak)`;
   if (k.band === 'developing') return `You're getting there in ${topicShort} (${src}, Developing)`;
   if (k.band === 'strong') return `You're strong in ${topicShort} (${src}, Strong)`;
@@ -180,7 +201,8 @@ export function whyLine(v, learner, topicShort, { knn, neighbours = 0, misconcep
   else if (gate?.stepUp && v.level === gate.stepUp) line = `You passed the check on your last video, so this one steps up a level: ${what}.`;
   else if (lastCheck && !lastCheck.passed && v.parts?.check > 0) line = `The last video didn't click, so here's a different ${v.level} explanation${len ? ` (${len} min)` : ''}.`;
   const kinds = APPROACH_KINDS[learner.approach] || APPROACH_KINDS.discovery;
-  if (kinds.includes(v.kind)) line += ` It suits your ${APPROACH_LABEL[learner.approach] || 'Discovery'} approach.`;
+  const label = (learner.approach === 'worked_example' && APPROACH_VARIANT_LABEL[learner.variant]) || APPROACH_LABEL[learner.approach] || 'Discovery';
+  if (kinds.includes(v.kind)) line += ` It suits your ${label} approach.`;
   if (knn?.helpful > 0 && neighbours > 0) line += ` ${knn.helpful} of ${neighbours} similar learners found it helpful.`;
   return line;
 }

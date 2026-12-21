@@ -5,7 +5,7 @@ import { requireStudent } from './userService.js';
 import { mlRequest } from './mlService.js';
 import { gatherSignals, buildProfile } from './personalise/personaliseService.js';
 import { selectApproach } from './personalise/profileRules.js';
-import { rankVideos, whyLine, APPROACH_LABEL, APPROACH_KINDS, LEVELS, minutes } from './videoRanking.js';
+import { rankVideos, whyLine, APPROACH_LABEL, APPROACH_VARIANT_LABEL, APPROACH_KINDS, LEVELS, minutes } from './videoRanking.js';
 import { youtubeFallback, CACHE_DAYS, fetchDetails } from './youtubeVideos.js';
 import { verifyOembed, parseYoutubeId } from './oembed.js';
 import { classifyVideo } from './videoClassify.js';
@@ -98,9 +98,11 @@ export async function learnerFor(userId, topicId) {
   // The stored approach for this topic; with none yet, the one the Phase 11 selector WOULD pick
   // (selectApproach is pure, so nothing is written).
   const [[c]] = await db.query(
-    'SELECT approach FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1', [userId, topicId]);
-  const approach = c?.approach ?? selectApproach(profile, { available: signals.topic.available }).approach;
-  return { band: profile.knowledge.band, knowledge: profile.knowledge, pace: profile.pace.pace, paceReason: profile.pace.reason, approach, approachStored: Boolean(c) };
+    'SELECT approach, rule FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1', [userId, topicId]);
+  const picked = c ? { approach: c.approach, variant: c.rule === 'weak_guided' ? 'guided' : null } : selectApproach(profile, { available: signals.topic.available });
+  // personalise-fixes 1: tier = 'basics' (< 45) / 'guided' (45-61) inside Weak, the same rule the lesson uses.
+  return { band: profile.knowledge.band, tier: profile.knowledge.tier ?? null, knowledge: profile.knowledge, pace: profile.pace.pace, paceReason: profile.pace.reason,
+    approach: picked.approach, variant: picked.variant ?? null, approachStored: Boolean(c) };
 }
 
 async function lastCheckFor(userId, topicId) {
@@ -152,9 +154,10 @@ export async function videosForStudent(userId, topicId, { limit = SHOW } = {}) {
   }
   const picks = ranked.picks.slice(0, n);
   return {
-    learner: { band: learner.band, knowledge: learner.knowledge, pace: learner.pace },
+    learner: { band: learner.band, tier: learner.tier, knowledge: learner.knowledge, pace: learner.pace },
     approach: learner.approach,
-    approachLabel: APPROACH_LABEL[learner.approach] || APPROACH_LABEL.discovery,
+    variant: learner.variant,
+    approachLabel: (learner.approach === 'worked_example' && APPROACH_VARIANT_LABEL[learner.variant]) || APPROACH_LABEL[learner.approach] || APPROACH_LABEL.discovery,
     gate: { ...ranked.gate, paces: ranked.paces, passed: ranked.passed },
     topic: { id: topic.id, name: topic.name, short: topic.short },
     firedMisconceptions: [...fired],

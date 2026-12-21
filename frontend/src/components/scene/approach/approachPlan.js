@@ -17,6 +17,34 @@ export const APPROACH_META = {
   recap_drill: { label: 'Recap and drill', role: 'quizmaster', blurb: 'A two-minute recap, then quick-fire questions.' },
 };
 
+// personalise-fixes 1: the guided variant of worked examples (weak, knowledge 45-61). Same content,
+// faded: Steve plays only the first part of each worked example, then the student finishes it.
+export const VARIANT_META = {
+  guided: { label: 'Guided worked examples', blurb: 'Steve starts each example, you finish it.' },
+};
+export const GUIDED_INTRO = "You've got the basics, so I'll start you off and you finish it.";
+/** Beats Steve plays in a guided worked example: the first half (at least 1, never all of 2+). */
+export const guidedBeats = (n) => (n <= 1 ? n : Math.max(1, Math.min(n - 1, Math.ceil(n / 2))));
+
+/**
+ * A worked step, faded for the guided variant: Steve plays the first beats only, then it is the
+ * student's turn. The skipped beats' actions (`rest`) are still applied when the student moves on,
+ * so the next mission starts from the same scene state as after the full demo.
+ */
+export function fadeWorked(step, first) {
+  const n = step.script?.length ?? 0;
+  const keep = guidedBeats(n);
+  return {
+    ...step,
+    title: step.title ? step.title.replace(/^Watch me:\s*/i, 'Start with me: ') : step.title,
+    script: step.script.slice(0, keep),
+    rest: step.script.slice(keep).flatMap((b) => (b.action ? [b.action].flat() : [])),
+    faded: n - keep,
+    guided: true,
+    ...(first ? { intro: GUIDED_INTRO } : {}),
+  };
+}
+
 /** The kind of a step (missions have no kind). */
 export const stepKind = (m) => m?.kind ?? 'mission';
 /** Steps the engine runs as players (Steve drives, the student watches or answers chips). */
@@ -52,7 +80,7 @@ export function availableApproaches(lesson) {
  * The plan for one approach. kinds: the scene kinds this build can draw (a Set or an object); chapters
  * of other kinds are dropped, like usableChapters does for discovery.
  */
-export function buildPlan(lesson, approach, kinds) {
+export function buildPlan(lesson, approach, kinds, { variant = null } = {}) {
   const has = (k) => (kinds instanceof Set ? kinds.has(k) : Boolean(kinds?.[k]));
   const usable = (chs) => (chs ?? []).filter((c) => has(c?.scene?.kind) && c.missions?.length && c.missions.every((m) => !m.scene || has(m.scene.kind)));
   const content = lesson?.approaches ?? {};
@@ -68,7 +96,20 @@ export function buildPlan(lesson, approach, kinds) {
     concepts: chs.length === disc.length ? conceptsOf(disc[i])
       : c.missions.some((m) => m.kind === 'summary') ? disc.flatMap(conceptsOf) : [],
   }));
-  const chapters = name === 'discovery' ? disc : own(usable(ap.chapters));
+  let chapters = name === 'discovery' ? disc : own(usable(ap.chapters));
+  const guided = name === 'worked_example' && variant === 'guided';
+  if (guided) {
+    let first = true;
+    chapters = chapters.map((c) => ({
+      ...c,
+      missions: c.missions.map((m) => {
+        if (m.kind !== 'worked') return m;
+        const out = fadeWorked(m, first);
+        first = false;
+        return out;
+      }),
+    }));
+  }
   const triggers = {};
   if (name === 'discovery') for (const t of content.triggers ?? []) triggers[`${t.mission}:${t.chip}`] = t.misconception;
   const misconceptions = {};
@@ -78,6 +119,7 @@ export function buildPlan(lesson, approach, kinds) {
   return {
     approach: name,
     ...APPROACH_META[name],
+    ...(guided ? { variant: 'guided', ...VARIANT_META.guided } : { variant: null }),
     hintAfter: ap?.hint_after ?? 2,
     chapters,
     misconceptions,

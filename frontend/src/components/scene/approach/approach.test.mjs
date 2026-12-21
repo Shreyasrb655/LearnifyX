@@ -35,7 +35,7 @@ import * as agentWorld from '../scenes/AgentWorldScene.logic.js';
 import * as logicWorld from '../scenes/LogicWorldScene.logic.js';
 import { SOLUTIONS as DISC_SOLUTIONS, WRONG_MOVES as DISC_WRONG, EXPLORE_ONLY as DISC_EXPLORE } from '../scene.solutions.mjs';
 import {
-  APPROACH_ORDER, applyActions, availableApproaches, buildPlan, chipMisconception, nextMissionIndex, openTheory, specOf, stepKind, trackMisconception, clearMisconception,
+  APPROACH_ORDER, GUIDED_INTRO, guidedBeats, applyActions, availableApproaches, buildPlan, chipMisconception, nextMissionIndex, openTheory, specOf, stepKind, trackMisconception, clearMisconception,
 } from './approachPlan.js';
 
 const SCENES = {
@@ -244,6 +244,8 @@ function runPlayer(mod, st, s0, config = {}) {
         apply(b.action);
         if (b.check) assert.equal(evaluate(b.check, full(mod, s)), true, `${st.id}: beat ${i + 1} doesn't reach what it narrates`);
       });
+      // A guided (faded) example: the skipped beats' actions run when the student moves on.
+      if (st.guided) apply(st.rest.flat());
       if (st.expect) assert.equal(getPath(full(mod, s), st.expect.path), st.expect.value, `${st.id}: the worked example doesn't end where it says`);
       break;
     case 'panels':
@@ -340,6 +342,36 @@ for (const topic of TOPICS) {
       assert.deepEqual([...kinds].filter((k) => !used.has(k)), [], `${approach} skips some of the topic's scenes`);
     }
   });
+
+  // personalise-fixes 1: guided worked examples (weak, 45-61) = the same steps, each demo faded.
+  test(`${topic.name}: guided worked examples fade every demo and keep every other step`, () => {
+    const plain = buildPlan(lesson, 'worked_example', SCENES);
+    const guided = buildPlan(lesson, 'worked_example', SCENES, { variant: 'guided' });
+    assert.equal(guided.variant, 'guided');
+    assert.equal(guided.label, 'Guided worked examples');
+    assert.equal(plain.variant, null);
+    assert.equal(buildPlan(lesson, 'discovery', SCENES, { variant: 'guided' }).variant, null);
+    assert.equal(guided.chapters.length, plain.chapters.length);
+    let intros = 0;
+    guided.chapters.forEach((c, ci) => {
+      assert.deepEqual(c.missions.map((m) => m.id), plain.chapters[ci].missions.map((m) => m.id));
+      c.missions.forEach((m, mi) => {
+        const p = plain.chapters[ci].missions[mi];
+        if (m.kind !== 'worked') { assert.strictEqual(m, p); return; }
+        const n = p.script.length;
+        assert.equal(m.script.length, guidedBeats(n));
+        assert.ok(n < 2 || m.script.length < n, `${m.id}: nothing faded`);
+        assert.equal(m.faded, n - m.script.length);
+        assert.deepEqual(m.script, p.script.slice(0, m.script.length));
+        if (m.intro) intros += 1;
+      });
+    });
+    assert.equal(intros, 1, 'Steve says why once, on the first example');
+    assert.equal(guided.chapters.flatMap((c) => c.missions).find((m) => m.kind === 'worked').intro, GUIDED_INTRO);
+  });
+  for (const ch of buildPlan(lesson, 'worked_example', SCENES, { variant: 'guided' }).chapters) {
+    test(`${topic.name} guided ${ch.id}: every step plays after a faded demo`, () => { walk(ch); });
+  }
 
   for (const approach of APPROACH_ORDER.filter((a) => a !== 'discovery')) {
     const plan = buildPlan(lesson, approach, SCENES);

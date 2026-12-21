@@ -111,3 +111,18 @@ Rules: learnifyx_test only, external services mocked, fix the app and not the te
 - [x] 3.3 test:live runs the three live scripts (tests/live-site.mjs; not run against the live site)
 - [x] 3.4 TESTING.md
 - [x] FINAL_REPORT_3.md
+
+# PERSONALISE FIXES (branch personalise-fixes off master 8ff4602, started 2026-12-21). Tick when done, verified, committed.
+
+Backup: C:\Users\Shreyas\learnifyx_db_backup_20261221_182454.sql
+
+- [x] 1 Split the weak band: < 45 worked examples (full demo), 45-61 guided worked examples (faded demo); same rule in approach selector, video ranker, dashboard reasons
+- [x] 2 Roadmap / today's lesson reasons match the real level (topicReason.js, ML reco reasons)
+- [ ] 3 One-item topics (Intro DBMS, Informed Search, ML): second verified item or viva note
+- [ ] 4 Submit dialog wording (evaluation vs topic/class tests)
+- [ ] 5 Dashboard stuck after the evaluation + test
+- [ ] 6 Steve chat models (live error, STEVE_MODELS)
+- [ ] 7 Steve bubble contrast (AA, light + dark)
+- [ ] VERIFY 3 throwaway students (weak / average / strong), table, 360 px + desktop shots
+- [ ] VERIFY full suite, verify_task_keys, tidb_audit 0; throwaway students deleted
+- [ ] REPORT

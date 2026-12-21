@@ -41,6 +41,32 @@ test('level gate: strong gets advanced first, intermediate allowed, never basic'
   assert.ok(!levels(r).includes('basic'));
 });
 
+// personalise-fixes 1: inside Weak, < 45 gets the shortest basic videos; 45-61 basic or intermediate, step-by-step.
+test('weak split: basics = shortest basic videos; guided = basic or intermediate, step-by-step first', () => {
+  const W = (tier, pace = 'unknown') => ({ band: 'weak', tier, pace, approach: 'worked_example', knowledge: { band: 'weak', score: tier === 'guided' ? 55 : 30, source: 'evaluation', tier } });
+  const S = [
+    vid('basic', 'normal', 'explainer', { duration_sec: 900 }), vid('basic', 'slow', 'explainer', { duration_sec: 300 }), vid('basic', 'normal', 'explainer', { duration_sec: 200 }),
+    vid('intermediate', 'slow', 'explainer', { duration_sec: 400 }), vid('intermediate', 'normal', 'worked_example', { duration_sec: 500 }), vid('intermediate', 'normal', 'deep_dive', { duration_sec: 1500 }),
+    vid('advanced', 'slow', 'explainer', { duration_sec: 300 }),
+  ];
+  const basics = rankVideos(S, W('basics'));
+  assert.deepEqual(basics.picks.map((v) => v.level), ['basic', 'basic', 'basic']);
+  assert.deepEqual(basics.picks.map((v) => v.duration_sec), [200, 300, 900]);
+  const guided = rankVideos(S, W('guided'));
+  assert.ok(guided.picks.every((v) => ['basic', 'intermediate'].includes(v.level)));
+  assert.equal(guided.picks[0].level, 'intermediate');
+  assert.equal(guided.picks[0].pace, 'slow');
+  assert.notDeepEqual(guided.picks.map((v) => v.id), basics.picks.map((v) => v.id));
+  assert.equal(levelGate('weak', null, 'guided').also, 'intermediate');
+  assert.equal(levelGate('weak', null, 'basics').also, null);
+  // A tier on another band changes nothing.
+  assert.deepEqual(rankVideos(S, { ...W('guided'), band: 'developing' }).picks.map((v) => v.id), rankVideos(S, { ...W(null), band: 'developing' }).picks.map((v) => v.id));
+  const line = whyLine(guided.picks[0], { ...W('guided'), variant: 'guided' }, 'SQL');
+  assert.match(line, /^You've got the basics of SQL \(starting estimate 55 from your evaluation test, Weak\)/);
+  assert.match(line, /step-by-step/);
+  assert.match(whyLine(basics.picks[0], W('basics'), 'SQL'), /^You're still building SQL/);
+});
+
 test('pace gate: slow -> slow/normal, normal -> normal, fast -> normal/dense', () => {
   assert.deepEqual(paceGate('slow'), ['slow', 'normal']);
   assert.deepEqual(paceGate('normal'), ['normal']);

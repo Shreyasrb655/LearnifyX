@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  APPROACHES, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, ruleFor, selectApproach,
+  APPROACHES, KT_GUIDED_FROM, weakTier, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, ruleFor, selectApproach,
 } from '../src/services/personalise/profileRules.js';
 
 const NOW = new Date('2026-11-24T10:00:00Z');
@@ -95,7 +95,30 @@ test('rule 1: weak -> worked_example, with the mastery in the reason', () => {
   const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' } }));
   assert.equal(c.approach, 'worked_example');
   assert.equal(c.rule, 'weak');
-  assert.equal(c.reason, 'Worked examples: your knowledge estimate for Reasoning under Uncertainty is 42 (Weak)');
+  assert.equal(c.variant, null);
+  assert.equal(c.reason, 'Worked examples: your knowledge estimate for Reasoning under Uncertainty is 42 (Weak), so Steve shows each example in full first');
+});
+
+// personalise-fixes 1: inside Weak, the number decides: < 45 full worked examples, 45-61 guided.
+test('rule 1 split: weak below 45 -> worked examples; 45-61 -> guided worked examples', () => {
+  const at = (k) => selectApproach(profile({ kt: { knowledge: k, level: k < 62 ? 'weak' : 'developing' } }));
+  assert.deepEqual([0, 30, 44.9].map((k) => [at(k).rule, at(k).variant, at(k).label]), Array(3).fill(['weak', null, 'Worked examples']));
+  assert.deepEqual([45, 55, 61.9].map((k) => [at(k).approach, at(k).rule, at(k).variant, at(k).label]), Array(3).fill(['worked_example', 'weak_guided', 'guided', 'Guided worked examples']));
+  assert.equal(at(62).approach, 'discovery');
+  assert.equal(at(55).reason, "Guided worked examples: your knowledge estimate for Reasoning under Uncertainty is 55 (Weak), so you've got the basics: Steve starts each example and you finish it");
+  // The evaluation start values the live test produced: 0/2 -> 30 (basics), 1/2 -> 55 (guided).
+  const ev = (score, answers = 2) => knowledgeFrom({ kt: null, mastery: null, evaluation: { score, answers }, topicName: 'SQL' });
+  assert.deepEqual([ev(0).tier, ev(50).tier, ev(100).tier, ev(0, 1).tier, ev(100, 1).tier], ['basics', 'guided', null, 'basics', null]);
+  // A weak topic-test score uses the same cut.
+  assert.equal(knowledgeFrom({ kt: null, mastery: { state: 'weak', mastery_score: 50 }, topicName: 'X' }).tier, 'guided');
+  assert.equal(knowledgeFrom({ kt: null, mastery: { state: 'weak', mastery_score: 20 }, topicName: 'X' }).tier, 'basics');
+  assert.deepEqual([weakTier(44.9), weakTier(45), weakTier(61.9), weakTier(62), weakTier(null)], ['basics', 'guided', 'guided', null, null]);
+  assert.equal(KT_GUIDED_FROM, 45);
+  // The effectiveness loop moving off worked examples drops the variant.
+  const eff = { worked_example: { noGainTopics: ['A', 'B'] } };
+  const moved = selectApproach(profile({ kt: { knowledge: 55, level: 'weak' }, effectiveness: eff }));
+  assert.notEqual(moved.approach, 'worked_example');
+  assert.equal(moved.variant, null);
 });
 
 test('rule 2: 7+ idle days or 2+ abandoned -> story (weak still wins)', () => {
@@ -152,7 +175,7 @@ test('effectiveness loop: no gain on 2 topics -> next-best approach', () => {
 test('"most progress with this approach last time" only when it is the best measured', () => {
   const eff = effectivenessFrom({ episodes: [{ approach: 'worked_example', topicId: 46, topicName: 'Search', baseline: 30, after: 60 }] });
   const c = selectApproach(profile({ kt: { knowledge: 42, level: 'weak' }, effectiveness: eff }));
-  assert.equal(c.reason, 'Worked examples: your knowledge estimate for Reasoning under Uncertainty is 42 (Weak) and you made the most progress with this approach last time');
+  assert.equal(c.reason, 'Worked examples: your knowledge estimate for Reasoning under Uncertainty is 42 (Weak), so Steve shows each example in full first and you made the most progress with this approach last time');
 });
 
 test('episodes: a test counts for the approach in use when it was taken', () => {

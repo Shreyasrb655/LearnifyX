@@ -4,6 +4,7 @@ import { knowledgeService } from '../../services/knowledgeService';
 import { rewardService } from '../../services/rewardService';
 import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
 import { summarizeKnowledge, topicKnowledge } from '../knowledge/useMyKnowledge';
+import { roadmapReason, shortWhy, topicReason } from './topicReason';
 
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
@@ -18,12 +19,8 @@ export const isAllStrong = (topics) => topics.length > 0 && topics.every(isStron
 // Today's lesson + 3 "Up next" + the rest behind "See full roadmap".
 const UP_NEXT = 10;
 
-/** One short line for a roadmap topic: "7 of 12 similar learners · +5 pts". */
-export function shortWhy(r, fallback) {
-  if (fallback || !r.practised_by) return r.knowledge == null || r.level === 'unassessed' ? 'Not assessed yet' : 'One of your weakest topics';
-  const gain = r.mean_gain != null && r.mean_gain > 0 ? ` · +${Math.round(r.mean_gain)} pts` : '';
-  return `${r.practised_by} of ${r.k} similar learners${gain}`;
-}
+// One short line for a roadmap topic (topicReason.js, so node tests can read it).
+export { shortWhy };
 
 // Phase 15 Part 2: what the dashboard shows, from data the old dashboard already used:
 // GET /assessments/mastery (passed in, for the subjects, topics and the evaluation gate), the
@@ -64,11 +61,15 @@ export function useDashboardData(mastery, k) {
   if (reco) {
     // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway
     // so the roadmap, path nodes and today's lesson can never disagree.
-    upNext = reco.recommendations.slice(0, UP_NEXT).map((r) => ({
-      short: shortWhy(r, reco.fallback),
-      topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, subject_id: r.subject_id, reason: r.reason,
-      ...(k ? topicKnowledge(k, r.topic_id) : { level: r.level, knowledge: r.knowledge }),
-    }));
+    upNext = reco.recommendations.slice(0, UP_NEXT).map((r) => {
+      const t = { ...r, ...(k ? topicKnowledge(k, r.topic_id) : { level: r.level, knowledge: r.knowledge }) };
+      return {
+        short: shortWhy(t, reco.fallback),
+        topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, subject_id: r.subject_id,
+        reason: roadmapReason(t, r.reason, { fallback: Boolean(reco.fallback) }),
+        level: t.level, knowledge: t.knowledge,
+      };
+    });
   } else if (reco === null) {
     upNext = all
       .filter((t) => t.level !== 'strong')
@@ -77,7 +78,7 @@ export function useDashboardData(mastery, k) {
       .map((t) => ({
         topic_id: t.topic_id, name: t.name, subject: t.subject, subject_id: t.subject_id, level: t.level, knowledge: t.knowledge,
         short: shortWhy(t, true),
-        reason: t.knowledge == null ? 'You have not started this topic yet.' : 'One of your weakest topics right now, so it comes first.',
+        reason: topicReason(t).reason,
       }));
   }
 
@@ -92,7 +93,7 @@ export function useDashboardData(mastery, k) {
       .map((t) => ({
         topic_id: t.topic_id, name: t.name, subject: t.subject, subject_id: t.subject_id, level: t.level, knowledge: t.knowledge,
         short: shortWhy(t, true),
-        reason: t.knowledge == null ? 'You have not been assessed on this topic yet.' : 'One of your weakest topics right now, so it comes first.',
+        reason: topicReason(t).reason,
       }));
   }
 
