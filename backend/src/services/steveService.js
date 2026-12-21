@@ -7,10 +7,20 @@ import { ApiError } from '../utils/ApiError.js';
  * Answers are grounded in lesson material passed in as context; with none, Steve is a general study buddy.
  */
 
+const MAX_OUTPUT_TOKENS = 512;
+
 // Tried in order. 404/not-available (and other per-model failures) -> straight to the next.
-// Whether a 503/overload gets a retry on the same model depends on the latency profile below.
-// Ordered by what actually answers: 3.8 hangs until its timeout on this key, so it goes last.
-export const STEVE_MODELS = ['gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-flash-latest', 'gemini-3.8-flash'];
+// personalise-fixes 6 (2026-12-21, checked with the project key): every name below is still listed by
+// the API, but the four flash models answered 503 "high demand" (3.7 hung to the timeout), so Steve
+// rested. The flash-lite models answered in under 1 s, so they now sit between the flash models.
+// Lite models reject thinkingBudget: 0 (400 INVALID_ARGUMENT), see generationConfigFor.
+export const STEVE_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.7-flash', 'gemini-flash-latest', 'gemini-3.8-flash'];
+
+/** Thinking off for the flash models; lite models don't take a thinking budget at all. */
+export const generationConfigFor = (modelName) => (/-lite/.test(modelName)
+  ? { maxOutputTokens: MAX_OUTPUT_TOKENS }
+  // Thinking tokens count against maxOutputTokens and truncated replies at ~20 visible tokens; Steve doesn't need them.
+  : { maxOutputTokens: MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingBudget: 0 } });
 
 /**
  * How long Steve may spend per call, per model, and in total.
@@ -18,17 +28,17 @@ export const STEVE_MODELS = ['gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-fla
  * - hint: the learner is mid-test, so fail over fast: no 503 retry, 8s per model, ~20s overall,
  *   and hedged: if a model hasn't answered after hedgeAfterMs, the next one starts in parallel
  *   and the first success wins (the slower call is left to finish or time out on its own).
- * - chat: teaching can afford patience (one 503 retry per model) but every attempt and the
- *   whole request are still capped, so a stalled model can't hold the chat open for minutes.
+ * - chat: one call per model in order, capped per attempt and overall. A 503 "high demand" moves
+ *   on to the next model at once (personalise-fixes 6: retrying the same busy model spent the whole
+ *   budget on the first two models).
  */
 export const STEVE_PROFILES = {
   hint: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 20000, hedgeAfterMs: 3000 },
-  chat: { perCallTimeoutMs: 8000, retryOverloaded: true, totalBudgetMs: 20000 },
+  chat: { perCallTimeoutMs: 8000, retryOverloaded: false, totalBudgetMs: 20000 },
 };
 // Not worth starting a call with less time than this left in the budget.
 const MIN_CALL_MS = 2000;
 
-const MAX_OUTPUT_TOKENS = 512;
 const MAX_HISTORY_TURNS = 10;
 const RESTING_MESSAGE = 'Steve is resting - try again in a moment';
 
@@ -57,6 +67,23 @@ function getClient() {
 
 // Never let the key leak into logs or responses.
 const redact = (msg) => (env.GEMINI_API_KEY ? String(msg).split(env.GEMINI_API_KEY).join('[REDACTED]') : String(msg));
+
+/**
+ * One clear reason per failed model for the logs (never the key): "503 high demand", "404 model not
+ * found", "400 invalid argument", "429 quota used up", "403 key refused", "timeout after 8000 ms".
+ */
+export function failureReason(err, timeoutMs) {
+  const msg = String(err?.message ?? err ?? '');
+  const status = err?.status ?? (Number(msg.match(/\[(\d{3})[ \]]/)?.[1]) || null);
+  if (err?.name === 'AbortError' || /abort|timed? ?out/i.test(msg)) return `timeout after ${timeoutMs} ms`;
+  const what = {
+    400: /api key/i.test(msg) ? 'key invalid' : 'invalid argument', 401: 'key refused', 403: 'key refused or API not enabled',
+    404: 'model not found or retired', 429: 'quota used up (rate or daily limit)', 500: 'server error', 503: 'high demand (overloaded)', 504: 'gateway timeout',
+  }[status];
+  if (status && what) return `${status} ${what}`;
+  if (/high demand|overloaded/i.test(msg)) return '503 high demand (overloaded)';
+  return redact(msg).replace(/\s+/g, ' ').slice(0, 160) || 'unknown error';
+}
 
 const isOverloaded = (err) => err?.status === 503 || /\b503\b|overloaded|high demand/i.test(err?.message ?? '');
 // Bad/denied key: no other model will do better. Other 400s may be model-specific, so fall through.
@@ -131,8 +158,7 @@ async function generate(modelName, systemInstruction, contents, timeoutMs) {
     {
       model: modelName,
       systemInstruction,
-      // Thinking tokens count against maxOutputTokens and truncated replies at ~20 visible tokens; Steve doesn't need them.
-      generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingBudget: 0 } },
+      generationConfig: generationConfigFor(modelName),
     },
     { timeout: timeoutMs }
   );
@@ -159,8 +185,12 @@ function askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs
       clearTimeout(hedgeTimer);
       fn(value);
     };
+    const failures = [];
     const giveUpIfIdle = () => {
-      if (inFlight === 0 && next >= STEVE_MODELS.length) finish(reject, new ApiError(503, RESTING_MESSAGE));
+      if (inFlight === 0 && next >= STEVE_MODELS.length) {
+        if (!settled) logGaveUp(profile, failures);
+        finish(reject, new ApiError(503, RESTING_MESSAGE));
+      }
     };
 
     const launch = () => {
@@ -174,13 +204,16 @@ function askHedged({ systemInstruction, contents, perCallTimeoutMs, hedgeAfterMs
       }
 
       const modelName = STEVE_MODELS[next++];
+      const callMs = Math.min(perCallTimeoutMs, remaining);
       inFlight++;
-      generate(modelName, systemInstruction, contents, Math.min(perCallTimeoutMs, remaining))
+      generate(modelName, systemInstruction, contents, callMs)
         .then((text) => finish(resolve, { text, modelUsed: modelName }))
         .catch((err) => {
           if (settled) return;
-          console.warn(`Steve: ${modelName} failed: ${redact(err?.message ?? err)}`);
-          if (isFatal(err)) return finish(reject, new ApiError(503, RESTING_MESSAGE));
+          const why = failureReason(err, callMs);
+          failures.push(`${modelName}: ${why}`);
+          console.warn(`Steve: ${modelName} failed: ${why}`);
+          if (isFatal(err)) { logGaveUp(profile, failures); return finish(reject, new ApiError(503, RESTING_MESSAGE)); }
           inFlight--;
           launch(); // fail over immediately
         });
@@ -218,24 +251,34 @@ export async function askSteve({
   }
 
   const maxAttempts = retryOverloaded ? 2 : 1;
+  const failures = [];
   for (const modelName of STEVE_MODELS) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining < MIN_CALL_MS) {
         console.warn(`Steve: ${profile} budget of ${totalBudgetMs}ms used up before ${modelName}`);
+        logGaveUp(profile, failures);
         throw new ApiError(503, RESTING_MESSAGE);
       }
+      const timeoutMs = Math.min(perCallTimeoutMs, remaining);
       try {
-        const timeoutMs = Math.min(perCallTimeoutMs, remaining);
         return { text: await generate(modelName, systemInstruction, contents, timeoutMs), modelUsed: modelName };
       } catch (err) {
-        console.warn(`Steve: ${modelName} attempt ${attempt} failed: ${redact(err?.message ?? err)}`);
-        if (isFatal(err)) throw new ApiError(503, RESTING_MESSAGE);
+        const why = failureReason(err, timeoutMs);
+        failures.push(`${modelName}: ${why}`);
+        console.warn(`Steve: ${modelName} attempt ${attempt} failed: ${why}`);
+        if (isFatal(err)) { logGaveUp(profile, failures); throw new ApiError(503, RESTING_MESSAGE); }
         if (!(isOverloaded(err) && attempt < maxAttempts)) break;
       }
     }
   }
+  logGaveUp(profile, failures);
   throw new ApiError(503, RESTING_MESSAGE);
+}
+
+/** One line per resting reply: every model and why it failed, so the live log says what to fix. */
+function logGaveUp(profile, failures) {
+  console.warn(`Steve: resting (${profile}); ${failures.length ? failures.join('; ') : 'no model was tried'}`);
 }
 
 export const steveService = { askSteve, lessonToContext, knowledgeToContext, knowledgeToBrief, STEVE_MODELS, STEVE_PROFILES, STEVE_PERSONA };

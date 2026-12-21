@@ -121,7 +121,7 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261221_182454.sql
 - [x] 3 One-item topics (Intro DBMS, Informed Search, ML): rule left as is, viva note in the report (their only items are visual tap_rows / having_slider items; the task engine has no solver kind for them: a second verified item needs a new task kind)
 - [x] 4 Submit dialog wording (evaluation vs topic/class tests)
 - [x] 5 Dashboard stuck after the evaluation + test (cause: Render ML_SERVICE_TIMEOUT_MS 30 s > browser 25 s, ML asleep after the evaluation; fix: student reads wait 8 s then stale state, ML woken on submit, stale re-ask every 10 s; tests/unit/ml-wait.test.mjs)
-- [ ] 6 Steve chat models (live error, STEVE_MODELS)
+- [x] 6 Steve chat models: key fine (54 models listed); flash models 503 high demand / hung; lite models added, no same-model retry, one reason per model + summary line; scripts/check_steve_models.mjs
 - [ ] 7 Steve bubble contrast (AA, light + dark)
 - [ ] VERIFY 3 throwaway students (weak / average / strong), table, 360 px + desktop shots
 - [ ] VERIFY full suite, verify_task_keys, tidb_audit 0; throwaway students deleted
