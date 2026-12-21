@@ -1,0 +1,20 @@
+# Line endings: LF in the repository and in every checkout, whatever core.autocrlf says, so
+# Windows and other Git clients see the same files (no "349 modified" from CRLF alone).
+* text=auto eol=lf
+
+# PowerShell scripts keep CRLF on disk (Windows PowerShell 5.1).
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.pkl binary
+*.joblib binary
