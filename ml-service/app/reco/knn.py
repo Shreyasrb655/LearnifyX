@@ -160,15 +160,27 @@ def candidates(target: Snapshot) -> list[int]:
     return [t for t in target.topics if target.level(t) != "strong"]
 
 
+# personalise-fixes 2: the level sentence always matches the topic's real level.
+LEVEL_SENTENCE = {
+    "weak": "It is one of your weak topics.",
+    "developing": "It is still developing.",
+    "unassessed": "It is not assessed yet.",
+    "strong": "It is already strong.",
+}
+
+
+def level_sentence(level: str) -> str:
+    return LEVEL_SENTENCE.get(level, LEVEL_SENTENCE["unassessed"])
+
+
 def reason(r: Scored, level: str) -> str:
     """One short line on why the topic is recommended."""
     if r.practised_by == 0:
-        return "One of your weakest topics; learners like you have not reached it yet."
+        return f"Learners like you have not reached it yet. {level_sentence(level)}"
     lead = "Learners like you improved most here" if r.improved_by and (r.mean_gain or 0) > 0 \
         else "Learners like you worked on this next"
     gain = f", gaining {r.mean_gain:+.0f} points on average" if r.mean_gain is not None and r.mean_gain > 0 else ""
-    weak = " It is one of your weak topics." if level == "weak" else ""
-    return f"{lead}: {r.practised_by} of your {r.k} most similar learners practised it in their next week{gain}.{weak}"
+    return f"{lead}: {r.practised_by} of your {r.k} most similar learners practised it in their next week{gain}. {level_sentence(level)}"
 
 
 def finite_or_none(x: float | None, nd: int = 1):

@@ -1,3 +1,4 @@
+import { roadmapReason } from '../dashboard/topicReason';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, BookOpen, ClipboardCheck, Map, Sparkles, Target, Users } from 'lucide-react';
@@ -233,7 +234,7 @@ function LearnerRoadmap({ reco, strong }) {
                   </p>
                   <p className="mt-1.5 flex items-start gap-1.5 text-xs text-text-muted">
                     <Users className="h-3.5 w-3.5 mt-px shrink-0 text-accent-ink" aria-hidden="true" />
-                    <span>{r.reason}</span>
+                    <span>{roadmapReason(r, r.reason, { fallback: Boolean(reco.fallback) })}</span>
                   </p>
                 </div>
               </div>

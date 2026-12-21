@@ -140,7 +140,8 @@ export function withEvaluationStarts(data, starts, limit) {
     const st = starts.get(Number(r.topic_id));
     if (!st) { recs.push(r); continue; }
     if (st.band === 'strong') continue;
-    const base = String(r.reason ?? '').replace(/ It is one of your weak topics\.$/, '');
+    // personalise-fixes 2: drop the ML level sentence; the evaluation's level replaces it.
+    const base = String(r.reason ?? '').replace(/ ?It is (one of your weak topics|still developing|not assessed yet|already strong)\.$/, '');
     recs.push({
       ...r, knowledge: st.score, level: st.band, level_source: 'evaluation',
       reason: `${base} Your starting level here is ${BAND[st.band]}, from your evaluation test.`,

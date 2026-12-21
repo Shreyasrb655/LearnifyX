@@ -130,7 +130,7 @@ def student(user_id: int, limit: int = 5):
             "score": round(r.score, 2), "expected_gain": round(r.expected_gain, 1),
             "mean_gain": knn.finite_or_none(r.mean_gain), "next_share": round(r.next_share, 3),
             "practised_by": r.practised_by, "improved_by": r.improved_by, "k": r.k,
-            "reason": knn.reason(r, level) if not fallback else "Your weakest topic; similar learners have no data on it yet.",
+            "reason": knn.reason(r, level) if not fallback else f"Similar learners have no data on it yet. {knn.level_sentence(level)}",
         })
     return base | {
         "status": "ok",
