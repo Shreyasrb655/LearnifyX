@@ -68,6 +68,8 @@ function SubjectProgress({ groups, questions, answers, index, onJump }) {
 // ML) and pink/coral ones, and a selected card in green could read as "right"; nothing may hint at that.
 export const EVAL_THEME_TOPIC = 42;
 
+const unansweredText = (n) => (n === 1 ? '1 question is unanswered.' : `${n} questions are unanswered.`);
+
 export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const { attempt_id: attemptId, questions } = attempt;
   const [draft] = useState(() => readDraft(attemptId));
@@ -94,6 +96,9 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
 
   // ---------- Steve: progress, time and effort only ----------
   const answeredCount = questions.filter((q) => isAnswered(answers[q.question_id])).length;
+  // personalise-fixes 4: a topic is judged on the tasks answered in it; one with none stays Not assessed.
+  const blankTopics = new Set(questions.filter((q) => !isAnswered(answers[q.question_id])).map((q) => q.topic_id));
+  const partlyBlank = [...blankTopics].some((t) => questions.some((q) => q.topic_id === t && isAnswered(answers[q.question_id])));
   const [coach, setCoach] = useState(() => coachLine(attempt.resumed ? 'resume' : 'start', { index, total: questions.length, answered: answeredCount }));
   const cue = (event, extra = {}) => {
     const l = coachLine(event, { index, total: questions.length, answered: answeredCount, ...extra });
@@ -181,7 +186,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const live = useLiveTest({ attempt, index, answers });
   const submitRef = useRef(submit);
   useEffect(() => { submitRef.current = submit; }, [submit]);
-  // Time's up: submit what's answered, no confirmation (unanswered questions count as wrong).
+  // Time's up: submit what's answered, no confirmation (unanswered topics stay Not assessed).
   const onExpire = useCallback(() => submitRef.current({ timedOut: true }), []);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
     startedAt: attempt.started_at, serverTime: attempt.server_time, limitSeconds: live.limitSeconds, onExpire, running: !submitting,
@@ -265,7 +270,10 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
             <div ref={confirmRef} className="scene-card edge-formula p-5" role="alertdialog" aria-labelledby="confirm-submit-title" aria-describedby="confirm-submit-body" data-testid="confirm-submit" data-unanswered={unanswered}>
               <p id="confirm-submit-title" className="font-bold text-scene-ink">Finish and submit now?</p>
               <p id="confirm-submit-body" className="mt-1 text-sm text-scene-ink-soft">
-                You have <strong className="text-scene-ink">{unanswered} unanswered question{unanswered === 1 ? '' : 's'}</strong>. {unanswered === 1 ? 'It counts' : 'They count'} as wrong.
+                {/* personalise-fixes 4: an unanswered evaluation task is no evidence, not a wrong answer. */}
+                <strong className="text-scene-ink">{unansweredText(unanswered)}</strong>{' '}
+                {partlyBlank ? 'Topics with no answer stay Not assessed; the others are judged on the tasks you answered.'
+                  : unanswered === 1 ? 'That topic stays Not assessed.' : 'Those topics stay Not assessed.'}
               </p>
               <div className="mt-4 flex justify-end gap-3">
                 <button type="button" onClick={() => setConfirming(false)} className="scene-tool tone-topic px-4 py-2" autoFocus>Keep going</button>

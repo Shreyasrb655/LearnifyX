@@ -91,7 +91,9 @@ export default function AssessmentPage({ kind }) {
       return;
     }
     setNotice(endedByAdmin ? 'Your teacher ended this test. Your answers so far were submitted.'
-      : timedOut ? "Time's up. The answers you gave were submitted; unanswered questions count as wrong."
+      : timedOut ? (kind === 'evaluation'
+        ? "Time's up. The answers you gave were submitted; topics with no answer stay Not assessed."
+        : "Time's up. The answers you gave were submitted; unanswered questions count as 0 marks.")
       : alreadySubmitted ? 'This test was already submitted.' : '');
     if (!alreadySubmitted && data) {
       steveEvents.onTestComplete(data.overall_pct, { kind: data.kind });

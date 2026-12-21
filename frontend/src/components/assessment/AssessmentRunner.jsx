@@ -213,7 +213,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
       {confirming && (
         <div className={vibrant ? 'scene-card edge-formula p-5' : 'bg-card-bg border border-yellow-500/40 rounded-2xl p-5'} role="alertdialog" aria-label="Confirm submit">
           <p className="text-text-main font-medium">Submit with {unanswered} unanswered question{unanswered === 1 ? '' : 's'}?</p>
-          <p className="text-sm text-text-muted mt-1">Unanswered questions score 0.</p>
+          <p className="text-sm text-text-muted mt-1">{unanswered === 1 ? 'It counts' : 'They count'} as 0 marks.</p>
           <div className="flex justify-end gap-3 mt-4">
             <button type="button" onClick={() => setConfirming(false)} className="px-4 py-2 rounded-full text-text-muted hover:text-text-main">
               Keep going

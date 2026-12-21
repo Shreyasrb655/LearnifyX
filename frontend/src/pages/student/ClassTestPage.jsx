@@ -107,7 +107,7 @@ export default function ClassTestPage() {
             <>
               <ul className="space-y-2 text-sm text-text-muted">
                 <li className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> Join any time until {fmtTime(test.ends_at)}. Your timer runs to the end of the test, so join on time.</li>
-                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> One attempt. No pause and no hints. Unanswered questions score 0.</li>
+                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> One attempt. No pause and no hints. Unanswered questions count as 0 marks.</li>
                 <li className="flex items-start gap-2"><EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> Your teacher sees your progress live, including when you leave the test window. Leaving it for more than 2 seconds gives a warning; after {test.max_warnings ?? 2} warning{(test.max_warnings ?? 2) === 1 ? '' : 's'}, leaving again submits your test.</li>
                 <li className="flex items-start gap-2"><Trophy className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink" /> Results open when the test ends. This test does not change your topic mastery.</li>
               </ul>

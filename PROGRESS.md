@@ -118,8 +118,8 @@ Backup: C:\Users\Shreyas\learnifyx_db_backup_20261221_182454.sql
 
 - [x] 1 Split the weak band: < 45 worked examples (full demo), 45-61 guided worked examples (faded demo); same rule in approach selector, video ranker, dashboard reasons
 - [x] 2 Roadmap / today's lesson reasons match the real level (topicReason.js, ML reco reasons)
-- [ ] 3 One-item topics (Intro DBMS, Informed Search, ML): second verified item or viva note
-- [ ] 4 Submit dialog wording (evaluation vs topic/class tests)
+- [x] 3 One-item topics (Intro DBMS, Informed Search, ML): rule left as is, viva note in the report (their only items are visual tap_rows / having_slider items; the task engine has no solver kind for them: a second verified item needs a new task kind)
+- [x] 4 Submit dialog wording (evaluation vs topic/class tests)
 - [ ] 5 Dashboard stuck after the evaluation + test
 - [ ] 6 Steve chat models (live error, STEVE_MODELS)
 - [ ] 7 Steve bubble contrast (AA, light + dark)
