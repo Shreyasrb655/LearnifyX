@@ -8,10 +8,10 @@ import { ok } from '../lib/client.mjs';
 import { closeDb, student } from '../lib/users.mjs';
 import { BACKEND } from '../lib/env.mjs';
 import { TOPICS } from '../fixtures/seed.mjs';
-
 // The drivers: every mission solved, every wrong move judged, every approach and mini-lesson played.
-await import('../../frontend/src/components/scene/scene.test.mjs');
-await import('../../frontend/src/components/scene/approach/approach.test.mjs');
+// Static imports, so that no test can end the run before both files are loaded (see unit/existing.test.mjs).
+import '../../frontend/src/components/scene/scene.test.mjs';
+import '../../frontend/src/components/scene/approach/approach.test.mjs';
 
 const APPROACHES = ['discovery', 'worked_example', 'problem_first', 'story', 'recap_drill'];
 const dir = path.join(BACKEND, 'scripts/content');

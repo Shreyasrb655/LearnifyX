@@ -8,6 +8,7 @@ import { BACKEND, DB_NAME, FRONTEND, ML, RESULTS, ROOT, RUN_DIR, TIDB_IMAGE, TID
 import { connect, migrateFromEmpty } from './lib/db.mjs';
 import { buildWeb, freePort, startApi, startMl, startWeb, stop } from './lib/services.mjs';
 import { startSmtp } from './lib/smtp.mjs';
+import { EXPECTED, missingTests } from './lib/expected-tests.mjs';
 import { seed } from './fixtures/seed.mjs';
 
 const args = process.argv.slice(2);
@@ -68,17 +69,23 @@ async function waitForDb(db) {
 }
 
 const junitFile = (name) => path.join(RESULTS, 'junit', `${name}.xml`);
+// Node's reporter escapes an attribute twice (& first), so undo that in order.
+const plain = (s) => s.replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 function counts(name, code) {
   const r = { total: 0, failed: 0, skipped: 0, failures: [] };
+  const ran = [];
   if (fs.existsSync(junitFile(name))) {
     const xml = fs.readFileSync(junitFile(name), 'utf8');
-    for (const m of xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+    for (const m of xml.matchAll(/<testcase\b((?:"[^"]*"|[^">])*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) { // a name may hold ">"
       r.total += 1;
       if (/<(failure|error)\b/.test(m[2] ?? '')) { r.failed += 1; r.failures.push(/\bname="([^"]*)"/.exec(m[1])?.[1] ?? '?'); } else if (/<skipped\b/.test(m[2] ?? '')) r.skipped += 1;
+      if (!/<skipped\b/.test(m[2] ?? '')) ran.push(plain(/\bname="([^"]*)"/.exec(m[1])?.[1] ?? ''));
     }
   }
   if (code !== 0 && r.failed === 0) { r.failed = 1; r.total += 1; r.failures.push('The suite did not finish (see the output above)'); }
   if (r.total === 0) { r.failed = 1; r.failures.push('No tests ran'); }
+  // A file that never loaded leaves no failure behind, so compare with what a full suite must run.
+  if (EXPECTED[name] && !only && !grep) for (const p of missingTests(EXPECTED[name], ran)) { r.failed += 1; r.total += 1; r.failures.push(p); }
   r.passed = r.total - r.failed - r.skipped;
   return r;
 }
