@@ -3,6 +3,7 @@
 //   node tests/run.mjs <all|unit|db|api|live|content|ml|e2e|network> [--db=local|tidb] [--only=<text in file name>] [--grep=<test name>]
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { BACKEND, DB_NAME, FRONTEND, ML, RESULTS, ROOT, RUN_DIR, TIDB_IMAGE, TIDB_SQL_MODE, baseEnv, dbTarget, mlEnv, pythonExe } from './lib/env.mjs';
 import { connect, migrateFromEmpty } from './lib/db.mjs';
@@ -99,7 +100,7 @@ async function runSuite(s, env, log) {
   if (s.name === 'e2e') {
     return run(process.execPath, [path.join(ROOT, 'node_modules/@playwright/test/cli.js'), 'test', '-c', path.join(ROOT, 'tests/e2e/playwright.config.mjs'), '--trace', 'off', ...(only ? [only] : []), ...(grep ? ['-g', grep] : [])], { cwd: ROOT, env: { ...process.env, ...env.vars }, log });
   }
-  return run(process.execPath, ['--test', '--test-concurrency=1', '--test-timeout=120000', '--test-force-exit', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${junitFile(s.name)}`,
+  return run(process.execPath, ['--import', pathToFileURL(path.join(ROOT, 'tests/lib/whole-output.mjs')).href, '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-force-exit', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${junitFile(s.name)}`,
     ...(grep ? [`--test-name-pattern=${grep}`] : []), ...testFiles(path.join(ROOT, 'tests', s.name))], { cwd: RUN_DIR, env: { ...process.env, ...env.vars }, log });
 }
 
