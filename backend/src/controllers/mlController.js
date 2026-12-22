@@ -3,6 +3,7 @@ import { cachedMl } from '../services/monitorService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { evaluationStarts } from '../services/personalise/personaliseService.js';
 import { ktStateOrFallback } from '../services/ktStateStore.js';
+import { eligibleTopics, resolveRoadmap } from '../services/roadmapService.js';
 import { tooNewIds, tooNewRisk } from '../services/riskAge.js';
 
 const studentId = (req) => {
@@ -126,55 +127,43 @@ export const getAtRiskTraining = async (req, res) => {
   res.json({ success: true, data });
 };
 
-const BAND = { weak: 'Weak', developing: 'Developing', strong: 'Strong' };
+const RECO_DEFAULT_LIMIT = 5; // the ML service's own default
+const RECO_ALL = 11; // ml-service reco/api.py MAX_LIMIT: always ask for every candidate, the limit is applied here
 
 /**
- * Phase 13 B: right after the evaluation KT has only seen a couple of answers per topic, so its level
- * says little. Until a topic test (or more answers) arrives, each topic's level shown with the KNN
- * roadmap is the evaluation's starting estimate, and a topic the evaluation put at Strong is left off,
- * as the recommender itself leaves off strong topics. The KNN model and its ranking are unchanged.
+ * Phase 1B: the KNN roadmap of one student, the same for the student and the teacher. Every topic's level
+ * is resolved first (the knowledge state the pages show, evaluation starts included), topics the model did
+ * not list are added from the student's catalogue, one policy ranks them (weak, developing, not assessed)
+ * and the limit comes last. The KNN model and its order inside a level are unchanged. Not cached, so a
+ * teacher sees the student's own order right after a test (as with the knowledge state).
+ * A slow ML service answers 503 in STUDENT_ML_WAIT_MS; the dashboard then ranks the topics itself.
  */
-export function withEvaluationStarts(data, starts, limit) {
-  if (!data || !Array.isArray(data.recommendations)) return data;
-  const recs = [];
-  for (const r of data.recommendations) {
-    const st = starts.get(Number(r.topic_id));
-    if (!st) { recs.push(r); continue; }
-    if (st.band === 'strong') continue;
-    // personalise-fixes 2: drop the ML level sentence; the evaluation's level replaces it.
-    const base = String(r.reason ?? '').replace(/ ?It is (one of your weak topics|still developing|not assessed yet|already strong)\.$/, '');
-    recs.push({
-      ...r, knowledge: st.score, level: st.band, level_source: 'evaluation',
-      reason: `${base} Your starting level here is ${BAND[st.band]}, from your evaluation test.`,
-    });
-  }
-  const capped = limit ? recs.slice(0, limit) : recs;
-  return { ...data, recommendations: capped.map((r, i) => ({ ...r, rank: i + 1 })) };
+async function roadmap(id, req) {
+  const limit = Number(req.query.limit) > 0 ? Number(req.query.limit) : RECO_DEFAULT_LIMIT;
+  const wait = { timeoutMs: STUDENT_ML_WAIT_MS };
+  const [data, state, starts, eligible] = await Promise.all([
+    mlRequest(`/reco/student/${id}`, { query: { limit: RECO_ALL }, ...wait }),
+    ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`, wait)).catch(() => null),
+    evaluationStarts(id).catch(() => new Map()),
+    // Without the catalogue the model's own rows are still ranked; the dashboard adds the missing topics itself.
+    eligibleTopics(id).catch((err) => { console.error('[roadmap] catalogue unavailable:', err.message); return []; }),
+  ]);
+  const current = Array.isArray(state?.topics) ? new Map(state.topics.map((t) => [Number(t.topic_id), t])) : null;
+  return resolveRoadmap(data, { current, starts, eligible, limit });
 }
-
-const recommendations = async (id, req, res) => {
-  const limit = Number(req.query.limit) > 0 ? Number(req.query.limit) : null;
-  // Ask for a few more, since evaluation-strong topics may drop out.
-  // A slow ML service answers 503 in STUDENT_ML_WAIT_MS; the dashboard then orders topics by knowledge.
-  const data = await mlRequest(`/reco/student/${id}`, { query: { limit: limit ? limit + 6 : undefined }, timeoutMs: STUDENT_ML_WAIT_MS });
-  const starts = await evaluationStarts(id).catch(() => new Map());
-  res.json({ success: true, data: withEvaluationStarts(data, starts, limit) });
-};
 
 /**
  * GET /api/ml/reco/student/:studentId?limit=5
  * KNN next-topic recommendations for any student, each with a reason (admin).
  */
 export const getStudentRecommendations = async (req, res) => {
-  const id = studentId(req);
-  const limit = Number(req.query.limit) > 0 ? Number(req.query.limit) : null;
-  const data = await cachedMl(`/reco/student/${id}`, { limit: limit ? limit + 6 : undefined });
-  const starts = await evaluationStarts(id).catch(() => new Map());
-  res.json({ success: true, data: withEvaluationStarts(data, starts, limit) });
+  res.json({ success: true, data: await roadmap(studentId(req), req) });
 };
 
 /** GET /api/ml/reco/me: the signed-in student's own next-topic recommendations. */
-export const getMyRecommendations = (req, res) => recommendations(req.user.id, req, res);
+export const getMyRecommendations = async (req, res) => {
+  res.json({ success: true, data: await roadmap(req.user.id, req) });
+};
 
 /** GET /api/ml/reco/metrics: the recommender's held-out evaluation (#14). */
 export const getRecoMetrics = async (req, res) => {

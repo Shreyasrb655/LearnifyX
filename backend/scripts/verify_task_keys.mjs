@@ -29,6 +29,11 @@ for (const f of readdirSync(src)) {
   let same = false; try { same = readFileSync(path.join(src, f), 'utf8') === readFileSync(path.join(dst, f), 'utf8'); } catch { /* missing */ }
   if (!same) fail(`logic/${f}`, 'frontend copy differs: run node scripts/sync_task_logic.mjs');
 }
+{ // phase 1B: the topic ranking policy is shared the same way
+  const read = (p) => { try { return readFileSync(path.join(here, p), 'utf8'); } catch { return null; } };
+  const a = read('../src/services/personalise/rankTopics.js'); const b = read('../../frontend/src/components/dashboard/rankTopics.js');
+  if (a === null || a !== b) fail('rankTopics.js', 'frontend copy differs: run node scripts/sync_task_logic.mjs');
+}
 
 // 1. sanity cases
 try {

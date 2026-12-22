@@ -64,8 +64,8 @@ function Recommendations({ reco, error }) {
       </ol>
       <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
         {reco.fallback
-          ? 'No similar learner has data on these topics yet, so they are ordered weakest first.'
-          : `Ranked by the knowledge similar learners gained on each topic over their next week, plus how often they turned to it next. Strong topics (${reco.profile.strong}) are left out.`}
+          ? 'No similar learner has data on these topics yet, so they are ordered weakest first, with topics not assessed yet last.'
+          : `Weak topics come first, then developing, then not assessed. Within each level, ranked by the knowledge similar learners gained on the topic over their next week, plus how often they turned to it next. Strong topics (${reco.profile.strong}) are left out.`}
       </p>
     </>
   );

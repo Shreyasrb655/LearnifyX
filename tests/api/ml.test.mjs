@@ -45,6 +45,34 @@ test('recommendations: limit, levels from the evaluation, no topic twice', async
   for (const x of r.recommendations) assert.equal(x.level, k[x.topic_id].level, `topic ${x.topic_id}: ${x.level} here, ${k[x.topic_id].level} on Progress`);
 });
 
+test('B1, B2, B4: weak topics first at every limit, the same for the student and the teacher, reasons match the level', async () => {
+  // Weak in SQL and Normalization (all wrong), the rest of the evaluation right, some topics never asked.
+  const u = await student({ cleared: false });
+  const at = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+  await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(at.questions, (i) => ![42, 43].includes(at.questions[i].topic_id)) } });
+  const state = Object.fromEntries((await get('/ml/kt/me/state', u)).topics.map((t) => [t.topic_id, t]));
+  const weak = Object.values(state).filter((t) => t.level === 'weak').map((t) => t.topic_id);
+  assert.ok(weak.includes(42) && weak.includes(43), JSON.stringify(weak));
+  const full = (await get('/ml/reco/me?limit=10', u)).recommendations;
+  const order = { weak: 0, developing: 1, unassessed: 2 };
+  assert.deepEqual(full.map((r) => order[r.level]), full.map((r) => order[r.level]).sort(), `levels out of order: ${full.map((r) => r.level)}`);
+  assert.deepEqual(full.slice(0, weak.length).map((r) => r.topic_id).sort(), [...weak].sort());
+  assert.ok(full.some((r) => r.level === 'unassessed'), 'topics with no evidence are still offered');
+  assert.deepEqual(full.map((r) => r.rank), full.map((_, i) => i + 1));
+  const said = { weak: /one of your weak topics\.$|starting level here is Weak/, developing: /still developing\.$|starting level here is Developing/, unassessed: /not assessed yet\.$/ };
+  for (const r of full) {
+    assert.ok(r.topic_name && r.subject_name && Number.isInteger(r.subject_id), JSON.stringify(r));
+    assert.equal(r.knowledge, r.level === 'unassessed' ? null : state[r.topic_id].knowledge);
+    assert.match(r.reason, said[r.level]);
+    if (!r.practised_by) assert.doesNotMatch(r.reason, /similar learners (went|practised|gained|improved)/i);
+  }
+  for (const limit of [1, 2, 10]) {
+    const mine = (await get(`/ml/reco/me?limit=${limit}`, u)).recommendations;
+    assert.deepEqual(mine, full.slice(0, limit), `limit ${limit} changed the order`);
+    assert.deepEqual((await get(`/ml/reco/student/${u.id}?limit=${limit}`, a)).recommendations, mine, 'the teacher sees another roadmap');
+  }
+});
+
 test('at risk: new students read "too new", others a level; the counts leave the new ones out', async () => {
   const old = await student({ ageDays: 8 }); const edge = await student({ ageDays: 6 });
   const c = await get('/ml/atrisk/cohort', a);

@@ -1,0 +1,12 @@
+{
+  "_about": "Phase 1B brief page 6: final levels after evaluation-only overrides; KNN rank from the model. Shared by the API and dashboard tests.",
+  "topics": [
+    { "topic_id": 11, "name": "ER Modelling", "knowledge": null, "level": "unassessed", "knn_rank": 1 },
+    { "topic_id": 12, "name": "Search", "knowledge": 70, "level": "developing", "knn_rank": 2 },
+    { "topic_id": 13, "name": "Normalization", "knowledge": 55, "level": "weak", "knn_rank": 3 },
+    { "topic_id": 14, "name": "Agents", "knowledge": 80, "level": "strong", "knn_rank": 4 },
+    { "topic_id": 15, "name": "SQL", "knowledge": 30, "level": "weak", "knn_rank": 5 }
+  ],
+  "online": [13, 15, 12, 11],
+  "offline": [15, 13, 12, 11]
+}

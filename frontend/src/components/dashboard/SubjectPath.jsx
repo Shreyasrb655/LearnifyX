@@ -6,6 +6,7 @@ import { TopicIcon } from './topicIcons';
 import { topicVars } from '../scene/topicTheme';
 import { LevelPill, Ring } from './gameBits';
 import { knowledgeLabel, shortWhy } from './useDashboardData';
+import { rankTopics } from './rankTopics';
 
 // dash-v2 (2026-12-09): each subject is its own path, drawn in its subject's gradient (the gradient
 // of its first topic).
@@ -56,16 +57,14 @@ export function useActiveSubject(subjects, topTopicId) {
 const UP_NEXT_MAX = 10;
 /**
  * Today's lesson and Up next for one subject: the roadmap's topics in that subject first (in the
- * roadmap's order), then the subject's other not-yet-strong topics, weakest first, not started last.
+ * roadmap's order), then the subject's other not-yet-strong topics by the same policy.
  */
 export function subjectPlan(upNext, active) {
   if (!active) return { next: null, upNext: [] };
   const ids = new Set(active.topics.map((t) => t.topic_id));
   const fromRoadmap = upNext.filter((t) => ids.has(t.topic_id));
   const seen = new Set(fromRoadmap.map((t) => t.topic_id));
-  const rest = active.topics
-    .filter((t) => !seen.has(t.topic_id) && t.level !== 'strong')
-    .sort((a, b) => (a.knowledge ?? 101) - (b.knowledge ?? 101))
+  const rest = rankTopics(active.topics.filter((t) => !seen.has(t.topic_id)))
     .map((t) => ({
       topic_id: t.topic_id, name: t.name, subject: active.name, subject_id: active.id, level: t.level, knowledge: t.knowledge,
       short: shortWhy(t, true),

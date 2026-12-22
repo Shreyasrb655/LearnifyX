@@ -4,7 +4,8 @@ import { knowledgeService } from '../../services/knowledgeService';
 import { rewardService } from '../../services/rewardService';
 import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
 import { summarizeKnowledge, topicKnowledge } from '../knowledge/useMyKnowledge';
-import { roadmapReason, shortWhy, topicReason } from './topicReason';
+import { shortWhy } from './topicReason';
+import { buildUpNext } from './upNext';
 
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
@@ -55,47 +56,17 @@ export function useDashboardData(mastery, k) {
   });
   const all = subjects.flatMap((s) => s.topics.map((t) => ({ ...t, subject: s.name, subject_id: s.id })));
 
-  // Up next: the KNN roadmap when it answered, else the weakest topics by knowledge (then the
-  // ones not started yet).
-  let upNext = [];
-  if (reco) {
-    // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway
-    // so the roadmap, path nodes and today's lesson can never disagree.
-    upNext = reco.recommendations.slice(0, UP_NEXT).map((r) => {
-      const t = { ...r, ...(k ? topicKnowledge(k, r.topic_id) : { level: r.level, knowledge: r.knowledge }) };
-      return {
-        short: shortWhy(t, reco.fallback),
-        topic_id: r.topic_id, name: r.topic_name, subject: r.subject_name, subject_id: r.subject_id,
-        reason: roadmapReason(t, r.reason, { fallback: Boolean(reco.fallback) }),
-        level: t.level, knowledge: t.knowledge,
-      };
-    });
-  } else if (reco === null) {
-    upNext = all
-      .filter((t) => t.level !== 'strong')
-      .sort((a, b) => (a.knowledge ?? 101) - (b.knowledge ?? 101))
-      .slice(0, UP_NEXT)
-      .map((t) => ({
-        topic_id: t.topic_id, name: t.name, subject: t.subject, subject_id: t.subject_id, level: t.level, knowledge: t.knowledge,
-        short: shortWhy(t, true),
-        reason: topicReason(t).reason,
-      }));
-  }
-
   // logic-fixes 2.5: "every topic is strong" only when every topic really is (>= 80).
   const allStrong = isAllStrong(all);
-  // An empty roadmap (a new student, or nothing left in it) still gives next steps: the weakest topics.
-  if (reco !== undefined && !upNext.length && !allStrong) {
-    upNext = all
-      .filter((t) => !isStrong(t))
-      .sort((a, b) => (a.knowledge ?? 101) - (b.knowledge ?? 101))
-      .slice(0, UP_NEXT)
-      .map((t) => ({
-        topic_id: t.topic_id, name: t.name, subject: t.subject, subject_id: t.subject_id, level: t.level, knowledge: t.knowledge,
-        short: shortWhy(t, true),
-        reason: topicReason(t).reason,
-      }));
-  }
+  // Phase 1B: Up next is the KNN roadmap merged with every other topic of the student's subjects, ranked by
+  // the one policy (weak, then developing, then not assessed; the KNN order inside a level) on the page's
+  // own final levels, then cut to the limit. The same function covers "ML unavailable" and "empty roadmap".
+  // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway, so the
+  // roadmap, path nodes and today's lesson can never disagree.
+  const upNext = reco === undefined || allStrong ? [] : buildUpNext({
+    reco, topics: all, limit: UP_NEXT,
+    levelOf: (id, r) => (k ? topicKnowledge(k, id) : { level: r.level, knowledge: r.knowledge }),
+  });
 
   return {
     allStrong,
