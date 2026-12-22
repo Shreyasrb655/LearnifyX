@@ -13,7 +13,7 @@ concurrency:
 jobs:
   test-all:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40 # the tests take about 13; installing the browsers once took 16 (run 18)
     services:
       tidb:
         image: pingcap/tidb:v8.5.3
@@ -48,6 +48,17 @@ jobs:
           python -m pip install -r ml-service/requirements-test.txt
           echo "TEST_PYTHON=$(which python)" >> "$GITHUB_ENV"
 
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cached browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # Skips the downloads that are in the cache; the system packages are always installed.
       - name: Browsers (Chromium, and WebKit for the iPhone journey)
         run: npx playwright install --with-deps chromium webkit
 
