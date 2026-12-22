@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, RefreshCcw } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
+import { knowledgeService } from '../../services/knowledgeService';
 import { useAuth } from '../../hooks/useAuth';
 import PathDashboard from '../../components/dashboard/PathDashboard';
-import { useDashboardData } from '../../components/dashboard/useDashboardData';
+import { UP_NEXT, useDashboardData } from '../../components/dashboard/useDashboardData';
 import { currentSubjects } from '../../components/dashboard/upNext';
 import { loadMyKnowledge } from '../../components/knowledge/useMyKnowledge';
 import LiveTestCard from '../../components/classTests/LiveTestCard';
@@ -13,8 +14,8 @@ import LiveTestCard from '../../components/classTests/LiveTestCard';
 // "Recommended for you" removed (the roadmap's "Up next" covers it). Every per-topic number here is
 // the knowledge estimate ("Knowledge 54 · Weak").
 
-function Dashboard({ mastery, k, greeting }) {
-  const d = useDashboardData(mastery, k);
+function Dashboard({ mastery, k, reco, greeting }) {
+  const d = useDashboardData(mastery, k, reco);
   // class-tests: a "Live test" card (countdown, Join, result) under the greeting when there is one.
   return <PathDashboard greeting={greeting} d={d} liveCard={<LiveTestCard />} />;
 }
@@ -22,10 +23,15 @@ function Dashboard({ mastery, k, greeting }) {
 export default function DashboardPage() {
   const { user } = useAuth();
   const [state, setState] = useState({ status: 'loading', data: null });
+  const [reco, setReco] = useState(undefined); // undefined = loading, null = unavailable
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    // Asked for together with the rest: one after the other, a hanging ML service was waited for twice.
+    knowledgeService.myRecommendations(UP_NEXT)
+      .then((r) => { if (alive) setReco(r.status === 'ok' && r.recommendations.length ? r : null); })
+      .catch(() => { if (alive) setReco(null); });
     Promise.all([
       assessmentService.getMastery().then((res) => res.data),
       // The knowledge estimate is a nice-to-have; the dashboard renders without it.
@@ -49,6 +55,7 @@ export default function DashboardPage() {
 
   const retry = useCallback(() => {
     setState({ status: 'loading', data: null });
+    setReco(undefined);
     setAttempt((n) => n + 1);
   }, []);
 
@@ -85,7 +92,7 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
-      <Dashboard mastery={data.mastery} k={data.k} greeting={greeting} />
+      <Dashboard mastery={data.mastery} k={data.k} reco={reco} greeting={greeting} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import pool from '../../config/database.js';
-import { mlRequest } from '../mlService.js';
+import { ktState } from '../ktRequests.js';
 import { evaluationStartsOf } from '../evaluationStarts.js';
 import { ktStateOrFallback } from '../ktStateStore.js';
 import { requireStudent } from '../userService.js';
@@ -33,7 +33,7 @@ async function topicRow(topicId) {
 async function ktFor(userId, topicId) {
   try {
     // Final pass A3: the last saved state when ml-service is asleep, so the lesson's level matches the dashboard.
-    const state = await ktStateOrFallback(userId, () => mlRequest(`/kt/student/${userId}/state`, { timeoutMs: KT_TIMEOUT_MS }));
+    const state = await ktStateOrFallback(userId, () => ktState(userId, { timeoutMs: KT_TIMEOUT_MS }));
     return state.topics?.find((t) => Number(t.topic_id) === Number(topicId)) ?? undefined;
   } catch {
     return null;

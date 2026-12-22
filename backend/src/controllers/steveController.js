@@ -4,7 +4,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { askSteve, knowledgeToBrief, knowledgeToContext, lessonToContext } from '../services/steveService.js';
 import { assessmentService } from '../services/assessmentService.js';
-import { mlRequest } from '../services/mlService.js';
+import { ktState } from '../services/ktRequests.js';
 
 // Personalizing is a nice-to-have, so a slow ML service must not hold up the reply.
 const KNOWLEDGE_TIMEOUT_MS = 2500;
@@ -27,7 +27,7 @@ async function getKnowledgeState(user) {
   if (user.role !== 'STUDENT') return null;
   try {
     if (await assessmentService.hasActiveAttempt(user.id)) return null;
-    return await mlRequest(`/kt/student/${user.id}/state`, { timeoutMs: KNOWLEDGE_TIMEOUT_MS });
+    return await ktState(user.id, { timeoutMs: KNOWLEDGE_TIMEOUT_MS });
   } catch (err) {
     console.warn(`Steve: no student context: ${err?.message ?? err}`);
     return null;

@@ -203,3 +203,18 @@ test('string ids, duplicates and stale names: one row, the catalogue’s own nam
   const [u, ...rest] = buildUpNext({ reco: data, topics: [{ ...ui42, topic_id: '42' }], levelOf: lvOf, limit: 5 });
   assert.deepEqual([rest.length, u.topic_id, u.name, u.subject, u.subject_id], [0, 42, 'SQL', 'DBMS', 410]);
 });
+test('a late roadmap never swaps a lesson already on screen, in any subject tab; reasons and the rest follow it', () => {
+  const T = (topic_id, subject_id, knowledge) => ({ topic_id, name: `T${topic_id}`, subject: `S${subject_id}`, subject_id, knowledge, level: knowledge === null ? 'unassessed' : 'weak' });
+  const topics = [T(1, 10, 20), T(2, 10, 30), T(3, 20, 25), T(4, 20, 40), T(5, 20, null)];
+  const levelOf = (id) => topics.find((t) => t.topic_id === Number(id));
+  const early = buildUpNext({ reco: null, topics, levelOf });
+  const keep = upNextFile.shownLessons(early);
+  assert.deepEqual(keep, [1, 3], 'the first lesson, then the other tab’s');
+  const reco = { fallback: false, recommendations: [4, 2, 3, 1].map((topic_id, i) => ({ topic_id, rank: i + 1, practised_by: 7, k: 12, mean_gain: 5, reason: '7 of 12 similar learners went on to it. It is one of your weak topics.' })) };
+  assert.deepEqual(ids(buildUpNext({ reco, topics, levelOf })).slice(0, 2), [4, 2], 'without a lesson on screen the model decides');
+  const late = buildUpNext({ reco, topics, levelOf, keep });
+  assert.deepEqual(ids(late), [1, 3, 4, 2, 5]);
+  assert.match(late[0].short, /7 of 12 similar learners/);
+  assert.deepEqual(ids(buildUpNext({ reco, topics, levelOf, keep, limit: 1 })), [1]);
+  assert.deepEqual(ids(buildUpNext({ reco, topics: topics.slice(1), levelOf, keep: [1, 3] }))[0], 3, 'a topic that is gone is not brought back');
+});

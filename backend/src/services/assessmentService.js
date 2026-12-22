@@ -9,6 +9,7 @@ import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
 import { awardForAttempt } from './rewardService.js';
 import { markEvaluationCleared } from './evaluationGate.js';
+import { duringHandIn } from './ktRequests.js';
 
 /**
  * Evaluation tests, end-of-topic tests and topic mastery
@@ -640,7 +641,7 @@ export function lateBySeconds(attempt) {
  * callers after it commits (liveTestService strike hooks).
  */
 export async function submitAttempt(userId, attemptId, answers) {
-  return withTransaction(async (conn) => {
+  return duringHandIn(userId, () => withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
       'SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed_s FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
     if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
@@ -709,7 +710,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       ...(lateBy ? { late: true, late_by_seconds: lateBy } : {}),
       answered_count: answeredCount,
     };
-  }, { foreignKeyChecks: false });
+  }, { foreignKeyChecks: false }));
 }
 
 /**

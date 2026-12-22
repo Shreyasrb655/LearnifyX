@@ -19,14 +19,23 @@ export function currentSubjects(mastery) {
     .filter((s) => s.topics.length > 0);
 }
 
+/** The ids of the lessons a list puts on screen: the first one, then the first of every other subject (its tab). */
+export function shownLessons(upNext) {
+  const bySubject = new Map();
+  for (const t of upNext) if (!bySubject.has(t.subject_id)) bySubject.set(t.subject_id, t.topic_id);
+  return [...bySubject.values()];
+}
+
 /**
  * reco: the API roadmap ({ recommendations, fallback }) or null when it is unavailable.
  * topics: the student's topics, with their final { knowledge, level } already set.
  * currentIds: the ids to study now (default: all of `topics`). Everything else, in the roadmap or in
  *   `topics`, is dropped before ranking, so a cached or unchecked roadmap row is never shown.
+ * keep: topic ids that stay in front, in this order (the lessons already on screen when a late roadmap
+ *   arrives): only their reasons and the rest of the list may change. A topic that is not listed is not added.
  * levelOf(topicId, rec): the final { knowledge, level } of a roadmap topic (the page's estimate).
  */
-export function buildUpNext({ reco, topics, currentIds = topics.map((t) => t.topic_id), levelOf, limit }) {
+export function buildUpNext({ reco, topics, currentIds = topics.map((t) => t.topic_id), levelOf, limit, keep = [] }) {
   const now = new Set(currentIds.map(Number));
   const byId = new Map();
   for (const r of reco?.recommendations ?? []) {
@@ -39,7 +48,10 @@ export function buildUpNext({ reco, topics, currentIds = topics.map((t) => t.top
       ? { ...r, ...levelOf(id, r), topic_id: id, page: t, knn_rank: reco.fallback ? null : r.knn_rank ?? r.rank, fromReco: true }
       : { ...t, topic_id: id, page: t, knn_rank: null, fromReco: false };
   });
-  return rankTopics(rows, { limit }).map((t) => ({
+  const ranked = rankTopics(rows);
+  const kept = keep.map((id) => ranked.find((t) => t.topic_id === Number(id))).filter(Boolean);
+  const list = [...kept, ...ranked.filter((t) => !kept.includes(t))];
+  return (Number(limit) > 0 ? list.slice(0, Number(limit)) : list).map((t) => ({
     // Names and subjects are the page's own, never the roadmap's copy.
     topic_id: t.topic_id, name: t.page.name, subject: t.page.subject, subject_id: t.page.subject_id, level: t.level, knowledge: t.knowledge,
     short: shortWhy(t, t.fromReco ? reco.fallback : true),

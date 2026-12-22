@@ -1,11 +1,10 @@
 import { useEvaluationGate } from '../evaluation/evaluationGateContext';
 import { useEffect, useState } from 'react';
-import { knowledgeService } from '../../services/knowledgeService';
 import { rewardService } from '../../services/rewardService';
 import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
 import { summarizeKnowledge, topicKnowledge } from '../knowledge/useMyKnowledge';
 import { shortWhy } from './topicReason';
-import { buildUpNext, currentSubjects } from './upNext';
+import { buildUpNext, currentSubjects, shownLessons } from './upNext';
 
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
@@ -18,26 +17,27 @@ export const isStrong = (t) => t.level !== 'unassessed' && t.knowledge != null &
 export const isAllStrong = (topics) => topics.length > 0 && topics.every(isStrong);
 
 // Today's lesson + 3 "Up next" + the rest behind "See full roadmap".
-const UP_NEXT = 10;
+export const UP_NEXT = 10;
 
 // One short line for a roadmap topic (topicReason.js, so node tests can read it).
 export { shortWhy };
 
 // Phase 15 Part 2: what the dashboard shows, from data the old dashboard already used:
 // GET /assessments/mastery (passed in, for the subjects, topics and the evaluation gate), the
-// knowledge estimate per topic (passed in, see useMyKnowledge), the KNN roadmap (GET /ml/reco/me)
+// knowledge estimate per topic (passed in, see useMyKnowledge), the KNN roadmap (GET /ml/reco/me, passed in)
 // and rewards (GET /rewards). Every per-topic number is the knowledge estimate.
 // reco/rewards: undefined = loading, null = unavailable.
-export function useDashboardData(mastery, k) {
+//
+// Saved knowledge (k.stale) means the ML service is slow or down, so the page does not wait for the roadmap:
+// its own ranking shows at once, and a roadmap that arrives later adds reasons and reorders the rest, but the
+// lessons already on screen stay until the next load. mastery and k do not change while this is mounted.
+export function useDashboardData(mastery, k, reco) {
   const gate = useEvaluationGate().status;
-  const [reco, setReco] = useState(undefined);
+  const [early] = useState(reco === undefined && Boolean(k?.stale)); // shown before the roadmap arrived
   const [rewards, setRewards] = useState(undefined);
 
   useEffect(() => {
     let alive = true;
-    knowledgeService.myRecommendations(UP_NEXT)
-      .then((r) => { if (alive) setReco(r.status === 'ok' && r.recommendations.length ? r : null); })
-      .catch(() => { if (alive) setReco(null); });
     rewardService.get()
       .then((r) => { if (alive) setRewards(r); })
       .catch(() => { if (alive) setRewards(null); });
@@ -64,14 +64,16 @@ export function useDashboardData(mastery, k) {
   // own final levels, then cut to the limit. The same function covers "ML unavailable" and "empty roadmap".
   // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway, so the
   // roadmap, path nodes and today's lesson can never disagree.
-  const upNext = reco === undefined || allStrong ? [] : buildUpNext({
-    reco, topics: all, limit: UP_NEXT,
+  const loading = reco === undefined && !early;
+  const rank = (from, keep, limit = UP_NEXT) => buildUpNext({
+    reco: from, topics: all, limit, keep,
     levelOf: (id, r) => (k ? topicKnowledge(k, id) : { level: r.level, knowledge: r.knowledge }),
   });
+  const upNext = loading || allStrong ? [] : rank(reco ?? null, early ? shownLessons(rank(null, [], null)) : []);
 
   return {
     allStrong,
-    loading: reco === undefined,
+    loading,
     evalDone,
     gateNotice: gate?.reason === 'no_content' ? gate.notice : null,
     stale: Boolean(k?.stale),

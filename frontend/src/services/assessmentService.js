@@ -1,5 +1,18 @@
 import api from './api';
 
+// Steve and the page he stands on ask for this at the same moment: requests that overlap share one. A
+// hand-in drops it, so nobody gets the numbers from before it; so does another sign-in.
+let mastery = null; // { token, promise }
+const sharedMastery = () => {
+  const token = localStorage.getItem('token');
+  if (mastery?.token === token) return mastery.promise;
+  const entry = { token };
+  entry.promise = api.get('/assessments/mastery').then((res) => res.data).finally(() => { if (mastery === entry) mastery = null; });
+  mastery = entry;
+  return entry.promise;
+};
+const dropMastery = () => { mastery = null; };
+
 // All calls return the ApiResponse wrapper { success, data, message }.
 export const assessmentService = {
   // eval-gate: { required, reason, message?, notice?, in_progress? } (admins: never required).
@@ -10,7 +23,10 @@ export const assessmentService = {
     api.post(`/assessments/topic/${topicId}/start`, pool === 'visual' ? { pool } : {}).then((res) => res.data),
   // { standard, visual } question counts: a topic with a visual pool opens the visual test by default.
   getTopicTestPools: (topicId) => api.get(`/assessments/topic/${topicId}/pools`).then((res) => res.data),
-  submit: (attemptId, answers) => api.post(`/assessments/${attemptId}/submit`, { answers }).then((res) => res.data),
+  submit: (attemptId, answers) => {
+    dropMastery();
+    return api.post(`/assessments/${attemptId}/submit`, { answers }).then((res) => res.data).finally(dropMastery);
+  },
   getResult: (attemptId) => api.get(`/assessments/${attemptId}`).then((res) => res.data),
-  getMastery: () => api.get('/assessments/mastery').then((res) => res.data),
+  getMastery: sharedMastery,
 };

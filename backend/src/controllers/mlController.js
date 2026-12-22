@@ -3,6 +3,7 @@ import { cachedMl } from '../services/monitorService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { evaluationStarts } from '../services/personalise/personaliseService.js';
 import { ktStateOrFallback } from '../services/ktStateStore.js';
+import { ktState as askKtState } from '../services/ktRequests.js';
 import { eligibleTopics, resolveRoadmap } from '../services/roadmapService.js';
 import { tooNewIds, tooNewRisk } from '../services/riskAge.js';
 
@@ -33,7 +34,7 @@ export const getKtMetrics = async (req, res) => {
 // Final pass A3: with the ML service asleep, the last saved state comes back marked stale ("updating...").
 // personalise-fixes 5: pages wait at most STUDENT_ML_WAIT_MS, then get the saved state marked stale.
 const ktState = async (id, res) => {
-  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`, { timeoutMs: STUDENT_ML_WAIT_MS }));
+  const data = await ktStateOrFallback(id, () => askKtState(id));
   res.json({ success: true, data });
 };
 
@@ -51,7 +52,7 @@ const ktTrajectory = async (id, req, res) => {
 export const getKtState = async (req, res) => {
   const id = studentId(req);
   // Final pass B2: not the 1-5 minute cache, so the teacher sees the same knowledge as the student right after a test.
-  const data = await ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`, { timeoutMs: STUDENT_ML_WAIT_MS }));
+  const data = await ktStateOrFallback(id, () => askKtState(id));
   res.json({ success: true, data });
 };
 
@@ -140,10 +141,9 @@ const RECO_ALL = 11; // ml-service reco/api.py MAX_LIMIT: always ask for every c
  */
 async function roadmap(id, req) {
   const limit = Number(req.query.limit) > 0 ? Number(req.query.limit) : RECO_DEFAULT_LIMIT;
-  const wait = { timeoutMs: STUDENT_ML_WAIT_MS };
   const [data, state, starts, eligible] = await Promise.all([
-    mlRequest(`/reco/student/${id}`, { query: { limit: RECO_ALL }, ...wait }),
-    ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`, wait)).catch(() => null),
+    mlRequest(`/reco/student/${id}`, { query: { limit: RECO_ALL }, timeoutMs: STUDENT_ML_WAIT_MS }),
+    ktStateOrFallback(id, () => askKtState(id)).catch(() => null),
     evaluationStarts(id).catch(() => new Map()),
     eligibleTopics(id).catch((err) => { console.error('[roadmap] catalogue unavailable:', err.message); return null; }), // null -> 503
   ]);
