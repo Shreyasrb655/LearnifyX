@@ -6,6 +6,8 @@ import { meaningfulAnswer } from '../tasks/logic/meaningful.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
 import { addMessage, cleanMessage, clearAttemptMessages, markReceipts, messagesFor } from './testMessageService.js';
 import { deviceLabel } from '../utils/userAgent.js';
+import { slots } from '../utils/slots.js';
+import { env } from '../config/environment.js';
 
 /**
  * Phase 13 C: live monitoring of the evaluation and topic visual tests.
@@ -222,6 +224,14 @@ export async function track(attemptOrId, type, payload = null, actorId = null) {
   }
 }
 
+/**
+ * How many cards may be built at a time. One card is about five queries, one after another, so 190 cards
+ * one by one took over 8 s on TiDB and the page gave up waiting (GitHub run 17). A card holds one
+ * connection at a time: at most 4, and never more than half the pool, so hand-ins always find a free one.
+ */
+export const cardsAtOnce = (connections) => Math.max(1, Math.min(4, Math.floor(connections / 2) || 1));
+const cardSlot = slots(cardsAtOnce(env.DB_CONNECTION_LIMIT)); // shared by every teacher and every list
+
 /** All cards for the admin page: running monitored tests plus recently finished ones. */
 //
 // class-fix Part 1: the old single statement put a bound parameter inside INTERVAL arithmetic
@@ -251,16 +261,16 @@ export async function liveCards() {
   const rows = [...running.filter(inTime), ...finished]
     .sort((a, b) => new Date(b.started_at) - new Date(a.started_at))
     .slice(0, 200);
-  const cards = [];
-  for (const r of rows) {
+  // A few at a time (cardSlot below), in the order of `rows`.
+  const cards = await Promise.all(rows.map((r) => cardSlot(async () => {
     try {
-      const c = await buildCard(r.id);
-      if (c) cards.push(c);
+      return await buildCard(r.id);
     } catch (err) {
       console.error(`[live] card ${r.id} failed:`, err.code ?? '', err.message, err.sqlTemplate ? `SQL: ${err.sqlTemplate.replace(/\s+/g, ' ')}` : '');
+      return null;
     }
-  }
-  return cards;
+  })));
+  return cards.filter(Boolean);
 }
 
 // ---------- student events (from the socket) ----------
