@@ -66,6 +66,46 @@ const RULES = [
   },
 ];
 
+// Times the app writes from JavaScript (a ? for a *_at column). DATETIME(0) and TIMESTAMP(0) columns ROUND a
+// fraction on TiDB, so a time can be stored up to half a second in the future (GitHub run 18: the roadmap was
+// empty just after a hand-in). Every such column was looked at; a new one is an error until it is added here.
+const REVIEWED_TIMES = new Set([
+  'answered_at', 'starts_at', // rounded down in JS before they are bound
+  'expires_at', // password reset link: at most half a second longer, of 30 minutes
+  'device_registered_at', 'delivered_at', 'seen_at', // only shown to the teacher
+  'start_notified_at', 'results_notified_at', // only "is it set?"
+]);
+/** The *_at columns an INSERT or UPDATE fills from a bound parameter. */
+function boundTimes(sql) {
+  const out = [];
+  const ins = /^\s*(?:INSERT|REPLACE)\b[^(]*\(([^)]*)\)\s*VALUES\s*(\?|\()/i.exec(sql);
+  if (ins) {
+    const cols = ins[1].split(',').map((c) => c.replace(/[`\s]/g, ''));
+    let values = null; // null: VALUES ? takes whole rows
+    if (ins[2] === '(') {
+      values = ['']; let depth = 0;
+      for (const ch of sql.slice(ins[0].length)) {
+        if (ch === ')' && depth === 0) break;
+        depth += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+        if (ch === ',' && depth === 0) values.push(''); else values[values.length - 1] += ch;
+      }
+    }
+    cols.forEach((c, i) => { if (!values || values[i]?.trim() === '?') out.push(c); });
+  }
+  if (/^\s*UPDATE\b/i.test(sql) || /\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/i.test(sql)) {
+    const set = sql.replace(/^[\s\S]*?\b(SET|KEY\s+UPDATE)\b/i, '').replace(/\bWHERE\b[\s\S]*$/i, '');
+    for (const m of set.matchAll(/(\w+)`?\s*=\s*\?/g)) out.push(m[1]);
+  }
+  return out.filter((c) => /_at$/i.test(c));
+}
+RULES.push({
+  id: 'time-from-js',
+  level: 'error',
+  appOnly: true, // scripts and tests write past times
+  test: (sql) => boundTimes(sql).some((c) => !REVIEWED_TIMES.has(c)),
+  why: 'A time from JavaScript goes into a *_at column nobody has checked. TiDB rounds fractions up: use NOW(), or secondsDown() in src/utils/time.js, then add the column to REVIEWED_TIMES.',
+});
+
 // Rules over the whole source text, so a statement that is split over lines or built from pieces is seen too.
 const SOURCE_RULES = [
   {
@@ -143,7 +183,7 @@ for (const [label, ROOT] of ROOTS) for (const file of files(ROOT)) {
   }
   for (const { text, line } of statements(src)) {
     for (const rule of RULES) {
-      if (!rule.test(text) || allowed(label, lines, line, rule.id)) continue;
+      if ((rule.appOnly && !['src', 'root'].includes(label)) || !rule.test(text) || allowed(label, lines, line, rule.id)) continue;
       if (rule.level === 'error') errors++; else warnings++;
       console.log(`${rule.level.toUpperCase()} ${rule.id}  ${label}/${relative(ROOT, file).replace(/\\/g, '/')}:${line}\n  ${rule.why}\n  ${text.replace(/\s+/g, ' ').slice(0, 160)}\n`);
     }

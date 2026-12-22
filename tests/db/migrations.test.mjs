@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { BACKEND, ROOT, baseEnv, dbTarget } from '../lib/env.mjs';
 import { MIGRATIONS_DIR, connect, describeSchema, migrateFromEmpty, migrationFiles, runFile, splitSql, translate } from '../lib/db.mjs';
 import { seed } from '../fixtures/seed.mjs';
+import { secondsDown } from '../../backend/src/utils/time.js';
 
 const NAME = 'learnifyx_test_db';
 const db = dbTarget();
@@ -40,6 +41,22 @@ test('every table the code names exists', async () => {
     for (const m of text.matchAll(/\b(?:INSERT (?:IGNORE )?INTO|DELETE FROM|(?<!KEY )UPDATE|LEFT JOIN|JOIN|FROM)\s+`?([a-z]+_[a-z_]+)`?/g)) if (!tables.has(m[1]) && !text.includes(`${m[1]} AS (`)) missing.add(`${m[1]} (${f})`);
   }
   assert.deepEqual([...missing].filter((x) => !/^information_schema/.test(x)), []);
+});
+
+test('an answer time ending in .900 is not stored later than it was, whatever the database does with the fraction', async (t) => {
+  const real = new Date('2026-12-22T18:29:59.900Z');
+  await conn.query('SET FOREIGN_KEY_CHECKS = 0'); // one row on its own, removed again below
+  const store = async (value) => {
+    await conn.execute('INSERT INTO assessment_answers (attempt_id, question_id, topic_id, position, partial_score, answered_at) VALUES (1, 1, 1, 0, 0, ?)', [value]);
+    const [[row]] = await conn.query('SELECT answered_at FROM assessment_answers WHERE attempt_id = 1');
+    await conn.query('DELETE FROM assessment_answers WHERE attempt_id = 1');
+    return row.answered_at;
+  };
+  t.diagnostic(`written as it is, ${real.toISOString()} is stored as ${(await store(real)).toISOString()}`); // TiDB rounds, MariaDB cuts off
+  const kept = await store(secondsDown(real));
+  await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+  assert.equal(kept.toISOString(), '2026-12-22T18:29:59.000Z');
+  assert.ok(kept <= real);
 });
 
 test('two builds from empty are the same', async () => {

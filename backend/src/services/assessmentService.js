@@ -3,6 +3,7 @@ import { evaluationStartsOf, startFrom } from './evaluationStarts.js';
 import { eligibleTopics } from './roadmapService.js';
 import { withTransaction } from '../utils/transaction.js';
 import { ApiError } from '../utils/ApiError.js';
+import { secondsDown } from '../utils/time.js';
 import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
@@ -508,7 +509,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     const blank = attempt.kind === 'evaluation' && !counts;
     rows.push([attemptId, q.id, q.topic_id, position, answer && counts ? JSON.stringify(response) : null,
       !counts ? null : is_correct ? 1 : 0,
-      partial_score, blank ? null : answer?.time_taken ?? null, answer && !blank ? new Date() : null,
+      partial_score, blank ? null : answer?.time_taken ?? null, answer && !blank ? secondsDown() : null,
       rubric && !blank ? JSON.stringify(rubric) : null]);
   }
 

@@ -41,6 +41,33 @@ test('a plain INTERVAL and a comment are fine; the exception marker does not wor
   assert.equal(code, 1);
 });
 
+test('a time from JavaScript in a *_at column nobody has checked is an error', () => {
+  for (const text of [
+    "db.execute('INSERT INTO t (a, done_at) VALUES (?, ?)', [1, new Date()]);",
+    "db.execute(`INSERT INTO t (a, done_at, b)\n  VALUES (COALESCE(?, 1), ?, NOW())`, [1, now]);",
+    "db.query('INSERT INTO t (a, done_at) VALUES ?', [rows]);",
+    "db.execute('UPDATE t SET a = ?, done_at = ? WHERE id = ?', [1, now, 2]);",
+    "db.execute('INSERT INTO t (a) VALUES (?) ON DUPLICATE KEY UPDATE done_at = ?', [1, now]);",
+  ]) {
+    const { code, out } = auditOf('a.js', text);
+    assert.equal(code, 1, text); assert.match(out, /ERROR time-from-js/, text);
+  }
+});
+
+test('no false alarm: NOW(), NULL, a time that is only read, other columns and the checked ones', () => {
+  for (const text of [
+    "db.execute('INSERT INTO t (a, done_at) VALUES (?, NOW())', [1]);",
+    "db.execute('INSERT INTO t (done_at, a) VALUES (FROM_UNIXTIME(?), ?)', [1, 2]);",
+    "db.execute('UPDATE t SET a = ?, done_at = NOW() WHERE done_at < ?', [1, now]);",
+    "db.execute('SELECT a FROM t WHERE done_at >= ?', [now]);",
+    "db.execute('DELETE FROM t WHERE done_at < ?', [now]);",
+    "db.execute('INSERT INTO t (a, answered_at) VALUES (?, ?)', [1, secondsDown()]);",
+  ]) {
+    const { code, out } = auditOf('a.js', text);
+    assert.equal(code, 0, `${text}\n${out}`);
+  }
+});
+
 test('the whole project passes the audit, tests included', () => {
   const { code, out } = audit();
   assert.match(out, /TiDB audit \(\d+ files in src, scripts, ml-service\/app, tests\): 0 error\(s\), 0 warning\(s\)/, out);
