@@ -70,7 +70,7 @@ Follows `docs/PHASE1_GRADING_FIX.md`, Part A over Part B, with Shreyas's four ad
 | ordering of 4 with 1 extra | 1 | 0.8 |
 | Both search answers above, starting level | 80, Strong | 75.2, Developing |
 
-**Random test** (`tests/unit/grading-random.test.mjs`, seed 20261222): 5,000 wrong answers for each of the 20 tasks and 6 question types, 130,000 in all, plus about 44,000 right ones. "Correct" is decided by a separate check. For SQL it changes the result tables, not the queries. On the old code 1,732 to 2,162 of each 5,000 wrong search, robot and ordering answers got full marks; the other 15 checks already passed. On the new code none do; the best score of a wrong answer is 0.933.
+**Random test** (`tests/unit/grading-random.test.mjs`, seed 20261222): 5,000 wrong answers for each of the 20 tasks and 6 question types, 130,000 in all, plus about 41,000 right ones. "Correct" is decided by a separate check. For SQL it changes the result tables, not the queries. On the old code 1,732 to 2,162 of each 5,000 wrong search, robot and ordering answers got full marks; the other 15 checks already passed. On the new code none do; the best score of a wrong answer is 0.933.
 
 **Where scores are shown.** Marks were summed unrounded at the hand-in and rounded after a reload, so the two could differ by a few hundredths of a percent. They are now rounded to three decimals first, everywhere. `tests/api/grading-scores.test.mjs` compares the hand-in, reload, saved rows, mastery, starting level (student, teacher, lesson, Steve), live monitor, class test results and step view.
 
@@ -80,7 +80,27 @@ Follows `docs/PHASE1_GRADING_FIX.md`, Part A over Part B, with Shreyas's four ad
 
 **Local tests.** unit 207/207, db 8/8, api 107/107, content 539/539, ml 25/25. live-tests: 21/22 in the full run (hand-in p95 5.7 s, limit 5 s), then 22/22 three times (1.6 to 2.1 s). e2e: 119/120; the teacher's student page got two 503 answers from the ML service, and passed when run again. The gates were not run on the laptop.
 
-**Left.** Saved scores, mastery and starting levels that came from the defect stay as they are until Shreyas decides.
+**Saved scores.** Shreyas ran the check on TiDB and it returned no rows, so nothing needs correcting. No saved score was changed.
+
+## GitHub run 17 (`2703adc`, `112ca39`)
+
+Run 17 (`cc0982c`) was red in two places. No scoring test failed.
+
+**Lost test results (`2703adc`).** Six older unit tests did not report; the guard caught it. All five files were loaded, so the static imports were not the whole answer. On Linux a test process reports through a pipe that does not block, and `--test-force-exit` ends the process without waiting for it. `existing.test.mjs` sends twice as much as any other file, and what was missing was its end. `tests/lib/whole-output.mjs` makes that pipe block. This cannot be reproduced on Windows, where the pipe always blocks, so GitHub is the proof.
+
+**Live monitor (`112ca39`).** The page gives the server 8 s to send its list. Run 17's screenshot shows 190 cards, and its API log has no error. A card is about five queries, one after another. With 4 ms added to every database answer, the time grew in step with the cards: 110 cards 3.0 s, 190 cards 5.1 s, on a laptop that is faster than GitHub's runner. Now at most 4 cards are built at a time and never more than half of `DB_CONNECTION_LIMIT` (2 on the live site, where it is 5), shared by all teachers. `tests/unit/live-list.test.mjs` tests the limit, the order and one failing card; without the limit it fails.
+
+| 4 ms delay | Before | After |
+|---|---|---|
+| List, 30 cards, 10 connections | 0.83 s | 0.24 s |
+| List, 30 cards, 5 connections | 0.84 s | 0.43 s |
+| List, 190 to 200 cards, 10 connections | 5.1 s | 1.4 s |
+| 30 hand-ins, teacher reloading, 10 connections (p95, two rounds) | 1.37 and 1.58 s | 1.58 and 1.55 s |
+| The same, 5 connections (p95) | 2.11 and 1.91 s | 1.94 and 1.89 s |
+
+Later rounds with 5 connections were two to three times slower for both versions, also without a teacher, because another program was using the processor.
+
+**Local tests.** unit 212/212, api 107/107, e2e 120/120 (without coverage; the first try ended when Node 25 crashed). live-tests 21/22 twice: the hand-in p95 was 5.7 to 5.8 s, limit 5 s. In the same conditions the old code took 6.1 s and the new code 5.4 s.
 
 ## 1. SQL sources (`8c6732f`)
 
@@ -268,7 +288,7 @@ Set `E2E_SHOTS` to a folder to keep the notice screenshots.
 
 ## Rollback
 
-No database change. Revert in this order: `38c5466`, `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
+No database change. Revert in this order: `112ca39`, `2703adc`, `38c5466`, `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
 
 ## Left on the laptop
 
