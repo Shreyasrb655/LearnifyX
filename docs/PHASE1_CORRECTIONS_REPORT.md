@@ -102,6 +102,23 @@ Later rounds with 5 connections were two to three times slower for both versions
 
 **Local tests.** unit 212/212, api 107/107, e2e 120/120 (without coverage; the first try ended when Node 25 crashed). live-tests 21/22 twice: the hand-in p95 was 5.7 to 5.8 s, limit 5 s. In the same conditions the old code took 6.1 s and the new code 5.4 s.
 
+## Percentages lost 0.01 (`6c22a5a`)
+
+`percentOf()` divided before it rounded, so some halves were rounded down. It now works in whole thousandths.
+
+| Marks | Before | After |
+|---|---|---|
+| 1, 0.143, 1, 1 | 78.57 | 78.58 |
+| 0, 0.571, 0, 0 | 14.27 | 14.28 |
+
+Over 1 to 60 questions, 8,505 of the 1,830,060 possible totals were 0.01 off; now none is. The hand-in, the saved percentage, the reload and the live monitor (during and after the test) already used this one function, so they change together; both cases are tested end to end with real answers. Percentages already saved were not changed, so an old attempt can still show the old value on a boundary.
+
+**100%.** No answer that is not fully correct can show 100% for a whole test: the best one the graders can give scores 0.933 (14 of 15 steps). This was already true before the fix, so that test did not fail first. The formula itself does round up to 100 if a wrong answer ever scores 0.999 in a test of 20 questions or more (0.997 at 60). That would need a task of several hundred steps; the longest has 14. The test checks every task and question, so it fails if one is added.
+
+**Not changed.** The class average on the teacher's results page (`classTestResults` in `classTestService.js`) is a separate calculation with the same kind of fault: 0 and 2.53 average to 1.26 instead of 1.27. It is no student's score.
+
+**Local tests.** unit 218/218, api 108/108, live-tests 22/22.
+
 ## GitHub run 18 (`41ef365`, `d8b5760`)
 
 Both faults of run 17 were gone. The first try passed every test, but the 25-minute limit stopped it at the last step, the gates. The second try, on the same commit (`463c456`), failed one api test: the roadmap was empty just after a hand-in.
@@ -312,7 +329,7 @@ Set `E2E_SHOTS` to a folder to keep the notice screenshots.
 
 ## Rollback
 
-No database change. Revert in this order: `d8b5760`, `41ef365`, `112ca39`, `2703adc`, `38c5466`, `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
+No database change. Revert in this order: `6c22a5a`, `d8b5760`, `41ef365`, `112ca39`, `2703adc`, `38c5466`, `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
 
 ## Left on the laptop
 
