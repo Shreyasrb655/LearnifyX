@@ -18,7 +18,9 @@ import {
 } from '../src/services/assessmentService.js';
 import { gradeAnswer } from '../src/services/grading.js';
 import { gradeTask } from '../src/tasks/index.js';
+import { meaningfulAnswer, neededAnswers } from '../src/tasks/logic/meaningful.js';
 import { BADGES, QUESTS, xpForAttempt } from '../src/services/rewardService.js';
+import { onSlider, wrongAttempt } from './wrongAttempt.mjs';
 
 // SEED_EMAIL / SEED_USN: only for testing this script on a throwaway account (never the demo account).
 const EMAIL = process.env.SEED_EMAIL || 'demo.student@learnifyx.com';
@@ -96,7 +98,7 @@ async function taskOptions(q) {
     normalise: { ...right, tables: key.tables ? [key.tables[0], [...new Set(key.tables.slice(1).flat())]] : [] },
     sql_query: null,
   }[kind];
-  const wrong = { agent_run: { task: kind, actions: ['TurnLeft'] }, search_order: { task: kind, expand: [pres.start, 'ZZ'] }, normalise: { task: kind, tables: [pres.attrs] }, sql_query: { task: kind, sql: 'SELECT 1' } }[kind];
+  const wrong = wrongAttempt(q);
   const out = [];
   for (const response of [right, part, wrong].filter(Boolean)) out.push({ question_id: q.id, response, ...(await gradeTask(pres, key, response)) });
   return out;
@@ -130,7 +132,7 @@ async function responseOptions(q) {
       break;
     case 'numeric': {
       const value = Number(correct.value);
-      responses = [value, value + Math.abs(Number(correct.tolerance ?? 0)) + Math.max(1, Math.abs(value) * 0.3)];
+      responses = [onSlider(q.presentation, value), value + Math.abs(Number(correct.tolerance ?? 0)) + Math.max(1, Math.abs(value) * 0.3)];
       break;
     }
     case 'code_output':
@@ -139,6 +141,8 @@ async function responseOptions(q) {
     default:
       throw new Error(`Unknown qtype ${q.qtype}`);
   }
+  // The last one is the wrong answer: on a visual question a row or slider position that is really there.
+  responses[responses.length - 1] = wrongAttempt(q) ?? responses.at(-1);
   return responses.map((response) => ({ question_id: q.id, response, ...gradeAnswer(q.qtype, correct, response) }));
 }
 
@@ -243,6 +247,9 @@ async function runAttempt(conn, ctx, { kind, topicId = null, startedAt, chooseAn
   );
 
   const chosen = await chooseAnswers(questions);
+  // The app would refuse an evaluation with too few real attempts; never seed one it would refuse.
+  const real = chosen.filter((a, i) => meaningfulAnswer(questions[i], a.response)).length;
+  if (kind === 'evaluation' && real < neededAnswers(questions.length)) throw new Error(`Only ${real} of ${questions.length} evaluation answers are real attempts, ${neededAnswers(questions.length)} are needed`);
   const answeredAt = new Map();
   let elapsed = 0;
   const answers = chosen.map((a, i) => {

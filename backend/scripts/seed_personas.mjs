@@ -9,6 +9,7 @@
 // Usage (from backend/, servers running): node scripts/seed_personas.mjs
 import 'dotenv/config';
 import pool from '../src/config/database.js';
+import { wrongAttempt } from './wrongAttempt.mjs';
 
 const API = process.env.API || 'http://localhost:5000/api';
 const PASSWORD = 'Demo@2026';
@@ -46,12 +47,13 @@ async function register(p) {
 }
 
 const js = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
-// Final pass A4: an interactive task is answered from its stored key (right) or with a plainly wrong first step.
+// Final pass A4: an interactive task is answered from its stored key (right) or with a real attempt that is wrong.
 const taskRight = (c, kind) => ({ task: kind, ...({ agent_run: { actions: c.actions }, search_order: { expand: c.expand, path: c.path }, normalise: { tables: c.tables }, sql_query: { sql: c.sql } })[kind] });
-const taskWrong = (pres) => ({ agent_run: { task: 'agent_run', actions: ['TurnLeft'] }, search_order: { task: 'search_order', expand: [pres.start, 'ZZ'] }, normalise: { task: 'normalise', tables: [pres.attrs] }, sql_query: { task: 'sql_query', sql: 'SELECT 1' } })[pres.task];
 const right = (q, c, pres) => (q === 'task' ? taskRight(c, pres.task) : q === 'fill_blank' ? c[0] : q === 'numeric' ? { value: c.value } : c);
-const wrong = (q, c, opts, pres) => {
-  if (q === 'task') return taskWrong(pres);
+const wrong = (row) => {
+  const [q, c, opts] = [row.qtype, js(row.correct), js(row.options)];
+  const attempt = wrongAttempt(row);
+  if (attempt !== null) return attempt;
   if (q === 'numeric') return { value: Number(c.value) + 37 };
   if (q === 'fill_blank') return 'not sure';
   const keys = (opts ?? []).map((o) => o.key);
@@ -69,7 +71,7 @@ async function standardTest(u, topicId, correctShare) {
   const ids = a.questions.map((q) => q.question_id);
   const [rows] = await pool.query('SELECT id, qtype, correct, options, presentation FROM assessment_questions WHERE id IN (?)', [ids]);
   const nRight = Math.round(rows.length * correctShare);
-  const answers = rows.map((r, i) => ({ question_id: r.id, response: i < nRight ? right(r.qtype, js(r.correct), js(r.presentation)) : wrong(r.qtype, js(r.correct), js(r.options), js(r.presentation)), time_taken: 35 + (i % 4) * 9 }));
+  const answers = rows.map((r, i) => ({ question_id: r.id, response: i < nRight ? right(r.qtype, js(r.correct), js(r.presentation)) : wrong(r), time_taken: 35 + (i % 4) * 9 }));
   const res = await u.call('POST', `/assessments/${a.attempt_id ?? a.id}/submit`, { answers });
   return res.overall_pct ?? res.score_pct;
 }
