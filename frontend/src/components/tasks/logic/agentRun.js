@@ -98,3 +98,9 @@ export function grade(spec, key, response) {
 }
 
 export const answered = (response) => Array.isArray(response?.actions) && response.actions.length > 0;
+
+/**
+ * Phase 1A: a serious attempt for the onboarding evaluation (not correctness): at least two steps, every
+ * one a real action name. Repeating an action is fine. `answered` above stays the rule for other tests.
+ */
+export const meaningful = (response) => Array.isArray(response?.actions) && response.actions.length >= 2 && response.actions.every((a) => ACTIONS.includes(a));

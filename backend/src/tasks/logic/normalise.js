@@ -131,3 +131,16 @@ export function grade(spec, key, response) {
 }
 
 export const answered = (response) => Array.isArray(response?.tables) && response.tables.some((t) => Array.isArray(t) && t.length > 0);
+
+/**
+ * Phase 1A: a serious attempt for the onboarding evaluation (not correctness): every original column is
+ * placed in some table and no column is made up. One table holding every column is a real "no split
+ * needed" answer and counts; a stray column, empty tables or a column used twice to hide a gap do not.
+ */
+export function meaningful(response, spec) {
+  const tables = response?.tables;
+  if (!Array.isArray(tables) || !tables.every((t) => Array.isArray(t))) return false;
+  const attrs = spec?.attrs ?? [];
+  const placed = new Set(tables.flat());
+  return attrs.length > 0 && [...placed].every((a) => attrs.includes(a)) && attrs.every((a) => placed.has(a));
+}

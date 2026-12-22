@@ -4,6 +4,7 @@ import { withTransaction } from '../utils/transaction.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
+import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
 import { awardForAttempt } from './rewardService.js';
 import { markEvaluationCleared } from './evaluationGate.js';
 
@@ -476,28 +477,36 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   for (const [position, q] of questions.entries()) {
     const answer = byQuestion.get(q.id);
     const response = answer?.response ?? null;
+    // Phase 1A: in the onboarding evaluation an item counts only when it is a real attempt at the served
+    // question (meaningfulAnswer, decided from its type and spec, never from correctness). Anything less
+    // is stored exactly like an untouched item. Topic and class tests keep the one-action rule.
+    const counts = attempt.kind === 'evaluation' ? meaningfulAnswer(q, response) : isAnswered(response);
     let rubric = null;
     let is_correct; let partial_score;
     if (q.qtype === 'task') {
       // Interactive task: graded by its kind's solver-based grader; untouched = unanswered = 0 marks.
-      if (isAnswered(response)) ({ is_correct, partial_score, rubric } = await gradeTask(parseJson(q.presentation), parseJson(q.correct), response));
+      if (counts) ({ is_correct, partial_score, rubric } = await gradeTask(parseJson(q.presentation), parseJson(q.correct), response));
       else { is_correct = false; partial_score = 0; }
-    } else ({ is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response));
+    } else if (!counts && attempt.kind === 'evaluation') { is_correct = false; partial_score = 0; }
+    else ({ is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response));
     if (is_correct) correctCount++;
     partialSum += partial_score;
-    outcomes.push({ question_id: q.id, position, is_correct: Boolean(is_correct), answered: isAnswered(response) });
+    outcomes.push({ question_id: q.id, position, is_correct: Boolean(is_correct), answered: counts });
 
     const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0, answered: 0 };
     t.sum += partial_score;
     t.count++;
-    if (isAnswered(response)) { t.answered++; t.answeredSum = (t.answeredSum ?? 0) + partial_score; if (is_correct) t.correct = (t.correct ?? 0) + 1; }
+    if (counts) { t.answered++; t.answeredSum = (t.answeredSum ?? 0) + partial_score; if (is_correct) t.correct = (t.correct ?? 0) + 1; }
     perTopic.set(q.topic_id, t);
 
     // An unanswered task scores 0 but is_correct stays NULL in every test kind (evaluation since logic-fixes 2.2,
     // topic and class tests since test-suite decision 1.3), so knowledge tracing never reads it.
-    rows.push([attemptId, q.id, q.topic_id, position, answer && isAnswered(response) ? JSON.stringify(response) : null,
-      !isAnswered(response) ? null : is_correct ? 1 : 0,
-      Math.round(partial_score * 1000) / 1000, answer?.time_taken ?? null, answer ? new Date() : null, rubric ? JSON.stringify(rubric) : null]);
+    // Phase 1A: a non-counting evaluation item also keeps no time or answered_at, so no reader can mistake it.
+    const blank = attempt.kind === 'evaluation' && !counts;
+    rows.push([attemptId, q.id, q.topic_id, position, answer && counts ? JSON.stringify(response) : null,
+      !counts ? null : is_correct ? 1 : 0,
+      Math.round(partial_score * 1000) / 1000, blank ? null : answer?.time_taken ?? null, answer && !blank ? new Date() : null,
+      rubric && !blank ? JSON.stringify(rubric) : null]);
   }
 
   // Inserted after grading, so the slow part (task solvers) never runs while this attempt's rows are locked.
@@ -591,8 +600,8 @@ const evaluationExtras = async (conn, attempt) => (attempt.kind === 'evaluation'
  * Validate ownership + state, grade, close the attempt and update mastery, all in one transaction.
  */
 /** An evaluation is accepted only when at least this share of its tasks was answered. */
-export const EVAL_MIN_ANSWERED = 0.6;
-export const neededAnswers = (total) => Math.ceil(total * EVAL_MIN_ANSWERED - 1e-9);
+export const EVAL_MIN_ANSWERED = EVAL_MIN; // shared with the client (tasks/logic/meaningful.js)
+export const neededAnswers = neededFor;
 function notAccepted(attemptId, answered, total) {
   const needed = neededAnswers(total);
   return {
@@ -660,7 +669,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       const topics = graded.topics.map((t) => ({ ...t, skipped: false, state: band(t.score), mastery_score: null }));
       return {
         ...resultPayload(attempt, graded.overallPct, graded.correctCount, graded.totalQuestions, topics),
-        answered_count: graded.outcomes.filter((o) => o.answered).length,
+        answered_count: answeredCount,
       };
     }
 
@@ -694,6 +703,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       ...extras,
       ...rewards,
       ...(lateBy ? { late: true, late_by_seconds: lateBy } : {}),
+      answered_count: answeredCount,
     };
   }, { foreignKeyChecks: false });
 }

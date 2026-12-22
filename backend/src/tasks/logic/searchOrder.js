@@ -87,3 +87,16 @@ export function grade(spec, key, response) {
 }
 
 export const answered = (response) => (Array.isArray(response?.expand) && response.expand.length > 0) || (Array.isArray(response?.path) && response.path.length > 0);
+
+/**
+ * Phase 1A: a serious attempt for the onboarding evaluation (not correctness): at least two expansion
+ * entries, every id a node of this graph, and at least one of them beyond the start. A wrong order counts;
+ * only the start (or the start repeated), an unknown node or a path without expansions does not.
+ */
+export function meaningful(response, spec) {
+  const ids = new Set((spec?.nodes ?? []).map((n) => n.id));
+  const e = response?.expand; const p = response?.path ?? [];
+  if (!Array.isArray(e) || !Array.isArray(p) || e.length < 2) return false;
+  if (![...e, ...p].every((id) => ids.has(id))) return false;
+  return e.some((id) => id !== spec.start);
+}

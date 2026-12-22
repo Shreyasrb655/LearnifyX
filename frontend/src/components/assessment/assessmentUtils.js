@@ -1,4 +1,4 @@
-import { taskAnswered } from '../tasks/answered';
+import { taskAnswered } from '../tasks/answered.js';
 
 /** True when a value counts as an answer worth sending (unanswered ones are omitted from submit). */
 export function isAnswered(value) {

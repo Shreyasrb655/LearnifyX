@@ -173,3 +173,38 @@ test('a student cannot touch another student’s test, and broken messages never
   assert.equal(n, 0, 'an answer to a question outside the test was saved');
   assert.equal((await answer(x, x.sock, 0, 'ok')).ok, true);
 });
+
+// Phase 1A: while an evaluation runs, the teacher's row counts real attempts only (the same rule as the
+// student's page and the server), the fragment stays stored as the student's draft, and "End test"
+// hands in through the same rule.
+test('evaluation: the teacher sees 6 answered, not 7, when one task is a fragment; ending it gives 6/11', async () => {
+  const u = await student({ cleared: false });
+  const at = await ok('POST', '/assessments/evaluation/start', { token: u.token, body: {} });
+  const sock = await connect(u.token);
+  assert.equal((await ask(sock, 'test:join', { attemptId: at.attempt_id })).ok, true);
+  const x = { id: at.attempt_id, at };
+  const frag = at.questions.findIndex((q) => q.presentation?.task === 'agent_run');
+  const real = at.questions.map((_, i) => i).filter((i) => i !== frag && at.questions[i].qtype === 'task').slice(0, 6);
+  const plan = await answersFor(at.questions, (i) => (i === frag ? 'fragment' : real.includes(i) ? i === real[0] : null));
+  for (const r of plan) await answer(x, sock, at.questions.findIndex((q) => q.question_id === r.question_id), r.response);
+  const last = at.questions.findIndex((q) => q.question_id === plan.at(-1).question_id);
+  const c = await card(monitor, x.id, (k, cause) => cause?.type === 'answered' && k.question.index === last);
+  assert.equal(c.answered, 6, 'the fragment was counted on the teacher’s row');
+  assert.equal(c.live_score.correct, 1);
+  const [[draft]] = await db().execute('SELECT response, is_correct, partial_score FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [x.id, at.questions[frag].question_id]);
+  assert.notEqual(draft.response, null, 'the draft must stay stored while the test runs');
+  assert.deepEqual([draft.is_correct, Number(draft.partial_score)], [0, 0], 'a fragment earned live points');
+  const fresh = (await ok('GET', '/admin/live-tests', { token: a.token })).cards.find((k) => k.attempt_id === x.id);
+  assert.equal(fresh.answered, 6, 'a reload of the monitor counts the fragment');
+  const ended = await ok('POST', `/admin/live-tests/${x.id}/end`, { token: a.token, body: {} });
+  assert.equal(ended.status, 'ended'); assert.equal(ended.answered, 6);
+  const [[row]] = await db().execute('SELECT status, ended_reason, ended_by FROM assessment_attempts WHERE id = ?', [x.id]);
+  assert.deepEqual([row.status, row.ended_reason, row.ended_by], ['abandoned', 'not_accepted', a.id]);
+  const result = await ok('GET', `/assessments/${x.id}`, { token: u.token });
+  assert.deepEqual([result.accepted, result.answered_count], [false, 6]);
+  const [[ev]] = await db().execute("SELECT payload FROM test_events WHERE attempt_id = ? AND type = 'ended_by_admin'", [x.id]);
+  assert.equal(JSON.parse(ev.payload).answered, 6, 'the audit event reports the fragment as answered');
+  const [[saved]] = await db().execute('SELECT response, time_taken FROM assessment_answers WHERE attempt_id = ? AND question_id = ?', [x.id, at.questions[frag].question_id]);
+  assert.deepEqual([saved.response, saved.time_taken], [null, null]);
+  sock.close();
+});

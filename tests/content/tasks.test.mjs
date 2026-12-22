@@ -40,3 +40,35 @@ for (const t of TASKS) {
     assert.equal(row.prompt.trim(), t.prompt.trim());
   });
 }
+
+// Phase 1A: every evaluation item's own right answer is a real attempt by the new rule, in the backend
+// file and in its frontend copy, using only what the browser is served (no answer key). Loops over the
+// live bank, so a future item that breaks the rule fails here.
+test('every evaluation item: its right answer counts as a real attempt (backend and frontend copies)', async () => {
+  const server = await import('../../backend/src/tasks/logic/meaningful.js');
+  const browser = await import('../../frontend/src/components/tasks/logic/meaningful.js');
+  const [rows] = await db().query(
+    `SELECT id, qtype, options, presentation, correct FROM assessment_questions
+      WHERE is_evaluation = 1 AND is_active = 1 AND presentation IS NOT NULL AND (qtype <> 'task' OR task_verified = 1) ORDER BY id`);
+  assert.ok(rows.length >= 11, `only ${rows.length} evaluation items`);
+  const offGrid = [];
+  for (const r of rows) {
+    const key = json(r.correct); const pres = json(r.presentation);
+    // What the student's page gets (toPublicQuestion): qtype, options and presentation; never `correct`.
+    const served = { qtype: r.qtype, options: json(r.options), presentation: pres };
+    let answers;
+    if (r.qtype === 'task') {
+      const { kind } = specOf(pres);
+      answers = [{ task: kind, ...{ agent_run: { actions: key.actions }, search_order: { expand: key.expand, path: key.path }, normalise: { tables: key.tables }, sql_query: { sql: key.sql } }[kind] }];
+    } else if (pres.kind === 'having_slider') {
+      // A numeric key is a value with a tolerance; the slider can only stop on its steps.
+      const { min, max, step } = pres.slider;
+      answers = [];
+      for (let v = min; v <= max + 1e-9; v += step) if (Math.abs(v - key.value) <= Number(key.tolerance ?? 0) + 1e-9) answers.push(v);
+      if (!answers.some((v) => Math.abs(v - key.value) < 1e-9)) offGrid.push(`${r.id}: key ${key.value} ± ${key.tolerance}, step ${step}`);
+      assert.ok(answers.length > 0, `question ${r.id}: no slider position is right`);
+    } else answers = [key];
+    for (const lib of [server, browser]) for (const ans of answers) assert.equal(lib.meaningfulAnswer(served, ans), true, `question ${r.id} (${r.qtype} ${pres.task ?? pres.kind}): ${JSON.stringify(ans)}`);
+  }
+  if (offGrid.length) console.log(`  note: slider keys between two steps (every right position still counts): ${offGrid.join('; ')}`);
+});

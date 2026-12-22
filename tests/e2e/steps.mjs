@@ -1,16 +1,29 @@
-// What a student does in a test, for any task kind: one real action makes a question answered.
+// What a student does in a test, for any task kind. Phase 1A: the evaluation counts a real attempt, not one
+// click, so each kind does the least that counts (two robot actions, two expansions, a SELECT from a table
+// of the task, every column placed); `fragment` does a single action that only starts the question.
 import { expect } from '@playwright/test';
 
-export async function answer(page) {
+export async function answer(page, { fragment = false } = {}) {
   const q = page.getByTestId('eval-question').or(page.locator('[data-task]')).first();
   await q.waitFor();
   const kind = (await page.getByTestId('eval-question').getAttribute('data-eval-kind', { timeout: 500 }).catch(() => null))
     ?? `task_${await page.locator('[data-task]').first().getAttribute('data-task')}`;
   const k = kind.replace(/^(task|scene)_/, '');
-  if (k === 'agent_run') await page.locator('[data-action]:enabled').first().click();
-  else if (k === 'search_order') await page.locator('[data-node]:enabled').first().click();
-  else if (k === 'sql_query') await page.getByTestId('sql-input').fill('SELECT 1');
-  else if (k === 'normalise') { await page.getByTestId('norm-new-table').click(); await page.locator('[data-add]:enabled').first().click(); }
+  if (k === 'agent_run') {
+    await page.locator('[data-action]:enabled').first().click();
+    if (!fragment) await page.locator('[data-action]:enabled').first().click();
+  } else if (k === 'search_order') {
+    await page.locator('[data-node]:enabled').first().click(); // the start
+    if (!fragment) await page.locator('[data-node]:enabled').nth(1).click(); // one of its children
+  } else if (k === 'sql_query') {
+    const table = (await page.getByTestId('sql-schema').locator('strong').first().innerText()).trim();
+    await page.getByTestId('sql-input').fill(fragment ? 'SELECT 1' : `SELECT * FROM ${table}`);
+  } else if (k === 'normalise') {
+    await page.getByTestId('norm-new-table').click();
+    const add = page.getByTestId('norm-table').last().locator('[data-add]:enabled');
+    if (fragment) await add.first().click();
+    else while (await add.count()) await add.first().click();
+  }
   else if (/slider/.test(k)) { const t = page.getByRole('slider').first(); await t.focus(); await t.press('ArrowRight'); }
   else if (await page.locator('tr[role=checkbox]').count()) await page.locator('tr[role=checkbox]').first().click();
   else if (await page.locator('[data-region]').count()) await page.locator('[data-region]').first().click();

@@ -59,13 +59,20 @@ async function wake() {
   return last;
 }
 
-/** A real (not necessarily right) answer for a served task, so it counts as answered. */
+/**
+ * A real (not necessarily right) answer for a served task, so it counts as a real attempt under the
+ * phase 1A evaluation rule (tasks/logic/meaningful.js): two actions, two expanded nodes, a query that
+ * reads a task table, every attribute placed.
+ */
 function attempt(q) {
   const p = q.presentation ?? {};
   switch (p.task) {
-    case 'agent_run': return { task: 'agent_run', actions: ['Suck'] };
-    case 'search_order': return { task: 'search_order', expand: [p.start ?? 'S'], path: [] };
-    case 'sql_query': return { task: 'sql_query', sql: 'SELECT 1' };
+    case 'agent_run': return { task: 'agent_run', actions: ['Suck', 'Suck'] };
+    case 'search_order': {
+      const ids = (p.nodes ?? []).map((n) => n.id);
+      return { task: 'search_order', expand: [p.start ?? ids[0], ids.find((id) => id !== p.start)], path: [] };
+    }
+    case 'sql_query': return { task: 'sql_query', sql: `SELECT * FROM ${p.tables?.[0]?.name ?? 'students'}` };
     case 'normalise': return { task: 'normalise', tables: [[...(p.attrs ?? [])]] };
     default: return null;
   }

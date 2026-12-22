@@ -66,7 +66,9 @@ def load(include_synthetic: bool = True, user_ids: list[int] | None = None, answ
     ids = (tuple(raws),)
     for r in db.query(
         """SELECT user_id, kind, status, score_pct, started_at, completed_at FROM assessment_attempts
-           WHERE user_id IN %s AND status IN ('completed', 'abandoned') AND kind <> 'class_test'""", ids):
+           WHERE user_id IN %s AND status IN ('completed', 'abandoned') AND kind <> 'class_test'
+             AND COALESCE(ended_reason, '') <> 'not_accepted'""", ids):
+        # Phase 1A: an evaluation rejected for too few real attempts is not a test the student abandoned.
         raw = raws[int(r["user_id"])]
         if r["status"] == "abandoned":
             raw.abandoned.append(r["started_at"])

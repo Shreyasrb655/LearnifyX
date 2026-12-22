@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
+import { meaningfulAnswer } from '../tasks/logic/meaningful.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
 import { addMessage, cleanMessage, clearAttemptMessages, markReceipts, messagesFor } from './testMessageService.js';
 import { deviceLabel } from '../utils/userAgent.js';
@@ -55,6 +56,19 @@ export const isAnswered = (v) => (v && typeof v === 'object' && 'task' in v ? ta
   : !(v == null || v === '' || (Array.isArray(v) && v.length === 0)
     || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0)));
 
+/**
+ * Phase 1A: while an evaluation runs, a live answer counts only when it is a real attempt at the served
+ * question (the rule the hand-in applies). Fragments stay in test_live_answers as drafts. Other test
+ * kinds keep isAnswered. Returns row => boolean for rows with question_id and response.
+ */
+async function liveCounter(a) {
+  if (a.kind !== 'evaluation') return (r) => isAnswered(json(r.response));
+  const served = json(a.served_question_ids) ?? [];
+  const [qs] = served.length ? await pool.query('SELECT id, qtype, options, presentation FROM assessment_questions WHERE id IN (?)', [served]) : [[]];
+  const byId = new Map(qs.map((q) => [q.id, q]));
+  return (r) => { const q = byId.get(Number(r.question_id)); return Boolean(q) && meaningfulAnswer(q, json(r.response)); };
+}
+
 async function attemptRow(attemptId) {
   const [[a]] = await pool.execute(
     `SELECT at.*, u.first_name, u.last_name, u.email, t.name AS topic_name, s.name AS topic_subject,
@@ -107,7 +121,9 @@ export async function buildCard(attemptId) {
       WHERE q.id IN (?) ORDER BY s.name`, [served]) : [[]];
 
   const rows = a.status === 'in_progress' ? answers : graded;
-  const answered = rows.filter((r) => isAnswered(json(r.response)));
+  // Finished attempts read the stored rows (a non-counting evaluation item was stored with no response).
+  const counts = a.status === 'in_progress' ? await liveCounter(a) : (r) => isAnswered(json(r.response));
+  const answered = rows.filter(counts);
   const correct = answered.filter((r) => r.is_correct).length;
   // Final pass A5: tasks with partial marks, so "0 right" never hides earned points.
   const partly = answered.filter((r) => !r.is_correct && Number(r.partial_score ?? 0) > 0).length;
@@ -306,12 +322,14 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const served = json(a.served_question_ids) ?? [];
   const qid = Number(questionId);
   if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
-  const [[q]] = await pool.execute('SELECT qtype, correct, presentation FROM assessment_questions WHERE id = ?', [qid]);
+  const [[q]] = await pool.execute('SELECT qtype, options, correct, presentation FROM assessment_questions WHERE id = ?', [qid]);
   let g = { is_correct: false, partial_score: 0 };
   // logic-fixes 2.1: a reset or untouched task is stored as no answer at all.
   if (!isAnswered(response)) response = null;
+  // Phase 1A: an evaluation fragment is kept as a draft but not graded (0, not right), like the hand-in.
+  const gradable = isAnswered(response) && (a.kind !== 'evaluation' || meaningfulAnswer(q, response));
   try {
-    if (isAnswered(response)) g = q.qtype === 'task' ? await gradeTask(json(q.presentation), json(q.correct), response) : gradeAnswer(q.qtype, json(q.correct), response);
+    if (gradable) g = q.qtype === 'task' ? await gradeTask(json(q.presentation), json(q.correct), response) : gradeAnswer(q.qtype, json(q.correct), response);
   } catch { /* ungradable: counts as wrong */ }
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
   touch(a.id);
@@ -319,9 +337,15 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
     `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct), partial_score = VALUES(partial_score)`,
     [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), g.is_correct ? 1 : 0, Math.round(Number(g.partial_score) * 1000) / 1000]);
-  const [[c]] = await pool.execute(
+  let [[c]] = await pool.execute(
     'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct, COALESCE(SUM(is_correct = 0 AND partial_score > 0), 0) AS partly FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
     [a.id]);
+  if (a.kind === 'evaluation') { // Phase 1A: the same count the teacher's card and the hand-in use
+    const [live] = await pool.execute('SELECT question_id, response, is_correct, partial_score FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+    const counted = live.filter(await liveCounter(a));
+    c = { answered: counted.length, correct: counted.filter((r) => r.is_correct).length,
+      partly: counted.filter((r) => !r.is_correct && Number(r.partial_score) > 0).length };
+  }
   await track(a, 'answered', { index: idx, answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct), running_partly: Number(c.partly) });
 }
 
@@ -420,7 +444,7 @@ export async function reportAway(user, { attemptId, ms }) {
     return { counted: true, count, max, auto_submitted: false };
   }
   await pool.execute("UPDATE assessment_attempts SET ended_reason = 'left_window' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
-  await track(a, 'auto_submitted', { reason: 'left_window', count, of: max, answered: answers.length, score_pct: result?.overall_pct ?? null });
+  await track(a, 'auto_submitted', { reason: 'left_window', count, of: max, answered: result?.answered_count ?? answers.length, score_pct: result?.overall_pct ?? null });
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'left_window', count, max });
   await strikeHooks.autoSubmitted({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
   await clearPresence(a.id);
@@ -484,7 +508,7 @@ export async function submitExpired(attemptId) {
     throw err;
   }
   await pool.execute("UPDATE assessment_attempts SET ended_reason = 'time_up' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
-  await track(a, 'time_up', { answered: answers.length, score_pct: result.overall_pct });
+  await track(a, 'time_up', { answered: result.answered_count ?? answers.length, score_pct: result.overall_pct });
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'time_up' });
   await clearPresence(a.id);
   return result;
@@ -499,7 +523,7 @@ export async function endTest(admin, attemptId) {
   // The normal submit path grades it (grader unchanged), so mastery/evaluation results stay consistent.
   const result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
   await pool.execute("UPDATE assessment_attempts SET ended_by = ?, ended_reason = CASE WHEN ended_reason = 'not_accepted' THEN ended_reason ELSE 'admin_ended' END WHERE id = ?", [admin.id, a.id]);
-  await track(a, 'ended_by_admin', { by: admin.email, answered: answers.length, score_pct: result.overall_pct }, admin.id);
+  await track(a, 'ended_by_admin', { by: admin.email, answered: result.answered_count ?? answers.length, score_pct: result.overall_pct }, admin.id);
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id });
   await clearPresence(a.id);
   return buildCard(a.id);

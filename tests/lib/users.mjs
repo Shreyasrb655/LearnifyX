@@ -54,29 +54,45 @@ export async function rightAnswer(questionId) {
   return { task: kind, ...({ agent_run: { actions: key.actions }, search_order: { expand: key.expand, path: key.path }, normalise: { tables: key.tables }, sql_query: { sql: key.sql } })[kind] };
 }
 
-/** An answered but wrong response. */
+/**
+ * A serious but wrong response (phase 1A): a real attempt by the evaluation's rule, worth 0 marks.
+ * Before phase 1A this was a one-click fragment; fragmentAnswer() keeps that shape.
+ */
 export async function wrongAnswer(questionId) {
   const [[q]] = await db().execute('SELECT qtype, correct, presentation FROM assessment_questions WHERE id = ?', [questionId]);
-  const key = J(q.correct);
+  const key = J(q.correct); const p = J(q.presentation);
   if (q.qtype === 'task') {
-    const p = J(q.presentation);
-    if (p.task === 'agent_run') return { task: 'agent_run', actions: [key.actions[0] === 'Suck' ? 'Left' : 'Suck'] };
-    if (p.task === 'search_order') return { task: 'search_order', expand: [key.expand.at(-1)], path: [] };
-    if (p.task === 'normalise') return { task: 'normalise', tables: [[p.attrs[0]]] };
-    return { task: 'sql_query', sql: 'SELECT 1 AS wrong' };
+    if (p.task === 'agent_run') return { task: 'agent_run', actions: key.actions[0] === 'Suck' ? ['Forward', 'Forward'] : ['Suck', 'Suck'] };
+    if (p.task === 'search_order') return { task: 'search_order', expand: [key.expand.at(-1), key.expand.at(-2)], path: [] };
+    if (p.task === 'normalise') return { task: 'normalise', tables: [[...p.attrs]] }; // "no split needed"
+    return { task: 'sql_query', sql: `SELECT ${Array(key.columns + 1).fill('1').join(', ')} FROM ${p.tables[0].name}` };
   }
-  if (q.qtype === 'numeric') return { value: Number(key.value) + 1000 };
+  if (q.qtype === 'numeric') {
+    if (!p?.slider) return { value: Number(key.value) + 1000 };
+    const { min, max } = p.slider; // the end of the slider farthest from the answer
+    return Math.abs(max - key.value) > Math.abs(key.value - min) ? max : min;
+  }
   if (Array.isArray(key)) return [...key].reverse().slice(0, 1);
   return key === 'A' ? 'B' : 'A';
 }
 
-/** Answers for served questions: right(i) decides per question; null leaves it unanswered. */
+/** A one-click fragment: started, not a real attempt (phase 1A). Counted by topic and class tests, not by the evaluation. */
+export async function fragmentAnswer(questionId) {
+  const [[q]] = await db().execute('SELECT qtype, presentation FROM assessment_questions WHERE id = ?', [questionId]);
+  const p = J(q.presentation);
+  if (q.qtype !== 'task') return p?.slider ? p.slider.max + p.slider.step : ['ZZ'];
+  return { agent_run: () => ({ task: 'agent_run', actions: ['Suck'] }), search_order: () => ({ task: 'search_order', expand: [p.start], path: [] }),
+    normalise: () => ({ task: 'normalise', tables: [[p.attrs[0]]] }), sql_query: () => ({ task: 'sql_query', sql: 'SELECT 1' }) }[p.task]();
+}
+
+/** Answers for served questions: right(i) decides per question (true, false or 'fragment'); null leaves it unanswered. */
 export async function answersFor(questions, right = () => true) {
   const out = [];
   for (const [i, q] of questions.entries()) {
     const r = right(i, q);
     if (r === null) continue;
-    out.push({ question_id: q.question_id, response: r ? await rightAnswer(q.question_id) : await wrongAnswer(q.question_id), time_taken: 30 });
+    const response = r === 'fragment' ? await fragmentAnswer(q.question_id) : r ? await rightAnswer(q.question_id) : await wrongAnswer(q.question_id);
+    out.push({ question_id: q.question_id, response, time_taken: 30 });
   }
   return out;
 }

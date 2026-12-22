@@ -226,7 +226,7 @@ export default function AssessmentPage({ kind }) {
           <p className="mt-1 flex items-start gap-2 text-lg font-extrabold text-scene-ink">
             <Info className="h-6 w-6 shrink-0 text-accent-ink" aria-hidden="true" /> {result.message}
           </p>
-          <p className="mt-2 text-scene-ink-soft">You answered {result.answered_count} of {result.total_questions}. This attempt was saved, but it does not count. You can take it again now.</p>
+          <p className="mt-2 text-scene-ink-soft" data-testid="eval-attempted">{result.answered_count} of {result.total_questions} questions attempted{result.needed_count ? `; ${result.needed_count} are needed` : ''}. A question counts once it is a real attempt, even if the answer is wrong. This attempt was saved, but it does not count. You can take it again now.</p>
           <button type="button" data-testid="eval-retake" onClick={() => { setAttempt(null); setResult(null); setPhase('intro'); }}
             className="scene-primary mt-6 inline-flex min-h-11 items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium">
             <RotateCw className="h-4 w-4" /> Take it again

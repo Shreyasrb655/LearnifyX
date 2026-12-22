@@ -92,7 +92,10 @@ function responseFor(q, key, right) {
   if (key.qtype === 'task') {
     const kind = q.presentation.task;
     const good = { agent_run: { actions: c.actions }, search_order: { expand: c.expand, path: c.path }, normalise: { tables: c.tables }, sql_query: { sql: c.sql } };
-    const bad = { agent_run: { actions: ['TurnLeft', 'TurnLeft', 'TurnLeft'] }, search_order: { expand: ['G'], path: [] }, normalise: { tables: [[q.presentation.attrs?.[0]]] }, sql_query: { sql: 'SELECT 1' } };
+    // Phase 1A: serious but wrong (each one counts as a real evaluation attempt).
+    const nodes = (q.presentation.nodes ?? []).map((n) => n.id);
+    const bad = { agent_run: { actions: ['TurnLeft', 'TurnLeft', 'TurnLeft'] }, search_order: { expand: [...nodes].reverse().slice(0, 2), path: [] },
+      normalise: { tables: [[...(q.presentation.attrs ?? [])]] }, sql_query: { sql: `SELECT 1, 1, 1, 1, 1, 1 FROM ${q.presentation.tables?.[0]?.name}` } };
     return { task: kind, ...(right ? good : bad)[kind] };
   }
   switch (key.qtype) {
@@ -166,7 +169,7 @@ try {
   const qp = ev.questions.slice(2).find((q) => ['agent_run', 'search_order'].includes(q.presentation?.task));
   if (qp) {
     const kp = keys.get(qp.question_id).correct;
-    const partResp = qp.presentation.task === 'agent_run' ? { task: 'agent_run', actions: [kp.actions[0]] } : { task: 'search_order', expand: [kp.expand[0]], path: [] };
+    const partResp = qp.presentation.task === 'agent_run' ? { task: 'agent_run', actions: kp.actions.slice(0, 2) } : { task: 'search_order', expand: kp.expand.slice(0, 2), path: [] };
     c = nextCard(sockAdmin, ev.attempt_id, (k, cause) => cause?.type === 'answered' && k.answered === 3);
     sockA.emit('test:answer', { attemptId: ev.attempt_id, questionId: qp.question_id, index: ev.questions.indexOf(qp), response: partResp });
     ({ card } = await c);
