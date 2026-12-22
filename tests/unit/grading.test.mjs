@@ -17,7 +17,7 @@ test('fill_blank: any accepted answer, spaces and case ignored', () => check('fi
 test('numeric: tolerance, decimals, never a blank as zero', () => check('numeric', { value: 0, tolerance: 0.1 }, [['0', true], [{ value: 0.1 }, true], [-0.1, true], [0.11, false], [{ value: '' }, false], [{ value: null }, false], ['abc', false], ['Infinity', false]]));
 test('numeric: 0.1 + 0.2 counts as 0.3', () => check('numeric', { value: 0.3, tolerance: 0 }, [[0.1 + 0.2, true]]));
 test('code_output: trailing spaces and line ends ignored, inner spaces not', () => check('code_output', 'a b\nc', [['a b  \r\nc\n', true], ['a  b\nc', false]]));
-test('ordering: marks for items in place', () => check('ordering', ['A', 'B', 'C', 'D'], [[['A', 'B', 'C', 'D'], true], [['A', 'C', 'B', 'D'], false, 0.5], [['A', 'B', 'C', 'D', 'E'], false, 1], [['D'], false, 0]]));
+test('ordering: marks for items in place, less for extra items', () => check('ordering', ['A', 'B', 'C', 'D'], [[['A', 'B', 'C', 'D'], true], [['A', 'C', 'B', 'D'], false, 0.5], [['A', 'B', 'C', 'D', 'E'], false, 4 / 5], [['A', 'B', 'C', 'D', 'A', 'B'], false, 4 / 6], [['A', 'B', 'D', 'C', 'E'], false, 0.5], [['D'], false, 0]]));
 test('an unknown type is an error, not a zero', () => assert.throws(() => gradeAnswer('essay', 'x', 'y'), /Unknown qtype/));
 
 // ---------- interactive tasks ----------

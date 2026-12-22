@@ -3,7 +3,7 @@ import { evaluationStartsOf, startFrom } from './evaluationStarts.js';
 import { eligibleTopics } from './roadmapService.js';
 import { withTransaction } from '../utils/transaction.js';
 import { ApiError } from '../utils/ApiError.js';
-import { gradeAnswer } from './grading.js';
+import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
 import { awardForAttempt } from './rewardService.js';
@@ -490,6 +490,8 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
       else { is_correct = false; partial_score = 0; }
     } else if (!counts && attempt.kind === 'evaluation') { is_correct = false; partial_score = 0; }
     else ({ is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response));
+    reportFullMarksWrong({ is_correct, partial_score }, { where: 'hand-in', attemptId, questionId: q.id, kind: parseJson(q.presentation)?.task ?? q.qtype });
+    partial_score = roundMarks(partial_score); // before any sum: what is stored is what counts
     if (is_correct) correctCount++;
     partialSum += partial_score;
     outcomes.push({ question_id: q.id, position, is_correct: Boolean(is_correct), answered: counts });
@@ -506,7 +508,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     const blank = attempt.kind === 'evaluation' && !counts;
     rows.push([attemptId, q.id, q.topic_id, position, answer && counts ? JSON.stringify(response) : null,
       !counts ? null : is_correct ? 1 : 0,
-      Math.round(partial_score * 1000) / 1000, blank ? null : answer?.time_taken ?? null, answer && !blank ? new Date() : null,
+      partial_score, blank ? null : answer?.time_taken ?? null, answer && !blank ? new Date() : null,
       rubric && !blank ? JSON.stringify(rubric) : null]);
   }
 
@@ -521,12 +523,12 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
   return {
     totalQuestions: questions.length,
     correctCount,
-    overallPct: questions.length ? round2((partialSum / questions.length) * 100) : 0,
+    overallPct: percentOf(partialSum, questions.length),
     outcomes,
     topics: [...perTopic.values()].map(({ sum, answeredSum, ...t }) => ({
-      ...t, score: round2((sum / t.count) * 100),
+      ...t, score: percentOf(sum, t.count),
       // The score over the answered tasks only: what the evaluation tells us about the student's knowledge.
-      answered_score: t.answered ? round2(((answeredSum ?? 0) / t.answered) * 100) : null,
+      answered_score: t.answered ? percentOf(answeredSum ?? 0, t.answered) : null,
       correct: t.correct ?? 0,
     })),
   };
@@ -746,9 +748,9 @@ export async function getAttemptResult(userId, attemptId) {
     answered: Number(r.answered),
     count: Number(r.count),
     correct: Number(r.correct),
-    score: round2((Number(r.sum) / Number(r.count)) * 100),
+    score: percentOf(r.sum, Number(r.count)),
     ...(attempt.kind === 'evaluation' && Number(r.answered) > 0
-      ? { start: startFrom(round2((Number(r.answered_sum) / Number(r.answered)) * 100), Number(r.answered)) } : {}),
+      ? { start: startFrom(percentOf(r.answered_sum, Number(r.answered)), Number(r.answered)) } : {}),
     // Same rule as submit: an evaluation topic left entirely blank wasn't scored.
     skipped: attempt.kind === 'evaluation' && Number(r.answered) === 0,
     state: r.state ?? 'unassessed',

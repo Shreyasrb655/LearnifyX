@@ -110,4 +110,5 @@ test('the API logged no unexpected server error', opts, () => {
   const log = fs.existsSync(path.join(RUN_DIR, 'api.log')) ? fs.readFileSync(path.join(RUN_DIR, 'api.log'), 'utf8') : '';
   const errors = [...log.matchAll(/^\[5xx\] (.*)$/gm)].map((m) => JSON.parse(m[1])).filter((e) => !ALLOW.serverErrors.some((a) => `${e.route} ${e.status}`.startsWith(a.split(' # ')[0])));
   assert.deepEqual(errors, [], 'server errors in the API log');
+  assert.deepEqual(log.match(/^\[grading\] .*$/gm) ?? [], [], 'a grader gave full marks to an answer that is not correct');
 });

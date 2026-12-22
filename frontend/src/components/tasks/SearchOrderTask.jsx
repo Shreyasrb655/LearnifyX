@@ -15,6 +15,8 @@ export default function SearchOrderTask({ spec, value, onChange, disabled }) {
   const [note, setNote] = useState('');
   const state = useMemo(() => exp.reduce((s, id) => expand(spec, s, id).state ?? s, initState(spec)), [spec, exp]);
   const phase = state.done ? 'path' : 'expand';
+  // The path ends at the goal: later taps are ignored (Undo opens it again). It says nothing about right or wrong.
+  const pathEnded = phase === 'path' && path.includes(spec.goal);
   const frontierIds = state.frontier.map((n) => n.id);
   const emit = (e, p) => onChange(e.length || p.length ? { task: 'search_order', expand: e, path: p } : undefined);
   const tap = (id) => {
@@ -23,7 +25,7 @@ export default function SearchOrderTask({ spec, value, onChange, disabled }) {
     if (phase === 'expand') {
       if (!frontierIds.includes(id)) { setNote('That node is not on the frontier yet.'); return; }
       emit([...exp, id], path);
-    } else if (!path.includes(id)) emit(exp, [...path, id]);
+    } else if (!pathEnded && !path.includes(id)) emit(exp, [...path, id]);
   };
   const undo = () => (path.length ? emit(exp, path.slice(0, -1)) : emit(exp.slice(0, -1), []));
   const byId = Object.fromEntries(spec.nodes.map((n) => [n.id, n]));
@@ -83,6 +85,7 @@ export default function SearchOrderTask({ spec, value, onChange, disabled }) {
       <div className={panel} aria-live="polite" data-testid="search-phase">
         <p className="text-sm font-bold text-text-main">{phase === 'expand' ? 'Step 1: tap the nodes in the order they are expanded.' : `Step 2: tap the path from ${spec.start} to ${spec.goal}, in order.`}</p>
         {phase === 'path' && <p className="mt-1 text-sm">Path so far: {path.length ? path.join(' → ') : 'none'}</p>}
+        {pathEnded && <p className="mt-1 text-sm text-text-muted" data-testid="search-path-ended">Your path has reached the goal. Use Undo to change it.</p>}
         {note && <p className="mt-1 text-sm text-amber-700">{note}</p>}
       </div>
       <ResetRow onReset={() => { setNote(''); onChange(undefined); }} onUndo={undo} disabled={disabled} hasAny={exp.length > 0 || path.length > 0} />

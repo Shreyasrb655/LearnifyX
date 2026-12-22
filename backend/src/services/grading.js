@@ -58,10 +58,27 @@ const graders = {
     const want = asArray(correct).map(key);
     const got = asArray(response).map(key);
     const matches = want.filter((k, i) => got[i] === k).length;
-    const ok = matches === want.length && got.length === want.length;
-    return result(ok, want.length === 0 ? 0 : matches / want.length);
+    const extras = Math.max(0, got.length - want.length);
+    if (want.length === 0 || matches < want.length) return result(false, want.length === 0 ? 0 : matches / want.length);
+    return result(extras === 0, want.length / (want.length + extras)); // extras cost marks, as in tasks/logic/steps.js
   },
 };
+
+/** Marks as the database keeps them: three decimals. Every sum uses these, so a result and its reload agree. */
+export const roundMarks = (n) => Math.round(Number(n) * 1000) / 1000;
+
+/** The one rule for a percentage: marks earned out of `count` questions, two decimals. */
+export const percentOf = (marks, count) => (count ? Math.round((roundMarks(marks) / count) * 100 * 100) / 100 : 0);
+
+/**
+ * A grader must never call an answer not correct and still give it full marks. If one does, say so in the
+ * server log (ids only). It changes no score and never throws, so a hand-in goes through.
+ */
+export function reportFullMarksWrong(graded, { where, attemptId, questionId, kind }) {
+  if (!graded || graded.is_correct || !(roundMarks(graded.partial_score) >= 1)) return false;
+  console.error(`[grading] full marks for an answer that is not correct: ${where}, attempt ${attemptId}, question ${questionId}, kind ${kind}, partial_score ${graded.partial_score}`);
+  return true;
+}
 
 export const QTYPES = Object.freeze(Object.keys(graders));
 

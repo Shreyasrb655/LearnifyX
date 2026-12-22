@@ -5,6 +5,8 @@
 // spec: { algo: 'bfs'|'dfs'|'ucs', nodes: [{id,x,y}], edges: [[from,to,cost]], start, goal }
 // Children of a node are tried in the order their edges are listed. DFS expands the first-listed child first.
 // A node is "expanded" when it is taken off the frontier. The expansion phase ends when the goal is expanded.
+import { extrasOf, gradeSteps } from './steps.js';
+
 export const ALGOS = { bfs: 'Breadth-first search', dfs: 'Depth-first search', ucs: 'Uniform-cost search' };
 
 const children = (spec, id) => spec.edges.filter((e) => e[0] === id).map((e) => ({ id: e[1], cost: e[2] ?? 1 }));
@@ -75,15 +77,11 @@ export function grade(spec, key, response) {
     ...key.expand.map((want, i) => ({ label: `Expand #${i + 1}: ${want}`, ok: gotE[i] === want, got: gotE[i] ?? null })),
     ...key.path.map((want, i) => ({ label: `Path node ${i + 1}: ${want}`, ok: gotP[i] === want, got: gotP[i] ?? null })),
   ];
-  const expandOk = steps.slice(0, key.expand.length);
-  let good = 0;
-  while (good < steps.length && steps[good].ok) good++;
+  const extras = [...extrasOf(gotE, key.expand.length, 'Extra expansion'), ...extrasOf(gotP, key.path.length, 'Extra path node')];
   // The path only counts if every expansion before it was right.
-  const exact = good === steps.length && gotE.length === key.expand.length && gotP.length === key.path.length;
-  return {
-    is_correct: exact, partial_score: exact ? 1 : good / steps.length,
-    rubric: { steps, first_mistake: good < steps.length ? good + 1 : null, counted: good, of: steps.length, expansions_right: expandOk.every((s) => s.ok) },
-  };
+  const g = gradeSteps(steps, extras);
+  g.rubric.expansions_right = gotE.length === key.expand.length && steps.slice(0, key.expand.length).every((s) => s.ok);
+  return g;
 }
 
 export const answered = (response) => (Array.isArray(response?.expand) && response.expand.length > 0) || (Array.isArray(response?.path) && response.path.length > 0);

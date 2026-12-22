@@ -1,10 +1,12 @@
 // Task kind "agent_run": a cleaning robot follows a written rule. The student presses the action the
-// agent takes at each step; the world updates from THEIR actions. Pure (no imports): shared by the
+// agent takes at each step; the world updates from THEIR actions. Pure: shared by the
 // browser (drawing) and the server (key + grading). This is the single source: the frontend copy is
 // made by scripts/sync_task_logic.mjs and verify_task_keys.mjs fails if they differ.
 //
 // spec: { w, h, walls: [[x,y]], dirt: [[x,y]], start: [x,y,dir], program: 'reflex'|'reflex_bump'|'model' }
 // actions: Forward, TurnRight, TurnLeft, Suck.   Done when no dirt is left.
+import { extrasOf, gradeSteps } from './steps.js';
+
 export const ACTIONS = ['Forward', 'TurnLeft', 'TurnRight', 'Suck'];
 const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const ORDER = ['N', 'E', 'S', 'W'];
@@ -87,14 +89,11 @@ export function solve(spec) {
   return { actions };
 }
 
-/** Grades { task:'agent_run', actions } against the key: marks for the steps before the first mistake. */
+/** Grades { task:'agent_run', actions } against the key: marks for the steps before the first mistake, less for extra steps. */
 export function grade(spec, key, response) {
   const got = Array.isArray(response?.actions) ? response.actions : [];
   const steps = key.actions.map((want, i) => ({ label: `Step ${i + 1}: ${want}`, ok: got[i] === want, got: got[i] ?? null }));
-  let good = 0;
-  while (good < steps.length && steps[good].ok) good++;
-  const exact = good === key.actions.length && got.length === key.actions.length;
-  return { is_correct: exact, partial_score: exact ? 1 : good / key.actions.length, rubric: { steps, first_mistake: good < steps.length ? good + 1 : (exact ? null : steps.length + 1), counted: good, of: steps.length } };
+  return gradeSteps(steps, extrasOf(got, key.actions.length, 'Extra step'));
 }
 
 export const answered = (response) => Array.isArray(response?.actions) && response.actions.length > 0;

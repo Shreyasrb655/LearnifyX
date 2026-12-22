@@ -1,6 +1,6 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
-import { gradeAnswer } from './grading.js';
+import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { meaningfulAnswer } from '../tasks/logic/meaningful.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
@@ -186,8 +186,8 @@ export async function buildCard(attemptId) {
       correct,
       partly,
       answered: answered.length,
-      points: Math.round(points * 1000) / 1000,
-      pct_of_total: total ? Math.round((10000 * points) / total) / 100 : 0,
+      points: roundMarks(points),
+      pct_of_total: percentOf(points, total),
     },
     final_score: a.score_pct == null ? null : Number(a.score_pct),
     connected,
@@ -331,12 +331,13 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   try {
     if (gradable) g = q.qtype === 'task' ? await gradeTask(json(q.presentation), json(q.correct), response) : gradeAnswer(q.qtype, json(q.correct), response);
   } catch { /* ungradable: counts as wrong */ }
+  reportFullMarksWrong(g, { where: 'live answer', attemptId: a.id, questionId: qid, kind: json(q.presentation)?.task ?? q.qtype });
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
   touch(a.id);
   await pool.execute(
     `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct), partial_score = VALUES(partial_score)`,
-    [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), g.is_correct ? 1 : 0, Math.round(Number(g.partial_score) * 1000) / 1000]);
+    [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), g.is_correct ? 1 : 0, roundMarks(g.partial_score)]);
   let [[c]] = await pool.execute(
     'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct, COALESCE(SUM(is_correct = 0 AND partial_score > 0), 0) AS partly FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
     [a.id]);
