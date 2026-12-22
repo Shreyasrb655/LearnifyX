@@ -30,7 +30,7 @@ Stopped here for independent review. Nothing was merged or deployed; `master`, t
 
 All of these commits reached GitHub on 22 December.
 
-**GitHub Actions (TiDB, Node 24).** Every finished run of this branch was red. Run 13 (`d1eb159`) was read in full; its causes are below. Run 14 (`b3ad25e`) was cancelled. The result of the run for the fixes is reported in the thread, because adding it here would need another push.
+**GitHub Actions (TiDB, Node 24).** Every finished run of this branch up to run 13 was red. Run 13 (`d1eb159`) was read in full; its causes are below. Run 14 (`b3ad25e`) was cancelled. Run 15 (`07e2a7f`) was the first green one, but 22 older unit tests had not run in it; see "Tests that never ran". The result of the run after that fix is reported in the thread, because adding it here would need another push.
 
 ## After GitHub run 13
 
@@ -44,6 +44,17 @@ All of these commits reached GitHub on 22 December.
 `tidb_audit.mjs` now flags every INTERVAL followed by a bracket and scans `tests/`. The unit suite runs it. Four spots in the tests break a rule on purpose and say so in a comment that names the rule; this works only under `tests/`.
 
 Local results: unit 165/165, api 101/101, ml 25/25, e2e 117/117. Live-tests failed once, 9/22: the API stopped during the load test and every later test was refused a connection, as in the Node 25 crash below. Two repeats passed 22/22.
+
+## Tests that never ran (`8cbffe1`)
+
+Run 15 was green, but 22 unit tests that run on the laptop had not run on GitHub: 13 of `lessonWidgets/logic`, 5 of `coachLines` and 4 of `lessonFlow`. This is older than Phase 1 (since `c9b8f37`, 12 December).
+
+- **Cause.** `tests/unit/existing.test.mjs` loaded five files one after another with `await import`. The runner uses `--test-force-exit`, so Node could end the run before the later files had loaded. A file that never loads has no failures.
+- **Fix.** Static imports, with `unit-env.mjs` first: Node loads all five before any test runs. `tests/content/lessons.test.mjs` had the same pattern with two scene files and has the same fix. The other test files only load the code under test this way, before their first test, which is safe.
+- **Guard.** `tests/lib/expected-tests.mjs` holds the number of tests for each of the five files, and the lowest total for the unit (177) and content (539) suites. A full suite fails if one of the files ran no tests or too few, or if the total is too low. Skipped tests do not count. After adding tests, raise the numbers; when more run, nothing fails.
+- **Second fault, found by the guard.** The runner's summary left out passing tests with `>` in their name. It showed 165 unit tests when 174 ran, and 538 content tests when 539 ran. All totals elsewhere in this report are from before that fix.
+- **Proof.** With the old way of loading and a 1.5 s pause before the third file, the suite fails and names the three files that ran nothing. With one import removed it fails and names that file. Both were restored. Before the guard, the first case passed.
+- **Results.** `test:unit` five times: 177/177 each time (174, plus 3 tests of the guard). `test:content`: 539/539. The other suites were not run again on the laptop; GitHub runs them all.
 
 ## 1. SQL sources (`8c6732f`)
 
@@ -231,7 +242,7 @@ Set `E2E_SHOTS` to a folder to keep the notice screenshots.
 
 ## Rollback
 
-No database change. Revert in this order: `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
+No database change. Revert in this order: `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
 
 ## Left on the laptop
 
