@@ -4,6 +4,7 @@ import { Activity, BookOpen, Clock, Flame, LayoutDashboard, Radio, TrendingDown,
 import { adminService } from '../../services/admin.service.js';
 import StackTable from '../../components/common/StackTable.jsx';
 import { Chip, GradTile, Meter, PageHero, RankCoin, ScoreChip, Section } from '../../components/admin/AdminGame.jsx';
+import { onePlace } from '../../components/admin/onePlace.js';
 
 // Phase 15 Part 2: same data as before (overview counts, difficult topics, popular resources, top
 // active students), drawn in the game style: gradient KPI tiles, ranked bars, a cleaner table.
@@ -80,11 +81,11 @@ export default function AdminDashboardPage() {
                     <div className="min-w-0">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="min-w-0 text-sm font-bold text-slate-900 dark:text-white">{topic.name}</p>
-                        <span className="shrink-0 text-sm font-black tabular-nums text-red-700 dark:text-red-300">{v.toFixed(1)}%</span>
+                        <span className="shrink-0 text-sm font-black tabular-nums text-red-700 dark:text-red-300">{onePlace(v)}%</span>
                       </div>
                       <div className="mt-1.5">
                         <Meter value={v} marker={DIFFICULT_BELOW} barClass="bg-gradient-to-r from-orange-500 to-red-600"
-                          label={`${topic.name}: average diagnostic score ${v.toFixed(1)}%`} />
+                          label={`${topic.name}: average diagnostic score ${onePlace(v)}%`} />
                       </div>
                     </div>
                   </li>

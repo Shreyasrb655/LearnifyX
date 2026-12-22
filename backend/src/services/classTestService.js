@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { textOf } from '../utils/text.js';
 import { clearClassTestMessages } from './testMessageService.js';
 import { ApiError } from '../utils/ApiError.js';
+import { averageOf } from '../utils/average.js';
 import { BRANCHES } from '../validators/authValidators.js';
 import { assessmentService } from './assessmentService.js';
 import { onStarted, submitExpired, tabPolicy } from './liveTestService.js';
@@ -282,8 +283,7 @@ export async function classTestResults(id) {
     })),
   ].sort((x, y) => (y.score_pct ?? -1) - (x.score_pct ?? -1) || x.student.name.localeCompare(y.student.name));
   const done = rows.filter((r) => r.status === 'completed');
-  const avg = done.length ? Math.round((100 * done.reduce((s, r) => s + r.score_pct, 0)) / done.length) / 100 : null;
-  return { test: publicTest(ct), summary: { audience: rows.length, joined: attempts.length, submitted: done.length, average_pct: avg }, rows };
+  return { test: publicTest(ct), summary: { audience: rows.length, joined: attempts.length, submitted: done.length, average_pct: averageOf(done.map((r) => r.score_pct), 2) }, rows };
 }
 
 /** logic-fixes 1.5: one student's attempt, task by task: what they did and how each step was marked. */

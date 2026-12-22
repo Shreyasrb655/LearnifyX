@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { COHORT_SLOT, saveCohort, loadCohort, cohortRowsFromStarts } from './ktStateStore.js';
 import { mlRequest } from './mlService.js';
 import { isTooNew, tooNewRisk } from './riskAge.js';
+import { meanOf } from '../utils/average.js';
 
 // Engagement = share of the last ENGAGEMENT_DAYS days with any learning activity
 // (a completed assessment or a study session). Observed behaviour only, never sim_labels.
@@ -133,8 +134,6 @@ async function riskCohort(includeSynthetic) {
   }
 }
 
-const average = (xs) => (xs.length ? Math.round((10 * xs.reduce((a, b) => a + b, 0)) / xs.length) / 10 : null);
-
 const riskOf = (r) => (r ? {
   probability: r.probability,
   at_risk: r.at_risk,
@@ -180,8 +179,9 @@ export async function cohort({ includeSynthetic, adminId }) {
       total_students: students.length,
       synthetic_students: students.filter((s) => s.is_synthetic).length,
       assessed_students: assessed.length,
-      average_knowledge: average(assessed.map((s) => s.knowledge)),
-      average_engagement: average(students.map((s) => s.engagement)),
+      // Not rounded here: the page shows whole numbers and rounds once.
+      average_knowledge: meanOf(assessed.map((s) => s.knowledge), 1),
+      average_engagement: meanOf(students.map((s) => s.engagement), 0),
       // a topic "needs attention" when at least two in three students assessed on it are weak in it
       topics_needing_attention: topics.filter((t) => (t.weak_share ?? 0) >= ATTENTION_WEAK_SHARE).length,
       topics_total: topics.length,

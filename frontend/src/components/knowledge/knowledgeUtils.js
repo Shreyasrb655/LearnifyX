@@ -33,12 +33,13 @@ export const fmtKnowledge = (v) => (v === null || v === undefined ? '—' : `${M
 /**
  * Overall knowledge: the average knowledge over the topics the student has started (answered at
  * least one question on). Phase 15: every overall number (dashboard, Progress report header and its
- * chart line, admin student page) is this one measure, so they always agree. Unrounded; show it
+ * chart line, admin student page) is this one measure, so they always agree. Unrounded, and
+ * added in whole tenths (adding 65.2 + 87.5 + 20.7 + 62.6 as decimals showed 58 for 59); show it
  * with fmtKnowledge. null before any topic is started.
  */
 export function overallKnowledge(topics) {
   const started = (topics ?? []).filter((t) => t.level !== 'unassessed' && t.knowledge != null);
-  return started.length ? started.reduce((n, t) => n + t.knowledge, 0) / started.length : null;
+  return started.length ? started.reduce((n, t) => n + Math.round(10 * t.knowledge), 0) / (10 * started.length) : null;
 }
 
 /** "today", "yesterday", "5 days ago" (null -> "never"). */

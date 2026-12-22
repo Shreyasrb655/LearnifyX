@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { topicVars } from '../scene/topicTheme';
+import { onePlace } from './onePlace';
 
 /**
  * Phase 15 Part 2: the admin pages' share of the game look. Topic-gradient hero headers and KPI
@@ -119,7 +120,7 @@ export function Chip({ tone = 'slate', className = '', children }) {
 /** A test-score chip coloured by how good it is (80+ green, 60+ amber, below red). */
 export function ScoreChip({ pct, className = '' }) {
   const v = Number(pct ?? 0);
-  return <Chip tone={v >= 80 ? 'green' : v >= 60 ? 'amber' : 'red'} className={className}>{v.toFixed(1)}%</Chip>;
+  return <Chip tone={v >= 80 ? 'green' : v >= 60 ? 'amber' : 'red'} className={className}>{onePlace(v)}%</Chip>;
 }
 
 /** Rank coin (1, 2, 3...) on a topic gradient. */
