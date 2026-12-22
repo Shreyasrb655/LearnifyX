@@ -67,8 +67,12 @@ const graders = {
 /** Marks as the database keeps them: three decimals. Every sum uses these, so a result and its reload agree. */
 export const roundMarks = (n) => Math.round(Number(n) * 1000) / 1000;
 
-/** The one rule for a percentage: marks earned out of `count` questions, two decimals. */
-export const percentOf = (marks, count) => (count ? Math.round((roundMarks(marks) / count) * 100 * 100) / 100 : 0);
+/** The one rule for a percentage: marks earned out of `count` questions, two decimals. In whole thousandths, so a half is never lost. */
+export const percentOf = (marks, count) => {
+  if (!count) return 0;
+  const thousandths = Math.round(Number(marks) * 1000);
+  return Math.round((thousandths * 10) / count) / 100;
+};
 
 /**
  * A grader must never call an answer not correct and still give it full marks. If one does, say so in the

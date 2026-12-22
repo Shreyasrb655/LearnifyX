@@ -140,6 +140,34 @@ test('class test: the teacher’s results, CSV, step view and live card show the
   }
 });
 
+test('a total on a rounding boundary shows the same percentage at the hand-in, saved, after a reload and on the live monitor', async () => {
+  // agent-2 has 7 steps: 1 of 7 is 0.143 and 4 of 7 is 0.571, out of 4 tasks.
+  for (const [steps, others, marks, want] of [[1, true, [0.143, 1, 1, 1], 78.58], [4, false, [0, 0, 0, 0.571], 14.28]]) {
+    let u; let at; let robot;
+    for (let n = 0; n < 20 && !robot; n += 1) { // each student gets their own 4 of the 6 tasks
+      u = await student();
+      const ct = await classTest(a, { subject_id: 411, topic_ids: [45, 46], task_count: 4 });
+      at = await post(`/class-tests/${ct.id}/join`, u);
+      const [rows] = await db().query('SELECT id, task_key FROM assessment_questions WHERE id IN (?)', [at.questions.map((q) => q.question_id)]);
+      robot = rows.find((r) => r.task_key === 'agent-2')?.id;
+    }
+    assert.ok(robot, 'agent-2 was never served'); assert.equal(at.questions.length, 4);
+    const answers = await Promise.all(at.questions.map(async (q) => {
+      const r = await rightAnswer(q.question_id);
+      if (q.question_id === robot) r.actions = [...r.actions.slice(0, steps), 'ZZ'];
+      else if (!others) { if (r.actions) r.actions = ['ZZ']; else { r.expand = ['ZZ']; r.path = ['ZZ']; } }
+      return { question_id: q.question_id, response: r, time_taken: 20 };
+    }));
+    const live = await answerLive(u, at, answers);
+    const res = await post(`/assessments/${at.attempt_id}/submit`, u, { answers });
+    assert.deepEqual((await saved(at.attempt_id)).map((r) => r.partial_score).sort(), marks);
+    const [[row]] = await db().execute('SELECT score_pct FROM assessment_attempts WHERE id = ?', [at.attempt_id]);
+    const again = await get(`/assessments/${at.attempt_id}`, u); const done = await cardOf(at);
+    assert.deepEqual({ handIn: res.overall_pct, saved: Number(row.score_pct), reload: again.overall_pct, live: live.live_score.pct_of_total, liveAfter: done.live_score.pct_of_total, final: done.final_score },
+      { handIn: want, saved: want, reload: want, live: want, liveAfter: want, final: want });
+  }
+});
+
 test('thousands of extra steps from a direct request: handed in, marks near 0, the saved steps stay short', async () => {
   const u = await student();
   const at = await post('/assessments/topic/46/start', u);
