@@ -30,7 +30,7 @@ Stopped here for independent review. Nothing was merged or deployed; `master`, t
 
 All of these commits reached GitHub on 22 December.
 
-**GitHub Actions (TiDB, Node 24).** Every finished run of this branch up to run 13 was red. Run 13 (`d1eb159`) was read in full; its causes are below. Run 14 (`b3ad25e`) was cancelled. Run 15 (`07e2a7f`) was the first green one, but 22 older unit tests had not run in it; see "Tests that never ran". The result of the run after that fix is reported in the thread, because adding it here would need another push.
+**GitHub Actions (TiDB, Node 24).** Every finished run of this branch up to run 13 was red. Run 13 (`d1eb159`) was read in full; its causes are below. Run 14 (`b3ad25e`) was cancelled. Run 15 (`07e2a7f`) was the first green one, but 22 older unit tests had not run in it; see "Tests that never ran". The result of the run after that fix is reported in the thread, because adding it here would need another push: run 16 (`dedf7d0`) was green, with 177 unit tests on GitHub and on the laptop.
 
 ## After GitHub run 13
 
@@ -55,6 +55,32 @@ Run 15 was green, but 22 unit tests that run on the laptop had not run on GitHub
 - **Second fault, found by the guard.** The runner's summary left out passing tests with `>` in their name. It showed 165 unit tests when 174 ran, and 538 content tests when 539 ran. All totals elsewhere in this report are from before that fix.
 - **Proof.** With the old way of loading and a 1.5 s pause before the third file, the suite fails and names the three files that ran nothing. With one import removed it fails and names that file. Both were restored. Before the guard, the first case passed.
 - **Results.** `test:unit` five times: 177/177 each time (174, plus 3 tests of the guard). `test:content`: 539/539. The other suites were not run again on the laptop; GitHub runs them all.
+
+## Wrong answers with full marks (`38c5466`)
+
+Follows `docs/PHASE1_GRADING_FIX.md`, Part A over Part B, with Shreyas's four additions.
+
+**Rule.** A missing or wrong step: as before, right steps before the first mistake / expected steps (for ordering, items in place / items). All steps right plus extras: steps / (steps + extras). Exact: 1.
+
+| Answer | Before | After |
+|---|---|---|
+| search-e1, one extra path node | 1 | 0.909 |
+| search-e2, one extra path node | 1 | 0.9 |
+| agent-e1, one extra action | 1 | 0.833 |
+| ordering of 4 with 1 extra | 1 | 0.8 |
+| Both search answers above, starting level | 80, Strong | 75.2, Developing |
+
+**Random test** (`tests/unit/grading-random.test.mjs`, seed 20261222): 5,000 wrong answers for each of the 20 tasks and 6 question types, 130,000 in all, plus about 44,000 right ones. "Correct" is decided by a separate check. For SQL it changes the result tables, not the queries. On the old code 1,732 to 2,162 of each 5,000 wrong search, robot and ordering answers got full marks; the other 15 checks already passed. On the new code none do; the best score of a wrong answer is 0.933.
+
+**Where scores are shown.** Marks were summed unrounded at the hand-in and rounded after a reload, so the two could differ by a few hundredths of a percent. They are now rounded to three decimals first, everywhere. `tests/api/grading-scores.test.mjs` compares the hand-in, reload, saved rows, mastery, starting level (student, teacher, lesson, Steve), live monitor, class test results and step view.
+
+**Safety net.** `gradeAttempt` and `reportAnswer` log `[grading] full marks for an answer that is not correct` with ids only. No score changes and the hand-in goes through. The coverage gate fails if the API ever logs it.
+
+**Old answers.** `backend/scripts/list_full_marks_wrong.mjs` lists them with attempt, topic and test kind. It was run only on the test database. No saved score was changed.
+
+**Local tests.** unit 207/207, db 8/8, api 107/107, content 539/539, ml 25/25. live-tests: 21/22 in the full run (hand-in p95 5.7 s, limit 5 s), then 22/22 three times (1.6 to 2.1 s). e2e: 119/120; the teacher's student page got two 503 answers from the ML service, and passed when run again. The gates were not run on the laptop.
+
+**Left.** Saved scores, mastery and starting levels that came from the defect stay as they are until Shreyas decides.
 
 ## 1. SQL sources (`8c6732f`)
 
@@ -242,7 +268,7 @@ Set `E2E_SHOTS` to a folder to keep the notice screenshots.
 
 ## Rollback
 
-No database change. Revert in this order: `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
+No database change. Revert in this order: `38c5466`, `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
 
 ## Left on the laptop
 
