@@ -22,15 +22,28 @@ Stopped here for independent review. Nothing was merged or deployed; `master`, t
 | `d9786eb` | Push rule in `CLAUDE.md` | yes |
 | `8c6732f` | Part 1, SQL | yes |
 | `dd3438c` | Part 2, roadmap | yes, last commit confirmed on the remote |
-| `5d2108d` | Review-files rule in `CLAUDE.md` | **no** |
-| `2cebf87` | The review files | **no** |
-| `d1eb159` | Part 3, test isolation and the notice test | **no** |
-| `16bea8f` | Unit test of part 2 no longer crashes Node on exit | **no** |
-| this file | In its own `docs:` commit | **no** |
+| `5d2108d` | Review-files rule in `CLAUDE.md` | yes |
+| `2cebf87` | The review files | yes |
+| `d1eb159` | Part 3, test isolation and the notice test | yes |
+| `16bea8f` | Unit test of part 2 no longer crashes Node on exit | yes |
+| this file | In its own `docs:` commit | yes |
 
-The commits marked **no** are only on the laptop. GitHub started refusing the saved sign-in on 22 December, about 3:30 pm IST. After signing in again, `git push origin phase1-fair-start` sends them all.
+All of these commits reached GitHub on 22 December.
 
-**GitHub Actions: unverified.** The repository is private and there is no GitHub access from here except `git push`, so no run could be read. The workflow cancels an older run on the same branch when a newer push arrives, so a run for `8c6732f` may show as cancelled. Do not read this as a pass.
+**GitHub Actions (TiDB, Node 24).** Every finished run of this branch was red. Run 13 (`d1eb159`) was read in full; its causes are below. Run 14 (`b3ad25e`) was cancelled. The result of the run for the fixes is reported in the thread, because adding it here would need another push.
+
+## After GitHub run 13
+
+| Failure | Cause | Fix |
+|---|---|---|
+| Live tests page showed "score undefined%" | A real bug: an evaluation that is not accepted has no score, and the page printed it anyway | `d8dc6ad`: "not accepted: too few questions attempted" for ended, submitted, time-up and auto-submitted events, saved ones included |
+| `fair-start.test.mjs` | Parsed a JSON column that TiDB returns already parsed | `b8d80f9`: parsed only when it is text; the same in `monitor.test.mjs` |
+| `evaluation-attempts.spec.mjs` | `INTERVAL (...) SECOND` is a syntax error on TiDB | `b8d80f9`: the time limit is read first and a start time is bound |
+| Coverage gate | Only because the live tests page test had failed | none needed |
+
+`tidb_audit.mjs` now flags every INTERVAL followed by a bracket and scans `tests/`. The unit suite runs it. Four spots in the tests break a rule on purpose and say so in a comment that names the rule; this works only under `tests/`.
+
+Local results: unit 165/165, api 101/101, ml 25/25, e2e 117/117. Live-tests failed once, 9/22: the API stopped during the load test and every later test was refused a connection, as in the Node 25 crash below. Two repeats passed 22/22.
 
 ## 1. SQL sources (`8c6732f`)
 
@@ -181,7 +194,7 @@ Production build in Chromium, 1366 px, with a counting proxy between the API and
 - The ML service returns at most 11 topics and old ones can use those places. Current topics it leaves out are still shown, ranked by level but without a reason from the model.
 - `videoService.js` reads the model's list directly, but only for the ids of similar students.
 
-## Tests on the final code
+## Tests before run 13 was read
 
 Local, Windows, Node 25.6.1, MariaDB. Database `learnifyx_test`, rebuilt for each run.
 
@@ -213,12 +226,12 @@ Set `E2E_SHOTS` to a folder to keep the notice screenshots.
 
 - The load test can still fail on this laptop, for reasons that were there before Phase 1.
 - Test runs on Node 25 can crash while coverage is recorded.
-- The results still need a GitHub Actions run on Node 24 and TiDB.
+- The branch needs a green GitHub Actions run on Node 24 and TiDB before it is merged.
 - The dashboard is slow while the ML service wakes up, until the proposal above is built.
 
 ## Rollback
 
-No database change. Revert in this order: `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. The first two are tests only.
+No database change. Revert in this order: `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
 
 ## Left on the laptop
 
