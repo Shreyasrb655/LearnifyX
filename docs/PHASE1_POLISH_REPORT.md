@@ -13,7 +13,8 @@ Nothing was deployed or merged. `master`, TiDB, the live site and Phase 1C were 
 | 6 | Averages on the teacher's pages | `83e9703` | 0 and 2.53 gave 1.26 | 1.27; four more averages fixed |
 | 7 | Seed scripts | `bb06fae` | demo.student: 7 real answers of 11 | 11 of 11 |
 
-Each commit holds its own test, and each test failed on the old code first.
+Each commit holds its own test, and each test failed on the old code first. The bubble tests of items 3 and 4 were corrected
+afterwards in a separate `test(steve)` commit (see Tests).
 
 ## 1. Dashboard
 
@@ -125,7 +126,13 @@ TiDB audit: 0 errors, 0 warnings. Load test, 30 students at once: join 0.5 s, an
 - Two existing tests were touched. The notice test finds Steve's line by its new marker. The unit test
   count rose from 218 to 232.
 - Coverage was off here, because Node 25 on this computer crashes with it. GitHub uses Node 24 with coverage on.
-- **GitHub run numbers** cannot be inside the commit they test. They are in the reply in the project thread.
+- **GitHub run 21 (commit `a45ca91`) was red:** 3 of the 4 new speech bubble tests failed; every other test passed. The cause was in
+  the tests. Steve greets first, and his lesson line replaces the greeting when the server answers. The tests held on
+  to the greeting, and on GitHub the swap came in the middle. Delaying that answer here gave the same failures. In 1,455
+  readings the bubble on the page never had a pointer; only a greeting already removed gave a false alarm. The tests
+  now wait for the lesson line, with every assertion kept. They fail on the old app code with "a loose square beside
+  the bubble" and "the sentence is on screen twice". No app code changed.
+- **The later run numbers** cannot be inside the commit they test. They are in the reply in the project thread.
 - Screenshots are in that reply too, since only `.md` files may be committed from `docs/`.
 
 ## Still wrong, not changed
