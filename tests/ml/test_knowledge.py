@@ -79,6 +79,7 @@ def test_bands():
     assert api._band(99, 0) == "unassessed"
 
 
+# tidb-audit: allow process-clock-now (only named in the text below)
 def test_now_is_on_the_database_clock(monkeypatch):
     """CI on TiDB, 19 Dec: in a UTC process datetime.now() was 5.5 h behind the dates read from the
     database (DB_TIMEZONE +05:30), so recent answers were "in the future" and a new student had no profile."""

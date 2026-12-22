@@ -280,6 +280,7 @@ test('a hand-in never waits for the shared topics/questions rows another transac
   try {
     await holder.query('SET SESSION innodb_lock_wait_timeout = 10').catch(() => {}); // a regression fails fast
     await holder.beginTransaction();
+    // tidb-audit: allow lock-shared-content-row (held on purpose: a hand-in must not wait for these rows)
     await holder.query('SELECT id FROM topics WHERE id IN (?) FOR UPDATE', [rows.map((r) => r.topic_id)]);
     await holder.query('SELECT id FROM assessment_questions WHERE id IN (?) FOR UPDATE', [qids]);
     for (const { kind, u, at, answers } of runs) {

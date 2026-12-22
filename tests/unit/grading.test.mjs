@@ -93,6 +93,7 @@ test('sql_query: rows decide, not the wording; order only where the task asks fo
 
 test('sql_query: what may be run', () => {
   for (const ok of ['SELECT 1', 'select 1;', 'WITH c AS (SELECT 1 AS x) SELECT x FROM c', "SELECT 'drop; -- it'", 'SELECT updated FROM t', 'SELECT created_by, deleted FROM t']) assert.equal(checkQuery(ok), null, ok);
+  // tidb-audit: allow sql-comment-in-statement (the checker must refuse it; it never reaches a database)
   for (const no of ['', '  ', ';', 'DROP TABLE t', 'SELECT 1; SELECT 2', 'INSERT INTO t VALUES (1)', "ATTACH 'x' AS y", 'PRAGMA user_version', 'SELECT 1 -- x', 'SELECT /* x */ 1', 'WITH RECURSIVE c AS (SELECT 1) SELECT * FROM c', `SELECT ${'1+'.repeat(600)}1`, null, undefined]) assert.equal(typeof checkQuery(no), 'string', String(no));
 });
 

@@ -43,14 +43,15 @@ export async function admin(over = {}) {
   return { id: r.json.data.user.id, email: form.email, password: form.password, token: r.json.data.token };
 }
 
-const J = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+/** A JSON column's value: TiDB's driver returns it already parsed, MariaDB returns the text. */
+export const fromJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 
 /** The right answer for a question, built from the stored key (the stand-in for a student who can solve it). */
 export async function rightAnswer(questionId) {
   const [[q]] = await db().execute('SELECT qtype, correct, presentation FROM assessment_questions WHERE id = ?', [questionId]);
-  const key = J(q.correct);
+  const key = fromJson(q.correct);
   if (q.qtype !== 'task') return key;
-  const kind = J(q.presentation).task;
+  const kind = fromJson(q.presentation).task;
   return { task: kind, ...({ agent_run: { actions: key.actions }, search_order: { expand: key.expand, path: key.path }, normalise: { tables: key.tables }, sql_query: { sql: key.sql } })[kind] };
 }
 
@@ -60,7 +61,7 @@ export async function rightAnswer(questionId) {
  */
 export async function wrongAnswer(questionId) {
   const [[q]] = await db().execute('SELECT qtype, correct, presentation FROM assessment_questions WHERE id = ?', [questionId]);
-  const key = J(q.correct); const p = J(q.presentation);
+  const key = fromJson(q.correct); const p = fromJson(q.presentation);
   if (q.qtype === 'task') {
     if (p.task === 'agent_run') return { task: 'agent_run', actions: key.actions[0] === 'Suck' ? ['Forward', 'Forward'] : ['Suck', 'Suck'] };
     if (p.task === 'search_order') return { task: 'search_order', expand: [key.expand.at(-1), key.expand.at(-2)], path: [] };
@@ -79,7 +80,7 @@ export async function wrongAnswer(questionId) {
 /** A one-click fragment: started, not a real attempt (phase 1A). Counted by topic and class tests, not by the evaluation. */
 export async function fragmentAnswer(questionId) {
   const [[q]] = await db().execute('SELECT qtype, presentation FROM assessment_questions WHERE id = ?', [questionId]);
-  const p = J(q.presentation);
+  const p = fromJson(q.presentation);
   if (q.qtype !== 'task') return p?.slider ? p.slider.max + p.slider.step : ['ZZ'];
   return { agent_run: () => ({ task: 'agent_run', actions: ['Suck'] }), search_order: () => ({ task: 'search_order', expand: [p.start], path: [] }),
     normalise: () => ({ task: 'normalise', tables: [[p.attrs[0]]] }), sql_query: () => ({ task: 'sql_query', sql: 'SELECT 1' }) }[p.task]();

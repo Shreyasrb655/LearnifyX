@@ -2,7 +2,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, fails, ok } from '../lib/client.mjs';
-import { admin, answersFor, closeDb, db, student } from '../lib/users.mjs';
+import { admin, answersFor, closeDb, db, fromJson, student } from '../lib/users.mjs';
 import { ask, card, classTest, closeSockets, connect, until } from '../lib/live.mjs';
 
 let a; let monitor;
@@ -203,7 +203,7 @@ test('evaluation: the teacher sees 6 answered, not 7, when one task is a fragmen
   const result = await ok('GET', `/assessments/${x.id}`, { token: u.token });
   assert.deepEqual([result.accepted, result.answered_count], [false, 6]);
   const [[ev]] = await db().execute("SELECT payload FROM test_events WHERE attempt_id = ? AND type = 'ended_by_admin'", [x.id]);
-  assert.equal(JSON.parse(ev.payload).answered, 6, 'the audit event reports the fragment as answered');
+  assert.equal(fromJson(ev.payload).answered, 6, 'the audit event reports the fragment as answered');
   const [[saved]] = await db().execute('SELECT response, time_taken FROM assessment_answers WHERE attempt_id = ? AND question_id = ?', [x.id, at.questions[frag].question_id]);
   assert.deepEqual([saved.response, saved.time_taken], [null, null]);
   sock.close();

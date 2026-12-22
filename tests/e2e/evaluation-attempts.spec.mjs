@@ -117,7 +117,10 @@ test('the timer runs out in the browser: handed in by itself, a fragment is not 
   await kindAt(page, real); await answer(page);
   await expect(dot(page, real)).toHaveAttribute('data-state', 'counted');
   // about 15 seconds left
-  await db().execute("UPDATE assessment_attempts SET started_at = NOW() - INTERVAL (time_limit_seconds - 15) SECOND WHERE user_id = ? AND kind = 'evaluation'", [u.id]);
+  const [[at]] = await db().execute("SELECT id, time_limit_seconds FROM assessment_attempts WHERE user_id = ? AND kind = 'evaluation'", [u.id]);
+  const used = Number(at.time_limit_seconds) - 15;
+  expect(used).toBeGreaterThan(0);
+  await db().execute('UPDATE assessment_attempts SET started_at = ? WHERE id = ?', [new Date(Date.now() - used * 1000), at.id]);
   await page.reload();
   await page.getByTestId('start-test').or(page.getByTestId('eval-runner')).first().waitFor();
   if (await page.getByTestId('start-test').isVisible().catch(() => false)) await page.getByTestId('start-test').click();

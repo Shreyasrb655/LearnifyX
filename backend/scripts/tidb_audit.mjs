@@ -7,8 +7,12 @@ import { join, relative } from 'node:path';
 
 const here = (rel) => new URL(rel, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 // final-pass B11: every place SQL runs against TiDB: the API, the scripts run on it at deploy time
-// (load_tasks, verify_task_keys --mark, smoke checks) and the ML service (Python).
-const ROOTS = [['src', here('../src/')], ['scripts', here('./')], ['ml-service/app', here('../../ml-service/app/')]];
+// (load_tasks, verify_task_keys --mark, smoke checks) and the ML service (Python). tests/ too: CI runs
+// the suites on TiDB, the laptop on MariaDB (GitHub run 13).
+const ROOTS = [['src', here('../src/')], ['scripts', here('./')], ['ml-service/app', here('../../ml-service/app/')], ['tests', here('../../tests/')]];
+// --root=<dir> scans that folder instead (tests/unit/tidb-audit.test.mjs).
+const only = process.argv.find((a) => a.startsWith('--root='))?.slice(7);
+if (only) ROOTS.splice(0, ROOTS.length, ['root', only]);
 
 const RULES = [
   {
@@ -62,6 +66,17 @@ const RULES = [
   },
 ];
 
+// Rules over the whole source text, so a statement that is split over lines or built from pieces is seen too.
+const SOURCE_RULES = [
+  {
+    id: 'interval-bracket',
+    level: 'error',
+    re: /\bINTERVAL\s*\(/gi,
+    why: 'INTERVAL followed by a bracket (GitHub run 13): MariaDB takes INTERVAL (a - b) SECOND, TiDB answers with a syntax error. Compute the time in JS and bind a DATETIME.',
+  },
+];
+const isComment = (line) => /^\s*(\/\/|\*|\/\*|#)/.test(line);
+
 // Rules over source lines (not SQL): code shapes that broke on TiDB or on Render's UTC clock.
 const CODE_RULES = [
   {
@@ -83,6 +98,7 @@ const CODE_RULES = [
 function* files(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
+    if (name === '.cache' || name === 'node_modules') continue; // built files
     if (statSync(p).isDirectory()) yield* files(p);
     else if (/\.(m?js|py)$/.test(name) && name !== 'tidb_audit.mjs') yield p;
   }
@@ -99,21 +115,35 @@ function* statements(src) {
   }
 }
 
+// A test may do on purpose what a rule forbids. It says so on the line or just above it (two lines at most):
+//   // tidb-audit: allow <rule id> (reason)
+// Only under tests/, and only for the rule it names; the app, the scripts and the ML service cannot opt out.
+const allowed = (label, lines, line, id) => label === 'tests'
+  && lines.slice(Math.max(0, line - 3), line).some((l) => new RegExp(`tidb-audit: allow ${id} \\(\\S`).test(l));
+
 let errors = 0; let warnings = 0;
 let scanned = 0;
 for (const [label, ROOT] of ROOTS) for (const file of files(ROOT)) {
   const src = readFileSync(file, 'utf8');
   scanned += 1;
-  src.split(/\r?\n/).forEach((text, i) => {
+  const lines = src.split(/\r?\n/);
+  lines.forEach((text, i) => {
     for (const rule of CODE_RULES) {
-      if (!rule.files.test(file) || !rule.test(text, file)) continue;
+      if (!rule.files.test(file) || !rule.test(text, file) || allowed(label, lines, i + 1, rule.id)) continue;
       if (rule.level === 'error') errors++; else warnings++;
       console.log(`${rule.level.toUpperCase()} ${rule.id}  ${label}/${relative(ROOT, file).replace(/\\/g, '/')}:${i + 1}\n  ${rule.why}\n  ${text.trim().slice(0, 160)}\n`);
     }
   });
+  for (const rule of SOURCE_RULES) for (const m of src.matchAll(rule.re)) {
+    const line = src.slice(0, m.index).split('\n').length;
+    const text = lines[line - 1];
+    if (isComment(text) || allowed(label, lines, line, rule.id)) continue;
+    if (rule.level === 'error') errors++; else warnings++;
+    console.log(`${rule.level.toUpperCase()} ${rule.id}  ${label}/${relative(ROOT, file).replace(/\\/g, '/')}:${line}\n  ${rule.why}\n  ${text.trim().slice(0, 160)}\n`);
+  }
   for (const { text, line } of statements(src)) {
     for (const rule of RULES) {
-      if (!rule.test(text)) continue;
+      if (!rule.test(text) || allowed(label, lines, line, rule.id)) continue;
       if (rule.level === 'error') errors++; else warnings++;
       console.log(`${rule.level.toUpperCase()} ${rule.id}  ${label}/${relative(ROOT, file).replace(/\\/g, '/')}:${line}\n  ${rule.why}\n  ${text.replace(/\s+/g, ' ').slice(0, 160)}\n`);
     }

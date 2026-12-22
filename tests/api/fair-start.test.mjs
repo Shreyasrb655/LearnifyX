@@ -3,7 +3,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, fails, ok } from '../lib/client.mjs';
-import { admin, answersFor, closeDb, db, student } from '../lib/users.mjs';
+import { admin, answersFor, closeDb, db, fromJson, student } from '../lib/users.mjs';
 import { classTest } from '../lib/live.mjs';
 
 let a;
@@ -120,7 +120,7 @@ test('A3b: a right query with its table in brackets is the seventh attempt: acce
       assert.notEqual(res.accepted, false, 'a valid seventh answer was refused');
       assert.deepEqual([res.answered_count, res.correct_count, again.correct_count], [7, 1, 1]);
       assert.deepEqual([row.is_correct, Number(row.partial_score)], [1, 1], 'full SQL credit');
-      assert.equal(JSON.parse(typeof row.response === 'string' ? row.response : JSON.stringify(row.response)).sql, SQL_TEXT);
+      assert.equal(fromJson(row.response).sql, SQL_TEXT);
       assert.ok(JSON.stringify(again).includes(SQL_TEXT), 'the stored answer after a reload');
       const SQL = at.questions[e1].topic_id;
       for (const r of [res, again]) {
@@ -174,7 +174,7 @@ test('A6: topic tests keep the one-action rule and their partial marks', async (
   // A partly right agent run still earns its partial marks in a topic test.
   const at = await post('/assessments/topic/45/start', u);
   const [[q]] = await db().execute('SELECT correct FROM assessment_questions WHERE id = ?', [at.questions[0].question_id]);
-  const key = JSON.parse(q.correct);
+  const key = fromJson(q.correct);
   const res = await submit(u, at, [{ question_id: at.questions[0].question_id, response: { task: 'agent_run', actions: [key.actions[0]] }, time_taken: 5 }]);
   assert.ok(res.overall_pct > 0, 'partial marks for one right step');
 });
