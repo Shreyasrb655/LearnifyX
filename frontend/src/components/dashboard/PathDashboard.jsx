@@ -82,7 +82,7 @@ function TodayLesson({ d, subject }) {
         <p className="flex items-center gap-2 text-xl font-black"><Crown className="h-6 w-6" aria-hidden="true" />
           {isAllStrong(subject ? subject.topics : d.topics)
             ? (subject ? `Every ${shortSubject(subject.name)} topic is strong` : 'Every topic is strong')
-            : 'Pick a topic to get started'}</p>
+            : d.topics.length === 0 ? 'No lessons for your semester yet' : 'Pick a topic to get started'}</p>
         <Link to={subject ? `/subjects/${subject.id}` : '/subjects'} className="game-btn game-btn-light mt-4">Practise {subject ? shortSubject(subject.name) : 'a subject'}</Link>
       </section>
     );

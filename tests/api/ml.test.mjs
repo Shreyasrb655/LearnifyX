@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { api, fails, ok, shape } from '../lib/client.mjs';
 import { admin, answersFor, closeDb, db, signIn, student } from '../lib/users.mjs';
 import { dbTarget } from '../lib/env.mjs';
+import { classTest } from '../lib/live.mjs';
 import { freePort, services, startApi, stop } from '../lib/services.mjs';
 
 let s; let a; let at;
@@ -71,6 +72,71 @@ test('B1, B2, B4: weak topics first at every limit, the same for the student and
     assert.deepEqual(mine, full.slice(0, limit), `limit ${limit} changed the order`);
     assert.deepEqual((await get(`/ml/reco/student/${u.id}?limit=${limit}`, a)).recommendations, mine, 'the teacher sees another roadmap');
   }
+});
+
+// Phase 1 corrections: a student with a full history in one catalogue is moved to another in the test
+// database (students cannot edit it in the app). Old topics stay in the history, never in the roadmap.
+const OLD = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50];
+const move = (u, branch, semester) => db().execute('UPDATE users SET branch = ?, semester = ? WHERE id = ?', [branch, semester, u.id]);
+const raw = async (u) => (await fetch(`${services().ml}/reco/student/${u.id}?limit=11`)).json();
+const current = async () => (await db().execute("SELECT t.id FROM topics t JOIN subjects s ON s.id = t.subject_id WHERE s.branch = 'CV' AND s.semester = 3 ORDER BY t.id"))[0].map((r) => r.id);
+const sorted = (l) => [...l].sort((x, y) => x - y);
+
+test('after a semester change: the model still lists old topics, the roadmap and the dashboard list only current ones', async () => {
+  const u = await student({ cleared: false });
+  const e = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+  await ok('POST', `/assessments/${e.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(e.questions, () => false) } });
+  for (const id of [42, 43]) {
+    const t = await ok('POST', `/assessments/topic/${id}/start`, { token: u.token });
+    await ok('POST', `/assessments/${t.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(t.questions, () => false) } });
+  }
+  const before_ = await raw(u);
+  assert.equal(before_.status, 'ok', 'no KNN profile: the test would prove nothing');
+  const theirs0 = (await get('/ml/reco/me?limit=10', u)).recommendations.map((r) => r.topic_id);
+  assert.ok(theirs0.every((id) => OLD.includes(id)));
+
+  await move(u, 'CV', 3);
+  const now = await current();
+  const model = (await raw(u)).recommendations.map((r) => r.topic_id);
+  console.log(`# model after the change: ${model}; current: ${now}`);
+  assert.ok(model.some((id) => OLD.includes(id)), 'the model no longer lists an old topic (see the injected unit cases)');
+  for (const limit of [1, 5, 10]) {
+    const mine = (await get(`/ml/reco/me?limit=${limit}`, u)).recommendations;
+    assert.ok(mine.length === limit && mine.every((r) => now.includes(r.topic_id)), `limit ${limit}: ${mine.map((r) => r.topic_id)}`);
+    assert.deepEqual((await get(`/ml/reco/student/${u.id}?limit=${limit}`, a)).recommendations, mine, 'the teacher sees another roadmap');
+  }
+  const m = await get('/assessments/mastery', u);
+  assert.deepEqual(sorted(m.current_topic_ids), now);
+  const listed = m.subjects.flatMap((x) => x.topics.map((t) => t.topic_id));
+  assert.ok(listed.includes(42) && now.every((id) => listed.includes(id)), 'the history or the new topics are missing');
+
+  // what must keep working for such a student: progress, a direct lesson link, a class test of the new class
+  const k = await get('/ml/kt/me/state', u);
+  assert.ok(k.topics.some((t) => t.topic_id === 42 && t.answers > 0), 'the knowledge history lost the old topic');
+  assert.ok((await get('/ml/kt/me/trajectory', u)).topics.length > 0);
+  await get(`/topics/${now[0]}/lesson`, u);
+  const direct = await api('GET', '/topics/42/lesson', { token: u.token });
+  assert.equal(direct.status, 200, 'the old lesson by its link, as before');
+  const ct = await classTest(a, { branch: 'CV', semester: 3 });
+  const joined = await ok('POST', `/class-tests/${ct.id}/join`, { token: u.token });
+  const done = await ok('POST', `/assessments/${joined.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(joined.questions, (i) => i === 0) } });
+  assert.equal(done.correct_count, 1, 'a class test of the new class');
+
+  await move(u, 'ISE', 5); // no topics there: an empty catalogue, not a failure
+  const none = await get('/ml/reco/me?limit=5', u);
+  assert.deepEqual([none.status, none.recommendations, none.catalogue], ['ok', [], { current: 0, strong: 0 }]);
+  assert.deepEqual((await get(`/ml/reco/student/${u.id}`, a)).catalogue, { current: 0, strong: 0 });
+  assert.deepEqual((await get('/assessments/mastery', u)).current_topic_ids, []);
+});
+
+test('after a semester change without a KNN profile: no old topic is offered either', async () => {
+  const u = await student({ cleared: false });
+  const e = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+  await ok('POST', `/assessments/${e.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(e.questions, (i) => (i < 7 ? false : null)) } });
+  await move(u, 'CV', 3);
+  const r = await get('/ml/reco/me?limit=5', u);
+  assert.deepEqual([r.status, r.recommendations.length, r.catalogue], ['no_profile', 0, { current: 10, strong: 0 }]);
+  assert.deepEqual(sorted((await get('/assessments/mastery', u)).current_topic_ids), await current());
 });
 
 test('at risk: new students read "too new", others a level; the counts leave the new ones out', async () => {

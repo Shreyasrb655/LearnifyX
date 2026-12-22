@@ -10,7 +10,8 @@ import * as server from '../../backend/src/services/personalise/rankTopics.js';
 import * as browser from '../../frontend/src/components/dashboard/rankTopics.js';
 import * as P from '../../backend/src/services/personalise/profileRules.js';
 import { WEAK_BELOW, STRONG_FROM } from '../../frontend/src/components/dashboard/topicReason.js';
-import { buildUpNext } from '../../frontend/src/components/dashboard/upNext.js';
+import * as upNextFile from '../../frontend/src/components/dashboard/upNext.js';
+const { buildUpNext } = upNextFile;
 const { resolveRoadmap } = await import('../../backend/src/services/roadmapService.js');
 
 const F = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/ranking.json'), 'utf8'));
@@ -95,17 +96,18 @@ test('B1: a student with 14 topics: the model lists at most 11, the weak ones it
 test('B2: a stale roadmap level never wins over the current estimate; reasons follow the final level', () => {
   const data = reco([{ topic_id: 13, name: 'N', knowledge: 55, level: 'weak' }, { topic_id: 15, name: 'S', knowledge: 30, level: 'weak' }]);
   const now = new Map([[13, { knowledge: 85, level: 'strong' }], [15, { knowledge: 61.9, level: 'weak' }]]);
-  const out = resolveRoadmap(data, { current: now, eligible: [] }).recommendations;
+  const cat = eligible.filter((t) => [13, 15].includes(t.topic_id));
+  const out = resolveRoadmap(data, { current: now, eligible: cat }).recommendations;
   assert.deepEqual(ids(out), [15], 'a topic that became strong after a test is left out');
   assert.equal(out[0].knowledge, 61.9); assert.match(out[0].reason, /It is one of your weak topics\.$/);
-  const dev = resolveRoadmap(data, { current: new Map([[13, { knowledge: 62, level: 'developing' }], [15, { knowledge: 0, level: 'weak' }]]) }).recommendations;
+  const dev = resolveRoadmap(data, { current: new Map([[13, { knowledge: 62, level: 'developing' }], [15, { knowledge: 0, level: 'weak' }]]), eligible: cat }).recommendations;
   assert.deepEqual(ids(dev), [15, 13]); assert.match(dev[1].reason, /still developing\.$/); assert.doesNotMatch(dev[1].reason, /weak topics/);
 });
 
 test('B2: evaluation starting levels label the row when that is the evidence (no knowledge state at hand)', () => {
   const data = reco([{ topic_id: 11, name: 'ER', level: 'unassessed' }, { topic_id: 15, name: 'SQL', level: 'unassessed' }]);
   const starts = new Map([[15, { score: 30, band: 'weak' }]]);
-  const out = resolveRoadmap(data, { starts }).recommendations;
+  const out = resolveRoadmap(data, { starts, eligible: eligible.filter((t) => [11, 15].includes(t.topic_id)) }).recommendations;
   assert.deepEqual(ids(out), [15, 11]);
   assert.match(out[0].reason, /Your starting level here is Weak, from your evaluation test\.$/);
 });
@@ -137,7 +139,7 @@ test('dashboard: the roadmap answered (any order), the ML service down, an empty
 test('dashboard: the old bug (an unassessed ER lesson ahead of weak SQL at 56) is gone', () => {
   const rows = [{ topic_id: 41, name: 'ER', knowledge: null, level: 'unassessed', knn_rank: 1 }, { topic_id: 42, name: 'SQL', knowledge: 56, level: 'weak', knn_rank: 2 }];
   const lv = (id) => (id === 42 ? { knowledge: 56, level: 'weak' } : { knowledge: null, level: 'unassessed' });
-  const out = buildUpNext({ reco: apiRows(rows), topics: [], levelOf: lv, limit: 10 });
+  const out = buildUpNext({ reco: apiRows(rows), topics: rows.map(({ knn_rank, ...t }) => ({ ...t, subject: 'DBMS', subject_id: 410 })), levelOf: lv, limit: 10 });
   assert.deepEqual(ids(out), [42, 41]);
   assert.match(out[0].short, /similar learners|Weak/);
 });
@@ -149,4 +151,55 @@ test('dashboard: a fallback row never claims similar learners; a refreshed level
   assert.deepEqual(ids(after), [15, 12, 11], 'a topic that became strong stays in the roadmap');
   const s = after.find((r) => r.topic_id === 15);
   assert.match(s.reason, /\(Weak\)/);
+});
+
+// ---------- Phase 1 corrections: only the student's current topics (topic 99 is from an old semester) ----------
+const SQL42 = { topic_id: 42, topic_name: 'SQL', subject_id: 410, subject_name: 'DBMS' };
+const lv = new Map([[42, { knowledge: 40, level: 'weak' }], [99, { knowledge: 30, level: 'weak' }]]);
+const lvOf = (id) => lv.get(Number(id)) ?? { knowledge: null, level: 'unassessed' };
+const ui42 = { topic_id: 42, name: 'SQL', subject: 'DBMS', subject_id: 410, ...lv.get(42) };
+const ui99 = { topic_id: 99, name: 'Old topic', subject: 'Old subject', subject_id: 900, ...lv.get(99) };
+const only99 = { status: 'ok', fallback: null, neighbours: { k: 5 }, recommendations: [{ topic_id: 99, rank: 1, topic_name: 'Old topic', reason: 'x' }] };
+
+test('server: a topic outside the current catalogue never displaces an eligible weak one', () => {
+  for (const limit of [1, 5, null]) assert.deepEqual(ids(resolveRoadmap(only99, { eligible: [SQL42], current: lv, limit }).recommendations), [42], `limit ${limit}`);
+});
+test('dashboard: the raw model rows are filtered again by the page catalogue', () => {
+  for (const limit of [1, 5]) assert.deepEqual(ids(buildUpNext({ reco: only99, topics: [ui42], levelOf: lvOf, limit })), [42], `limit ${limit}`);
+});
+test('dashboard: old topics in the page’s own list are left out too, with the model down or answering', () => {
+  for (const reco of [null, only99, resolveRoadmap(only99, { eligible: [SQL42], current: lv, limit: 1 })]) {
+    assert.deepEqual(ids(buildUpNext({ reco, topics: [ui99, ui42], currentIds: [42], levelOf: lvOf, limit: 1 })), [42]);
+  }
+});
+test('the chain mastery -> page -> Up next: history stays in the payload, the path shows current topics only', () => {
+  const mastery = { current_topic_ids: [42, '43'], subjects: [
+    { subject_id: 900, subject: 'Old subject', topics: [{ topic_id: 99, name: 'Old topic' }] },
+    { subject_id: 410, subject: 'DBMS', topics: [{ topic_id: '42', name: 'SQL' }, { topic_id: 43, name: 'Normalization' }, { topic_id: 98, name: 'Removed' }] }] };
+  const shown = upNextFile.currentSubjects(mastery);
+  assert.deepEqual(shown.map((s) => [s.subject_id, s.topics.map((t) => Number(t.topic_id))]), [[410, [42, 43]]]);
+  assert.equal(mastery.subjects.length, 2, 'the history was changed');
+  assert.deepEqual(upNextFile.currentSubjects({ ...mastery, current_topic_ids: [] }), [], 'an empty catalogue: nothing to study');
+  assert.equal(upNextFile.currentSubjects({ subjects: mastery.subjects }), null, 'a missing list is not an empty one');
+  assert.equal(upNextFile.currentSubjects(undefined), undefined, 'loading');
+});
+test('empty, all strong and failed catalogues are three different answers', () => {
+  const none = resolveRoadmap(only99, { eligible: [], current: lv });
+  assert.deepEqual([none.recommendations, none.catalogue], [[], { current: 0, strong: 0 }]);
+  const strong = resolveRoadmap(only99, { eligible: [SQL42], current: new Map([[42, { knowledge: 91, level: 'strong' }], [99, lv.get(99)]]) });
+  assert.deepEqual([strong.recommendations, strong.catalogue], [[], { current: 1, strong: 1 }], 'an old topic replaced the strong current ones');
+  assert.throws(() => resolveRoadmap(only99, { eligible: null, current: lv }), (e) => e.statusCode === 503);
+  assert.deepEqual(resolveRoadmap({ status: 'no_profile', recommendations: [] }, { eligible: [SQL42], current: lv }).catalogue, { current: 1, strong: 0 });
+  assert.deepEqual(buildUpNext({ reco: only99, topics: [], levelOf: lvOf, limit: 5 }), []);
+  assert.deepEqual(buildUpNext({ reco: only99, topics: [{ ...ui42, knowledge: 91, level: 'strong' }, ui99], currentIds: [42], levelOf: (id) => (Number(id) === 42 ? { knowledge: 91, level: 'strong' } : lvOf(id)), limit: 5 }), []);
+});
+test('string ids, duplicates and stale names: one row, the catalogue’s own name and subject', () => {
+  const data = { ...only99, recommendations: [
+    { topic_id: '42', rank: 1, topic_name: 'Old SQL name', subject_id: 900, subject_name: 'Old', knowledge: 90, level: 'strong', reason: '3 of 5 similar learners went on to it. It is already strong.' },
+    { topic_id: 42, rank: 2, topic_name: 'Again', reason: 'y' }, { topic_id: '99', rank: 3, topic_name: 'Old topic', reason: 'x' }] };
+  const [r, ...more] = resolveRoadmap(data, { eligible: [{ ...SQL42, topic_id: '42' }], current: lv }).recommendations;
+  assert.deepEqual([more.length, r.topic_id, r.topic_name, r.subject_id, r.subject_name, r.knowledge, r.level, r.knn_rank], [0, 42, 'SQL', 410, 'DBMS', 40, 'weak', 1]);
+  assert.match(r.reason, /^3 of 5 similar learners went on to it\. It is one of your weak topics\.$/);
+  const [u, ...rest] = buildUpNext({ reco: data, topics: [{ ...ui42, topic_id: '42' }], levelOf: lvOf, limit: 5 });
+  assert.deepEqual([rest.length, u.topic_id, u.name, u.subject, u.subject_id], [0, 42, 'SQL', 'DBMS', 410]);
 });

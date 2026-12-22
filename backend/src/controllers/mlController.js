@@ -132,9 +132,9 @@ const RECO_ALL = 11; // ml-service reco/api.py MAX_LIMIT: always ask for every c
 
 /**
  * Phase 1B: the KNN roadmap of one student, the same for the student and the teacher. Every topic's level
- * is resolved first (the knowledge state the pages show, evaluation starts included), topics the model did
- * not list are added from the student's catalogue, one policy ranks them (weak, developing, not assessed)
- * and the limit comes last. The KNN model and its order inside a level are unchanged. Not cached, so a
+ * is resolved first (the knowledge state the pages show, evaluation starts included), only the student's
+ * current topics are kept (listed by the model or not), one policy ranks them (weak, developing, not
+ * assessed) and the limit comes last. If the current topics cannot be read, a 503: never an unchecked list. The KNN model and its order inside a level are unchanged. Not cached, so a
  * teacher sees the student's own order right after a test (as with the knowledge state).
  * A slow ML service answers 503 in STUDENT_ML_WAIT_MS; the dashboard then ranks the topics itself.
  */
@@ -145,8 +145,7 @@ async function roadmap(id, req) {
     mlRequest(`/reco/student/${id}`, { query: { limit: RECO_ALL }, ...wait }),
     ktStateOrFallback(id, () => mlRequest(`/kt/student/${id}/state`, wait)).catch(() => null),
     evaluationStarts(id).catch(() => new Map()),
-    // Without the catalogue the model's own rows are still ranked; the dashboard adds the missing topics itself.
-    eligibleTopics(id).catch((err) => { console.error('[roadmap] catalogue unavailable:', err.message); return []; }),
+    eligibleTopics(id).catch((err) => { console.error('[roadmap] catalogue unavailable:', err.message); return null; }), // null -> 503
   ]);
   const current = Array.isArray(state?.topics) ? new Map(state.topics.map((t) => [Number(t.topic_id), t])) : null;
   return resolveRoadmap(data, { current, starts, eligible, limit });

@@ -4,6 +4,7 @@ import { assessmentService } from '../../services/assessmentService';
 import { useAuth } from '../../hooks/useAuth';
 import PathDashboard from '../../components/dashboard/PathDashboard';
 import { useDashboardData } from '../../components/dashboard/useDashboardData';
+import { currentSubjects } from '../../components/dashboard/upNext';
 import { loadMyKnowledge } from '../../components/knowledge/useMyKnowledge';
 import LiveTestCard from '../../components/classTests/LiveTestCard';
 
@@ -32,6 +33,8 @@ export default function DashboardPage() {
     ])
       .then(([mastery, k]) => {
         if (!alive) return;
+        // Without the list of current topics nothing can be suggested safely: the error state with a retry.
+        if (!currentSubjects(mastery)) throw new Error('current topics unavailable');
         const tests = mastery.tests_completed ?? { evaluation: 0, topic: 0 };
         // Brand-new students (no evaluation, no attempts) get a first-time welcome.
         const isNew = tests.evaluation === 0 && (mastery.attempts ?? []).length === 0;

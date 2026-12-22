@@ -33,13 +33,21 @@ function Stat({ label, value, hint }) {
 
 /** The KNN recommender's ranked next topics for this student, each with its reason. */
 function Recommendations({ reco, error }) {
-  if (!reco) return <p className="text-sm text-amber-700 dark:text-amber-300">{error}</p>;
+  if (!reco) return <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="reco-state">{error}</p>;
+  // Four different "nothing here": unavailable (above), no current topics, too little evidence, all strong.
+  const { current = null, strong = 0 } = reco.catalogue ?? {};
+  if (current === 0) {
+    return <p className="text-sm text-slate-500 dark:text-slate-400" data-testid="reco-state">No topics are set up for this student’s branch and semester, so there is nothing to recommend.</p>;
+  }
   if (reco.status !== 'ok') {
     return (
-      <p className="text-sm text-slate-500 dark:text-slate-400">
+      <p className="text-sm text-slate-500 dark:text-slate-400" data-testid="reco-state">
         {reco.message} The student sees the diagnostic roadmap from their evaluation instead (or the evaluation prompt, if they have not taken it).
       </p>
     );
+  }
+  if (current > 0 && strong === current) {
+    return <p className="text-sm text-slate-500 dark:text-slate-400" data-testid="reco-state">Every current topic is strong, so there is nothing to recommend.</p>;
   }
   return (
     <>
@@ -65,7 +73,7 @@ function Recommendations({ reco, error }) {
       <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
         {reco.fallback
           ? 'No similar learner has data on these topics yet, so they are ordered weakest first, with topics not assessed yet last.'
-          : `Weak topics come first, then developing, then not assessed. Within each level, ranked by the knowledge similar learners gained on the topic over their next week, plus how often they turned to it next. Strong topics (${reco.profile.strong}) are left out.`}
+          : `Weak topics come first, then developing, then not assessed. Within each level, ranked by the knowledge similar learners gained on the topic over their next week, plus how often they turned to it next. Strong topics (${reco.catalogue?.strong ?? reco.profile.strong}) are left out.`}
       </p>
     </>
   );

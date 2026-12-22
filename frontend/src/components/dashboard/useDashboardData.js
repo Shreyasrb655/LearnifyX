@@ -5,7 +5,7 @@ import { rewardService } from '../../services/rewardService';
 import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
 import { summarizeKnowledge, topicKnowledge } from '../knowledge/useMyKnowledge';
 import { shortWhy } from './topicReason';
-import { buildUpNext } from './upNext';
+import { buildUpNext, currentSubjects } from './upNext';
 
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
@@ -47,7 +47,8 @@ export function useDashboardData(mastery, k) {
   // eval-gate: students exempted for their history, and those whose branch/semester has no
   // evaluation yet, get their path as if they had taken it (the gate let them through).
   const evalDone = (mastery?.tests_completed?.evaluation ?? 0) > 0 || gate?.reason === 'exempt' || gate?.reason === 'no_content';
-  const subjects = (mastery?.subjects ?? []).map((s) => {
+  // Phase 1 corrections: only the student's current topics. Those of an earlier semester are on Progress.
+  const subjects = (currentSubjects(mastery) ?? []).map((s) => {
     const topics = [...s.topics]
       .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
       .map((t) => ({ ...t, ...topicKnowledge(k, t.topic_id) }));
@@ -58,7 +59,7 @@ export function useDashboardData(mastery, k) {
 
   // logic-fixes 2.5: "every topic is strong" only when every topic really is (>= 80).
   const allStrong = isAllStrong(all);
-  // Phase 1B: Up next is the KNN roadmap merged with every other topic of the student's subjects, ranked by
+  // Phase 1B: Up next is the student's current topics with the KNN roadmap's rank and reasons, ranked by
   // the one policy (weak, then developing, then not assessed; the KNN order inside a level) on the page's
   // own final levels, then cut to the limit. The same function covers "ML unavailable" and "empty roadmap".
   // The roadmap's own knowledge is the same model; read it from the page's one estimate anyway, so the
