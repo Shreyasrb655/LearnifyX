@@ -1,0 +1,224 @@
+# Phase 1 corrections: report
+
+22 December 2026. Branch `phase1-fair-start`. Follows `docs/PHASE1_CORRECTIONS_REVIEWED.md`.
+Stopped here for independent review. Nothing was merged or deployed; `master`, the live site and TiDB were not touched; Phase 1C was not started.
+
+## Result
+
+| Part | Outcome |
+|---|---|
+| 1. SQL sources | Fixed. All 32 correct queries of Appendix A count and all 25 cases of Appendix B are refused, in both copies of the rule. |
+| 2. Roadmap | Fixed. Only the student's current topics are recommended, with the ML service up or down. History is kept. |
+| 3. Phone overlap | A test problem, not a layout problem. The tests are separated; a real notice covers nothing important. No layout change. |
+| 4. Load test | No difference between the original and the corrected code. The 5 s limit is still missed now and then on this laptop, by both. No code change. |
+| 4. Dashboard | Measured. If the ML service hangs, the lesson takes about 17 s to show. A fix is proposed, not built. |
+
+## Revisions
+
+| Commit | What | On GitHub |
+|---|---|---|
+| `4dd262d` | Starting point (same as `master`) | yes |
+| `066e9f3`, `67355e8` | Phase 1A and 1B (reviewed) | yes |
+| `d9786eb` | Push rule in `CLAUDE.md` | yes |
+| `8c6732f` | Part 1, SQL | yes |
+| `dd3438c` | Part 2, roadmap | yes, last commit confirmed on the remote |
+| `5d2108d` | Review-files rule in `CLAUDE.md` | **no** |
+| `2cebf87` | The review files | **no** |
+| `d1eb159` | Part 3, test isolation and the notice test | **no** |
+| `16bea8f` | Unit test of part 2 no longer crashes Node on exit | **no** |
+| this file | In its own `docs:` commit | **no** |
+
+The commits marked **no** are only on the laptop. GitHub started refusing the saved sign-in on 22 December, about 3:30 pm IST. After signing in again, `git push origin phase1-fair-start` sends them all.
+
+**GitHub Actions: unverified.** The repository is private and there is no GitHub access from here except `git push`, so no run could be read. The workflow cancels an older run on the same branch when a newer push arrives, so a run for `8c6732f` may show as cancelled. Do not read this as a pass.
+
+## 1. SQL sources (`8c6732f`)
+
+**Cause.** The rule looked for a table name directly after FROM or JOIN. It missed names in brackets, in single quotes and in a nested WITH, and it ignored the schema in front of a name, so `other.students` counted.
+
+**Change.** `backend/src/tasks/logic/sqlTask.js` and its frontend copy. The rule now reads each FROM/JOIN source with its brackets, commas and joins. A WITH name hides a table only inside its own statement. Only no schema or `main` is a real table. It never looks at whether the answer is right.
+
+| Corpus (`tests/fixtures/sql-attempts.json`) | Before | After |
+|---|---|---|
+| Correct queries: 38 for sql-e1, 26 for sql-e2 (contains all 32 of Appendix A) | 22 missed (18 and 4) | all 64 count, and the real grader marks them correct |
+| Wrong but serious, 11 (contains `FROM (students s), (marks m)`, which SQLite rejects) | some missed | all count; the failed grade is kept |
+| Not attempts, 51 | false positives, for example `other.students` | all refused |
+| Appendix B, 25 payloads | `other.students` counted | all refused |
+
+**Failing first:** the two SQL unit files gave 10 passed and 10 failed; the API refused a valid seventh answer; the teacher's live row showed 6 instead of 7; the browser counter stayed on "in progress". **After:** 21/21 in those files, and the API, live monitor and browser checks pass.
+
+Behaviour to know about:
+- A query with a comment can count as an attempt, but the runner refuses comments, so it is marked wrong.
+- An unclosed bracket after a real table counts, like any other syntax error.
+- An answer typed as fixed VALUES with no real table does not count.
+- WITH RECURSIVE is still refused.
+
+## 2. Roadmap (`dd3438c`)
+
+**Cause.** Old topics came back in two ways: through the model's list, which includes every topic the student ever answered, and through the mastery list that the dashboard adds itself when the model is down.
+
+**Change.**
+- `roadmapService.js` builds the rows from the student's current topics and only attaches the model's rank and reason. Names come from the catalogue.
+- `/assessments/mastery` also returns `current_topic_ids`. The history in it is unchanged.
+- The dashboard uses that list for today's lesson, Up next, the subject tabs and "all strong". If the list is missing it shows an error with "Try again"; if it is empty, "No lessons for your semester yet".
+- If the current topics cannot be read, both recommendation endpoints answer 503, never an empty list.
+- The teacher's page tells unavailable, no current topics, too little evidence and all strong apart.
+
+**Semester change, on a real KNN profile** (made in the test database, since students cannot edit their semester; ISE 4 to CV 3):
+
+| Layer | Topics |
+|---|---|
+| Model's raw list | 50, 42, 46, 47, 43, 40, 45 (all old) |
+| Current topics | 51 to 60 |
+| API at limit 1, before the fix | 42 |
+| API and dashboard, after | only 51 to 60 |
+
+The changed student keeps their knowledge history and trajectory, can open the old lesson by its link, and can take a class test of the new class. The student with no profile and the empty catalogue were tested separately.
+
+**Failing first:** 6 of 24 ranking tests ([99] in place of [42] in each layer) and 4 of 6 browser tests. **After:** all pass. The reviewed orders [13,15,12,11] online and [15,13,12,11] offline are unchanged.
+
+## 3. Phone overlap (`d1eb159`)
+
+**Cause.** `pages.spec.mjs` and `teacher.spec.mjs` schedule class tests for ISE semester 4. The student in `overlap.spec.mjs` was in that class, so the notice could appear during the measurement.
+
+| Run | Result |
+|---|---|
+| `overlap.spec` alone | 14/14 |
+| `pages.spec` alone | 36/36 |
+| Both at once, before | failed on `/progress` at 360 px: the notice covered the heading "Recent tests" and the text "No tests yet." |
+| Overlap, pages, teacher and notice at once, after | 65/65, 65/65, 65/65 |
+
+**Change, tests only.** The overlap student is now in CV semester 3, a seeded class with its own lessons. `/topics/51` was added to its pages and none was removed. The browser announcement goes to ISE 4 instead of everyone; the API suite now checks "everyone". The overlap check itself is unchanged.
+
+**On purpose: `notice.spec.mjs`.** A student gets a real class-test notice on the dashboard, a lesson, progress and profile, at 360 and 390 px (8/8). With the notice visible, at the end of the page:
+- it does not cover Steve's bar, his speech or the last control;
+- its close button, Steve's buttons and the last control can be tapped;
+- the same holds when the window is made shorter;
+- the close button works from the keyboard, and the last control can take focus afterwards;
+- the page keeps no extra space once the notice is gone.
+
+On a page that ends in text, the last control is scrolled to the middle and checked there. While it is visible, the notice can cover background content at the top of the screen, which the brief allows. Screenshots with and without the notice were sent in the thread.
+
+## 4a. Load test: 30 students and a teacher
+
+Copies of `4dd262d` and `d1eb159` outside OneDrive, same laptop, Node 25.6.1, same local MariaDB and seed, one run at a time. Node 24 is not installed here. p95 in ms, limit 5,000:
+
+| Run | Original: join / answer / submit | Corrected: join / answer / submit |
+|---|---|---|
+| warm-up | 324 / 1666 / 2021 | 447 / 1803 / 2215 |
+| 1 | 345 / 1638 / 1926 | 286 / 1707 / 2032 |
+| 2 | 354 / 1666 / 2346 | 400 / 1691 / 2140 (a) |
+| 3 | 398 / 1687 / 2063 | 348 / 1803 / 2096 |
+| 4 | 352 / 1760 / 2005 | 414 / 1967 / 2359 |
+| 5 | 575 / 4399 / **5047** | 798 / **5853** / **6177** |
+| 6 | 545 / 3375 / 4646 | 578 / 3772 / 4692 |
+| 7 | 577 / 4072 / **5150** | 276 / 1362 / 1937 |
+| 8 | 446 / 1877 / 2252 | 580 / 3617 / 4567 |
+| 9 | 552 / 3457 / 4402 | 346 / 1709 / 2236 |
+| 10 | 408 / 1737 / 2082 | 373 / 1760 / 2222 |
+| 11 | 374 / 1734 / 2175 | 412 / 1800 / 2258 |
+| Over the limit | 2 of 11 | 1 of 11 |
+
+(a) The load test passed, but the second test in the file, "first day", lost its connection to the API.
+
+Three runs from the OneDrive folder gave submit 2045 and 1854 ms; the third crashed (below). So OneDrive is not the cause of the earlier 5.4 to 7.5 s. The laptop itself switches between a fast state (about 2 s) and a slow one (4.4 to 6.2 s), with either version. I did not find out why.
+
+**The slow step is the queue for SQL grading.** Timers in a temporary copy, two complete runs:
+
+| Step | Median | p95 |
+|---|---|---|
+| Waiting for one of the 4 SQL workers | 327 and 421 ms | 884 and 1161 ms |
+| Running one query in its worker | 135 and 172 ms | 158 and 195 ms |
+| Grading a whole hand-in | 676 and 804 ms | 1323 and 1728 ms |
+| Waiting for a database connection | 11 and 16 ms | 53 and 85 ms |
+| Commit | 4 and 7 ms | 10 and 12 ms |
+
+No transaction was retried. Every query starts a new worker, and a hand-in keeps its database connection while it waits for one. Reusing workers would help, but that changes how student queries are isolated and is not a small correction, so I left it. `submitAttempt` and its locking are unchanged.
+
+**A crash that is not from this branch.** The API process sometimes dies inside Node during these runs: exit code 3221226356 (heap corruption) in OneDrive run 3. One instrumented run and (a) also lost the API partway, probably for the same reason, but their logs were overwritten. I ran only the SQL runner, 400 queries at a time, ten times each:
+
+| | Coverage recording off | Coverage recording on |
+|---|---|---|
+| Original code | 0 of 10 crashed | **2 of 10 crashed** |
+| Corrected code | 0 of 10 | 0 of 10 |
+
+The original code crashes too, and only with coverage recording, which the test runner turns on and production does not. I could not check Node 24, which production and GitHub use.
+
+## 4b. Dashboard timing
+
+Production build in Chromium, 1366 px, with a counting proxy between the API and the ML service. Three visits each, a new evaluated student every time. Seconds until today's lesson is visible:
+
+| ML service | Visits | What the student sees |
+|---|---|---|
+| Just restarted | 2.5 / 2.0 / 1.9 | the lesson |
+| Warm | 2.0 / 2.4 / 2.4 | the lesson |
+| 3 s slower | 8.0 / 8.1 / 8.1 | page heading at about 4 s, then the lesson |
+| Hanging | 16.8 / 16.7 / 17.2 | saved knowledge and "Updating" at about 9 s, then the lesson |
+| Answers after 20 s (one visit) | 16.7 | the same |
+| Unavailable | 0.9 / 1.4 / 0.9 | the lesson from saved knowledge, "Updating" |
+| Unavailable, nothing saved | 1.0 / 1.4 / 0.9 | the lesson from the evaluation, "Updating" |
+
+"Just restarted" is a fresh local ML process. It is not a sleeping Render server, which is closer to the "Hanging" and "20 s" rows. Today's lesson was the same weak SQL topic in every case.
+
+| Requests per visit | Browser to API | API to ML service |
+|---|---|---|
+| Knowledge state | 1 | 3 |
+| Recommendations | 1 | 2 (1 while hanging) |
+| `/assessments/mastery` | 2 | 0 |
+
+**Why 17 s.** The page asks for knowledge and waits up to 8 s. Only then does it mount the part that asks for recommendations, which waits up to 8 s again. Inside that second request the API asks for the same knowledge state a second time. A third knowledge request and a second recommendation request follow after the lesson is on screen; they do not delay it. The likely source is the personalisation and video lookups, which call the same ML endpoints.
+
+**Proposal, not built:**
+1. Ask for recommendations at the same time as knowledge. The worst case falls to about 8 s.
+2. When knowledge comes back as "Updating", show the page's own ranking at once and add the model's reasons later.
+3. Share one knowledge request per student between calls that overlap in the API.
+4. Load `/assessments/mastery` once per page.
+
+## Reported, not changed
+
+- **Steve can name an old topic.** `SteveProvider.jsx` uses mastery only to tell whether a student is new, so it cannot suggest one. The server side can: for a student moved from ISE 4 to CV 3, `/steve/brief` for topic 51 returned "SQL and Relational Algebra" and "Normalization" as weak topics. `steveService.js` gives the same list to Steve's chat.
+- The ML service returns at most 11 topics and old ones can use those places. Current topics it leaves out are still shown, ranked by level but without a reason from the model.
+- `videoService.js` reads the model's list directly, but only for the ids of similar students.
+
+## Tests on the final code
+
+Local, Windows, Node 25.6.1, MariaDB. Database `learnifyx_test`, rebuilt for each run.
+
+| Suite | Passed | Failed | Skipped |
+|---|---|---|---|
+| unit | 160/160 (b) | 0 | 0 |
+| db | 8/8 | 0 | 0 |
+| api | 101/101 | 0 | 0 |
+| content | 538/538 | 0 | 0 |
+| ml | 25/25 | 0 | 0 |
+| live-tests | 22/22 (load p95: 244 / 1394 / 1861 ms) | 0 | 0 |
+| e2e | 116/116 | 0 | 0 |
+
+(b) The first run failed. Every assertion passed, but one new file from part 2, `roadmap-catalogue.test.mjs`, crashed Node on exit while it closed its network sockets. Run on its own it failed 15 of 15 times. Commit `16bea8f` gives it the model's answer without a socket: 0 of 15 failed, and the full suite then passed. It still fails when the old bug is put back. The other six suites ran before this commit, which changes only that one file.
+
+Not run: anything on TiDB (no Docker here), `test:network`, `test:live` and `smoke_live.mjs` (forbidden).
+
+## Commands
+
+```
+npm run test:unit | test:db | test:api | test:content | test:ml | test:live-tests | test:e2e
+node tests/run.mjs e2e "--only=(overlap|pages|teacher|notice)"
+node tests/run.mjs live --only=load
+```
+
+Set `E2E_SHOTS` to a folder to keep the notice screenshots.
+
+## Risks
+
+- The load test can still fail on this laptop, for reasons that were there before Phase 1.
+- Test runs on Node 25 can crash while coverage is recorded.
+- The results still need a GitHub Actions run on Node 24 and TiDB.
+- The dashboard is slow while the ML service wakes up, until the proposal above is built.
+
+## Rollback
+
+No database change. Revert in this order: `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. The first two are tests only.
+
+## Left on the laptop
+
+Git no longer lists the two temporary copies, but Windows refused to delete their folders: `C:\dev\learnifyx-baseline` and `C:\dev\learnifyx-corrected`, 777 MB together. Two leftover entries with the same names are in `.git\worktrees`. The copies had no uncommitted changes and can be deleted.
