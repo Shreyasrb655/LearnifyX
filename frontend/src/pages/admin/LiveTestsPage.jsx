@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useToast } from '../../components/ui/Toast';
 import { Kpi } from '../../components/admin/monitor/MonitorUI';
 import { makeLiveCards } from './liveCards';
+import { eventText, rightText } from './liveEvents';
 import { PageHero } from '../../components/admin/AdminGame';
 
 /**
@@ -22,26 +23,6 @@ import { PageHero } from '../../components/admin/AdminGame';
 
 const SOUND_KEY = 'learnifyx.liveTests.sound';
 const FLASH_MS = 6000;
-
-const EVENT_LABEL = {
-  started: 'Started the test',
-  resumed: 'Reopened the test',
-  connected: 'Connected',
-  reconnected: 'Reconnected',
-  disconnected: 'Disconnected',
-  answered: 'Answered',
-  focus_lost: 'Left the test window',
-  focus_regained: 'Came back to the test',
-  idle: 'Idle for 2 minutes',
-  active: 'Active again',
-  time_added: 'Time added',
-  ended_by_admin: 'Ended by an admin',
-  submitted: 'Submitted',
-  time_up: 'Time up: submitted by the server',
-  tab_switch: 'Left the test window',
-  auto_submitted: 'Auto-submitted',
-  warnings_reset: 'Warnings reset',
-};
 
 const ALERT = {
   focus_lost: { label: 'Focus lost', icon: EyeOff, cls: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' },
@@ -59,25 +40,6 @@ const STATUS = {
   // decision 3: submitted more than 2 minutes after the timer ended (evaluation / topic test)
   late: { label: 'Late', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200' },
 };
-
-const lateText = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`);
-
-// Final pass A5: with partial marks, "0 right" next to a non-zero score was confusing.
-const rightText = (full, partly) => `${full ?? 0} fully right${partly ? `, ${partly} partly right` : ''}`;
-
-function eventText(e) {
-  const p = e.payload ?? {};
-  const base = EVENT_LABEL[e.type] ?? e.type;
-  if (e.type === 'answered') return `${base} Q${(p.index ?? 0) + 1} (${p.answered}/${p.of} answered, ${rightText(p.running_correct, p.running_partly)} so far)`;
-  if (e.type === 'focus_lost') return `${base}${p.via === 'visibility' ? ' (switched tab or app)' : ' (window lost focus)'}`;
-  if (e.type === 'time_added') return `${base}: +${p.minutes} min by ${p.by}`;
-  if (e.type === 'ended_by_admin') return `${base} (${p.by}), score ${p.score_pct}%`;
-  if (e.type === 'submitted') return `${p.late ? `Submitted late (${lateText(p.late_by_seconds)} after the time ran out)` : base}, score ${p.score_pct ?? '-'}%`;
-  if (e.type === 'tab_switch') return `${base} for ${p.seconds}s: warning ${p.count} of ${p.of}`;
-  if (e.type === 'auto_submitted') return `${base} (left ${p.count} times), score ${p.score_pct ?? '-'}%`;
-  if (e.type === 'warnings_reset') return `${base} by ${p.by} (was ${p.from})`;
-  return base;
-}
 
 // Score as a % of the whole test (partial credit, same formula as the grader), so live and final agree.
 const fmtPct = (v) => `${Math.round(Number(v ?? 0) * 10) / 10}%`;

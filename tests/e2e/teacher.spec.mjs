@@ -2,7 +2,7 @@
 // live monitor -> results), an announcement reaching the students' bell, Ask Steve (mocked model),
 // and the "waking the server" banner when the API does not answer.
 import { test, expect } from '@playwright/test';
-import { admin, closeDb, db, student, unique } from '../lib/users.mjs';
+import { admin, answersFor, closeDb, db, student, unique } from '../lib/users.mjs';
 import { closePopups, takeTest } from './steps.mjs';
 import { signInAs, visited, watch } from './lib.mjs';
 
@@ -149,4 +149,39 @@ test('monitor: a slow first list does not wipe students who joined meanwhile', a
   await expect(t.page.locator('[data-testid=live-card]')).toHaveCount(2);
   closeSockets();
   await t.ctx.close();
+});
+
+// GitHub run 13: an evaluation with too few attempts has no score, and the page said "score undefined%".
+test('monitor: an evaluation that is not accepted says so, live and after a reload, with no broken score', async ({ browser }) => {
+  const { ok } = await import('../lib/client.mjs');
+  const { ask, closeSockets, connect } = await import('../lib/live.mjs');
+  const a = await admin();
+  const t = await as(browser, a);
+  await t.page.goto('/admin/live-tests');
+  await expect(t.page.getByTestId('live-status')).toHaveText('Live');
+  const start = async () => {
+    const s = await student({ cleared: false });
+    const at = await ok('POST', '/assessments/evaluation/start', { token: s.token });
+    const sock = await connect(s.token);
+    expect((await ask(sock, 'test:join', { attemptId: at.attempt_id })).ok).toBe(true);
+    const [one] = await answersFor(at.questions, (i) => (i === 0 ? true : null));
+    expect((await ask(sock, 'test:answer', { attemptId: at.attempt_id, questionId: one.question_id, index: 0, response: one.response })).ok).toBe(true);
+    return { s, at, one, card: t.page.locator(`[data-testid=live-card][data-attempt="${at.attempt_id}"]`) };
+  };
+  const ended = await start(); const handedIn = await start();
+  await expect(ended.card).toContainText('Answered Q1');
+  await ended.card.getByTestId('end-test').click();
+  await t.page.getByRole('dialog').getByRole('button', { name: 'End test' }).click();
+  await ok('POST', `/assessments/${handedIn.at.attempt_id}/submit`, { token: handedIn.s.token, body: { answers: [handedIn.one] } });
+  const why = 'not accepted: too few questions attempted';
+  const reads = async () => {
+    await expect(ended.card.getByTestId('live-events')).toContainText(`Ended by an admin (${a.email}), ${why}`);
+    await expect(handedIn.card.getByTestId('live-events')).toContainText(`Submitted, ${why}`);
+    for (const x of [ended, handedIn]) expect(await x.card.innerText()).not.toMatch(/undefined|null|NaN|-%/);
+  };
+  await reads();
+  await t.page.reload(); // now from the events saved in the database
+  await reads();
+  closeSockets();
+  t.w.check(); await t.ctx.close();
 });
