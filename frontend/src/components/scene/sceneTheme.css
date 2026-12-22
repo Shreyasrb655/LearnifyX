@@ -131,8 +131,10 @@
 }
 .scene-oops { animation: scene-oops 0.34s var(--scene-ease); }
 
-/* ---- Steve's speech bubble: pastel violet with a soft tail pointing at Steve ---- */
-.steve-bubble::after {
+/* ---- Steve's speech bubble: pastel violet with a soft tail pointing at Steve ----
+   Only a bubble with a side class has a tail; the companion's bubbles have none, so no loose square. */
+.steve-bubble-down::after,
+.steve-bubble-left::after {
   content: '';
   position: absolute;
   width: 16px;
