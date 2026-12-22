@@ -71,7 +71,8 @@ test('announcement: sent by the teacher, shown in the student bell, marked read'
   const form = t.page.getByTestId('announcement-form');
   await form.locator('[data-field=title]').fill(title);
   await form.locator('[data-field=body]').fill('<img src=x onerror=alert(1)> Friday, room 4.');
-  await form.locator('[data-field=audience]').selectOption({ index: 0 });
+  // One class, not "Everyone": other specs measure pages at the same time (everyone: tests/api/student.test.mjs).
+  await form.locator('[data-field=audience]').selectOption('ISE|4');
   await form.locator('[data-action=send]').click();
   await t.page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
   await expect(t.page.getByText(title).first()).toBeVisible();

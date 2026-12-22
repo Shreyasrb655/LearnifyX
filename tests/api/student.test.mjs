@@ -251,6 +251,8 @@ test('announcements reach the right students; the bell counts, opens one, opens 
   await send('POST', '/notifications/read-all', undefined, x);
   assert.equal((await get('/notifications', x)).unread, 0);
   assert.equal((await ok('GET', '/admin/announcements', { token: a.token }))[0].title, 'Lab moved');
+  await ok('POST', '/admin/announcements', { token: a.token, body: { title: 'College closed', body: 'No classes on Friday.' } }); // no class picked: everyone
+  for (const u of [x, cv]) assert.equal((await get('/notifications', u)).items[0].title, 'College closed');
   for (const bad of [{}, { title: { a: 1 }, body: 'Fine' }, { title: 'Fine title', body: ['x'] }, { title: 'x', body: 'Too short a title' }, { title: 'Fine title', body: '' }, { title: 'Fine title', body: 'x'.repeat(501) }, { title: 'Fine title', body: 'Fine', branch: 'XX', semester: 4 }]) await refuse('POST', '/admin/announcements', bad, 400, a);
 });
 

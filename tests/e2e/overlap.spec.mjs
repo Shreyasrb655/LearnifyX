@@ -7,9 +7,11 @@ import { test, expect } from '@playwright/test';
 import { closeDb, student } from '../lib/users.mjs';
 import { signInAs } from './lib.mjs';
 
-const PAGES = ['/dashboard', '/subjects', '/subjects/410', '/topics/42', '/progress', '/profile', '/settings'];
+const PAGES = ['/dashboard', '/subjects', '/subjects/410', '/topics/42', '/topics/51', '/progress', '/profile', '/settings'];
 let s;
-test.beforeAll(async () => { s = await student(); });
+// A class of its own (CV semester 3 has seeded topics and lessons): the class tests that other specs schedule
+// for ISE semester 4 while this one runs would put a notice on the page. notice.spec.mjs covers the notice.
+test.beforeAll(async () => { s = await student({ branch: 'CV', semester: 3 }); });
 test.afterAll(closeDb);
 
 /** Fixed elements on screen (not full-screen overlays, not the closed off-canvas sidebar). */
