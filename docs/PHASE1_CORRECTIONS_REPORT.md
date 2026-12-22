@@ -176,6 +176,7 @@ Production build in Chromium, 1366 px, with a counting proxy between the API and
 
 ## Reported, not changed
 
+- **All 10 civil engineering lessons (topics 51 to 60) are too wide for a phone.** At 360 and 390 px the text is cut off on the right and the Send button of the "Ask about this topic" box is off the screen: its right edge is at 404 to 580 px, depending on the lesson. The 11 ISE lessons fit. This branch changes no lesson page or layout file, so the problem is older. The existing checks miss it, including the new notice test, because the page itself does not grow; a container inside it does. It needs its own fix and a test that looks inside that container.
 - **Steve can name an old topic.** `SteveProvider.jsx` uses mastery only to tell whether a student is new, so it cannot suggest one. The server side can: for a student moved from ISE 4 to CV 3, `/steve/brief` for topic 51 returned "SQL and Relational Algebra" and "Normalization" as weak topics. `steveService.js` gives the same list to Steve's chat.
 - The ML service returns at most 11 topics and old ones can use those places. Current topics it leaves out are still shown, ranked by level but without a reason from the model.
 - `videoService.js` reads the model's list directly, but only for the ids of similar students.
