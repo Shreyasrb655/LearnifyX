@@ -1,4 +1,5 @@
-// Steve's speech bubble outside the lesson scenes: no loose pointer beside it.
+// Steve's speech bubble outside the lesson scenes: no loose pointer beside it, and on phones his sentence is
+// shown and announced once, open or closed.
 import { test, expect } from '@playwright/test';
 import { closeDb, student } from '../lib/users.mjs';
 import { signInAs } from './lib.mjs';
@@ -50,4 +51,45 @@ test('the lesson scenes keep their pointers, colours included', async ({ page })
     expect(p.background, name).toBe(nudge ? 'rgb(253, 194, 116)' : vibrant ? 'rgb(149, 32, 155)' : plain);
   }
   expect(plain).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('on a phone the sentence is shown once and announced once; the bar keeps its height and its keys', async ({ page }) => {
+  await page.addInitScript(() => { // what a screen reader is told: text put into a polite live region
+    window.said = [];
+    document.addEventListener('DOMContentLoaded', () => new MutationObserver((all) => {
+      for (const m of all) for (const n of m.type === 'characterData' ? [m.target] : m.addedNodes) {
+        const at = n.nodeType === 1 ? n : n.parentElement;
+        const region = at?.closest('[data-steve-root] [aria-live], [data-steve-root] [role=status]');
+        const text = n.textContent.trim();
+        if (region && region.getAttribute('aria-live') !== 'off' && text) window.said.push(text);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true }));
+  });
+  await withLine(page, 360);
+  const bar = page.locator('[data-steve-bar-ui]'); const line = bar.locator('button[aria-expanded]');
+  await expect(line).toBeVisible();
+  await freeze(page);
+  const text = (await line.innerText()).trim();
+  expect(text.length).toBeGreaterThan(10);
+  const shown = () => page.evaluate((t) => { // where the sentence can be seen
+    const r = []; for (const e of document.querySelectorAll('[data-steve-root] *')) if (![...e.children].some((c) => c.innerText?.includes(t)) && e.innerText?.includes(t) && e.getBoundingClientRect().width > 2) r.push(e.tagName); return r.length; }, text);
+  const height = (await bar.boundingBox()).height;
+  expect(await shown()).toBe(1);
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+
+  await line.focus(); await page.keyboard.press('Enter');
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[data-steve-bar] .steve-bubble')).toContainText(text);
+  expect(await shown(), 'the sentence is on screen twice').toBe(1);
+  await expect(line).toHaveText('Hide message');
+  await expect(line).toBeFocused();
+  expect((await bar.boundingBox()).height).toBe(height);
+
+  await page.keyboard.press('Space');
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+  await expect(line).toHaveText(text); await expect(line).toBeFocused();
+  expect((await bar.boundingBox()).height).toBe(height);
+  const said = await page.evaluate(() => window.said);
+  expect(said.filter((t) => t.includes(text)), 'announced once').toHaveLength(1);
+  expect(said.filter((t) => t.includes('Hide message'))).toEqual([]);
 });

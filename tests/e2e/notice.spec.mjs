@@ -27,7 +27,7 @@ const MEASURE = () => {
   };
   const notice = [...document.querySelectorAll('[data-testid=toast]')].filter(shown);
   const bars = [...document.querySelectorAll('[data-fixed-bottom]')].filter(shown);
-  const speech = [...document.querySelectorAll('[data-steve-root] .steve-bubble, [data-steve-root] [role=status]')].filter(shown);
+  const speech = [...document.querySelectorAll('[data-steve-root] .steve-bubble, [data-steve-root] :is([role=status], [data-steve-line])')].filter(shown);
   const controls = [...document.querySelectorAll('[data-steve-page] :is(a[href], button:not([disabled]), input:not([type=hidden]), select, textarea)')].filter(shown);
   const last = controls.sort((p, q) => p.getBoundingClientRect().bottom - q.getBoundingClientRect().bottom).at(-1);
   const close = notice.map((n) => n.querySelector('[data-testid=toast-close]'));

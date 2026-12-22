@@ -570,6 +570,8 @@ export default function SteveCompanion() {
   );
 }
 
+const ANNOUNCE_MS = 1500; // long enough for a screen reader to pick his line up
+
 /**
  * Phase 15: Steve on phones and small tablets. One slim bar along the bottom (56 px plus the
  * phone's safe area): Steve, his latest line (two lines; tap it to read all of it), and the chat
@@ -581,6 +583,17 @@ function SteveBar({ mood, pose, poseKey, bubble, body, openPanel }) {
   const expanded = Boolean(bubble) && openId === bubble.id;
   const barRef = useRef(null);
   useFixedBottom(barRef);
+  // His line is announced once, when it arrives. The live region is separate from the button, so opening and
+  // closing the bubble says nothing again, and it is emptied afterwards so it is not read as a second copy.
+  const liveRef = useRef(null);
+  const line = bubble?.text ?? '';
+  useEffect(() => {
+    const live = liveRef.current;
+    if (!live || !line) return undefined;
+    live.textContent = line;
+    const t = setTimeout(() => { live.textContent = ''; }, ANNOUNCE_MS);
+    return () => { clearTimeout(t); live.textContent = ''; };
+  }, [bubble?.id, line]);
   return (
     <div ref={barRef} data-steve-root data-steve-bar data-fixed-bottom className="fixed inset-x-0 bottom-0 z-40">
       {expanded && (
@@ -596,12 +609,13 @@ function SteveBar({ mood, pose, poseKey, bubble, body, openPanel }) {
             <SteveCharacter mood={mood} size={42} title="Steve" />
           </StevePose>
         </button>
-        <div role="status" aria-live="polite" className="min-w-0 flex-1">
+        <p ref={liveRef} role="status" aria-live="polite" className="sr-only" />
+        <div data-steve-line className="min-w-0 flex-1">
           {bubble ? (
             <button type="button" key={bubble.id} onClick={() => setOpenId(expanded ? null : bubble.id)} aria-expanded={expanded}
-              title={expanded ? 'Hide' : 'Read all of it'}
+              title={expanded ? undefined : 'Read all of it'}
               className="block w-full text-left text-sm leading-5 text-text-main line-clamp-2">
-              {bubble.text}
+              {expanded ? 'Hide message' : bubble.text}
             </button>
           ) : (
             <button type="button" onClick={openPanel} className="block w-full truncate text-left text-sm text-text-muted">
