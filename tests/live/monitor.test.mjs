@@ -208,3 +208,25 @@ test('evaluation: the teacher sees 6 answered, not 7, when one task is a fragmen
   assert.deepEqual([saved.response, saved.time_taken], [null, null]);
   sock.close();
 });
+
+// Phase 1 corrections: the same rule reads a right query whose table is in brackets, on the teacher's row and at "End test".
+test('evaluation: a right query with its table in brackets is the seventh answer on the teacher’s row; ending it accepts 7/11', async () => {
+  const u = await student({ cleared: false });
+  const at = await ok('POST', '/assessments/evaluation/start', { token: u.token, body: {} });
+  const sock = await connect(u.token);
+  assert.equal((await ask(sock, 'test:join', { attemptId: at.attempt_id })).ok, true);
+  const x = { id: at.attempt_id, at };
+  const e1 = at.questions.findIndex((q) => q.presentation?.task === 'sql_query' && /at least 8\.0/.test(JSON.stringify(q)));
+  const others = at.questions.map((_, i) => i).filter((i) => at.questions[i].presentation?.task !== 'sql_query').slice(0, 6);
+  const plan = await answersFor(at.questions, (i) => (others.includes(i) ? false : null));
+  plan.push({ question_id: at.questions[e1].question_id, response: { task: 'sql_query', sql: 'SELECT usn, name FROM (students) WHERE cgpa >= 8.0' } });
+  for (const r of plan) await answer(x, sock, at.questions.findIndex((q) => q.question_id === r.question_id), r.response);
+  const c = await card(monitor, x.id, (k, cause) => cause?.type === 'answered' && k.question.index === e1);
+  assert.deepEqual([c.answered, c.live_score.correct], [7, 1]);
+  const ended = await ok('POST', `/admin/live-tests/${x.id}/end`, { token: a.token, body: {} });
+  assert.deepEqual([ended.status, ended.answered], ['ended', 7]);
+  const result = await ok('GET', `/assessments/${x.id}`, { token: u.token });
+  assert.notEqual(result.accepted, false);
+  assert.equal(result.correct_count, 1);
+  sock.close();
+});

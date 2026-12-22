@@ -1,0 +1,241 @@
+{
+  "_about": "Phase 1 corrections: differently written correct queries for the two SQL evaluation items (the real grader must say correct AND both classifier copies must count them), and non-attempts (never counted). Correctness is used only by tests/unit/sql-attempts.test.mjs, never by the classifier. The reviewer's Appendix A queries are all included; not_attempt_responses is the reviewer's Appendix B (whole response payloads).",
+  "correct": {
+    "sql-e1": [
+      "SELECT usn, name FROM students WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM (students) WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM ((students)) WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM (students) AS s WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM (SELECT * FROM (students)) WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM 'students' WHERE cgpa >= 8.0",
+      "WITH students AS (SELECT * FROM main.students) SELECT usn, name FROM students WHERE cgpa >= 8",
+      "select usn,name from students where not cgpa<8;",
+      "SELECT s.usn, s.name\nFROM students AS s\nWHERE s.cgpa >= 8.0\nORDER BY s.name",
+      "SELECT \"usn\", \"name\" FROM \"students\" WHERE \"cgpa\" >= 8.0",
+      "SELECT [usn], `name` FROM ([students]) WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM ('students') WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM 'main'.'students' WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM (main.students s) WHERE s.cgpa >= 8.0",
+      "SELECT DISTINCT usn, name FROM students WHERE cgpa BETWEEN 8.0 AND 10",
+      "SELECT usn, name FROM students WHERE usn IN (SELECT usn FROM (students) WHERE cgpa >= 8)",
+      "SELECT usn, name FROM students EXCEPT SELECT usn, name FROM students WHERE cgpa < 8",
+      "SELECT usn, name FROM (students) WHERE cgpa > 8 UNION ALL SELECT usn, name FROM (students) WHERE cgpa = 8",
+      "WITH good AS MATERIALIZED (SELECT usn, name FROM (students) WHERE cgpa >= 8) SELECT * FROM good",
+      "WITH good(a, b) AS (SELECT usn, name FROM students WHERE cgpa >= 8) SELECT a, b FROM (good)",
+      "WITH c AS (SELECT 8.0 AS cut) SELECT usn, name FROM c, (students) WHERE cgpa >= cut",
+      "WITH c AS (SELECT 8.0 AS cut) SELECT usn, name FROM c JOIN c AS d ON c.cut = d.cut, students WHERE cgpa >= c.cut",
+      "WITH c AS (SELECT 8.0 AS cut) SELECT usn, name FROM (c CROSS JOIN (students)) WHERE cgpa >= cut",
+      "SELECT usn, name FROM (VALUES (8.0)) v, students WHERE cgpa >= v.column1",
+      "SELECT usn, name FROM (SELECT 8.0 AS cut) AS c, 'students' WHERE cgpa >= cut",
+      "SELECT usn, name FROM students GROUP BY usn, name HAVING MAX(cgpa) >= 8",
+      "SELECT a.usn, a.name FROM students a LEFT JOIN students b ON a.usn = b.usn AND b.cgpa >= 8 WHERE b.usn IS NOT NULL",
+      "SELECT usn, name FROM (SELECT usn, name, cgpa FROM (SELECT * FROM ((students)) AS i)) AS o WHERE cgpa >= 8",
+      "SELECT usn, name FROM main.students WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM \"students\" WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM [students] WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM (SELECT * FROM students) WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM (main.students) WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM (\"students\") WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM main.\"students\" WHERE cgpa >= 8.0",
+      "SELECT usn, name FROM students WHERE cgpa>=8 AND name <> 'students'",
+      "SELECT usn, name FROM students WHERE cgpa>=8 AND name <> 'O''Brien'",
+      "SELECT usn, name FROM students WHERE cgpa>=8 AND name <> 'A''B''C'"
+    ],
+    "sql-e2": [
+      "SELECT s.name, SUM(m.score) FROM students s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM (students s JOIN marks m ON m.usn = s.usn) GROUP BY s.usn",
+      "SELECT s.name, SUM(m.score) FROM (students) AS s, (marks) AS m WHERE m.usn = s.usn GROUP BY s.usn",
+      "SELECT s.name, SUM(m.score) FROM (students s, marks m) WHERE m.usn = s.usn GROUP BY s.usn",
+      "SELECT name, SUM(score) FROM students NATURAL JOIN marks GROUP BY usn",
+      "SELECT name, SUM(score) FROM (students) JOIN (marks) USING (usn) GROUP BY usn",
+      "SELECT s.name, t.total FROM students s JOIN (SELECT usn, SUM(score) AS total FROM marks GROUP BY usn) t ON t.usn = s.usn",
+      "SELECT name, (SELECT SUM(score) FROM marks WHERE marks.usn = students.usn) FROM students",
+      "WITH t AS (SELECT usn, SUM(score) AS total FROM (marks) GROUP BY usn) SELECT name, total FROM students JOIN t USING (usn)",
+      "SELECT DISTINCT s.name, SUM(m.score) OVER (PARTITION BY s.usn) FROM 'students' s INNER JOIN 'marks' m ON s.usn = m.usn",
+      "SELECT s.name, SUM(m.score) FROM marks AS m LEFT OUTER JOIN students AS s ON s.usn = m.usn GROUP BY m.usn ORDER BY 2 DESC",
+      "WITH students AS (SELECT usn, name FROM main.students), totals AS (SELECT usn, SUM(score) AS t FROM marks GROUP BY usn) SELECT name, t FROM students, totals WHERE students.usn = totals.usn",
+      "SELECT s.name, SUM(m.score) FROM (students) s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM ((students)) s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM 'students' s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM main.students s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM \"students\" s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM [students] s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM (SELECT * FROM (students)) s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM (SELECT * FROM students) s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM (main.students) s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM (\"students\") s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM main.\"students\" s JOIN marks m ON m.usn = s.usn GROUP BY s.usn, s.name",
+      "SELECT s.name, SUM(m.score) FROM (students s JOIN marks m ON m.usn=s.usn) GROUP BY s.usn, s.name",
+      "SELECT name,(SELECT SUM(score) FROM marks WHERE marks.usn = students.usn) FROM students",
+      "WITH totals AS (SELECT usn,SUM(score) AS total FROM marks GROUP BY usn) SELECT name,total FROM students JOIN totals USING(usn)"
+    ]
+  },
+  "wrong_but_serious": [
+    "SELECT name FROM JOIN students ON 1",
+    "SELECT s.name, SUM(m.score) FROM (students s), (marks m) WHERE m.usn=s.usn GROUP BY s.usn, s.name",
+    "SELECT s.name, SUM(m.score) FROM (students s), (marks m) WHERE m.usn = s.usn GROUP BY s.usn",
+    "SELECT * FROM (students s), (marks m) WHERE s.usn = m.usn",
+    "SELECT usn FROM (students) WHERE cgpa > 9",
+    "SELECT usn FROM (students WHERE cgpa >= 8",
+    "SELECT nmae FROM ('students')",
+    "SELECT * FROM (teachers), (students)",
+    "SELECT name FROM students WHERE usn IN (WITH students AS (SELECT 'U01' AS usn) SELECT usn FROM students)",
+    "SELECT name FROM students WHERE name = 'students'",
+    "SELECT name FROM other.students, marks"
+  ],
+  "not_attempts": [
+    "",
+    "SELECT",
+    "SELECT 1",
+    "SELECT *",
+    "SELECT usn, name",
+    "SELECT FROM students",
+    "SELECT FROM (students)",
+    "SELECT DISTINCT FROM 'students'",
+    "SELECT 'students'",
+    "SELECT ('students')",
+    "SELECT (students)",
+    "SELECT name WHERE name = 'students'",
+    "SELECT 'FROM students'",
+    "SELECT 'a', 'students'",
+    "SELECT name FROM",
+    "SELECT name FROM ()",
+    "SELECT name FROM (",
+    "SELECT name FROM ('teachers')",
+    "SELECT name FROM (teachers)",
+    "SELECT name FROM ((teachers t), (results))",
+    "SELECT name FROM teachers WHERE name = 'students'",
+    "SELECT name FROM teachers WHERE name IN ('x', 'students')",
+    "SELECT name FROM teachers students",
+    "SELECT name FROM teachers AS 'students'",
+    "SELECT name FROM teachers ORDER BY name, students",
+    "SELECT students FROM (SELECT 1 AS students)",
+    "SELECT 1 IS DISTINCT FROM students",
+    "SELECT 1 IS NOT DISTINCT FROM 'students'",
+    "SELECT 1 AS \"from\", students",
+    "WITH students AS (SELECT 1 AS name) SELECT name FROM (students)",
+    "WITH students AS (SELECT 1 AS name) SELECT name FROM 'students'",
+    "WITH 'students' AS (SELECT 1 AS name) SELECT name FROM students",
+    "WITH a AS MATERIALIZED (SELECT 1 AS x), students AS (SELECT 2 AS name) SELECT name FROM students",
+    "SELECT name FROM (WITH students AS (SELECT 1 AS name) SELECT name FROM students)",
+    "WITH RECURSIVE n AS (SELECT 1) SELECT usn, name FROM students WHERE cgpa >= 8",
+    "SELECT usn, name FROM students; SELECT 1",
+    "DELETE FROM students",
+    "PRAGMA table_info('students')",
+    "students",
+    "(students)",
+    "SELECT name FROM /* (students) */ teachers",
+    "SELECT name -- FROM (students)",
+    "SELECT name FROM other.students",
+    "SELECT name FROM (other.students)",
+    "SELECT name FROM 'other'.'students' s",
+    "SELECT s.name FROM teachers t JOIN temp.students s ON 1",
+    "WITH students AS (SELECT 1 AS name) SELECT name FROM other.students",
+    "SELECT name FROM ((((",
+    "SELECT name FROM (((teachers)",
+    "SELECT name FROM )students(",
+    "SELECT name FROM ((teachers), (results r)), (grades) AS g"
+  ],
+  "not_attempt_responses": [
+    null,
+    {
+      "task": "sql_query",
+      "sql": ""
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT FROM students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT DISTINCT FROM students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT 1"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT 'students'"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM teachers"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM unrelated WHERE note = 'FROM students'"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM /* students */ teachers"
+    },
+    {
+      "task": "sql_query",
+      "sql": "-- SELECT name FROM students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "WITH c AS (SELECT 1 AS x) SELECT x FROM c"
+    },
+    {
+      "task": "sql_query",
+      "sql": "WITH students AS (SELECT 1 AS name) SELECT name FROM students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "DELETE FROM students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM students; DROP TABLE students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "FROM students SELECT name"
+    },
+    {
+      "task": "sql_query",
+      "sql": 5
+    },
+    {
+      "task": "agent_run",
+      "actions": [
+        "Suck",
+        "Forward"
+      ]
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM ('teachers')"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT 'FROM students' FROM teachers"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM other.students"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM (('teachers'))"
+    },
+    {
+      "task": "sql_query",
+      "sql": "SELECT name FROM teachers WHERE name = 'students'"
+    },
+    {
+      "task": "sql_query",
+      "sql": "WITH students AS (SELECT 1 AS name) SELECT name FROM (students)"
+    }
+  ]
+}

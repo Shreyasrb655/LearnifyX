@@ -49,6 +49,10 @@ test('six real attempts and a fragment: 6 of 11, the fragment is in progress, th
   await page.getByTestId('sql-input').fill("SELECT name FROM teachers WHERE x = 'students'");
   await expect(page.getByTestId('not-counted')).toHaveText('Not counted yet: write a SELECT from a table shown in this question.');
   await expect(page.locator('[data-state="counted"]')).toHaveCount(real.includes(sqlIdx) ? 5 : 6); // clearing a counted answer lowers the count
+  // the table in brackets is the same real source (phase 1 corrections)
+  await page.getByTestId('sql-input').fill('SELECT usn, name FROM (students) WHERE cgpa >= 8.0');
+  await expect(dot(page, sqlIdx)).toHaveAttribute('data-state', 'counted');
+  await expect(page.getByTestId('not-counted')).toHaveCount(0);
   await page.getByTestId('sql-input').fill(before || 'SELECT 1');
 
   // a reload keeps the draft and the count

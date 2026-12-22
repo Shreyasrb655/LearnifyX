@@ -102,6 +102,43 @@ test('A3: one right SQL query and a SQL fragment start SQL at 70; a topic with n
   assert.equal(n, 1, 'the SQL fragment reached the knowledge readers');
 });
 
+test('A3b: a right query with its table in brackets is the seventh attempt: accepted, full marks, kept after a reload; a fragment there stays at six', async () => {
+  const SQL_TEXT = 'SELECT usn, name FROM (students) WHERE cgpa >= 8.0';
+  for (const seventh of [SQL_TEXT, 'SELECT']) {
+    const u = await student({ cleared: false });
+    const at = await startEval(u);
+    const e1 = at.questions.findIndex((q) => kindOf(q) === 'sql_query' && /at least 8\.0/.test(q.question_text ?? q.prompt ?? JSON.stringify(q)));
+    assert.ok(e1 >= 0, 'sql-e1 is not in the evaluation');
+    const others = at.questions.map((q, i) => i).filter((i) => kindOf(at.questions[i]) !== 'sql_query').slice(0, 6);
+    const answers = await answersFor(at.questions, (i) => (others.includes(i) ? false : null));
+    assert.equal(answers.length, 6);
+    answers.push({ question_id: at.questions[e1].question_id, response: { task: 'sql_query', sql: seventh }, time_taken: 30 });
+    const res = await submit(u, at, answers);
+    const [[row]] = await db().execute('SELECT response, is_correct, partial_score, time_taken, answered_at, rubric FROM assessment_answers WHERE attempt_id = ? AND question_id = ?', [at.attempt_id, at.questions[e1].question_id]);
+    const again = await get(`/assessments/${at.attempt_id}`, u);
+    if (seventh === SQL_TEXT) {
+      assert.notEqual(res.accepted, false, 'a valid seventh answer was refused');
+      assert.deepEqual([res.answered_count, res.correct_count, again.correct_count], [7, 1, 1]);
+      assert.deepEqual([row.is_correct, Number(row.partial_score)], [1, 1], 'full SQL credit');
+      assert.equal(JSON.parse(typeof row.response === 'string' ? row.response : JSON.stringify(row.response)).sql, SQL_TEXT);
+      assert.ok(JSON.stringify(again).includes(SQL_TEXT), 'the stored answer after a reload');
+      const SQL = at.questions[e1].topic_id;
+      for (const r of [res, again]) {
+        const t = r.topics.find((x) => x.topic_id === SQL);
+        assert.deepEqual([t.answered, t.start.knowledge], [1, 70], 'one right SQL item starts at 70');
+      }
+      const [[{ n }]] = await db().execute('SELECT COUNT(*) AS n FROM assessment_answers WHERE attempt_id = ? AND response IS NOT NULL', [at.attempt_id]);
+      assert.equal(n, 7, 'persisted answers');
+      assert.equal((await get('/assessments/evaluation/status', u)).required, false);
+      await get('/subjects/mine', u);
+    } else {
+      assert.deepEqual([res.accepted, res.answered_count, again.answered_count], [false, 6, 6]);
+      assert.ok(isBlankRow(row), JSON.stringify(row));
+      await nothingChanged(u);
+    }
+  }
+});
+
 test('A5: double submit pays once; a late hand-in still counts; a rejected attempt can be retaken and pays once', async () => {
   const u = await student({ cleared: false });
   const at = await startEval(u);

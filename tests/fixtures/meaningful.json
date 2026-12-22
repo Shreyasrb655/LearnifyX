@@ -10,6 +10,14 @@
     "slider_tenths": { "qtype": "numeric", "presentation": { "kind": "having_slider", "slider": { "min": 0, "max": 1, "step": 0.1 }, "groups": [] } }
   },
   "counts": [
+    ["sql", { "task": "sql_query", "sql": "SELECT usn, name FROM (students) WHERE cgpa >= 8.0" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT name FROM ((students))" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT s.name FROM (students) AS s" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT s.name FROM (students s JOIN marks m ON m.usn = s.usn)" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT * FROM (students s), (marks m) WHERE s.usn = m.usn" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT name FROM (SELECT * FROM (students))" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT name FROM 'students'" }],
+    ["sql", { "task": "sql_query", "sql": "WITH students AS (SELECT * FROM main.students) SELECT name FROM students" }],
     ["sql", { "task": "sql_query", "sql": "SELECT name FROM students" }],
     ["sql", { "task": "sql_query", "sql": "select s.name, m.score\nfrom students s\n  join marks m on m.usn = s.usn" }],
     ["sql", { "task": "sql_query", "sql": "SELECT \"name\" FROM \"Students\"" }],
@@ -48,6 +56,12 @@
     ["slider_tenths", 0]
   ],
   "does_not_count": [
+    ["sql", { "task": "sql_query", "sql": "SELECT FROM (students)" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT name FROM (teachers)" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT name FROM 'teachers'" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT name FROM teachers WHERE name = 'students'" }],
+    ["sql", { "task": "sql_query", "sql": "SELECT ('students')" }],
+    ["sql", { "task": "sql_query", "sql": "WITH students AS (SELECT 1 AS name) SELECT name FROM (students)" }],
     ["sql", null],
     ["sql", { "task": "sql_query", "sql": "" }],
     ["sql", { "task": "sql_query", "sql": "SELECT" }],

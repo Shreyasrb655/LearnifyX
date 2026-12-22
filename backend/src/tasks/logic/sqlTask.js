@@ -67,7 +67,9 @@ function sqlScan(sql) {
     if (c === "'") {
       let j = i + 1;
       while (j < text.length && !(text[j] === "'" && text[j + 1] !== "'")) j += text[j] === "'" ? 2 : 1;
-      clean += text.slice(i, j + 1); tokens.push({ type: 'str', depth }); i = j + 1; continue;
+      clean += text.slice(i, j + 1);
+      // `v` only when the quote is closed: SQLite also takes a single-quoted table name after FROM/JOIN.
+      tokens.push({ type: 'str', v: j < text.length ? text.slice(i + 1, j).replace(/''/g, "'").toLowerCase() : null, depth }); i = j + 1; continue;
     }
     const close = { '"': '"', '`': '`', '[': ']' }[c];
     if (close) {
@@ -96,67 +98,94 @@ export function taskTables(spec) {
   return new Set([...shown, ...created]);
 }
 
-const isName = (t) => t && (t.type === 'name' || (t.type === 'word' && !SQL_STOP.has(t.v)));
+/** A keyword or punctuation mark: never a quoted name or a string with the same text. */
+const is = (t, ...values) => Boolean(t) && (t.type === 'word' || t.type === 'punct') && values.includes(t.v);
+/** Something that can name a table where a table is expected; a string can only there. */
+const isName = (t) => Boolean(t) && (t.type === 'name' || (t.type === 'str' && Boolean(t.v)) || (t.type === 'word' && !SQL_STOP.has(t.v)));
 
-/** Names defined by a leading WITH (they hide a real table of the same name). */
-function cteNames(tokens) {
-  const out = new Set();
-  if (tokens[0]?.v !== 'with') return out;
-  let i = 1;
-  while (i < tokens.length && isName(tokens[i])) {
-    out.add(tokens[i].v); i += 1;
-    if (tokens[i]?.v === '(') { const d = tokens[i].depth; i += 1; while (i < tokens.length && !(tokens[i].v === ')' && tokens[i].depth === d)) i += 1; i += 1; }
-    if (tokens[i]?.v !== 'as' || tokens[i + 1]?.v !== '(') break;
-    const d = tokens[i + 1].depth; i += 2;
-    while (i < tokens.length && !(tokens[i].v === ')' && tokens[i].depth === d)) i += 1;
-    i += 1;
-    if (tokens[i]?.v !== ',') break;
-    i += 1;
+/** The index after the bracket that closes tokens[open] (the end when it is never closed). */
+function afterClose(tokens, open) {
+  const at = tokens.findIndex((t, i) => i > open && is(t, ')') && t.depth === tokens[open].depth);
+  return at < 0 ? tokens.length : at + 1;
+}
+
+/** Each WITH hides real tables of the same name, but only inside its own statement: [{ from, to, names }]. */
+function cteScopes(tokens) {
+  const scopes = [];
+  tokens.forEach((w, start) => {
+    if (!is(w, 'with')) return;
+    const end = tokens.findIndex((t, i) => i > start && t.depth < w.depth);
+    const names = new Set();
+    let i = start + 1;
+    while (isName(tokens[i])) {
+      names.add(tokens[i].v); i += 1;
+      if (is(tokens[i], '(')) i = afterClose(tokens, i); // column list
+      if (!is(tokens[i], 'as')) break;
+      i += 1;
+      if (is(tokens[i], 'not')) i += 1;
+      if (is(tokens[i], 'materialized')) i += 1;
+      if (!is(tokens[i], '(')) break;
+      i = afterClose(tokens, i);
+      if (!is(tokens[i], ',')) break;
+      i += 1;
+    }
+    scopes.push({ from: start, to: end < 0 ? tokens.length : end, names });
+  });
+  return scopes;
+}
+
+const CLAUSE_END = ['where', 'group', 'order', 'having', 'limit', 'window', 'union', 'intersect', 'except'];
+
+/**
+ * Every table named by the FROM clause (or bracketed group) whose first source is at `start`:
+ * [{ name, schema, at }]. Sources follow the start, a comma or a JOIN at the clause's own bracket depth.
+ * A bracketed source is a group of tables, read the same way, unless it holds a SELECT/WITH/VALUES:
+ * that query's own FROM is read by the caller.
+ */
+function sources(tokens, start) {
+  const out = []; const depth = tokens[start]?.depth;
+  let expected = true;
+  for (let i = start; i < tokens.length; i += 1) {
+    const t = tokens[i];
+    if (t.depth < depth) break;
+    if (t.depth > depth) continue;
+    if (expected) {
+      expected = false;
+      if (is(t, '(')) {
+        if (tokens[i + 1]?.depth > depth && !is(tokens[i + 1], 'select', 'with', 'values')) out.push(...sources(tokens, i + 1));
+      } else if (isName(t)) {
+        const qualified = is(tokens[i + 1], '.') && isName(tokens[i + 2]);
+        out.push(qualified ? { name: tokens[i + 2].v, schema: t.v, at: i } : { name: t.v, schema: null, at: i });
+        if (qualified) i += 2;
+      } else break;
+    } else if (is(t, ',', 'join')) expected = true;
+    else if (is(t, ...CLAUSE_END)) break;
   }
   return out;
 }
 
-/** A table reference at tokens[i] (schema.table allowed): its name, and the index after it. */
-function tableRef(tokens, i) {
-  if (!isName(tokens[i])) return null;
-  let name = tokens[i].v; let j = i + 1;
-  if (tokens[j]?.v === '.' && isName(tokens[j + 1])) { name = tokens[j + 1].v; j += 2; }
-  return { name, next: j };
-}
-
 /**
  * Phase 1A: the evaluation counts a query as a real attempt when it is an allowed single SELECT/WITH
- * (checkQuery, comments ignored), the main SELECT has a projection, and some FROM/JOIN (or a comma-join
- * entry) names a real table of THIS task. Letter case, line breaks, quoted names, aliases, joins and
- * subqueries are fine; a wrong result or a syntax error after a real source still counts (the grader
- * reports it). Never runs the query.
+ * (checkQuery, comments ignored), the main SELECT has a projection, and some FROM or JOIN names a real
+ * table of THIS task. Letter case, line breaks, quoted names, aliases, joins, bracketed tables and
+ * subqueries are fine; a name hidden by a WITH is not the real table unless written main.name. A wrong
+ * result or a syntax error after a real source still counts (the grader reports it). Never runs the query.
  */
 export function meaningful(response, spec) {
   if (typeof response?.sql !== 'string') return false;
   const { clean, tokens } = sqlScan(response.sql);
   if (checkQuery(clean) !== null) return false;
-  const main = tokens.find((t) => t.v === 'select' && t.depth === 0);
-  if (!main) return false;
-  let k = tokens.indexOf(main) + 1;
-  if (['distinct', 'all'].includes(tokens[k]?.v)) k += 1;
+  let k = tokens.findIndex((t) => is(t, 'select') && t.depth === 0) + 1;
+  if (k === 0) return false;
+  if (is(tokens[k], 'distinct', 'all')) k += 1;
   const first = tokens[k];
-  if (!first || (first.type === 'word' && SQL_STOP.has(first.v)) || first.v === ';' || first.v === ')' || first.v === ',') return false;
+  if (!first || (first.type === 'word' && SQL_STOP.has(first.v)) || is(first, ';', ')', ',')) return false;
   const real = taskTables(spec);
-  for (const n of cteNames(tokens)) real.delete(n);
-  for (let i = 0; i < tokens.length; i += 1) {
-    if (tokens[i].v !== 'from' && tokens[i].v !== 'join') continue;
-    let at = i + 1; const depth = tokens[i].depth;
-    for (;;) {
-      const ref = tableRef(tokens, at);
-      if (!ref) break;
-      if (real.has(ref.name)) return true;
-      if (tokens[i].v === 'join') break;
-      at = ref.next;
-      if (tokens[at]?.v === 'as') at += 1;
-      if (isName(tokens[at]) && tokens[at].v !== 'where') at += 1; // alias
-      if (tokens[at]?.v !== ',' || tokens[at].depth !== depth) break;
-      at += 1;
-    }
-  }
-  return false;
+  const scopes = cteScopes(tokens);
+  // main.name is always the real table; any other schema does not exist here; a bare name may be a WITH name.
+  const isReal = (s) => real.has(s.name) && (s.schema === null
+    ? !scopes.some((c) => s.at > c.from && s.at < c.to && c.names.has(s.name)) : s.schema === 'main');
+  return tokens.some((t, i) => is(t, 'from', 'join')
+    && !(is(tokens[i - 1], 'distinct') && is(tokens[i - 2], 'is', 'not')) // the comparison IS [NOT] DISTINCT FROM
+    && sources(tokens, i + 1).some(isReal));
 }
