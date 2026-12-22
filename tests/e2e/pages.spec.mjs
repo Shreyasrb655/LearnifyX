@@ -1,12 +1,12 @@
 // Every page for students, teachers and visitors at 360, 390, 768 and 1366 px: loads, no console errors,
-// no failed requests, nothing undefined on screen, no sideways scroll, big enough tap targets on phones.
+// no failed requests, nothing undefined on screen, no sideways scroll, nothing cut off, big enough tap targets on phones.
 import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { pages } from '../inventory.mjs';
 import { admin, answersFor, closeDb, student } from '../lib/users.mjs';
 import { ok } from '../lib/client.mjs';
 import { classTest } from '../lib/live.mjs';
-import { WIDTHS, looksRight, signInAs, visited, watch } from './lib.mjs';
+import { WIDTHS, cutOff, looksRight, signInAs, visited, watch } from './lib.mjs';
 
 test.describe.configure({ mode: 'parallel' });
 let ids; let s; let a; let empty;
@@ -42,6 +42,7 @@ for (const [role, pattern] of cases) {
       await page.waitForTimeout(400);
       expect(new URL(page.url()).pathname, 'sent somewhere else').toBe(pattern === '/no-such-page' ? '/' : url); // an unknown address shows the landing page
       small.push(...(await looksRight(page, { touch })).map((x) => `${width}px ${x}`));
+      expect(await cutOff(page), `cut off on the right at ${width}px`).toEqual([]);
       w.check();
       visited(pattern, role, width);
       await ctx.close();

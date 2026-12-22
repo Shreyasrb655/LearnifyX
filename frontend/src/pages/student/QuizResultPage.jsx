@@ -123,12 +123,12 @@ export default function QuizResultPage() {
 
         {/* Score Card */}
         <div className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="flex items-center gap-6">
-            <div className="relative w-32 h-32 flex items-center justify-center rounded-full bg-brand-50 dark:bg-brand-900/20 border-[6px] border-brand-500">
+          <div className="flex flex-wrap items-center gap-6">
+            <div className="relative w-32 h-32 shrink-0 flex items-center justify-center rounded-full bg-brand-50 dark:bg-brand-900/20 border-[6px] border-brand-500">
               <span className="text-3xl font-bold text-brand-700 dark:text-brand-300">{percentage}%</span>
             </div>
             <div>
-              <div className="flex items-center gap-3 mb-2">
+              <div className="flex flex-wrap items-center gap-3 mb-2">
                 <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Your Score</h2>
                 <span className={`px-3 py-1 rounded-full text-sm font-semibold border ${getTagColor(performanceTag)}`}>
                   {performanceTag || 'Completed'}

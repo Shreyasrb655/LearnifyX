@@ -64,7 +64,7 @@ export default function TopicLearnPage() {
 
   if (status === 'loading') {
     return (
-      <div className="max-w-6xl mx-auto grid gap-6 lg:grid-cols-3">
+      <div className="max-w-6xl mx-auto grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-4">
           <div className="h-24 bg-card-bg rounded-2xl animate-pulse" />
           <div className="h-72 bg-card-bg rounded-2xl animate-pulse" />
@@ -135,9 +135,10 @@ export default function TopicLearnPage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3 items-start">
+      {/* minmax(0, ...) and min-w-0: without them the column grows to its widest line and a phone cuts it off. */}
+      <div className="grid gap-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-3 items-start">
         {/* Lesson */}
-        <article className="lg:col-span-2 space-y-6">
+        <article className="min-w-0 lg:col-span-2 space-y-6">
           <section className="bg-card-bg border border-card-border rounded-2xl p-6">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-ink mb-2">
               <BookOpen className="h-4 w-4" /> Lesson
@@ -213,7 +214,7 @@ export default function TopicLearnPage() {
         </article>
 
         {/* Steve */}
-        <aside className="lg:sticky lg:top-4">
+        <aside className="min-w-0 lg:sticky lg:top-4">
           <SteveChatPanel key={topic.id} topicId={topic.id} topicName={topic.name} />
         </aside>
       </div>

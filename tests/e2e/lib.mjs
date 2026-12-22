@@ -53,6 +53,27 @@ export async function looksRight(page, { touch }) {
   return r.small;
 }
 
+/**
+ * What a student cannot see or tap on the right, inside the page's own scroll box, where the document does not
+ * grow: text, controls and pictures (an empty decoration may hang over). Something inside a narrower box that
+ * scrolls (a table, a code block, a formula) is fine, and so is a line that ends in "..."; one that only hides it is not.
+ */
+export const cutOff = (page) => page.evaluate(() => {
+  const box = document.querySelector('[data-steve-page]');
+  if (!box) return [];
+  const edge = box.getBoundingClientRect().right;
+  const inOwnBox = (e) => { for (let p = e; p && p !== box; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= edge + 1) return true; return false; };
+  const dots = (e) => { for (let p = e; p && p !== box; p = p.parentElement) if (getComputedStyle(p).textOverflow === 'ellipsis') return p.getBoundingClientRect().right; return Infinity; };
+  const right = (e) => {
+    const rects = e.matches('a, button, input, select, textarea, img, svg, canvas, table, pre') ? [e.getBoundingClientRect()] : [];
+    for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); rects.push(...r.getClientRects()); }
+    return Math.max(0, ...rects.filter((r) => r.width > 2 && r.height > 2).map((r) => Math.min(r.right, dots(e))));
+  };
+  return [...box.querySelectorAll('*')]
+    .filter((e) => right(e) > edge + 1 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true], .sr-only') && !inOwnBox(e))
+    .slice(0, 5).map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 40)}" ends at ${Math.round(right(e))} of ${Math.round(edge)}`);
+});
+
 /** Notes a page visit for the coverage gate. */
 export function visited(pattern, role, width) {
   fs.mkdirSync(RUN_DIR, { recursive: true });
