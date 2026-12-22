@@ -102,6 +102,30 @@ Later rounds with 5 connections were two to three times slower for both versions
 
 **Local tests.** unit 212/212, api 107/107, e2e 120/120 (without coverage; the first try ended when Node 25 crashed). live-tests 21/22 twice: the hand-in p95 was 5.7 to 5.8 s, limit 5 s. In the same conditions the old code took 6.1 s and the new code 5.4 s.
 
+## GitHub run 18 (`41ef365`, `d8b5760`)
+
+Both faults of run 17 were gone. The first try passed every test, but the 25-minute limit stopped it at the last step, the gates. The second try, on the same commit (`463c456`), failed one api test: the roadmap was empty just after a hand-in.
+
+**Answer times (`41ef365`).** `gradeAttempt` stored `answered_at` with its fraction. A DATETIME column on TiDB rounds it, so 18:29:59.900 became 18:30:00, and until then the ML service saw answers in the future and had no profile. The time is now rounded down to whole seconds. `tests/unit/answer-time.test.mjs` uses fixed times and failed on the old code. `tests/db` stores a .900 time in the real column and also prints what the database does with the raw value. No score, saved row or ML code changed.
+
+**Other times written from JavaScript.** None can cause a wrong result, so none was changed:
+
+| Column | Written in | If rounded up |
+|---|---|---|
+| `class_tests.starts_at` | `classTestService` | Already rounded down |
+| `password_resets.expires_at` | `authService` | The link lives up to 0.5 s longer than 30 minutes |
+| `users.device_registered_at` | `deviceLockService` | Only shown to the teacher |
+| `test_message_receipts.delivered_at`, `seen_at` | `testMessageService` | Only "Delivered" or "Seen" is shown |
+| `class_tests.start_notified_at`, `results_notified_at` | `classTestService` | Only checked for being set |
+
+The demo data scripts write past times. Everything else uses `NOW()`, which has no fraction.
+
+**Audit.** `tidb_audit.mjs` now fails when the app binds a value to a `*_at` column that is not on its list of checked columns. It gives no false alarm in the project. It does not see whether a listed column is still rounded; the tests above do that for `answered_at`.
+
+**Workflow (`d8b5760`).** The browsers are cached (key: OS and Playwright version) and the job limit is 40 minutes. The log shows that about 15 of the 16 minutes went on Ubuntu's system packages from a slow mirror, not on the browsers. The cache does not cover those, so a slow mirror can still delay a run; the new limit leaves room for it.
+
+**Local tests.** unit 215/215, db 9/9, api 107/107.
+
 ## 1. SQL sources (`8c6732f`)
 
 **Cause.** The rule looked for a table name directly after FROM or JOIN. It missed names in brackets, in single quotes and in a nested WITH, and it ignored the schema in front of a name, so `other.students` counted.
@@ -288,7 +312,7 @@ Set `E2E_SHOTS` to a folder to keep the notice screenshots.
 
 ## Rollback
 
-No database change. Revert in this order: `112ca39`, `2703adc`, `38c5466`, `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
+No database change. Revert in this order: `d8b5760`, `41ef365`, `112ca39`, `2703adc`, `38c5466`, `8cbffe1`, `b8d80f9`, `d8dc6ad`, `16bea8f`, `d1eb159`, `dd3438c`, `8c6732f`, and for all of Phase 1 then `67355e8`, `066e9f3`. `8cbffe1`, `b8d80f9`, `16bea8f` and `d1eb159` change only tests and the audit script.
 
 ## Left on the laptop
 
