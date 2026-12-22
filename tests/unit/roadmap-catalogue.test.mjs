@@ -4,20 +4,18 @@
 import '../lib/unit-env.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 
 let asked = 0;
-const mlUp = http.createServer((req, res) => {
-  if (req.url.startsWith('/reco/')) asked += 1;
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(req.url.startsWith('/reco/')
+// The model's answer is given in place of fetch, not by a local server: on Windows, Node can die while it
+// closes fetch's sockets when the runner ends the process (libuv UV_HANDLE_CLOSING), after the test passed.
+globalThis.fetch = async (url) => {
+  const { pathname } = new URL(url);
+  if (pathname.startsWith('/reco/')) asked += 1;
+  return Response.json(pathname.startsWith('/reco/')
     ? { status: 'ok', fallback: null, neighbours: { k: 5 }, recommendations: [{ topic_id: 99, rank: 1, topic_name: 'Old topic', reason: 'x' }] }
-    : { topics: [{ topic_id: 99, knowledge: 30, level: 'weak' }] }));
-});
-await new Promise((r) => mlUp.listen(0, '127.0.0.1', r));
-process.env.ML_SERVICE_URL = `http://127.0.0.1:${mlUp.address().port}`;
+    : { topics: [{ topic_id: 99, knowledge: 30, level: 'weak' }] });
+};
 const ml = await import('../../backend/src/controllers/mlController.js');
-test.after(() => { mlUp.closeAllConnections(); mlUp.close(); });
 
 test('a failed catalogue lookup is a 503 for the student and the teacher', async () => {
   const res = { json: (b) => assert.fail(`answered ${JSON.stringify(b)}`) };
