@@ -29,6 +29,9 @@ function gemini(url, body) {
   const asked = body?.contents?.at(-1)?.parts?.[0]?.text ?? '';
   if (asked.includes('[[steve-down]]')) return json({ error: { code: 403, message: 'Forbidden (test)' } }, 403);
   if (asked.includes('[[steve-busy]]') && url.pathname.includes('gemini-3.6-flash')) return json({ error: { code: 503, message: 'overloaded (test)' } }, 503);
+  // "[[steve-context]]": answers with what Steve was told about the student.
+  const about = /--- ABOUT THIS STUDENT ---\\n(.*?)\\n--- END/.exec(JSON.stringify(body?.systemInstruction ?? ''))?.[1];
+  if (asked.includes('[[steve-context]]')) return json({ candidates: [{ content: { role: 'model', parts: [{ text: about ? JSON.parse(`"${about}"`) : 'no context' }] }, finishReason: 'STOP' }] });
   const grounded = JSON.stringify(body?.systemInstruction ?? '').includes('LESSON MATERIAL');
   return json({ candidates: [{ content: { role: 'model', parts: [{ text: `Mock Steve here${grounded ? ' (lesson open)' : ''}. You said: ${asked.slice(0, 120)}` }] }, finishReason: 'STOP' }] });
 }

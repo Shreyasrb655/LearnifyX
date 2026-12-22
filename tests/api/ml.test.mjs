@@ -139,6 +139,38 @@ test('after a semester change without a KNN profile: no old topic is offered eit
   assert.deepEqual(sorted((await get('/assessments/mastery', u)).current_topic_ids), await current());
 });
 
+test('Steve after a semester change: only the current topics, an overall figure from those, and an old lesson’s own level', async () => {
+  const u = await student({ cleared: false });
+  const e = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+  await ok('POST', `/assessments/${e.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(e.questions, (i) => ![42, 43].includes(e.questions[i].topic_id)) } });
+  const about = async (extra = {}) => (await ok('POST', '/steve/chat', { token: u.token, body: { message: '[[steve-context]]', ...extra } })).reply;
+  const list = (text, label) => (text.match(new RegExp(`^${label} topics: (.*)$`, 'm'))?.[1] ?? '').split(', ').filter(Boolean);
+  const here = await about();
+  assert.ok(list(here, 'Weak').length >= 2 && list(here, 'Strong').length, here);
+
+  await move(u, 'CV', 3);
+  const old = (await get('/ml/kt/me/state', u)).topics.filter((t) => t.level !== 'unassessed').map((t) => t.topic_name);
+  assert.ok(old.length > 2, 'the old answers are still known');
+  assert.equal(await about(), 'no context', 'nothing is known about the new topics yet');
+  let brief = await get('/steve/brief?topic_id=51', u);
+  assert.deepEqual([brief.topic_level, brief.weak_topics, brief.developing_topics], [brief.topic_level && 'unassessed', [], []]);
+  assert.equal((await get('/steve/brief?topic_id=42', u)).topic_level, 'weak', 'an old lesson opened by its link');
+  assert.deepEqual((await get('/steve/brief?topic_id=42', u)).weak_topics, []);
+
+  // one topic of the new semester answered: only that one is named, and the overall figure is its own
+  const [id] = await current();
+  const [ins] = await db().execute("INSERT INTO assessment_attempts (user_id, kind, topic_id, status, total_questions, correct_count, score_pct, completed_at) VALUES (?, 'topic', ?, 'completed', 1, 0, 0, NOW())", [u.id, id]);
+  const [[q]] = await db().execute('SELECT id FROM assessment_questions WHERE topic_id = ? ORDER BY id LIMIT 1', [id]);
+  await db().execute('INSERT INTO assessment_answers (attempt_id, question_id, topic_id, position, is_correct, partial_score, response, answered_at) VALUES (?, ?, ?, 1, 0, 0, ?, NOW())', [ins.insertId, q.id, id, '"x"']);
+  const mine = (await get('/ml/kt/me/state', u)).topics.find((t) => t.topic_id === id);
+  assert.equal(mine.level, 'weak');
+  const text = await about();
+  assert.match(text, new RegExp(`^Overall knowledge: ${Math.floor(mine.knowledge)}/100$`, 'm'));
+  assert.deepEqual(['Weak', 'Developing', 'Strong'].map((l) => list(text, l)), [[mine.topic_name], [], []]);
+  brief = await get(`/steve/brief?topic_id=${id}`, u);
+  assert.deepEqual([brief.topic_level, brief.weak_topics, brief.developing_topics], ['weak', [mine.topic_name], []]);
+});
+
 test('at risk: new students read "too new", others a level; the counts leave the new ones out', async () => {
   const old = await student({ ageDays: 8 }); const edge = await student({ ageDays: 6 });
   const c = await get('/ml/atrisk/cohort', a);

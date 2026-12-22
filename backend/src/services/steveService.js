@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { env } from '../config/environment.js';
 import { ApiError } from '../utils/ApiError.js';
+import { meanOf } from '../utils/average.js';
 
 /**
  * Steve (formerly Koji): the Gemini-backed learning companion.
@@ -121,6 +122,17 @@ export function lessonToContext(lesson) {
 const firstNameOf = (state) => String(state?.student?.name ?? '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'-]/gu, '').slice(0, 40);
 
 /**
+ * The state with only the student's current topics, and the overall figure from those. `every_topic` keeps the
+ * full list for one use: the level of an old lesson the student opened by its link.
+ */
+export function onlyCurrentTopics(state, currentIds) {
+  const now = new Set(currentIds.map(Number));
+  const topics = (state.topics ?? []).filter((t) => now.has(Number(t.topic_id)));
+  const assessed = topics.filter((t) => t.level !== 'unassessed' && t.knowledge != null);
+  return { ...state, topics, every_topic: state.topics ?? [], overall: { ...(state.overall ?? {}), knowledge: meanOf(assessed.map((t) => t.knowledge), 1) } };
+}
+
+/**
  * Format a knowledge state (the Progress Report's /kt/student/:id/state) as a short note about
  * the student. Returns '' when there is nothing assessed to personalize from.
  */
@@ -147,7 +159,7 @@ export function knowledgeToBrief(state, topicId) {
   const namesAt = (level) => topics.filter((t) => t.level === level).slice(0, MAX_CONTEXT_TOPICS).map((t) => t.topic_name);
   return {
     first_name: firstNameOf(state) || null,
-    topic_level: topics.find((t) => t.topic_id === topicId)?.level ?? null,
+    topic_level: (state?.answers ? state.every_topic ?? topics : []).find((t) => t.topic_id === topicId)?.level ?? null,
     weak_topics: namesAt('weak'),
     developing_topics: namesAt('developing'),
   };
