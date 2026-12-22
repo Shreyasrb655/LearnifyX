@@ -6,16 +6,20 @@ import { signInAs } from './lib.mjs';
 
 test.afterAll(closeDb);
 
-const pointer = (el) => { const c = getComputedStyle(el, '::after'); return { drawn: c.content !== 'none', w: c.width, h: c.height, background: c.backgroundColor, left: c.left, bottom: c.bottom, turn: c.transform !== 'none' }; };
-/** Opens a civil lesson and stops the page's clock while Steve's opening line is up. */
+const pointer = (el) => { const c = getComputedStyle(el, '::after'); return { onPage: el.isConnected, drawn: c.content !== 'none', w: c.width, h: c.height, background: c.backgroundColor, left: c.left, bottom: c.bottom, turn: c.transform !== 'none' }; };
+/**
+ * Opens a civil lesson and stops the page's clock while Steve's line about it is up. He greets first, and that line
+ * replaces the greeting (and closes its bubble) when the API answers, so a test must not hold on to the greeting.
+ */
 async function withLine(page, width) {
   await page.setViewportSize({ width, height: 780 });
   await page.clock.install();
   await signInAs(page, await student({ branch: 'CV', semester: 3 }));
   await page.goto('/topics/51');
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  await expect(page.locator(width < 1024 ? '[data-steve-bar-ui]' : '.steve-bubble').first()).toContainText("Let's get into Simple Stresses");
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
 }
-const freeze = async (page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
 
 for (const width of [360, 1366]) {
   test(`no pointer without a side to point to, at ${width}px`, async ({ page }) => {
@@ -23,12 +27,11 @@ for (const width of [360, 1366]) {
     if (width < 1024) {
       const line = page.locator('[data-steve-bar] button[aria-expanded]');
       await expect(line).toBeVisible();
-      await freeze(page);
       await line.click();
     }
     const bubble = page.locator('.steve-bubble').first();
     await expect(bubble).toBeVisible();
-    expect((await bubble.evaluate(pointer)).drawn, 'a loose square beside the bubble').toBe(false);
+    expect(await bubble.evaluate(pointer), 'a loose square beside the bubble').toMatchObject({ onPage: true, drawn: false });
   });
 }
 
@@ -68,7 +71,6 @@ test('on a phone the sentence is shown once and announced once; the bar keeps it
   await withLine(page, 360);
   const bar = page.locator('[data-steve-bar-ui]'); const line = bar.locator('button[aria-expanded]');
   await expect(line).toBeVisible();
-  await freeze(page);
   const text = (await line.innerText()).trim();
   expect(text.length).toBeGreaterThan(10);
   const shown = () => page.evaluate((t) => { // where the sentence can be seen
