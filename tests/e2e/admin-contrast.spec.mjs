@@ -1,5 +1,6 @@
 // Phase 1C A8: every teacher page in light and dark, at 390 and 1366 px: no text under 3:1 against what is behind it.
 // Text between 3:1 and 4.5:1 is listed in test-results/admin-contrast.jsonl (to fix later, not a failure).
+// Also: the moon button really switches the theme, the choice survives a reload, and student pages ignore it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
@@ -50,3 +51,39 @@ for (const pattern of P.admin) {
     });
   }
 }
+
+test('the moon button switches the teacher pages, the choice stays, and student pages ignore it', async ({ browser }) => {
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, colorScheme: scheme });
+    const page = await ctx.newPage();
+    await signInAs(page, a);
+    await page.goto('/admin/dashboard');
+    await page.waitForLoadState('networkidle');
+    const look = () => page.evaluate(() => ({ cls: document.documentElement.className, bg: getComputedStyle(document.querySelector('.admin-game')).backgroundColor }));
+    await page.waitForTimeout(500);
+    const before = await look();
+    expect(before.cls, 'no choice made: no class').toBe('');
+    await page.getByTestId('theme-toggle').click();
+    await page.waitForTimeout(500); // the layout fades its colours over 200 ms
+    const after = await look();
+    expect(after.cls).toBe(scheme === 'light' ? 'dark' : 'light');
+    expect(after.bg, 'the page changed').not.toBe(before.bg);
+    expect(await page.evaluate(() => localStorage.getItem('lx_admin_theme'))).toBe(after.cls);
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    expect((await look()).bg, 'kept after a reload').toBe(after.bg);
+    await ctx.close();
+  }
+  // A student on a browser where a teacher chose dark: the pages follow the computer, as before.
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, colorScheme: scheme });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => localStorage.setItem('lx_admin_theme', 'dark'));
+    await signInAs(page, s);
+    await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(() => document.documentElement.className)).toBe('');
+    await ctx.close();
+  }
+});

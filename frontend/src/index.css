@@ -2,6 +2,15 @@
 @import "./components/scene/sceneTheme.css";
 @import "./components/dashboard/gameTheme.css";
 
+/* Phase 1C A8: dark: follows the class on <html> (.dark / .light, set only by the admin layout after the moon button
+   was pressed) and, with no class, the computer's own setting, as it always did. */
+@custom-variant dark {
+  &:where(.dark, .dark *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) { @slot; }
+  }
+}
+
 @theme {
   /* Brand scale = the landing/auth blue (#3B82F6 at 500, #60A5FA at 400) */
   --color-brand-50: #eff6ff;

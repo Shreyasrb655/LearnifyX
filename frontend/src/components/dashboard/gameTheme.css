@@ -154,9 +154,10 @@
   border-bottom-width: 5px;
   border-radius: 1.5rem;
 }
-/* Tailwind's dark: variant here follows prefers-color-scheme, so these do too. */
+/* Phase 1C A8: the same rule as Tailwind's dark: variant (index.css): the class on <html>, else the computer's setting. */
+.dark .admin-card { background-color: #1e293b; border-color: #334155; }
 @media (prefers-color-scheme: dark) {
-  .admin-card { background-color: #1e293b; border-color: #334155; }
+  :root:not(.light) .admin-card { background-color: #1e293b; border-color: #334155; }
 }
 
 /* class-tests: a small chunky action button for admin cards (Edit, Cancel, Results...). */
@@ -169,10 +170,13 @@
 .admin-btn:hover { background-color: #f8fafc; }
 .admin-btn:disabled { opacity: 0.5; }
 .admin-btn-danger { color: #b91c1c; }
+.dark .admin-btn { background-color: #1e293b; border-color: #475569; color: #f1f5f9; }
+.dark .admin-btn:hover { background-color: #334155; }
+.dark .admin-btn-danger { color: #fca5a5; }
 @media (prefers-color-scheme: dark) {
-  .admin-btn { background-color: #1e293b; border-color: #475569; color: #f1f5f9; }
-  .admin-btn:hover { background-color: #334155; }
-  .admin-btn-danger { color: #fca5a5; }
+  :root:not(.light) .admin-btn { background-color: #1e293b; border-color: #475569; color: #f1f5f9; }
+  :root:not(.light) .admin-btn:hover { background-color: #334155; }
+  :root:not(.light) .admin-btn-danger { color: #fca5a5; }
 }
 
 /* Admin tables: bold small-caps headers, row hover, and the row actions as chips. */
@@ -191,7 +195,8 @@
   color: #b91c1c;
   font-weight: 700;
 }
+.dark .admin-game main td button.text-red-500 { color: #fca5a5; background-color: rgb(239 68 68 / 0.18); }
 @media (prefers-color-scheme: dark) {
-  .admin-game main td button.text-red-500 { color: #fca5a5; background-color: rgb(239 68 68 / 0.18); }
+  :root:not(.light) .admin-game main td button.text-red-500 { color: #fca5a5; background-color: rgb(239 68 68 / 0.18); }
 }
 .admin-game main td button.text-red-500:hover { background-color: rgb(239 68 68 / 0.22); }

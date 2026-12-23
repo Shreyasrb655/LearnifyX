@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Phase 1C A8: the teacher's light / dark choice, on admin pages only, before the first paint (ThemeContext.jsx).
+      try { var c = localStorage.getItem('lx_admin_theme'); if (location.pathname.indexOf('/admin') === 0 && (c === 'dark' || c === 'light')) document.documentElement.classList.add(c); } catch (e) {}
+    </script>
     <title>LearnifyX — Smart Learning Platform</title>
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
