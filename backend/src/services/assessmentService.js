@@ -9,6 +9,8 @@ import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { SQL_HAND_IN_MS, isSqlUnavailable, sqlUnavailable } from '../tasks/sqlRunner.js';
 import { responseProblem } from '../tasks/logic/limits.js';
 import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
+import { UNSURE, itemKind } from '../tasks/logic/selfReport.js';
+import { qualifies } from './beginnerAccess.js';
 import { awardForAttempt } from './rewardService.js';
 import { markEvaluationCleared } from './evaluationGate.js';
 import { duringHandIn } from './ktRequests.js';
@@ -196,8 +198,10 @@ const timeLimitFor = (kind, testPool) => (kind === 'evaluation' ? TEST_TIME_LIMI
 async function resumedPayload(conn, attempt) {
   const questions = await servedQuestions(conn, attempt);
   const served = new Set(questions.map((q) => q.id));
-  const [rows] = await conn.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ? ORDER BY question_index, question_id', [attempt.id]);
-  const saved = rows.map((r) => ({ question_id: Number(r.question_id), response: parseJson(r.response) })).filter((r) => served.has(r.question_id) && isAnswered(r.response) && !responseProblem(r.response));
+  const [rows] = await conn.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ? ORDER BY question_index, question_id', [attempt.id]);
+  const saved = rows.map((r) => (r.self_report === UNSURE ? { question_id: Number(r.question_id), response: null, self_report: UNSURE }
+    : { question_id: Number(r.question_id), response: parseJson(r.response) }))
+    .filter((r) => served.has(r.question_id) && (r.self_report || (isAnswered(r.response) && !responseProblem(r.response))));
   return { ...attemptPayload(attempt, questions, true), saved_answers: saved };
 }
 
@@ -237,7 +241,8 @@ async function evaluationPool(conn, userId) {
      FROM topics t
      JOIN subjects s ON s.id = t.subject_id
      WHERE s.branch = ? AND s.semester = ?
-       AND EXISTS (SELECT 1 FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 1 AND q.presentation IS NOT NULL)
+       AND EXISTS (SELECT 1 FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 1 AND q.presentation IS NOT NULL
+                     AND (q.qtype <> 'task' OR q.task_verified = 1))
      ORDER BY s.name, t.order_index, t.id`,
     [user.branch, user.semester]
   );
@@ -304,7 +309,13 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
       [userId, kind, topicId, poolName]
     );
     if (existing) {
-      return resumedPayload(conn, existing);
+      const resumed = await resumedPayload(conn, existing);
+      if (kind !== 'evaluation' || resumed.questions.length) return resumed;
+      // Every question of this evaluation was removed since: it can never be done, so it ends here and a new one starts.
+      await conn.execute(
+        `UPDATE assessment_attempts SET status = 'abandoned', ended_reason = 'not_accepted', correct_count = 0, total_questions = 0, score_pct = 0,
+           completed_at = NOW(), time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW()) WHERE id = ?`, [existing.id]);
+      await conn.execute('DELETE FROM test_live_answers WHERE attempt_id = ?', [existing.id]);
     }
 
     if (kind === 'topic') {
@@ -530,6 +541,8 @@ export async function gradeAttempt(attemptId, answers, conn = pool, sqlResults =
     // question (meaningfulAnswer, decided from its type and spec, never from correctness). Anything less
     // is stored exactly like an untouched item. Topic and class tests keep the one-action rule.
     const counts = attempt.kind === 'evaluation' ? meaningfulAnswer(q, response) : isAnswered(response);
+    // Phase 1C: "I don't know this yet" (evaluation only) is no answer either; only self_report tells it apart.
+    const unsure = attempt.kind === 'evaluation' && itemKind(q, response, answer?.self_report) === 'unsure';
     let rubric = null;
     let is_correct; let partial_score;
     if (q.qtype === 'task') {
@@ -546,7 +559,7 @@ export async function gradeAttempt(attemptId, answers, conn = pool, sqlResults =
     partial_score = roundMarks(partial_score); // before any sum: what is stored is what counts
     if (is_correct) correctCount++;
     partialSum += partial_score;
-    outcomes.push({ question_id: q.id, position, is_correct: Boolean(is_correct), answered: counts });
+    outcomes.push({ question_id: q.id, position, is_correct: Boolean(is_correct), answered: counts, ...(unsure ? { unsure } : {}) });
 
     const t = perTopic.get(q.topic_id) ?? { topic_id: q.topic_id, name: q.topic_name, subject: q.subject_name, sum: 0, count: 0, answered: 0 };
     t.sum += partial_score;
@@ -561,15 +574,15 @@ export async function gradeAttempt(attemptId, answers, conn = pool, sqlResults =
     rows.push([attemptId, q.id, q.topic_id, position, answer && counts ? JSON.stringify(response) : null,
       !counts ? null : is_correct ? 1 : 0,
       partial_score, blank ? null : answer?.time_taken ?? null, answer && !blank ? secondsDown() : null,
-      rubric && !blank ? JSON.stringify(rubric) : null]);
+      rubric && !blank ? JSON.stringify(rubric) : null, unsure ? UNSURE : null]);
   }
 
   // Inserted after grading, so the slow part (task solvers) never runs while this attempt's rows are locked.
   for (const r of rows) {
     await conn.execute(
       `INSERT INTO assessment_answers
-         (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at, rubric)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r);
+         (attempt_id, question_id, topic_id, position, response, is_correct, partial_score, time_taken, answered_at, rubric, self_report)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r);
   }
 
   return {
@@ -623,7 +636,7 @@ const topicOutcomes = (attempt, outcomes) => (attempt.kind === 'topic' ? { answe
  */
 async function evaluationReview(conn, attemptId) {
   const [rows] = await conn.execute(
-    `SELECT a.position, a.question_id, a.response, a.is_correct, a.partial_score,
+    `SELECT a.position, a.question_id, a.response, a.is_correct, a.partial_score, a.self_report,
             q.qtype, q.prompt, q.options, q.correct, q.explanation, t.name AS topic_name, s.name AS subject_name
      FROM assessment_answers a
      JOIN assessment_questions q ON q.id = a.question_id
@@ -645,11 +658,17 @@ async function evaluationReview(conn, attemptId) {
     correct: parseJson(r.correct),
     explanation: r.explanation ?? null,
     answered: r.response !== null,
-    is_correct: Boolean(r.is_correct),
+    // Phase 1C: neither right nor wrong when the student said they don't know it yet.
+    unsure: r.self_report === UNSURE,
+    is_correct: r.self_report === UNSURE ? null : Boolean(r.is_correct),
     partial_score: Number(r.partial_score),
   }));
 }
-const evaluationExtras = async (conn, attempt) => (attempt.kind === 'evaluation' ? { review: await evaluationReview(conn, attempt.id) } : {});
+const evaluationExtras = async (conn, attempt) => {
+  if (attempt.kind !== 'evaluation') return {};
+  const review = await evaluationReview(conn, attempt.id);
+  return { review, unsure_count: review.filter((r) => r.unsure).length };
+};
 
 /**
  * Validate ownership + state, grade, close the attempt and update mastery, all in one transaction.
@@ -657,11 +676,16 @@ const evaluationExtras = async (conn, attempt) => (attempt.kind === 'evaluation'
 /** An evaluation is accepted only when at least this share of its tasks was answered. */
 export const EVAL_MIN_ANSWERED = EVAL_MIN; // shared with the client (tasks/logic/meaningful.js)
 export const neededAnswers = neededFor;
-function notAccepted(attemptId, answered, total) {
+/** attempt: its row as it is saved (kind, status, ended_reason, ended_by, total_questions, addressed_count, completed_at). */
+function notAccepted(attempt, answered, unsure) {
+  const total = Number(attempt.total_questions);
   const needed = neededAnswers(total);
   return {
-    attempt_id: attemptId, kind: 'evaluation', accepted: false, answered_count: answered, needed_count: needed, total_questions: total,
-    message: `Answer at least ${needed} of ${total} so Steve can personalise your lessons`,
+    attempt_id: attempt.id, kind: 'evaluation', accepted: false, answered_count: answered, needed_count: needed, total_questions: total,
+    // Phase 1C: said "I don't know this yet"; whether it counts toward beginner access; whether a teacher ended it.
+    unsure_count: unsure, qualifies: qualifies(attempt), ended_by_teacher: attempt.ended_by != null,
+    message: total ? `Answer at least ${needed} of ${total} so Steve can personalise your lessons`
+      : 'The questions of this check were removed, so it does not count. Please start a new one.',
   };
 }
 
@@ -688,12 +712,14 @@ export function lateBySeconds(attempt) {
  * wait for the same topics/questions rows. Retried whole on a deadlock; the status check in step 1 and
  * the rewards inside the transaction keep a retry from giving a second result or reward.
  * SQL answers are run before it begins (gradeSqlAnswers): if one cannot be checked, it never begins.
+ * endedBy: the teacher who ended the test. Saved in the same transaction as the result, so at no moment does an ended
+ * evaluation look like one the student handed in (beginnerAccess.js). Never taken from a request.
  * Nothing is written outside the transaction here; notifications about hand-ins are sent by the
  * callers after it commits (liveTestService strike hooks).
  */
-export async function submitAttempt(userId, attemptId, answers) {
+export async function submitAttempt(userId, attemptId, answers, { endedBy = null } = {}) {
   const received = Date.now();
-  return inTurn(`${userId}:${attemptId}`, () => handInNow(userId, attemptId, answers, received));
+  return inTurn(`${userId}:${attemptId}`, () => handInNow(userId, attemptId, answers, received, endedBy));
 }
 
 /**
@@ -709,7 +735,7 @@ async function inTurn(key, handIn) {
   try { return await mine; } finally { if (turns.get(key) === last) turns.delete(key); }
 }
 
-function handInNow(userId, attemptId, answers, received) {
+function handInNow(userId, attemptId, answers, received, endedBy) {
   const withSqlResults = (then) => async () => then(await gradeSqlAnswers(userId, attemptId, answers)); // before the transaction; a retry uses them again
   return duringHandIn(userId, withSqlResults((sqlResults) => withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
@@ -725,19 +751,23 @@ function handInNow(userId, attemptId, answers, received) {
     // logic-fixes 2.2: an evaluation (also one the timer or a teacher ended) counts only if enough tasks
     // were answered. Otherwise it is saved as not accepted: no knowledge, no XP/badge/streak, gate stays
     // locked, retake allowed. 'abandoned' keeps it out of every "completed" query.
-    if (attempt.kind === 'evaluation' && answeredCount < neededAnswers(graded.totalQuestions)) {
+    // Phase 1C: with an "unsure" in it, how many questions were dealt with is saved too: removing a topic later deletes answer
+    // rows, never this. An evaluation whose questions were all removed is not accepted either (0 of 0 is no evidence).
+    if (attempt.kind === 'evaluation' && (!graded.totalQuestions || answeredCount < neededAnswers(graded.totalQuestions))) {
+      const unsureCount = graded.outcomes.filter((o) => o.unsure).length;
       await conn.execute(
         `UPDATE assessment_attempts SET status = 'abandoned', ended_reason = 'not_accepted', correct_count = ?, total_questions = ?, score_pct = ?,
-           completed_at = NOW(), time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW()) WHERE id = ?`,
-        [graded.correctCount, graded.totalQuestions, graded.overallPct, attemptId]);
-      return notAccepted(attempt.id, answeredCount, graded.totalQuestions);
+           addressed_count = ?, ended_by = ?, completed_at = NOW(), time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW()) WHERE id = ?`,
+        [graded.correctCount, graded.totalQuestions, graded.overallPct, unsureCount ? answeredCount + unsureCount : null, endedBy, attemptId]);
+      const [[saved]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
+      return notAccepted(saved, answeredCount, unsureCount);
     }
     await conn.execute(
       `UPDATE assessment_attempts
-       SET status = 'completed', correct_count = ?, total_questions = ?, score_pct = ?, completed_at = NOW(),
-           time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW())${lateBy ? ", ended_reason = 'late'" : ''}
+       SET status = 'completed', correct_count = ?, total_questions = ?, score_pct = ?, completed_at = NOW(), ended_by = ?,
+           time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW())${endedBy ? ", ended_reason = 'admin_ended'" : lateBy ? ", ended_reason = 'late'" : ''}
        WHERE id = ?`,
-      [graded.correctCount, graded.totalQuestions, graded.overallPct, attemptId]
+      [graded.correctCount, graded.totalQuestions, graded.overallPct, endedBy, attemptId]
     );
 
     // class-tests: a class test is graded like any test but changes nothing else: no mastery,
@@ -794,8 +824,8 @@ function handInNow(userId, attemptId, answers, received) {
 export async function getAttemptResult(userId, attemptId) {
   const [[attempt]] = await pool.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
   if (attempt && attempt.user_id === userId && attempt.kind === 'evaluation' && attempt.ended_reason === 'not_accepted') {
-    const [[c]] = await pool.execute('SELECT COUNT(*) AS n FROM assessment_answers WHERE attempt_id = ? AND response IS NOT NULL', [attemptId]);
-    return notAccepted(attempt.id, Number(c.n), Number(attempt.total_questions));
+    const [[c]] = await pool.execute('SELECT COALESCE(SUM(response IS NOT NULL), 0) AS n, COALESCE(SUM(self_report = ?), 0) AS unsure FROM assessment_answers WHERE attempt_id = ?', [UNSURE, attemptId]);
+    return notAccepted(attempt, Number(c.n), Number(c.unsure));
   }
   if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
   if (attempt.status !== 'completed') throw ApiError.conflict(`This attempt is ${attempt.status}, not completed`);

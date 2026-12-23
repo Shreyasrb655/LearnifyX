@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { BEGINNER_ATTEMPTS, beginnerProgress } from './beginnerAccess.js';
 
 /**
  * The onboarding evaluation powers all personalisation, so a STUDENT must complete it before any
@@ -10,6 +11,9 @@ import pool from '../config/database.js';
  *   - they have a completed evaluation attempt (marked on first check), or
  *   - their branch + semester has no evaluation questions yet ('no_content': let through, with a notice).
  * A student without a branch or semester is gated ('profile_incomplete'): they set it in Profile first.
+ *
+ * Phase 1C: 'beginner' lets a student in provisionally after two honest evaluations that were not accepted
+ * (beginnerAccess.js). The evaluation stays open for them: nothing is written to users, and it is never remembered here.
  */
 
 export const GATE_MESSAGE = 'Take a short check first so Steve can personalise your lessons';
@@ -34,6 +38,7 @@ async function hasEvaluationContent(branch, semester) {
      JOIN topics t ON t.id = q.topic_id
      JOIN subjects s ON s.id = t.subject_id
      WHERE s.branch = ? AND s.semester = ? AND q.is_active = 1 AND q.is_evaluation = 1 AND q.presentation IS NOT NULL
+       AND (q.qtype <> 'task' OR q.task_verified = 1)
      LIMIT 1`,
     [branch, semester]
   );
@@ -41,8 +46,8 @@ async function hasEvaluationContent(branch, semester) {
 }
 
 /**
- * { required, reason, message?, notice?, in_progress? }
- * reason: admin | done | exempt | no_content | profile_incomplete | required
+ * { required, reason, message?, notice?, in_progress?, provisional?, since?, qualifying_attempts?, qualifying_needed? }
+ * reason: admin | done | exempt | no_content | profile_incomplete | beginner | required
  */
 export async function evaluationGateStatus(userId, role = 'STUDENT') {
   if (role !== 'STUDENT') return { required: false, reason: 'admin' };
@@ -75,10 +80,14 @@ export async function evaluationGateStatus(userId, role = 'STUDENT') {
     return { required: false, reason: 'no_content', notice: NO_CONTENT_NOTICE };
   }
 
-  const [[open]] = await pool.execute(
-    `SELECT 1 AS ok FROM assessment_attempts WHERE user_id = ? AND kind = 'evaluation' AND status = 'in_progress' LIMIT 1`, [id]
+  const [attempts] = await pool.execute(
+    `SELECT id, kind, status, ended_reason, ended_by, total_questions, addressed_count, completed_at
+     FROM assessment_attempts WHERE user_id = ? AND kind = 'evaluation'`, [id]
   );
-  return { required: true, reason: 'required', message: GATE_MESSAGE, in_progress: Boolean(open) };
+  const in_progress = attempts.some((a) => a.status === 'in_progress');
+  const { count, since } = beginnerProgress(attempts);
+  if (since) return { required: false, reason: 'beginner', provisional: true, since, in_progress };
+  return { required: true, reason: 'required', message: GATE_MESSAGE, in_progress, qualifying_attempts: count, qualifying_needed: BEGINNER_ATTEMPTS };
 }
 
 /** For tests and admin tools that change a student's state directly in the DB. */

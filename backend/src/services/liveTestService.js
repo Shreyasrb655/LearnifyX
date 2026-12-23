@@ -6,6 +6,7 @@ import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { SQL_HAND_IN_MS, isSqlUnavailable } from '../tasks/sqlRunner.js';
 import { responseProblem } from '../tasks/logic/limits.js';
 import { meaningfulAnswer } from '../tasks/logic/meaningful.js';
+import { UNSURE, itemKind, itemMark, mayReplace, validSelfReport } from '../tasks/logic/selfReport.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
 import { addMessage, cleanMessage, clearAttemptMessages, markReceipts, messagesFor } from './testMessageService.js';
 import { deviceLabel } from '../utils/userAgent.js';
@@ -61,6 +62,14 @@ export const isAnswered = (v) => (v && typeof v === 'object' && 'task' in v ? ta
   : !(v == null || v === '' || (Array.isArray(v) && v.length === 0)
     || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0)));
 
+/** What the rules about real attempts need of these questions: Map(id -> question). */
+async function questionsOf(ids) {
+  const [qs] = ids.length ? await pool.query('SELECT id, qtype, options, presentation FROM assessment_questions WHERE id IN (?)', [ids]) : [[]];
+  return new Map(qs.map((q) => [Number(q.id), q]));
+}
+/** Phase 1C: how many questions of an evaluation the student said they don't know yet; nothing for other tests. */
+const unsureOf = (a, rows) => (a.kind === 'evaluation' ? { unsure: rows.filter((r) => r.self_report === UNSURE).length } : {});
+
 /**
  * Phase 1A: while an evaluation runs, a live answer counts only when it is a real attempt at the served
  * question (the rule the hand-in applies). Fragments stay in test_live_answers as drafts. Other test
@@ -68,9 +77,7 @@ export const isAnswered = (v) => (v && typeof v === 'object' && 'task' in v ? ta
  */
 async function liveCounter(a) {
   if (a.kind !== 'evaluation') return (r) => isAnswered(json(r.response));
-  const served = json(a.served_question_ids) ?? [];
-  const [qs] = served.length ? await pool.query('SELECT id, qtype, options, presentation FROM assessment_questions WHERE id IN (?)', [served]) : [[]];
-  const byId = new Map(qs.map((q) => [q.id, q]));
+  const byId = await questionsOf(json(a.served_question_ids) ?? []);
   return (r) => { const q = byId.get(Number(r.question_id)); return Boolean(q) && meaningfulAnswer(q, json(r.response)); };
 }
 
@@ -124,11 +131,11 @@ export async function buildCard(attemptId) {
   const [events] = await pool.execute(
     'SELECT id, type, payload, actor_id, created_at FROM test_events WHERE attempt_id = ? ORDER BY id', [a.id]);
   const [answers] = await pool.execute(
-    'SELECT question_id, question_index, response, is_correct, partial_score FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+    'SELECT question_id, question_index, response, is_correct, partial_score, self_report FROM test_live_answers WHERE attempt_id = ?', [a.id]);
   // Once a test is graded, its answers come from the graded submission (assessment_answers), so the
   // answered count, the score and the final score always agree, whatever reached the socket.
   const [graded] = a.status === 'in_progress' ? [[]] : await pool.execute(
-    'SELECT question_id, position AS question_index, response, is_correct, partial_score FROM assessment_answers WHERE attempt_id = ?', [a.id]);
+    'SELECT question_id, position AS question_index, response, is_correct, partial_score, self_report FROM assessment_answers WHERE attempt_id = ?', [a.id]);
   const [subjects] = served.length ? await pool.query(
     `SELECT DISTINCT s.name FROM assessment_questions q JOIN topics t ON t.id = q.topic_id JOIN subjects s ON s.id = t.subject_id
       WHERE q.id IN (?) ORDER BY s.name`, [served]) : [[]];
@@ -195,6 +202,7 @@ export async function buildCard(attemptId) {
     extra_seconds: Number(a.extra_seconds ?? 0),
     question: { index: Math.min(index, Math.max(0, total - 1)), of: total },
     answered: answered.length,
+    ...unsureOf(a, rows),
     // Same formula as the grader's overall score: partial credit summed over every question served.
     live_score: {
       correct,
@@ -344,8 +352,10 @@ export async function reportReceipt(user, { attemptId, ids, state }) {
  * lose it, and the marks are stored only if the saved answer is still the one that was checked. onSaved tells the
  * caller that the next message of this page may be handled. The page sends all its answers again after a lost
  * connection: one that is saved already changes nothing.
+ * Phase 1C, evaluation only: selfReport 'unsure' says "I don't know this yet"; replaces lists the saved items this page
+ * knows (itemMark), so what an offline page sends late never takes the place of what another device did since.
  */
-export async function reportAnswer(user, { attemptId, questionId, index, response }, onSaved = () => {}) {
+export async function reportAnswer(user, { attemptId, questionId, index, response, selfReport, replaces }, onSaved = () => {}) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress') return;
   const served = json(a.served_question_ids) ?? [];
@@ -353,18 +363,16 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
   const problem = responseProblem(response);
   if (problem) throw ApiError.badRequest(problem);
+  if (!validSelfReport(selfReport)) throw ApiError.badRequest("selfReport must be 'unsure' or left out");
   if (chancesUsed(a)) throw ApiError.conflict('Your test is being handed in');
   // logic-fixes 2.1: a reset or untouched task is stored as no answer at all.
   if (!isAnswered(response)) response = null;
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
-  const [[had]] = await pool.execute('SELECT response, partial_score FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [a.id, qid]);
-  const again = Boolean(had) && isDeepStrictEqual(json(had.response), response);
-  if (!again) {
-    await pool.execute(
-      `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, 0, ?)
-       ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = 0, partial_score = VALUES(partial_score)`,
-      [a.id, qid, idx, JSON.stringify(response), response === null ? 0 : NOT_CHECKED]);
-  }
+  const q = a.kind === 'evaluation' ? (await questionsOf([qid])).get(qid) : null;
+  const kind = q ? itemKind(q, response, selfReport) : null;
+  const self = kind === 'unsure' ? UNSURE : null;
+  if (self) response = null;
+  const { had, again } = await saveLive(a, { qid, idx, response, self, kind, q, known: replaces });
   touch(a.id, again ? {} : { index: idx });
   onSaved();
   if (again && !isUnchecked(had)) return;
@@ -373,16 +381,51 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
     'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct, COALESCE(SUM(is_correct = 0 AND partial_score > 0), 0) AS partly, COALESCE(SUM(partial_score < 0), 0) AS unchecked FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
     [a.id]);
   if (a.kind === 'evaluation') { // Phase 1A: the same count the teacher's card and the hand-in use
-    const [live] = await pool.execute('SELECT question_id, response, is_correct, partial_score FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+    const [live] = await pool.execute('SELECT question_id, response, is_correct, partial_score, self_report FROM test_live_answers WHERE attempt_id = ?', [a.id]);
     const counted = live.filter(await liveCounter(a));
     c = { answered: counted.length, correct: counted.filter((r) => r.is_correct).length,
-      partly: counted.filter((r) => !r.is_correct && Number(r.partial_score) > 0).length, unchecked: counted.filter(isUnchecked).length };
+      partly: counted.filter((r) => !r.is_correct && Number(r.partial_score) > 0).length, unchecked: counted.filter(isUnchecked).length, ...unsureOf(a, live) };
   }
   if ((await attemptRow(a.id))?.status !== 'in_progress') return; // handed in while this was checked
   // The student may be on another question by now: then this event must not move "task x of n" back.
   const here = presence.get(a.id)?.index ?? idx;
   await track(a, 'answered', { index: idx, ...(here === idx ? {} : { at_index: here }), answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct), running_partly: Number(c.partly),
-    ...(Number(c.unchecked) ? { running_unchecked: Number(c.unchecked) } : {}) });
+    ...(c.unsure ? { unsure: c.unsure } : {}), ...(Number(c.unchecked) ? { running_unchecked: Number(c.unchecked) } : {}) });
+}
+
+/**
+ * Saves one live answer. { had, again }: what was there before, and whether that stays as it is (the same answer, or one
+ * this item may not replace). An "unsure" and an empty answer of an evaluation are written only over the very item they
+ * were compared with (mayReplace): when another device was faster, they are compared again.
+ */
+async function saveLive(a, { qid, idx, response, self, kind, q, known }) {
+  const text = JSON.stringify(response);
+  const marks = response === null ? 0 : NOT_CHECKED;
+  for (let round = 0; round < 10; round += 1) {
+    const [[had]] = await pool.execute('SELECT response, partial_score, self_report FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [a.id, qid]);
+    if (had && (had.self_report ?? null) === self && isDeepStrictEqual(json(had.response), response)) return { had, again: true };
+    if (!q || kind === 'counted') {
+      await pool.execute(
+        `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report) VALUES (?, ?, ?, ?, 0, ?, NULL)
+         ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = 0, partial_score = VALUES(partial_score), self_report = NULL`,
+        [a.id, qid, idx, text, marks]);
+      return { had, again: false };
+    }
+    if (had) {
+      const held = { kind: itemKind(q, json(had.response), had.self_report), mark: itemMark(json(had.response), had.self_report) };
+      if (!mayReplace({ kind, mark: itemMark(response, self) }, held, known)) return { had, again: true };
+    }
+    const [done] = had
+      ? await pool.execute(
+        `UPDATE test_live_answers SET question_index = ?, response = ?, is_correct = 0, partial_score = ?, self_report = ?
+          WHERE attempt_id = ? AND question_id = ? AND response <=> ? AND self_report <=> ?`,
+        [idx, text, marks, self, a.id, qid, had.response, had.self_report])
+      : await pool.execute(
+        'INSERT IGNORE INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report) VALUES (?, ?, ?, ?, 0, ?, ?)',
+        [a.id, qid, idx, text, marks, self]);
+    if (done.affectedRows) return { had, again: false };
+  }
+  throw ApiError.conflict('This answer is being changed somewhere else');
 }
 
 /** One check at a time for each attempt: an answer saved meanwhile is picked up by the check that is running. */
@@ -411,7 +454,7 @@ async function checkAll(a) {
     const g = await gradeLive(a, Number(r.question_id), r, json(r.response));
     if (Number(g.partial_score) === NOT_CHECKED) return;
     // Changed while it was checked: no marks from here, the next round checks the new answer.
-    await pool.execute('UPDATE test_live_answers SET is_correct = ?, partial_score = ? WHERE attempt_id = ? AND question_id = ? AND response = ?',
+    await pool.execute('UPDATE test_live_answers SET is_correct = ?, partial_score = ? WHERE attempt_id = ? AND question_id = ? AND response = ? AND self_report IS NULL',
       [g.is_correct ? 1 : 0, roundMarks(g.partial_score), a.id, r.question_id, r.response]);
   }
 }
@@ -437,22 +480,25 @@ async function gradeLive(a, qid, q, response) {
 /**
  * A student's hand-in could not be graded: what they handed in replaces the saved live answers, so nothing is
  * lost if the page closes, the teacher ends the test or its time runs out. A saved answer they took back since is
- * emptied; an unfinished one (Phase 1A: the page leaves those out) stays. True only when everything is saved.
+ * emptied; an unfinished one (Phase 1A: the page leaves those out) stays. The same for "I don't know this yet" (Phase 1C):
+ * one handed in is saved, one taken back is emptied. True only when everything is saved.
  */
 async function keepAnswers(a, answers) {
   const served = json(a.served_question_ids) ?? [];
-  const given = new Map(answers.filter((x) => isAnswered(x.response)).map((x) => [x.question_id, x.response]));
-  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  const questions = a.kind === 'evaluation' ? await questionsOf(served) : new Map();
+  const unsure = new Set(answers.filter((x) => questions.has(x.question_id) && itemKind(questions.get(x.question_id), x.response, x.self_report) === 'unsure').map((x) => x.question_id));
+  const given = new Map(answers.filter((x) => isAnswered(x.response) && !unsure.has(x.question_id)).map((x) => [x.question_id, x.response]));
+  const [rows] = await pool.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ?', [a.id]);
   const counts = await liveCounter(a);
-  const takenBack = new Set(rows.filter((r) => !given.has(Number(r.question_id)) && counts(r)).map((r) => Number(r.question_id)));
+  const takenBack = new Set(rows.filter((r) => !given.has(Number(r.question_id)) && (r.self_report || counts(r))).map((r) => Number(r.question_id)));
   for (const [i, qid] of served.entries()) {
-    if (!given.has(qid) && !takenBack.has(qid)) continue;
+    if (!given.has(qid) && !unsure.has(qid) && !takenBack.has(qid)) continue;
     // An answer that was already there keeps the marks it has (they are set before `response` changes).
     await pool.execute(
-      `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, 0, ?)
+      `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report) VALUES (?, ?, ?, ?, 0, ?, ?)
        ON DUPLICATE KEY UPDATE is_correct = IF(response <=> VALUES(response), is_correct, 0),
-         partial_score = IF(response <=> VALUES(response), partial_score, VALUES(partial_score)), response = VALUES(response)`,
-      [a.id, qid, i, JSON.stringify(given.get(qid) ?? null), given.has(qid) ? NOT_CHECKED : 0]);
+         partial_score = IF(response <=> VALUES(response), partial_score, VALUES(partial_score)), response = VALUES(response), self_report = VALUES(self_report)`,
+      [a.id, qid, i, JSON.stringify(given.get(qid) ?? null), given.has(qid) ? NOT_CHECKED : 0, unsure.has(qid) ? UNSURE : null]);
   }
   return true;
 }
@@ -594,8 +640,10 @@ async function handInLeftWindow(a) {
 
 /** What the server holds of a running test, as a hand-in. An answer no page could have sent (saved by an older version) counts as none. */
 async function savedAnswers(attemptId) {
-  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [attemptId]);
-  return rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response) && !responseProblem(r.response));
+  const [rows] = await pool.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ?', [attemptId]);
+  return rows.map((r) => (r.self_report === UNSURE ? { question_id: r.question_id, response: null, self_report: UNSURE }
+    : { question_id: r.question_id, response: json(r.response) }))
+    .filter((r) => r.self_report || (isAnswered(r.response) && !responseProblem(r.response)));
 }
 
 /** Admin: set a running class-test attempt's switch count back to 0 (logged as an event). */
@@ -668,12 +716,12 @@ export async function endTest(admin, attemptId) {
   if (!a || !isMonitoredTest(a.kind, a.test_pool)) throw ApiError.notFound('Test not found');
   if (a.status !== 'in_progress') throw ApiError.conflict('This test has already finished');
   const answers = await savedAnswers(a.id);
-  // The normal submit path grades it (grader unchanged), so mastery/evaluation results stay consistent.
-  const result = await assessmentService.submitAttempt(a.user_id, a.id, answers).catch((err) => {
+  // The normal submit path grades it (grader unchanged), so mastery/evaluation results stay consistent. It also saves
+  // who ended the test, in the same transaction.
+  const result = await assessmentService.submitAttempt(a.user_id, a.id, answers, { endedBy: admin.id }).catch((err) => {
     if (isSqlUnavailable(err)) err.message = 'The answers could not be checked just now. The test is still running and nothing is lost. Please press End test again.';
     throw err;
   });
-  await pool.execute("UPDATE assessment_attempts SET ended_by = ?, ended_reason = CASE WHEN ended_reason = 'not_accepted' THEN ended_reason ELSE 'admin_ended' END WHERE id = ?", [admin.id, a.id]);
   await track(a, 'ended_by_admin', { by: admin.email, answered: result.answered_count ?? answers.length, score_pct: result.overall_pct }, admin.id);
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id });
   await clearPresence(a.id);
