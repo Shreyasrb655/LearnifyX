@@ -76,6 +76,26 @@ test('every migration since 07 (and 02) can run again and loses no data', async 
   }
 });
 
+test('Phase 1C on a database with students, answers and results: three empty columns, nothing else changes, also when run again', async () => { // on the rows seeded above
+  const added = [['assessment_answers', 'self_report'], ['test_live_answers', 'self_report'], ['assessment_attempts', 'addressed_count']];
+  for (const [t, c] of added) await conn.query(`ALTER TABLE ${t} DROP COLUMN ${c}`); // the database as it was before
+  const [[u]] = await conn.query("SELECT id FROM users WHERE role = 'STUDENT' LIMIT 1");
+  const [[q]] = await conn.query('SELECT id, topic_id FROM assessment_questions LIMIT 1');
+  const [a] = await conn.query("INSERT INTO assessment_attempts (user_id, kind, status, total_questions, correct_count, score_pct, ended_reason, completed_at) VALUES (?, 'evaluation', 'abandoned', 11, 0, 0, 'not_accepted', NOW()), (?, 'evaluation', 'completed', 11, 7, 63.64, NULL, NOW())", [u.id, u.id]);
+  await conn.query("INSERT INTO assessment_answers (attempt_id, question_id, topic_id, position, response, is_correct, partial_score) VALUES (?, ?, ?, 0, NULL, NULL, 0), (?, ?, ?, 0, '\"A\"', 1, 1)", [a.insertId, q.id, q.topic_id, a.insertId + 1, q.id, q.topic_id]);
+  const tables = ['assessment_answers', 'assessment_attempts', 'test_live_answers', 'users', 'topic_mastery', 'user_rewards'];
+  const all = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await conn.query(`SELECT * FROM ${t}`))[0]])));
+  const old = await all();
+  for (const f of ['30_beginner_access.sql', 'tidb_30_beginner_access.sql', '30_beginner_access.sql']) {
+    await runFile(conn, f, db.target);
+    const now = await all();
+    for (const [t, c] of added) for (const r of now[t]) { assert.equal(r[c], null, `${t}.${c} was filled in`); delete r[c]; }
+    assert.deepEqual(now, old, f);
+  }
+  assert.deepEqual(await describeSchema(conn), first, 'the same tables as a new database');
+  await conn.query('DELETE FROM assessment_attempts WHERE id IN (?, ?)', [a.insertId, a.insertId + 1]);
+});
+
 test('a file that says it can run again is never on the run-once list', () => {
   for (const f of once) assert.doesNotMatch(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'), /safe to re-run/i, f);
 });

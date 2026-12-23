@@ -1,6 +1,7 @@
 import { body, param } from 'express-validator';
 import { listAtMost } from '../middleware/bodyLimits.js';
 import { responseProblem } from '../tasks/logic/limits.js';
+import { validSelfReport } from '../tasks/logic/selfReport.js';
 import { ApiError } from '../utils/ApiError.js';
 
 export const attemptIdParamValidator = [
@@ -30,5 +31,7 @@ export const submitAttemptValidator = [
   answersInBounds,
   body('answers').isArray({ max: MAX_ANSWERS }).withMessage('answers must be an array'),
   body('answers.*.question_id').isInt({ min: 1 }).withMessage('question_id must be a positive integer').toInt(),
-  body('answers.*.time_taken').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('time_taken must be a non-negative integer').toInt()
+  body('answers.*.time_taken').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('time_taken must be a non-negative integer').toInt(),
+  // Phase 1C: "I don't know this yet". Exactly 'unsure' or nothing (a list holding it is refused too).
+  body('answers').custom((list) => !Array.isArray(list) || list.every((a) => validSelfReport(a?.self_report))).withMessage("self_report must be 'unsure' or left out")
 ];
