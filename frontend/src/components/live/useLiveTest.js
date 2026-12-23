@@ -3,6 +3,8 @@ import { openSocket, request } from '../../services/socket';
 import { deviceHints } from '../../services/deviceHints';
 import { assessmentService } from '../../services/assessmentService';
 import { clearDraft } from '../assessment/assessmentUtils';
+import { UNSURE, itemMark } from '../tasks/logic/selfReport.js';
+import { addMark, confirmMark } from '../evaluation/attemptState.js';
 
 export const IDLE_AFTER_MS = 2 * 60 * 1000;
 const ANSWER_DEBOUNCE_MS = 700;
@@ -12,9 +14,11 @@ const ANSWER_DEBOUNCE_MS = 700;
  * Sends: join, answer changes (debounced), the question on screen, focus lost/regained
  * (visibilitychange + window blur/focus), idle after 2 minutes without input. The server sees
  * disconnects itself. Receives only time added and "ended by admin": never anything about answers.
+ * Phase 1C, evaluation only: unsure (by question id) and marks, a ref by question id with what the server may hold
+ * (attemptState.addMark): every answer says what it takes the place of. onConfirmed: the server has one, marks is shorter.
  * Returns { limitSeconds, addedMinutes, ended } to merge into the runner.
  */
-export function useLiveTest({ attempt, index, answers, enabled = true }) {
+export function useLiveTest({ attempt, index, answers, unsure = null, marks = null, onConfirmed = null, enabled = true }) {
   const attemptId = attempt?.attempt_id;
   const active = Boolean(enabled && attempt?.monitored && attemptId);
   const socketRef = useRef(null);
@@ -30,25 +34,39 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
 
   // Answer changes, debounced per question (a slider drag sends once it settles).
   // What the server holds, as far as this page knows: a difference (also a cleared answer) is sent.
-  const [held] = useState(() => Object.fromEntries((attempt?.saved_answers ?? []).map((a) => [a.question_id, JSON.stringify(a.response)])));
+  const [held] = useState(() => Object.fromEntries((attempt?.saved_answers ?? []).map((a) => [a.question_id, a.self_report ?? JSON.stringify(a.response)])));
   const sent = useRef(held);
   const pending = useRef({});
   const queued = useRef({});
-  const onScreen = useRef({ index, answers });
-  useEffect(() => { onScreen.current = { index, answers }; }, [index, answers]);
+  const messageNo = useRef(0);
+  const confirmed = useRef(onConfirmed);
+  useEffect(() => { confirmed.current = onConfirmed; }, [onConfirmed]);
+  const onScreen = useRef({ index, answers, unsure });
+  useEffect(() => { onScreen.current = { index, answers, unsure }; }, [index, answers, unsure]);
   const send = useCallback((qid, i, key, response) => {
     clearTimeout(pending.current[qid]);
     delete queued.current[qid];
     sent.current[qid] = key;
-    socketRef.current?.emit('test:answer', { attemptId, questionId: qid, index: i, response });
-  }, [attemptId]);
+    const message = { attemptId, questionId: qid, index: i, response };
+    if (!marks) { socketRef.current?.emit('test:answer', message); return; }
+    const said = key === UNSURE ? UNSURE : null;
+    const n = messageNo.current += 1;
+    const known = marks.current[qid] ?? [];
+    marks.current[qid] = addMark(known, n, itemMark(response, said));
+    socketRef.current?.emit('test:answer', { ...message, ...(said ? { selfReport: said } : {}), replaces: known.map((e) => e.mark) }, (res) => {
+      if (!res?.ok || !socketRef.current) return; // the page is gone: a new one has its own list
+      marks.current[qid] = confirmMark(marks.current[qid], n);
+      confirmed.current?.();
+    });
+  }, [attemptId, marks]);
   // After every (re)connect: what was sent while the connection was lost may never have arrived, so every answer on
   // the page goes again, also one that was cleared. The server skips what it has already.
   const sendAll = useCallback(() => {
     (attempt?.questions ?? []).forEach((q, i) => {
-      const value = onScreen.current.answers?.[q.question_id] ?? null;
-      if (value === null && !(q.question_id in sent.current)) return; // never answered
-      send(q.question_id, i, JSON.stringify(value), value);
+      const said = Boolean(onScreen.current.unsure?.[q.question_id]);
+      const value = said ? null : onScreen.current.answers?.[q.question_id] ?? null;
+      if (value === null && !said && !(q.question_id in sent.current)) return; // never answered
+      send(q.question_id, i, said ? UNSURE : JSON.stringify(value), value);
     });
     socketRef.current?.emit('test:position', { attemptId, index: onScreen.current.index });
   }, [attempt, attemptId, send]);
@@ -204,15 +222,17 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
     if (!active) return undefined;
     const ids = (attempt.questions ?? []).map((q) => q.question_id);
     for (const [i, qid] of ids.entries()) {
-      const value = answers?.[qid];
-      const key = JSON.stringify(value ?? null);
-      if ((sent.current[qid] ?? 'null') === key) continue;
+      const said = Boolean(unsure?.[qid]);
+      const value = said ? null : answers?.[qid];
+      const key = said ? UNSURE : JSON.stringify(value ?? null); // an answer 'unsure' would be '"unsure"'
+      // Back at what the server has: a change still waiting would now send something the page no longer shows.
+      if ((sent.current[qid] ?? 'null') === key) { clearTimeout(pending.current[qid]); delete queued.current[qid]; continue; }
       clearTimeout(pending.current[qid]);
       queued.current[qid] = () => send(qid, i, key, value ?? null);
       pending.current[qid] = setTimeout(queued.current[qid], ANSWER_DEBOUNCE_MS);
     }
     return undefined;
-  }, [active, attempt, answers, send]);
+  }, [active, attempt, answers, unsure, send]);
 
   const markSeen = (ids) => {
     if (!ids.length) return;

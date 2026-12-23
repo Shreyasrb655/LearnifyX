@@ -98,6 +98,7 @@ test('same device: its own draft wins, and an answer cleared without a connectio
 
   await sql.fill(''); await go(1); await sql.fill('SELECT 11');
   await expect.poll(() => page.evaluate((i) => localStorage.getItem(`learnifyx.assessment.${i}`), id)).toContain('SELECT 11');
+  await expect.poll(async () => (await held(id)).length).toBe(1); // the cleared answer has arrived, so nothing is on its way below
   await page.close();
   await db().query('DELETE FROM test_live_answers WHERE attempt_id = ?', [id]); // as if the server had heard of neither change
   for (const [i, [q]] of before.entries()) await db().query('INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, 0, 0)', [id, q, i, JSON.stringify({ task: 'sql_query', sql: `SELECT ${i + 1}` })]);

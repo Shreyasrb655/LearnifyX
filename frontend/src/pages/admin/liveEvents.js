@@ -34,7 +34,7 @@ const outcome = (p) => (hasScore(p) ? `score ${p.score_pct}%` : 'not accepted: t
 export function eventText(e) {
   const p = e.payload ?? {};
   const base = EVENT_LABEL[e.type] ?? e.type;
-  if (e.type === 'answered') return `${base} Q${(p.index ?? 0) + 1} (${p.answered}/${p.of} answered, ${rightText(p.running_correct, p.running_partly, p.running_unchecked)} so far)`;
+  if (e.type === 'answered') return `${base} Q${(p.index ?? 0) + 1} (${p.answered}/${p.of} answered${p.unsure ? `, ${p.unsure} "I don't know"` : ''}, ${rightText(p.running_correct, p.running_partly, p.running_unchecked)} so far)`;
   if (e.type === 'focus_lost') return `${base}${p.via === 'visibility' ? ' (switched tab or app)' : ' (window lost focus)'}`;
   if (e.type === 'time_added') return `${base}: +${p.minutes} min by ${p.by}`;
   if (e.type === 'ended_by_admin') return `${base} (${p.by}), ${outcome(p)}`;

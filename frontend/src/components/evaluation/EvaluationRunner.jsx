@@ -1,12 +1,13 @@
 import TestMessages from '../live/TestMessages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clock, Loader2, Pause } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, CircleHelp, Clock, Loader2, Pause } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import { useElapsedTimer, formatSeconds } from '../../hooks/useElapsedTimer';
 import { useMediaQuery } from '../scene/engine/useMediaQuery';
 import { topicVars } from '../scene/topicTheme';
-import { readDraft, saveDraft, startingAnswers, clearDraft, readCachedResult, cacheResult } from '../assessment/assessmentUtils';
-import { attemptState, neededAnswers, notCountedHint, shortfallText } from './attemptState';
+import { readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from '../assessment/assessmentUtils';
+import { UNSURE, itemMark } from '../tasks/logic/selfReport.js';
+import { attemptState, countsText, neededAnswers, notCountedHint, shortfallText, startingState } from './attemptState';
 import EvalQuestion from './EvalInteractive';
 import EvalCoach from './EvalCoach';
 import { coachLine, IDLE_STEPS } from './coachLines';
@@ -20,7 +21,17 @@ import { LiveTestNotice } from '../live/LiveTestNotice';
  * Steve (EvalCoach) only hears progress, time and effort through coachLine; answers never reach him.
  * Phase 1A: a question counts only once it is a real attempt by the server's rule (attemptState); a
  * started one shows as in progress and stays in this device's draft.
+ * Phase 1C: "I don't know this yet" is a fourth state. The work already done stays here and comes back when it is pressed
+ * again; while it is chosen, only the choice is sent, never that work.
  */
+
+/** The dots tell the four states apart by a sign too, not only by colour. */
+const DOT = {
+  counted: { sign: '✓', cls: 'topic-progress text-white', word: ', attempted' },
+  in_progress: { sign: '…', cls: 'bg-white text-scene-ink', word: ', in progress' },
+  unsure: { sign: '?', cls: 'border-dashed bg-white text-scene-ink', word: ", marked I don't know this yet" },
+  untouched: { sign: '', cls: 'bg-scene-line', word: '' },
+};
 
 /** Subjects in the order the test serves them, each with its question indexes. */
 function subjectGroups(questions) {
@@ -34,11 +45,11 @@ function subjectGroups(questions) {
   return groups;
 }
 
-function SubjectProgress({ groups, questions, answers, index, onJump }) {
+function SubjectProgress({ groups, states, index, onJump }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2" data-testid="subject-progress">
       {groups.map((g) => {
-        const done = g.indexes.filter((i) => attemptState(questions[i], answers[questions[i].question_id]) === 'counted').length;
+        const done = g.indexes.filter((i) => states[i] === 'counted').length;
         const pct = Math.round((done / g.indexes.length) * 100);
         return (
           <div key={g.name} data-subject={g.name} data-answered={done} data-total={g.indexes.length}>
@@ -52,11 +63,12 @@ function SubjectProgress({ groups, questions, answers, index, onJump }) {
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5" aria-label={`${g.name} questions`}>
               {g.indexes.map((i) => {
-                const st = attemptState(questions[i], answers[questions[i].question_id]);
+                const st = states[i];
+                const dot = DOT[st];
                 return (
                   <button key={i} type="button" onClick={() => onJump(i)} aria-current={i === index ? 'step' : undefined}
-                    aria-label={`Question ${i + 1}${st === 'counted' ? ', attempted' : st === 'in_progress' ? ', in progress' : ''}`} data-q-dot={i} data-state={st}
-                    className={`h-3.5 w-3.5 rounded-full border-2 transition-transform ${i === index ? 'scale-125 border-scene-ink' : st === 'in_progress' ? 'border-scene-ink-soft' : 'border-transparent'} ${st === 'counted' ? 'topic-progress' : 'bg-scene-line'}`} />
+                    aria-label={`Question ${i + 1}${dot.word}`} data-q-dot={i} data-state={st}
+                    className={`grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-black leading-none transition-transform ${i === index ? 'scale-110 border-scene-ink' : st === 'in_progress' || st === 'unsure' ? 'border-scene-ink-soft' : 'border-transparent'} ${dot.cls}`}><span aria-hidden="true">{dot.sign}</span></button>
                 );
               })}
             </div>
@@ -72,12 +84,18 @@ function SubjectProgress({ groups, questions, answers, index, onJump }) {
 export const EVAL_THEME_TOPIC = 42;
 
 const unansweredText = (n) => (n === 1 ? '1 question is unanswered.' : `${n} questions are unanswered.`);
+const unsureText = (n) => `${n === 1 ? '1 question is' : `${n} questions are`} marked "I don't know this yet".`;
 
 export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const { attempt_id: attemptId, questions } = attempt;
   const [draft] = useState(() => readDraft(attemptId));
   const [index, setIndex] = useState(() => Math.min(draft?.index ?? 0, questions.length - 1));
-  const [answers, setAnswers] = useState(() => startingAnswers(attempt, draft));
+  const [starting] = useState(() => startingState(attempt, draft));
+  const [answers, setAnswers] = useState(starting.answers);
+  const [unsure, setUnsure] = useState(starting.unsure); // question id -> true, or false when taken back
+  // What the server may hold of each question (useLiveTest keeps it up to date): an "unsure" says what it takes the place of.
+  const marks = useRef(null);
+  if (marks.current === null) marks.current = Object.fromEntries((attempt.saved_answers ?? []).map((a) => [a.question_id, [{ n: 0, mark: itemMark(a.response, a.self_report) }]]));
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -95,13 +113,19 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
     times.current[id] = (times.current[id] ?? 0) + (Date.now() - shownAt.current) / 1000;
     shownAt.current = Date.now();
   }, [questions, index]);
-  useEffect(() => { saveDraft(attemptId, { index, answers, times: times.current }); }, [attemptId, index, answers]);
+  const keepDraft = useCallback(() => saveDraft(attemptId, {
+    index, answers, times: times.current,
+    unsure: Object.fromEntries(Object.entries(unsure).map(([id, on]) => [id, on ? { marks: (marks.current[id] ?? []).map((e) => e.mark) } : null])),
+  }), [attemptId, index, answers, unsure]);
+  useEffect(() => { keepDraft(); }, [keepDraft]);
 
   // ---------- Steve: progress, time and effort only ----------
-  const states = questions.map((q) => attemptState(q, answers[q.question_id]));
+  const states = questions.map((q) => attemptState(q, answers[q.question_id], unsure[q.question_id]));
   const counts = (q) => states[questions.indexOf(q)] === 'counted';
   const answeredCount = states.filter((x) => x === 'counted').length;
   const inProgress = states.filter((x) => x === 'in_progress').length;
+  const unsureCount = states.filter((x) => x === 'unsure').length;
+  const isUnsure = states[index] === 'unsure';
   const needed = neededAnswers(questions.length);
   // personalise-fixes 4: a topic is judged on the tasks answered in it; one with none stays Not assessed.
   const blankTopics = new Set(questions.filter((q) => !counts(q)).map((q) => q.topic_id));
@@ -136,13 +160,25 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   };
 
   const setAnswer = (value) => {
-    const was = attemptState(question, answers[question.question_id]) === 'counted';
+    const was = states[index] === 'counted';
     const now = attemptState(question, value) === 'counted';
     setAnswers((prev) => ({ ...prev, [question.question_id]: value }));
+    if (isUnsure) setUnsure((prev) => ({ ...prev, [question.question_id]: false })); // working on it again
     lastInput.current = Date.now();
     idleLevel.current = 0;
     // Only the count of answered questions moves Steve, never what was answered.
     if (!was && now) cue('answered', { answered: answeredCount + 1, secondsOnQuestion: Math.round(onSeconds()) });
+  };
+
+  // A second press on the same question within a moment is a shaky finger, not a change of mind.
+  const toggled = useRef({ id: null, at: 0 });
+  const toggleUnsure = () => {
+    const now = Date.now();
+    if (toggled.current.id === question.question_id && now - toggled.current.at < 400) return;
+    toggled.current = { id: question.question_id, at: now };
+    lastInput.current = now;
+    idleLevel.current = 0;
+    setUnsure((prev) => ({ ...prev, [question.question_id]: !isUnsure }));
   };
 
   // Idle: no input on this question for a while.
@@ -168,9 +204,11 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
     flushTime();
     setSubmitting(true);
     setError('');
-    const payload = questions
-      .filter((q) => attemptState(q, answers[q.question_id]) === 'counted')
-      .map((q) => ({ question_id: q.question_id, response: answers[q.question_id], time_taken: Math.round(times.current[q.question_id] ?? 0) }));
+    const payload = questions.flatMap((q) => {
+      const st = attemptState(q, answers[q.question_id], unsure[q.question_id]);
+      if (st === 'unsure') return [{ question_id: q.question_id, response: null, self_report: UNSURE }];
+      return st === 'counted' ? [{ question_id: q.question_id, response: answers[q.question_id], time_taken: Math.round(times.current[q.question_id] ?? 0) }] : [];
+    });
     try {
       const res = await assessmentService.submit(attemptId, payload);
       clearDraft(attemptId);
@@ -187,10 +225,10 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
       sending.current = false;
       setSubmitting(false);
     }
-  }, [submitting, flushTime, questions, answers, attemptId, onComplete]);
+  }, [submitting, flushTime, questions, answers, unsure, attemptId, onComplete]);
 
   // Phase 13 C: admins watch this test live (events only; nothing about answers comes back here).
-  const live = useLiveTest({ attempt, index, answers });
+  const live = useLiveTest({ attempt, index, answers, unsure, marks, onConfirmed: () => { if (!sending.current) keepDraft(); } });
   const submitRef = useRef(submit);
   useEffect(() => { submitRef.current = submit; }, [submit]);
   // Time's up: submit what's answered, no confirmation (unanswered topics stay Not assessed).
@@ -211,7 +249,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   // eval-gate: the evaluation can be paused (answers stay in this device's draft) and resumed.
   const pause = () => {
     flushTime();
-    saveDraft(attemptId, { index, answers, times: times.current });
+    keepDraft();
     onPause?.();
   };
 
@@ -232,7 +270,8 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
             <Clock className="h-4 w-4" /> {formatSeconds(remainingSeconds ?? elapsedSeconds)}
           </div>
         </div>
-        <SubjectProgress groups={groups} questions={questions} answers={answers} index={index} onJump={goTo} />
+        <SubjectProgress groups={groups} states={states} index={index} onJump={goTo} />
+        <p className="mt-3 text-sm font-bold tabular-nums text-scene-ink-soft" data-testid="eval-counts">{countsText({ counted: answeredCount, unsure: unsureCount, total: questions.length })}</p>
         <LiveTestNotice added={live.addedMinutes} />
       </div>
 
@@ -241,10 +280,26 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
       <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_15rem] gap-5' : ''}>
         <div className="space-y-5 min-w-0">
           <div className="scene-card edge-result p-5 sm:p-8">
-            <EvalQuestion key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
+            <div className={isUnsure ? 'opacity-60' : ''}>
+              <EvalQuestion key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
+            </div>
             {states[index] === 'in_progress' && (
               <p className="mt-4 text-sm font-semibold text-scene-ink-soft" role="status" data-testid="not-counted">{notCountedHint(question)}</p>
             )}
+            <div className="mt-5 border-t-2 border-scene-line pt-4">
+              <button type="button" onClick={toggleUnsure} disabled={submitting} aria-pressed={isUnsure} data-testid="unsure-toggle"
+                className="scene-tool tone-topic min-h-11 px-4 py-2">
+                {isUnsure ? <Check className="h-4 w-4" aria-hidden="true" /> : <CircleHelp className="h-4 w-4" aria-hidden="true" />} I don&apos;t know this yet
+              </button>
+              <div role="status">
+                {isUnsure && (
+                  <p className="mt-3 text-sm font-semibold text-scene-ink-soft" data-testid="unsure-note">
+                    That&apos;s okay. This won&apos;t be marked as a wrong answer. You can learn it step by step. It does not count toward
+                    completing the evaluation, but it can help you start from the basics. Press it again to go back to your answer.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Phase 15: two equal columns, so both buttons fit a narrow phone */}
@@ -271,7 +326,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
                 <Pause className="h-4 w-4" aria-hidden="true" /> Pause test
               </button>
             ) : <span />}
-            {!isLast && (answeredCount > 0 || inProgress > 0) && (
+            {!isLast && (answeredCount > 0 || inProgress > 0 || unsureCount > 0) && (
               <button type="button" onClick={finish} disabled={submitting} data-testid="finish-now"
                 className="text-sm font-semibold text-scene-ink-soft underline-offset-4 hover:text-scene-ink hover:underline">
                 Finish and submit now
@@ -281,16 +336,16 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
 
           {confirming && (
             <div ref={confirmRef} className="scene-card edge-formula p-5" role="alertdialog" aria-labelledby="confirm-submit-title" aria-describedby="confirm-submit-body" data-testid="confirm-submit"
-              data-unanswered={unanswered} data-attempted={answeredCount} data-needed={needed} data-in-progress={inProgress}>
-              <p id="confirm-submit-title" className="font-bold text-scene-ink">{short ? 'Not enough questions attempted yet' : 'Finish and submit now?'}</p>
+              data-unanswered={unanswered} data-attempted={answeredCount} data-needed={needed} data-in-progress={inProgress} data-unsure={unsureCount}>
+              <p id="confirm-submit-title" className="font-bold text-scene-ink">{short && answeredCount + unsureCount < needed ? 'Not enough questions attempted yet' : 'Finish and submit now?'}</p>
               <p id="confirm-submit-body" className="mt-1 text-sm text-scene-ink-soft">
                 {short ? (
                   // Phase 1A: the exact count and the minimum, without saying what is right or wrong.
-                  <strong className="text-scene-ink" data-testid="shortfall">{shortfallText({ counted: answeredCount, total: questions.length, inProgress })}</strong>
+                  <strong className="text-scene-ink" data-testid="shortfall">{shortfallText({ counted: answeredCount, total: questions.length, inProgress, unsure: unsureCount })}</strong>
                 ) : (
                   <>
                     {/* personalise-fixes 4: an unanswered evaluation task is no evidence, not a wrong answer. */}
-                    <strong className="text-scene-ink">{unansweredText(unanswered)}</strong>{' '}
+                    <strong className="text-scene-ink">{[unanswered - unsureCount ? unansweredText(unanswered - unsureCount) : '', unsureCount ? unsureText(unsureCount) : ''].filter(Boolean).join(' ')}</strong>{' '}
                     {partlyBlank ? 'Topics with no answer stay Not assessed; the others are judged on the tasks you answered.'
                       : unanswered === 1 ? 'That topic stays Not assessed.' : 'Those topics stay Not assessed.'}
                   </>

@@ -68,7 +68,7 @@ export function coachLine(event, rawCtx = {}) {
       if (answered % 4 === 0) return line(`steady:${answered}`, pick(STEADY, answered / 4), 'talk', 'idle');
       return null;
     case 'idle':
-      if (ctx.idleLevel === 2) return line(`idle2:${index}`, "No rush. If you're not sure, give your best guess or come back to it later.", 'think', 'think');
+      if (ctx.idleLevel === 2) return line(`idle2:${index}`, "No rush. Come back to it later, or say you don't know this yet. Both are fine.", 'think', 'think');
       return line(`idle1:${index}`, 'Take your time. Read it once more if you like.', 'think', 'think');
     default:
       return null;

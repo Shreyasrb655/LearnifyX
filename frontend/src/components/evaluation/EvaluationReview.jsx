@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Minus, X } from 'lucide-react';
+import { Check, ChevronDown, CircleHelp, Minus, X } from 'lucide-react';
 
 /**
  * Phase 13 B: the evaluation's answers, revealed only here on the results page (the submit response's
@@ -33,13 +33,16 @@ function textOf(item, value) {
 function Item({ item, n }) {
   const [open, setOpen] = useState(false);
   const partial = !item.is_correct && item.partial_score > 0;
-  const mark = item.is_correct
+  // Phase 1C: said "I don't know this yet": neither right nor wrong.
+  const mark = item.unsure
+    ? { Icon: CircleHelp, cls: 'border-card-border bg-app-bg text-text-muted', word: "You said you didn't know this yet" }
+    : item.is_correct
     ? { Icon: Check, cls: 'border-positive/40 bg-positive/10 text-positive', word: 'Correct' }
     : !item.answered
       ? { Icon: Minus, cls: 'border-card-border bg-app-bg text-text-muted', word: 'Skipped' }
       : { Icon: X, cls: 'border-red-400/40 bg-red-500/10 text-red-400', word: partial ? `Partly right (${Math.round(item.partial_score * 100)}%)` : 'Not quite' };
   return (
-    <li className="rounded-xl border border-card-border" data-review-q={item.question_id} data-review-correct={item.is_correct ? 'true' : 'false'}>
+    <li className="rounded-xl border border-card-border" data-review-q={item.question_id} data-review-correct={item.unsure ? 'unsure' : item.is_correct ? 'true' : 'false'}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className="flex w-full items-start gap-3 p-3 text-left">
         <span className={`mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${mark.cls}`}>
@@ -50,7 +53,8 @@ function Item({ item, n }) {
       </button>
       {open && (
         <div className="space-y-1.5 break-words border-t border-card-border px-3 py-3 text-sm">
-          <p><span className="text-text-muted">{mark.word}. Your answer: </span><span className="font-medium text-text-main">{textOf(item, item.response) ?? 'no answer'}</span></p>
+          {item.unsure ? <p className="text-text-muted">{mark.word}.</p>
+            : <p><span className="text-text-muted">{mark.word}. Your answer: </span><span className="font-medium text-text-main">{textOf(item, item.response) ?? 'no answer'}</span></p>}
           {!item.is_correct && <p><span className="text-text-muted">Answer: </span><span className="font-medium text-text-main">{textOf(item, item.correct)}</span></p>}
           {item.explanation && <p className="text-text-muted">{item.explanation}</p>}
         </div>
@@ -73,7 +77,7 @@ export default function EvaluationReview({ review }) {
       <div className="space-y-5">
         {subjects.map((s) => (
           <section key={s.name}>
-            <h4 className="mb-2 text-sm font-semibold text-text-muted">{s.name} · {s.items.filter((i) => i.is_correct).length}/{s.items.length} correct</h4>
+            <h4 className="mb-2 text-sm font-semibold text-text-muted">{s.name} · {s.items.filter((i) => i.is_correct).length}/{s.items.length} correct{s.items.some((i) => i.unsure) ? ` · ${s.items.filter((i) => i.unsure).length} not known yet` : ''}</h4>
             <ol className="space-y-2">
               {s.items.map((item) => <Item key={item.question_id} item={item} n={item.position + 1} />)}
             </ol>

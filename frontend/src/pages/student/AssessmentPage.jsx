@@ -13,12 +13,13 @@ import { useSteve, useSteveChatLock, useSteveTopic } from '../../components/stev
 import { isVibrant, topicVars } from '../../components/scene/topicTheme';
 import SteveSuggests from '../../components/videos/SteveSuggests';
 import { useEvaluationGate } from '../../components/evaluation/evaluationGateContext';
-import { GATE_MESSAGE } from '../../components/evaluation/evaluationGatePaths';
+import EvaluationNotAccepted from '../../components/evaluation/EvaluationNotAccepted';
+import { GATE_MESSAGE, ONCE_MORE } from '../../components/evaluation/evaluationGatePaths';
 
 const COPY = {
   evaluation: {
     title: 'Evaluation test',
-    blurb: 'Hands-on tasks across your semester\'s topics, one at a time: you solve each one on the picture. Answer at least 60% of them so Steve can personalise your lessons. There are no hints, and you see how each one went only at the end: it\'s a map, not a grade.',
+    blurb: 'Hands-on tasks across your semester\'s topics, one at a time: you solve each one on the picture. Answer at least 60% of them so Steve can personalise your lessons. If you haven\'t learned something, choose "I don\'t know this yet": that is an honest answer, not a wrong one. There are no hints, and you see how each one went only at the end: it\'s a map, not a grade.',
   },
   visual: {
     title: 'Topic test',
@@ -44,6 +45,7 @@ export default function AssessmentPage({ kind }) {
   const { status: gate, refresh: refreshGate } = useEvaluationGate();
   const gated = kind === 'evaluation' && Boolean(gate?.required);
   const needsProfile = gated && gate.reason === 'profile_incomplete';
+  const beginner = kind === 'evaluation' && gate?.reason === 'beginner';
   const noContent = kind === 'evaluation' && gate?.reason === 'no_content';
   // No chatting with Steve mid-test (topic tests still get hints, the evaluation doesn't); once a
   // topic test is done, his chat is grounded in that topic so "walk me through it" teaches from the lesson.
@@ -85,8 +87,7 @@ export default function AssessmentPage({ kind }) {
     setResult(data);
     // logic-fixes 2.2: an evaluation with too few answers is saved but not accepted: no XP, gate stays locked.
     if (data?.accepted === false) {
-      setNotice(endedByAdmin ? 'Your teacher ended this test.' : timedOut ? "Time's up." : '');
-      refreshGate();
+      setNotice(endedByAdmin || data.ended_by_teacher ? 'Your teacher ended this test.' : timedOut ? "Time's up." : '');
       setPhase('rejected');
       return;
     }
@@ -159,6 +160,14 @@ export default function AssessmentPage({ kind }) {
               {' '}Your lessons, videos and roadmap open as soon as you submit it.
             </p>
           )}
+          {gated && gate.qualifying_attempts > 0 && (
+            <p className="mb-4 rounded-xl bg-scene-line/40 px-4 py-3 text-scene-ink" data-testid="gate-once-more">{ONCE_MORE}</p>
+          )}
+          {beginner && (
+            <p className="mb-4 flex items-start gap-2 rounded-xl bg-scene-line/40 px-4 py-3 text-scene-ink" role="status" data-testid="beginner-notice">
+              <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> Your lessons are open and stay open. Take this whenever you&apos;re ready, so Steve can fit them to you.
+            </p>
+          )}
           {noContent && (
             <p className="mb-4 flex items-start gap-2 rounded-xl bg-scene-line/40 px-4 py-3 text-scene-ink" role="status" data-testid="no-eval-notice">
               <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {gate.notice}
@@ -186,7 +195,7 @@ export default function AssessmentPage({ kind }) {
             <button type="button" onClick={start} disabled={phase === 'starting'} data-testid="start-test"
               className="scene-primary mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90 disabled:opacity-60">
               {phase === 'starting' && <Loader2 className="h-4 w-4 animate-spin" />}
-              {phase === 'starting' ? 'Starting…' : gated && gate.in_progress ? 'Resume test' : 'Start test'}
+              {phase === 'starting' ? 'Starting…' : gate?.in_progress && kind === 'evaluation' ? 'Resume test' : 'Start test'}
             </button>
           )}
         </div>
@@ -221,17 +230,8 @@ export default function AssessmentPage({ kind }) {
       )}
 
       {phase === 'rejected' && result && (
-        <div className="scene-card edge-result p-6 sm:p-8" data-testid="eval-not-accepted" role="status">
-          {notice && <p className="text-sm font-semibold text-scene-ink-soft">{notice}</p>}
-          <p className="mt-1 flex items-start gap-2 text-lg font-extrabold text-scene-ink">
-            <Info className="h-6 w-6 shrink-0 text-accent-ink" aria-hidden="true" /> {result.message}
-          </p>
-          <p className="mt-2 text-scene-ink-soft" data-testid="eval-attempted">{result.answered_count} of {result.total_questions} questions attempted{result.needed_count ? `; ${result.needed_count} are needed` : ''}. A question counts once it is a real attempt, even if the answer is wrong. This attempt was saved, but it does not count. You can take it again now.</p>
-          <button type="button" data-testid="eval-retake" onClick={() => { setAttempt(null); setResult(null); setPhase('intro'); }}
-            className="scene-primary mt-6 inline-flex min-h-11 items-center gap-2 px-6 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium">
-            <RotateCw className="h-4 w-4" /> Take it again
-          </button>
-        </div>
+        <EvaluationNotAccepted key={result.attempt_id} result={result} notice={notice} refreshGate={refreshGate}
+          onRetake={() => { setAttempt(null); setResult(null); setPhase('intro'); }} />
       )}
 
       {phase === 'results' && (

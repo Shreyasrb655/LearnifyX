@@ -3,6 +3,8 @@
 // evaluation intro. The server enforces the same rule (403 EVALUATION_REQUIRED).
 export const EVALUATION_PATH = '/assessments/evaluation';
 export const GATE_MESSAGE = 'Take a short check first so Steve can personalise your lessons';
+/** Phase 1C: after the first evaluation that counts toward starting from the basics. */
+export const ONCE_MORE = "You're still getting familiar with these topics. Try once more and use \"I don't know this yet\" wherever you need to.";
 const OPEN_PATHS = [EVALUATION_PATH, '/profile', '/settings'];
 
 export const isOpenBeforeEvaluation = (pathname) =>
