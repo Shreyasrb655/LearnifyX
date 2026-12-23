@@ -4,9 +4,11 @@ const { isMainThread, parentPort } = require('node:worker_threads');
 const fs = require('node:fs');
 
 if (!isMainThread && process.env.SQL_FAULT_FILE) {
-  const f = JSON.parse(fs.readFileSync(process.env.SQL_FAULT_FILE, 'utf8'));
-  const n = f.log ? fs.readFileSync(f.log, 'utf8').length : 0; // how many workers started before this one
-  if (f.log) fs.appendFileSync(f.log, '.');
+  const all = JSON.parse(fs.readFileSync(process.env.SQL_FAULT_FILE, 'utf8'));
+  let n = 0; // how many workers started before this one; the ticket files keep two that start together apart
+  for (;; n += 1) { try { fs.closeSync(fs.openSync(`${all.log}.${n}`, 'wx')); break; } catch (err) { if (err.code !== 'EEXIST') throw err; } }
+  fs.appendFileSync(all.log, '.');
+  const f = all.each ? all.each[n] ?? {} : all;
   const on = f.only ? f.only.includes(n) : n < (f.times ?? Infinity);
   const sleep = (ms) => { if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
   if (on && f.crash === 'start') throw new Error('the engine could not start (test fault)');

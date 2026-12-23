@@ -108,17 +108,17 @@ function runInWorker(schema, sql, { timeoutMs, startMs, deadline }, module) {
 
 /**
  * Grades an SQL answer by running it. When its run ended without a clear reason (out of time, or the worker
- * died), the task's own query is run once on the same server. Only when that one is done well inside the limit
- * is the student's query to blame, and marked 0 as always; otherwise the server is, and nobody gets a mark.
+ * died), the task's own query is run once on the same server. If that one is not done well inside the limit, the
+ * server is to blame and nobody gets a mark. If it is, the student's query gets one second try, and that one
+ * decides: only a query that fails twice in the same way is to blame itself, and marked 0 as always.
  */
 export async function gradeSql(spec, key, response, options = {}) {
   if (typeof response?.sql !== 'string') return gradeResult(key, { error: 'No query.' });
-  let got = await runQuery(spec.schema, response.sql, options);
-  if (got.unclear) {
-    const control = await runQuery(spec.schema, key.sql, { ...options, timeoutMs: (options.timeoutMs ?? SQL_TIMEOUT_MS) / 2 });
-    if (control.unclear) throw sqlUnavailable(`the task's own query also failed (${control.unclear})`);
-    // A worker can die for reasons of its own; a query that brings a second one down does it itself.
-    if (got.unclear === 'crash') got = await runQuery(spec.schema, response.sql, options);
-  }
-  return gradeResult(key, got);
+  const first = await runQuery(spec.schema, response.sql, options);
+  if (!first.unclear) return gradeResult(key, first);
+  const control = await runQuery(spec.schema, key.sql, { ...options, timeoutMs: (options.timeoutMs ?? SQL_TIMEOUT_MS) / 2 });
+  if (control.error) throw sqlUnavailable(`the task's own query also failed (${control.unclear ?? 'error'})`);
+  const second = await runQuery(spec.schema, response.sql, options);
+  if (second.unclear && second.unclear !== first.unclear) throw sqlUnavailable(`two tries failed in different ways (${first.unclear}, ${second.unclear})`);
+  return gradeResult(key, second);
 }

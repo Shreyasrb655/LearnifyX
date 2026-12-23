@@ -2,9 +2,9 @@
 // student's query has its own 2 seconds, and when neither can say whether the answer is right the grader throws
 // SQL_GRADING_UNAVAILABLE instead of a mark. The faults come from tests/lib/sql-faults.mjs, outside the app.
 import '../lib/unit-env.mjs';
-import test, { beforeEach, mock } from 'node:test';
+import test, { afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { fault, faultsHere, workersStarted } from '../lib/sql-faults.mjs';
+import { fault, faultsHere, workersAlive, workersStarted } from '../lib/sql-faults.mjs';
 
 faultsHere();
 const { TASKS } = await import('../../backend/src/tasks/bank.js');
@@ -25,7 +25,19 @@ fault();
 for (const t of SQL_TASKS) keys.set(t.id, await computeKey('sql_query', t.spec, t));
 const key = keys.get('sql-e1');
 const quiet = mock.method(console, 'warn', () => {}); // the server's own note about an answer it could not check
-beforeEach(() => { fault(); quiet.mock.resetCalls(); });
+const timersNow = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
+let timersBefore = 0;
+beforeEach(() => { fault(); quiet.mock.resetCalls(); timersBefore = timersNow(); });
+afterEach(async () => { // after every case: no worker, timer or place in the queue is left
+  assert.equal(workersAlive(), 0, 'a worker is still running');
+  assert.ok(timersNow() <= timersBefore, `${timersNow()} timers are running, ${timersBefore} before`);
+  fault({ startDelayMs: 400 }); // all four places are free: four queries start at once
+  const four = Array.from({ length: 4 }, () => runQuery(e1.spec.schema, 'SELECT 1'));
+  await new Promise((r) => setTimeout(r, 0));
+  const together = workersAlive();
+  await Promise.all(four);
+  assert.equal(together, 4, 'a place was not given back');
+});
 
 test('an engine that starts 2.1 seconds late: every SQL task still gives its right answer full marks', async () => {
   fault({ startDelayMs: 2100 });
@@ -72,12 +84,12 @@ test('a server on which the task\'s own query barely finishes blames nobody', as
   await assert.rejects(gradeSql(e1.spec, key, answer(endless), { timeoutMs: 1000 }), unavailable);
 });
 
-test('a query that is really too expensive is still 0, found out with one control run', async () => {
+test('a query that is really too expensive is still 0, found out with one control run and one second try', async () => {
   const at = Date.now();
   const g = await gradeSql(e1.spec, key, answer(endless));
   assert.deepEqual([g.is_correct, g.partial_score, g.rubric.steps[0].got], [false, 0, 'The query took too long.']);
-  assert.equal(workersStarted(), 2);
-  assert.ok(Date.now() - at >= 2000, 'the student\'s query did not get its full 2 seconds');
+  assert.equal(workersStarted(), 3); // was 2: a query that timed out now gets its second try
+  assert.ok(Date.now() - at >= 4000, 'the student\'s query did not get its full 2 seconds, twice');
 });
 
 test('refused, broken and wrong queries are marked as before, with one worker at most', async () => {
@@ -122,4 +134,65 @@ test('an engine that failed to load once is loaded again for the next answer', a
   await assert.rejects(fresh.gradeSql(e1.spec, key, answer(e1.reference)), (e) => e.code === 'SQL_GRADING_UNAVAILABLE');
   assert.equal((await fresh.gradeSql(e1.spec, key, answer(e1.reference))).is_correct, true);
   load.mock.restore();
+});
+
+const late = { runDelayMs: 2100 }; const dies = { crash: 'run' };
+
+test('one slow moment (2.1 s) while a right query runs: tried again, full marks, on every SQL task', async () => {
+  for (const t of SQL_TASKS) {
+    fault({ each: [late] });
+    const g = await gradeSql(t.spec, keys.get(t.id), answer(t.reference));
+    assert.deepEqual([t.id, g.is_correct, g.partial_score, workersStarted()], [t.id, true, 1, 3]);
+  }
+});
+
+test('the second try decides: the same marks a wrong or broken query gets at once', async () => {
+  for (const sql of ['SELECT usn, name FROM students', 'SELECT nope FROM students']) {
+    fault();
+    const atOnce = await gradeSql(e1.spec, key, answer(sql));
+    for (const first of [late, dies]) {
+      fault({ each: [first] });
+      assert.deepEqual(await gradeSql(e1.spec, key, answer(sql)), atOnce);
+      assert.equal(workersStarted(), 3);
+    }
+  }
+});
+
+test('the task\'s own query fails after a timeout or a crash: not a mark, and no second try', async () => {
+  for (const each of [[late, late], [late, dies], [dies, late], [dies, dies]]) {
+    fault({ each });
+    await assert.rejects(gradeSql(e1.spec, key, answer(e1.reference)), unavailable);
+    assert.equal(workersStarted(), 2);
+  }
+  fault({ each: [late] }); // an error of its own is a failure too, such as an engine out of memory
+  await assert.rejects(gradeSql(e1.spec, { ...key, sql: 'SELECT nope FROM students' }, answer(e1.reference)), unavailable);
+  assert.equal(workersStarted(), 2);
+});
+
+test('the same failure twice around a good run of the task\'s own query: 0, as before', async () => {
+  for (const [f, got] of [[late, 'The query took too long.'], [dies, 'The query could not be run.']]) {
+    fault({ each: [f, {}, f] });
+    const g = await gradeSql(e1.spec, key, answer(e1.reference));
+    assert.deepEqual([g.is_correct, g.partial_score, g.rubric.steps[0].got, workersStarted()], [false, 0, got, 3]);
+  }
+});
+
+test('a timeout and a crash, in either order, prove nothing about the query: not a mark, and no third try', async () => {
+  for (const each of [[late, {}, dies], [dies, {}, late]]) {
+    fault({ each });
+    await assert.rejects(gradeSql(e1.spec, key, answer(e1.reference)), unavailable);
+    assert.equal(workersStarted(), 3);
+  }
+  fault({ each: [late, {}, { crash: 'start' }] });
+  await assert.rejects(gradeSql(e1.spec, key, answer(e1.reference)), unavailable);
+});
+
+test('the time of the hand-in runs out during the second try, starting or running: not a mark', async () => {
+  for (const second of [{ startDelayMs: 4000 }, { runDelayMs: 4000 }]) {
+    fault({ each: [{ runDelayMs: 4000 }, {}, second] });
+    const at = Date.now();
+    await assert.rejects(gradeSql(e1.spec, key, answer(e1.reference), { timeoutMs: 1500, deadline: at + 2900 }), unavailable);
+    assert.equal(workersStarted(), 3, 'it did not get as far as the second try');
+    assert.ok(Date.now() - at < 3800, `took ${Date.now() - at} ms`);
+  }
 });

@@ -6,7 +6,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { secondsDown } from '../utils/time.js';
 import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
-import { SQL_HAND_IN_MS, sqlUnavailable } from '../tasks/sqlRunner.js';
+import { SQL_HAND_IN_MS, isSqlUnavailable, sqlUnavailable } from '../tasks/sqlRunner.js';
 import { responseProblem } from '../tasks/logic/limits.js';
 import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
 import { awardForAttempt } from './rewardService.js';
@@ -472,7 +472,9 @@ const runsSql = (attempt, q, response) => q.qtype === 'task' && response?.task =
  * Runs and grades the SQL answers of a hand-in, outside any transaction: starting an engine takes seconds on a
  * busy server, and no row may stay locked that long. Returns Map(question id -> { sql, graded }).
  * Only for the student's own running attempt: anything else gets no worker, and the transaction refuses it.
- * Throws SQL_GRADING_UNAVAILABLE when an answer cannot be checked within SQL_HAND_IN_MS: then nothing was saved.
+ * All of them are checked together (SQL_WORKERS limits the whole server): one after another, three expensive queries
+ * could pass the deadline every time. Throws SQL_GRADING_UNAVAILABLE when an answer cannot be checked within
+ * SQL_HAND_IN_MS: then nothing was saved. Either way it ends only when no worker of this hand-in is running.
  */
 async function gradeSqlAnswers(userId, attemptId, answers) {
   const checked = new Map();
@@ -481,11 +483,15 @@ async function gradeSqlAnswers(userId, attemptId, answers) {
   const [[attempt]] = await pool.execute('SELECT id, user_id, kind, status, served_question_ids FROM assessment_attempts WHERE id = ?', [attemptId]);
   if (!attempt || attempt.user_id !== userId || attempt.status !== 'in_progress') return checked;
   const served = new Map((await servedQuestions(pool, attempt)).map((q) => [q.id, q]));
+  const checks = new Map(); // question id -> its one check
   for (const { question_id: id, response } of answers) {
     const q = served.get(id);
-    if (!q || checked.has(id) || !runsSql(attempt, q, response)) continue;
-    checked.set(id, { sql: response.sql, graded: await gradeTask(parseJson(q.presentation), parseJson(q.correct), response, { deadline }) });
+    if (!q || checks.has(id) || !runsSql(attempt, q, response)) continue;
+    checks.set(id, gradeTask(parseJson(q.presentation), parseJson(q.correct), response, { deadline })
+      .then((graded) => checked.set(id, { sql: response.sql, graded })));
   }
+  const failed = (await Promise.allSettled(checks.values())).filter((r) => r.status === 'rejected').map((r) => r.reason);
+  if (failed.length) throw failed.find(isSqlUnavailable) ?? failed[0];
   return checked;
 }
 

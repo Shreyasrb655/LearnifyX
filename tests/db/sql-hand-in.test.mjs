@@ -1,8 +1,8 @@
 // Handing in SQL answers while the server cannot run them: no score, no lost answer, no locked row, and the same
 // hand-in works as soon as the server does. Evaluation, class test, the server's own hand-ins and "End test".
-import test, { after, before, beforeEach, mock } from 'node:test';
+import test, { after, afterEach, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { fault, faultsHere, workersStarted } from '../lib/sql-faults.mjs';
+import { fault, faultsHere, resetPeak, workersAlive, workersPeak, workersStarted } from '../lib/sql-faults.mjs';
 import { openServices, person } from '../lib/in-process.mjs';
 import { allRight, answersFor, fromJson, useDb } from '../lib/users.mjs';
 
@@ -19,6 +19,16 @@ const broken = () => fault({ crash: 'start' });
 before(async () => { s = await openServices('sql'); db = s.db; useDb(db); teacher = await person(db, { role: 'ADMIN' }); });
 after(() => s?.drop());
 beforeEach(() => { fault(); s.sent.length = 0; mock.method(console, 'warn', () => {}); });
+afterEach(async () => { // after every case: no worker and no place in the queue is left
+  assert.equal(workersAlive(), 0, 'a worker is still running');
+  fault({ startDelayMs: 400 });
+  const { runQuery } = await import('../../backend/src/tasks/sqlRunner.js');
+  const four = Array.from({ length: 4 }, () => runQuery('CREATE TABLE t(a INT)', 'SELECT 1'));
+  await new Promise((r) => setTimeout(r, 0));
+  const together = workersAlive();
+  await Promise.all(four);
+  assert.equal(together, 4, 'a place was not given back');
+});
 
 /** Nothing of a hand-in is in the database. */
 async function nothingSaved(u, id) {
@@ -241,4 +251,56 @@ test('the same test handed in many times at once runs its SQL once, not once for
   const [p, q] = await Promise.allSettled([s.live.handIn(y.u.id, y.id, y.right), s.live.handIn(y.u.id, y.id, y.right)]);
   assert.equal([p, q].filter((r) => r.status === 'fulfilled').length, 1, `${p.reason?.message} / ${q.reason?.message}`);
   assert.deepEqual([(await attemptOf(y.id)).status, Number((await attemptOf(y.id)).score_pct)], ['completed', 100]);
+});
+
+/** Counts a table of the task joined to itself 25 times: it never ends. */
+const endless = (q) => { const t = /CREATE TABLE (\w+)/i.exec(q.presentation.schema)[1]; return `SELECT count(*) FROM ${Array.from({ length: 25 }, (_, i) => `${t} t${i}`).join(', ')}`; };
+
+test('three queries that are too expensive, on an engine that starts 1.5 s late: handed in within the 20 seconds, marked 0, and listed', async () => {
+  const x = await inClassTest();
+  fault({ startDelayMs: 1500 });
+  const at = Date.now();
+  const { result } = await s.live.handIn(x.u.id, x.id, x.at.questions.map((q) => ({ question_id: q.question_id, response: { task: 'sql_query', sql: endless(q) } })));
+  assert.ok(Date.now() - at < 20000, `took ${Date.now() - at} ms`);
+  assert.deepEqual([result.overall_pct, (await attemptOf(x.id)).status, workersStarted()], [0, 'completed', 9]);
+  const r = await s.script('list_sql_timeouts.mjs');
+  assert.equal(r.code, 0, r.out);
+  for (const a of x.right) assert.match(r.out, new RegExp(`attempt ${x.id} .*question ${a.question_id}: took too long: SELECT count`));
+});
+
+test('the SQL answers of one hand-in are checked together, one check for each question', async () => {
+  const x = await inClassTest();
+  fault({ startDelayMs: 500 }); resetPeak();
+  assert.equal((await s.live.handIn(x.u.id, x.id, x.right)).result.overall_pct, 100);
+  assert.deepEqual([workersPeak(), workersStarted()], [3, 3]);
+  const y = await inClassTest(); // the same question three times: one check, and the hand-in is refused
+  fault();
+  await assert.rejects(s.assessment.submitAttempt(y.u.id, y.id, [y.right[0], y.right[0], y.right[0]]), (e) => e.statusCode === 400);
+  assert.equal(workersStarted(), 1);
+});
+
+test('one answer of three cannot be checked: the reply waits for the others, nothing is saved, and the next hand-in gives one result', async () => {
+  const x = await inClassTest();
+  fault({ each: [{ crash: 'start' }, { startDelayMs: 900 }, { startDelayMs: 900 }] });
+  let left;
+  await assert.rejects(s.live.handIn(x.u.id, x.id, x.right).catch((err) => { left = workersAlive(); throw err; }), unavailable);
+  assert.deepEqual([left, workersStarted()], [0, 3], 'answered while a worker of this hand-in was running');
+  await nothingSaved(x.u, x.id);
+  const kept = await saved(x.id);
+  for (const a of x.right) assert.deepEqual(kept[a.question_id].response, a.response);
+  fault();
+  assert.equal((await s.live.handIn(x.u.id, x.id, x.right)).result.overall_pct, 100);
+  await assert.rejects(s.live.handIn(x.u.id, x.id, x.right), (e) => e.statusCode === 409);
+  assert.equal((await one('SELECT COUNT(*) AS n FROM assessment_answers WHERE attempt_id = ?', [x.id])).n, 3);
+});
+
+test('30 students hand in three SQL answers each at the same time: every right answer gets full marks', async () => {
+  const all = [];
+  for (let i = 0; i < 30; i += 1) all.push(await inClassTest());
+  fault(); resetPeak();
+  const at = Date.now();
+  const got = await Promise.allSettled(all.map((x) => s.live.handIn(x.u.id, x.id, x.right)));
+  console.log(`30 students, 90 SQL answers: ${Date.now() - at} ms`);
+  assert.deepEqual(got.map((r) => r.value?.result.overall_pct ?? r.reason?.message), all.map(() => 100));
+  assert.deepEqual([workersPeak(), workersStarted()], [4, 90], 'at most four workers for the whole server');
 });
