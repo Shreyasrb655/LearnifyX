@@ -47,7 +47,7 @@ export const ThemeProvider = ({ children }) => {
 export function useAdminThemeClass(choice) {
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('dark', 'light');
+    root.classList.remove('dark', 'light', 'student-switch');
     if (choice) root.classList.add(choice);
     return () => root.classList.remove('dark', 'light');
   }, [choice]);

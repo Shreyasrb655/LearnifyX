@@ -87,3 +87,21 @@ test('the moon button switches the teacher pages, the choice stays, and student 
     await ctx.close();
   }
 });
+
+test('the switch on a student\u2019s Settings page changes no page colour, as before (it is not the teacher\u2019s moon button)', async ({ browser }) => {
+  const s = await student();
+  for (const scheme of ['light', 'dark']) {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 800 }, colorScheme: scheme })).newPage();
+    await signInAs(page, s); await page.goto('/settings');
+    // A piece of a page that has colours of its own for dark.
+    const colours = () => page.evaluate(() => {
+      const el = document.createElement('div'); el.className = 'bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-100'; document.body.append(el);
+      const c = getComputedStyle(el); const out = [c.backgroundColor, c.color]; el.remove(); return out;
+    });
+    const before = await colours(); const toggle = page.getByRole('switch', { name: 'Dark mode' });
+    await toggle.click(); await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(await colours(), scheme).toEqual(before);
+    await toggle.click(); expect(await colours(), scheme).toEqual(before);
+    await page.context().close();
+  }
+});

@@ -12,10 +12,10 @@ const SettingsPage = () => {
 
   const toggleTheme = () => {
     if (isDark) {
-      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.remove('dark', 'student-switch');
       setIsDark(false);
     } else {
-      document.documentElement.classList.add('dark');
+      document.documentElement.classList.add('dark', 'student-switch'); // not the teacher's dark mode (index.css)
       setIsDark(true);
     }
   };

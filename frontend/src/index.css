@@ -3,9 +3,10 @@
 @import "./components/dashboard/gameTheme.css";
 
 /* Phase 1C A8: dark: follows the class on <html> (.dark / .light, set only by the admin layout after the moon button
-   was pressed) and, with no class, the computer's own setting, as it always did. */
+   was pressed) and, with no class, the computer's own setting, as it always did. The switch on the student Settings
+   page sets .dark too, with .student-switch: it never changed these colours and still does not. */
 @custom-variant dark {
-  &:where(.dark, .dark *) { @slot; }
+  &:where(.dark:not(.student-switch), .dark:not(.student-switch) *) { @slot; }
   @media (prefers-color-scheme: dark) {
     &:where(:root:not(.light), :root:not(.light) *) { @slot; }
   }
