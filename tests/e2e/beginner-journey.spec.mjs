@@ -1,6 +1,8 @@
 // Phase 1C, G11: the whole way of an honest beginner in the browser: two honest evaluations -> dashboard -> first lesson
 // -> a retake left open -> topic test -> an accepted evaluation. On a phone, on a wide screen, and with the ML service
 // off. And what the teacher sees of it. Numbers in names: PHASE1C_PROMPT.md B14, A9.
+// In two halves, because the whole way in one test ran out of time in WebKit on GitHub (run 35; a click takes the same
+// time there on the page of 1f87f0d). The second half begins where the first ends: two honest evaluations handed in.
 import { test, expect } from '@playwright/test';
 import { ok } from '../lib/client.mjs';
 import { admin, closeDb, db, student } from '../lib/users.mjs';
@@ -25,16 +27,37 @@ async function honest(page) {
 }
 const clean = async (page, width) => { expect(await cutOff(page)).toEqual([]); const small = await looksRight(page, { touch: width < 768 }); expect(small).toEqual([]); };
 
-for (const { width, ml } of [{ width: 390, ml: true }, { width: 1366, ml: true }, { width: 390, ml: false }]) {
-  test(`G11, D03, D09, D10: from "I don't know this yet" to the lessons and on to an accepted evaluation, ${width} px, ML service ${ml ? 'on' : 'off (D07)'}`, async ({ browser }) => {
-    const s = services(); const u = await student({ cleared: false });
-    const own = ml ? null : await startApi({ db: dbTarget(), port: await freePort(), mlUrl: `http://127.0.0.1:${await freePort()}`, webUrl: s.web, smtpPort: s.smtpPort, name: 'api-journey-ml-off' });
-    try {
-      const page = await (await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width < 768 })).newPage();
-      if (own) await page.route('**/api/**', (r) => { const at = new URL(r.request().url()); return r.continue({ url: `${own.url}${at.pathname}${at.search}` }); });
-      const w = watch(page, { allow: ml ? [] : [/503/] });
-      await signInAs(page, u);
+/** A signed-in student at this width, with or without the ML service; what the page logs is checked at the end. */
+async function walk(browser, { width, ml }, u, steps) {
+  const s = services();
+  const own = ml ? null : await startApi({ db: dbTarget(), port: await freePort(), mlUrl: `http://127.0.0.1:${await freePort()}`, webUrl: s.web, smtpPort: s.smtpPort, name: `api-journey-ml-off-${u.id}` });
+  try {
+    // A wide screen is not a phone: without this the iPhone project draws it with a phone's three pixels for each one.
+    const page = await (await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width < 768, ...(width < 768 ? {} : { deviceScaleFactor: 1 }) })).newPage();
+    if (own) await page.route('**/api/**', (r) => { const at = new URL(r.request().url()); return r.continue({ url: `${own.url}${at.pathname}${at.search}` }); });
+    const w = watch(page, { allow: ml ? [] : [/503/] });
+    await signInAs(page, u);
+    await steps(page);
+    w.check();
+    await page.context().close();
+  } finally { if (own) await stop(own.child); }
+}
+/** Two honest evaluations, handed in without a page. */
+async function beginner() {
+  const u = await student({ cleared: false });
+  for (let k = 0; k < 2; k += 1) {
+    const at = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+    await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: at.questions.slice(0, 7).map((q) => ({ question_id: q.question_id, response: null, self_report: 'unsure' })) } });
+  }
+  return u;
+}
 
+for (const setup of [{ width: 390, ml: true }, { width: 1366, ml: true }, { width: 390, ml: false }]) {
+  const { width, ml } = setup; const where = `${width} px, ML service ${ml ? 'on' : 'off (D07)'}`;
+
+  test(`G11, D03: from "I don't know this yet" to the first lesson, ${where}`, async ({ browser }) => {
+    const u = await student({ cleared: false });
+    await walk(browser, setup, u, async (page) => {
       await page.goto('/dashboard'); await expect(page).toHaveURL(/\/assessments\/evaluation$/);
       await start(page); await honest(page);
       await expect(page.getByTestId('eval-next-step')).toContainText('Try once more');
@@ -65,7 +88,13 @@ for (const { width, ml } of [{ width: 390, ml: true }, { width: 1366, ml: true }
       await page.goto('/subjects'); await expect(page).toHaveURL(/\/subjects$/);
       await page.goto('/progress'); // with the ML service off and nothing saved yet: the same words as for any new student before Phase 1C
       await expect(page.locator('main')).toContainText(ml ? 'Not assessed' : 'Your knowledge report is temporarily unavailable'); await clean(page, width);
+    });
+  });
 
+  test(`G11, D09, D10: a beginner's open retake, topic test and accepted evaluation, ${where}`, async ({ browser }) => {
+    const u = await beginner();
+    await walk(browser, setup, u, async (page) => {
+      const lesson = page.getByTestId('scene-lesson'); const notice = page.getByTestId('beginner-dashboard');
       const topic = 42; // one with an interactive test
       // D09: a retake that is still open closes nothing.
       await page.goto('/dashboard'); await page.getByTestId('beginner-evaluation').click();
@@ -88,9 +117,7 @@ for (const { width, ml } of [{ width: 390, ml: true }, { width: 1366, ml: true }
       await expect(notice).toHaveCount(0);
       expect(await mastery()).toEqual(earned);
       expect((await ok('GET', '/assessments/evaluation/status', { token: u.token })).reason).toBe('done');
-      w.check();
-      await page.context().close();
-    } finally { if (own) await stop(own.child); }
+    });
   });
 }
 
