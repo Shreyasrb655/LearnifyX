@@ -143,6 +143,11 @@ The suites ran in two rounds, and three were red once:
 
 The two runs of the pushed commit can only be known after the push, so their numbers and results are in the final message, not here.
 
+Run 24 on `8603a94`, the first push of this work, was red: 2 of 49 db tests failed, every other suite passed. Both were faults of my new tests,
+not of the app. TiDB returns JSON columns in another form than the database here: as objects, and with the keys in its own order. One
+test could not put a question back, the other took the right saved answer for a different one. With data in TiDB's form, both tests fail before
+`0818011` and pass after it. They check the same things as before. Error 8133 did not appear in that run.
+
 The last run before this work was run 23 on `da116ce`: red twice on database error 8133, with all 1,082 tests passed both times.
 
 ## Open: a rare crash of Node that I could not explain
