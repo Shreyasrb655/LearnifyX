@@ -1,4 +1,5 @@
 import { body, param } from 'express-validator';
+import { listAtMost } from '../middleware/bodyLimits.js';
 import { responseProblem } from '../tasks/logic/limits.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -19,13 +20,13 @@ const MAX_ANSWERS = 100;
 const answersInBounds = (req, res, next) => {
   const answers = req.body?.answers;
   if (!Array.isArray(answers)) return next();
-  if (answers.length > MAX_ANSWERS) throw ApiError.badRequest(`A hand-in has at most ${MAX_ANSWERS} answers.`);
   const problem = answers.map((a) => responseProblem(a?.response)).find(Boolean);
   if (problem) throw ApiError.badRequest(problem);
   return next();
 };
 
 export const submitAttemptValidator = [
+  listAtMost('answers', MAX_ANSWERS, `A hand-in has at most ${MAX_ANSWERS} answers.`),
   answersInBounds,
   body('answers').isArray({ max: MAX_ANSWERS }).withMessage('answers must be an array'),
   body('answers.*.question_id').isInt({ min: 1 }).withMessage('question_id must be a positive integer').toInt(),

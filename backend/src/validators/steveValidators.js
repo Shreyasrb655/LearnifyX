@@ -1,6 +1,8 @@
 import { body, query } from 'express-validator';
+import { listAtMost } from '../middleware/bodyLimits.js';
 
 export const steveChatValidator = [
+  listAtMost('history', 50, 'history must be an array of at most 50 messages'),
   body('topic_id').optional({ values: 'null' }).isInt({ min: 1 }).withMessage('topic_id must be a positive integer'),
   body('message').isString().trim().isLength({ min: 1, max: 2000 }).withMessage('message must be between 1 and 2000 characters'),
   body('history').optional().isArray({ max: 50 }).withMessage('history must be an array'),

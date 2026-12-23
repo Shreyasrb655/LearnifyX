@@ -5,9 +5,14 @@ import assert from 'node:assert/strict';
 import * as normal from '../../backend/src/tasks/logic/normalise.js';
 import * as normalPage from '../../frontend/src/components/tasks/logic/normalise.js';
 import { MAX_STEPS } from '../../backend/src/tasks/logic/agentRun.js';
-import { MAX_QUERY_LENGTH } from '../../backend/src/tasks/logic/sqlTask.js';
+import { MAX_QUERY_LENGTH, checkQuery } from '../../backend/src/tasks/logic/sqlTask.js';
+import { meaningfulAnswer } from '../../backend/src/tasks/logic/meaningful.js';
+import { computeKey, gradeTask, taskAnswered } from '../../backend/src/tasks/index.js';
+import { QTYPES, gradeAnswer } from '../../backend/src/services/grading.js';
 import { TASKS } from '../../backend/src/tasks/bank.js';
 
+const MAX = 20000;
+const KEYS = { mcq: 'A', multi: ['A', 'B'], fill_blank: ['a', 'b'], numeric: { value: 1, tolerance: 0.5 }, code_output: '1\n2', ordering: ['A', 'B', 'C'] };
 const limits = () => import('../../backend/src/tasks/logic/limits.js');
 const tasks = TASKS.filter((t) => t.kind === 'normalise');
 const made = (n) => Array.from({ length: n }, (_, i) => `c${i}`);
@@ -69,5 +74,47 @@ test('too long, too deep, or with its own toString: refused with a message; ever
   }
   for (const good of [undefined, null, '', 'A', 0, 4.5, true, [], ['A', 'B'], { value: 3 }, {}, { task: 'agent_run', actions: ['Suck'] }, { task: 'search_order', expand: ['S'], path: [] }, { task: 'normalise', tables: [[], ['a']] }, { task: 'sql_query', sql: 'SELECT 1' }, { task: 'search_order', expand: [{}] }, { value: { value: 1 } }]) {
     assert.equal(responseProblem(good), null, JSON.stringify(good));
+  }
+});
+
+test('no text the limit lets through is slow to check, for any question type', () => {
+  const N = MAX - 100;
+  const texts = [`${';'.repeat(N)}x`, `${'; '.repeat(N / 2)}x`, `a${' '.repeat(N)}x`, "'".repeat(N), `SELECT ${"''".repeat(N / 2 - 10)}`, `SELECT ${'('.repeat(N - 20)}`, `a${'\n'.repeat(N)}x`, `x${'\t \n'.repeat(N / 3)}y`,
+    '-'.repeat(N), '/*'.repeat(N / 2), 'with '.repeat(N / 5), `SELECT a FROM ${'x,'.repeat(N / 2 - 20)}`, `SELECT ${'a.'.repeat(N / 2 - 10)}`, `SELECT ${'"a" '.repeat(N / 4 - 10)}`, `SELECT 1${';'.repeat(N)}`];
+  const query = TASKS.find((t) => t.kind === 'sql_query');
+  for (const text of texts) {
+    const { ms } = timed(() => {
+      checkQuery(text);
+      meaningfulAnswer({ qtype: 'task', presentation: { task: 'sql_query', ...query.spec } }, { task: 'sql_query', sql: text });
+      for (const q of QTYPES) gradeAnswer(q, KEYS[q], text);
+    });
+    assert.ok(ms < 250, `${Math.round(ms)} ms for ${text.slice(0, 20)}...`);
+  }
+  assert.equal(checkQuery(`SELECT 1${';'.repeat(5000)}`), null); // as before: semicolons at the end do not count
+  assert.match(checkQuery('SELECT 1; SELECT 2;'), /one statement/);
+});
+
+test('an answer of any shape the limit lets through gets marks from 0 to 1 and never stops a grader', async () => {
+  const { responseProblem } = await limits();
+  let seed = 7; const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const pick = (xs) => xs[Math.floor(random() * xs.length)];
+  const leaves = [null, true, false, 0, -1, 1e308, 4.5, '', 'A', 'a', 'SELECT 1', 'Forward', 'S', 'usn', '__proto__', '\u0000', [], {}];
+  const any = (depth) => {
+    const r = random();
+    if (depth === 0 || r < 0.4) return pick(leaves);
+    if (r < 0.7) return Array.from({ length: Math.floor(random() * 4) }, () => any(depth - 1));
+    return Object.fromEntries(['task', 'actions', 'expand', 'path', 'tables', 'sql', 'value', 'length', 'constructor'].filter(() => random() < 0.3).map((k) => [k, any(depth - 1)]));
+  };
+  const fine = (g, what) => assert.ok(typeof g.is_correct === 'boolean' && g.partial_score >= 0 && g.partial_score <= 1, `${what}: ${JSON.stringify(g)}`);
+  for (const task of ['__proto__', 'constructor', 'toString']) assert.equal(taskAnswered({ task, actions: ['Suck'] }), false, task);
+  const keys = new Map(await Promise.all(TASKS.map(async (t) => [t.id, t.kind === 'sql_query' ? null : await computeKey(t.kind, t.spec, t)])));
+  for (let i = 0; i < 15000; i += 1) {
+    const t = pick(TASKS); let response = any(4);
+    if (random() < 0.5 && response && typeof response === 'object' && !Array.isArray(response)) response = { ...response, task: t.kind };
+    assert.equal(responseProblem(response), null);
+    const presentation = { task: t.kind, ...t.spec };
+    meaningfulAnswer({ qtype: 'task', presentation }, response); taskAnswered(response);
+    if (keys.get(t.id)) fine(await gradeTask(presentation, keys.get(t.id), response), JSON.stringify(response));
+    for (const q of QTYPES) fine(gradeAnswer(q, KEYS[q], response), `${q} ${JSON.stringify(response)}`);
   }
 });

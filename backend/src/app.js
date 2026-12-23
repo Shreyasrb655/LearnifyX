@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { env } from './config/environment.js';
+import { bodyInBounds } from './middleware/bodyLimits.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import routes from './routes/index.js';
 import { isLanOrigin } from './utils/lan.js';
@@ -33,8 +34,10 @@ app.use(cors({
 }));
 
 // ─── Body Parsing ────────────────────────────────────────
-app.use(express.json({ limit: '10mb' }));
+// The largest honest body, a hand-in, is under 100 KB. Reading 10 MB of brackets held the server for seconds.
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(bodyInBounds);
 
 // ─── Health Check ────────────────────────────────────────
 // /api/health/live: process is up (Render's health check; no DB or ML call, so it never wakes

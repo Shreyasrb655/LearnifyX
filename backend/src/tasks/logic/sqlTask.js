@@ -7,9 +7,17 @@
 export const MAX_QUERY_LENGTH = 1000;
 export const MAX_RESULT_ROWS = 200;
 
+/** Without the semicolons at its end. A loop: a pattern looks at a long row of them once for each of them. */
+function withoutEnd(sql) {
+  const text = String(sql ?? '').trim();
+  let end = text.length;
+  while (end > 0 && text[end - 1] === ';') end -= 1;
+  return text.slice(0, end);
+}
+
 /** Returns null if the text is an allowed single SELECT, else the reason. */
 export function checkQuery(sql) {
-  const text = String(sql ?? '').trim().replace(/;+\s*$/, '');
+  const text = withoutEnd(sql);
   if (!text) return 'Write a query first.';
   if (text.length > MAX_QUERY_LENGTH) return `Keep the query under ${MAX_QUERY_LENGTH} characters.`;
   const noStrings = text.replace(/'(?:[^']|'')*'/g, "''");

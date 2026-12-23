@@ -34,9 +34,11 @@ export async function gradeTask(presentation, key, response, options = {}) {
   return sync[kind].grade(spec, key, response);
 }
 
+// A Map: the kind comes from the request, and an object would also "know" a kind called "constructor".
+const ANSWERED = new Map([['agent_run', agentRun.answered], ['search_order', searchOrder.answered], ['sql_query', sqlTask.answered], ['normalise', normalise.answered]]);
+
 /** "Answered" = at least one real action on the task (a default or untouched state is not). */
 export function taskAnswered(response) {
   if (!response || typeof response !== 'object') return false;
-  const fn = { agent_run: agentRun.answered, search_order: searchOrder.answered, sql_query: sqlTask.answered, normalise: normalise.answered }[response.task];
-  return Boolean(fn?.(response));
+  return Boolean(ANSWERED.get(response.task)?.(response));
 }
