@@ -134,8 +134,9 @@ def _knowledge(seq, params: Params, topic_ids: list[int], catalog: dict, starts:
     assessed = [t for t in topics if t["level"] != "unassessed"]
     overall = {
         # mean knowledge over the topics the student has started: the same measure as the app's
-        # "overall knowledge" (frontend knowledgeUtils.overallKnowledge), so every screen agrees
-        "knowledge": round(sum(t["knowledge"] for t in assessed) / len(assessed), 1) if assessed else None,
+        # "overall knowledge" (frontend knowledgeUtils.overallKnowledge), so every screen agrees. Four decimals:
+        # the page rounds down once and takes the level from this value (58.95 must not arrive as 59.0)
+        "knowledge": round(sum(t["knowledge"] for t in assessed) / len(assessed), 4) if assessed else None,
         # the shared part only: what moves every topic together
         "level": _pct(overall_level(st, params)) if topics and has_answers else None,
     }
@@ -260,7 +261,7 @@ def cohort(include_synthetic: bool = True):
     topics = []
     for agg in per_topic.values():
         total = agg.pop("_sum")
-        agg["mean_knowledge"] = round(total / agg["assessed"], 1) if agg["assessed"] else None
+        agg["mean_knowledge"] = round(total / agg["assessed"], 4) if agg["assessed"] else None
         agg["weak_share"] = round(agg["weak"] / agg["assessed"], 3) if agg["assessed"] else None
         topics.append(agg)
     # Hardest first: the topics the largest share of assessed students are weak in.

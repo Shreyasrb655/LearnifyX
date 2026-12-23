@@ -200,8 +200,15 @@ test('while the ML service sleeps: saved knowledge marked as old, everything els
     assert.equal(k.stale, true); assert.deepEqual(k.summary, before_.summary); assert.equal(k.overall.knowledge, before_.overall.knowledge);
     const t = await get(`/ml/kt/students/${s.id}/state`, a, url);
     assert.equal(t.stale, true); assert.deepEqual(t.summary, before_.summary);
+    // a class list saved at another time than the student's own state: the list shows what the student's page shows
+    const [[row]] = await db().execute('SELECT state FROM kt_state_cache WHERE user_id = 0');
+    const list = JSON.parse(row.state); // it may also be from before this student signed up
+    list.students = [...list.students.filter((x) => x.id !== s.id), { id: s.id, overall: { knowledge: 12.3, level: 20 }, summary: { strong: 0, developing: 0, weak: 11, unassessed: 0 }, weakest: [] }];
+    await db().execute('UPDATE kt_state_cache SET state = ? WHERE user_id = 0', [JSON.stringify(list)]);
     const c = await get('/admin/monitor/cohort', a, url);
-    assert.ok(c.students.some((x) => x.id === s.id));
+    const mine = c.students.find((x) => x.id === s.id);
+    assert.deepEqual([mine.knowledge, mine.knowledge_summary, mine.weak_topics], [k.overall.knowledge, k.summary, k.summary.weak]);
+    assert.equal(mine.knowledge_level, k.overall.knowledge >= 80 ? 'strong' : k.overall.knowledge >= 62 ? 'developing' : 'weak');
     // evaluated after the last ML answer: still no "Not assessed"
     const x = await student({ cleared: false });
     const e = await ok('POST', '/assessments/evaluation/start', { token: x.token, base: url });

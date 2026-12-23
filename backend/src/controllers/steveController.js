@@ -5,6 +5,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { askSteve, knowledgeToBrief, knowledgeToContext, lessonToContext, onlyCurrentTopics } from '../services/steveService.js';
 import { assessmentService } from '../services/assessmentService.js';
 import { ktState } from '../services/ktRequests.js';
+import { ktStateOrFallback } from '../services/ktStateStore.js';
 import { eligibleTopics } from '../services/roadmapService.js';
 
 // Personalizing is a nice-to-have, so a slow ML service must not hold up the reply.
@@ -23,13 +24,15 @@ async function getPublishedLesson(topicId) {
 /**
  * The student's knowledge state from the Progress Report's service.
  * The ML service also lists topics answered in an earlier branch or semester; Steve names current ones only.
+ * While the ML service sleeps he knows the saved state, as the pages do.
  * null during a running test (no coaching mid-test) and on ANY failure, so Steve answers as usual.
  */
 async function getKnowledgeState(user) {
   if (user.role !== 'STUDENT') return null;
   try {
     if (await assessmentService.hasActiveAttempt(user.id)) return null;
-    const [state, current] = await Promise.all([ktState(user.id, { timeoutMs: KNOWLEDGE_TIMEOUT_MS }), eligibleTopics(user.id)]);
+    const [state, current] = await Promise.all([
+      ktStateOrFallback(user.id, () => ktState(user.id, { timeoutMs: KNOWLEDGE_TIMEOUT_MS })), eligibleTopics(user.id)]);
     return onlyCurrentTopics(state, current.map((t) => t.topic_id));
   } catch (err) {
     console.warn(`Steve: no student context: ${err?.message ?? err}`);

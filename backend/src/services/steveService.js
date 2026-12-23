@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { env } from '../config/environment.js';
 import { ApiError } from '../utils/ApiError.js';
 import { meanOf } from '../utils/average.js';
+import { BAND_LABEL, bandOf } from './personalise/profileRules.js';
 
 /**
  * Steve (formerly Koji): the Gemini-backed learning companion.
@@ -144,6 +145,7 @@ export function knowledgeToContext(state) {
   return [
     ...(firstName ? [`First name: ${firstName}`] : []),
     `Overall knowledge: ${Math.floor(state.overall.knowledge)}/100`,
+    `Overall level: ${BAND_LABEL[bandOf(state.overall.knowledge)]}`,
     ...list('Weak topics', names('weak')),
     ...list('Developing topics', names('developing')),
     ...list('Strong topics', names('strong')),

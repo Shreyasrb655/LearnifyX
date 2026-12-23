@@ -1,8 +1,9 @@
 import pool from '../config/database.js';
-import { COHORT_SLOT, saveCohort, loadCohort, cohortRowsFromStarts } from './ktStateStore.js';
+import { COHORT_SLOT, saveCohort, loadCohort, savedCohortRows } from './ktStateStore.js';
 import { mlRequest } from './mlService.js';
 import { isTooNew, tooNewRisk } from './riskAge.js';
-import { meanOf } from '../utils/average.js';
+import { averageOf, meanOf } from '../utils/average.js';
+import { bandOf } from './personalise/profileRules.js';
 
 // Engagement = share of the last ENGAGEMENT_DAYS days with any learning activity
 // (a completed assessment or a study session). Observed behaviour only, never sim_labels.
@@ -143,6 +144,18 @@ const riskOf = (r) => (r ? {
 } : null);
 
 /**
+ * The class average of overall knowledge. A student's figure has four decimals, and three of 58.3333 (really 58 and
+ * a third) would add up just short of a whole number and show 1 too low. Topic values have one decimal, so the
+ * student's exact average comes back from the number of topics. The page rounds the result down once.
+ */
+export function classKnowledge(students) {
+  return averageOf(students.map(({ knowledge, knowledge_summary: n }) => {
+    const units = 10 * ((n?.strong ?? 0) + (n?.developing ?? 0) + (n?.weak ?? 0));
+    return units ? Math.round(knowledge * units) / units : knowledge;
+  }), 6);
+}
+
+/**
  * Everything the Overview and Students pages need: one row per student (activity + KT),
  * cohort KPIs, the hardest topics and the cohort's strong/developing/weak distribution.
  */
@@ -154,17 +167,17 @@ export async function cohort({ includeSynthetic, adminId }) {
   ]);
   const ktById = new Map((kt?.students ?? []).map((s) => [s.id, s]));
   if (stale) {
-    // students who took the evaluation after the saved cohort: their starting levels (from the database)
-    const unknown = stats.filter((s) => ktById.get(s.id)?.overall?.knowledge == null).map((s) => s.id);
-    for (const [id, row] of await cohortRowsFromStarts(unknown)) ktById.set(id, row);
+    // the saved class list may be older or newer than what a student's own pages show from their saved state
+    for (const [id, row] of await savedCohortRows(stats.map((s) => s.id))) ktById.set(id, row);
   }
   const riskById = new Map((risk?.students ?? []).map((s) => [s.id, s]));
   const students = stats.map((s) => {
     const k = ktById.get(s.id);
+    const knowledge = k?.overall?.knowledge ?? null;
     return {
       ...s,
-      knowledge: k?.overall?.knowledge ?? null,
-      knowledge_level: k?.overall?.level ?? null,
+      knowledge,
+      knowledge_level: knowledge === null ? null : bandOf(knowledge),
       weak_topics: k ? k.summary.weak : null,
       knowledge_summary: k?.summary ?? null,
       weakest_topics: k?.weakest ?? [],
@@ -179,8 +192,7 @@ export async function cohort({ includeSynthetic, adminId }) {
       total_students: students.length,
       synthetic_students: students.filter((s) => s.is_synthetic).length,
       assessed_students: assessed.length,
-      // Not rounded here: the page shows whole numbers and rounds once.
-      average_knowledge: meanOf(assessed.map((s) => s.knowledge), 1),
+      average_knowledge: classKnowledge(assessed),
       average_engagement: meanOf(students.map((s) => s.engagement), 0),
       // a topic "needs attention" when at least two in three students assessed on it are weak in it
       topics_needing_attention: topics.filter((t) => (t.weak_share ?? 0) >= ATTENTION_WEAK_SHARE).length,

@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { KT_STRONG_FROM, KT_WEAK_BELOW } from './personalise/profileRules.js';
-import { evaluationStartsOf, evaluationStartsFor } from './evaluationStarts.js';
+import { evaluationStartsFor } from './evaluationStarts.js';
+import { averageOf } from '../utils/average.js';
 
 // Final pass A3: while the ML service is asleep (Render free tier), a student's knowledge is the last
 // state it returned (kt_state_cache), marked stale so pages say "updating...", with the evaluation's
@@ -20,7 +21,8 @@ export async function saveKtState(userId, state) {
     [userId, JSON.stringify(clean)]);
 }
 
-/** Recomputes the summary fields from topics (weakest first, Not assessed last). */
+/** Recomputes the summary fields from topics (weakest first, Not assessed last). The overall figure has four
+ * decimals, as the ML service sends it: the page rounds it down once and takes the level from it. */
 export function finishState(state) {
   const topics = [...state.topics].sort((a, b) => (a.level === 'unassessed') - (b.level === 'unassessed') || a.knowledge - b.knowledge);
   const assessed = topics.filter((t) => t.level !== 'unassessed' && t.knowledge != null);
@@ -28,32 +30,47 @@ export function finishState(state) {
     ...state,
     topics,
     summary: Object.fromEntries(LEVELS.map((l) => [l, topics.filter((t) => t.level === l).length])),
-    overall: { ...(state.overall ?? {}), knowledge: assessed.length ? Math.round((10 * assessed.reduce((n, t) => n + t.knowledge, 0)) / assessed.length) / 10 : null },
+    overall: { ...(state.overall ?? {}), knowledge: averageOf(assessed.map((t) => t.knowledge), 4) },
     to_strengthen: topics.filter((t) => t.level === 'weak'),
   };
 }
 
-/** The saved state (or one built from the evaluation) marked stale, or null when there is no evidence at all. */
-export async function fallbackKtState(userId) {
-  const [[row]] = await pool.execute('SELECT state, updated_at FROM kt_state_cache WHERE user_id = ?', [userId]);
-  const starts = await evaluationStartsOf(userId);
-  let state = row ? JSON.parse(row.state) : null;
-  if (!state && !starts.size) return null;
-  if (!state) state = { answers: 0, overall: { knowledge: null, level: null }, topics: [], bands };
-  const topics = state.topics.map((t) => ({ ...t }));
-  const missing = [...starts.keys()].filter((id) => !topics.some((t) => Number(t.topic_id) === id));
-  if (missing.length) {
+/** Map(userId -> the saved state, or one built from the evaluation, marked stale). Nobody without any evidence. */
+export async function fallbackKtStates(userIds) {
+  const out = new Map();
+  if (!userIds.length) return out;
+  const [rows] = await pool.query('SELECT user_id, state, updated_at FROM kt_state_cache WHERE user_id IN (?)', [userIds]);
+  const saved = new Map(rows.map((r) => [Number(r.user_id), r]));
+  const startsOf = await evaluationStartsFor(userIds);
+  const names = new Map(); // topics on the evaluation that a saved state does not list yet
+  const found = userIds.map(Number).filter((id) => saved.has(id) || startsOf.has(id)).map((id) => {
+    const row = saved.get(id);
+    const starts = startsOf.get(id) ?? new Map();
+    const state = row ? JSON.parse(row.state) : { answers: 0, overall: { knowledge: null, level: null }, topics: [], bands };
+    const missing = [...starts.keys()].filter((t) => !state.topics.some((x) => Number(x.topic_id) === t));
+    for (const t of missing) names.set(t, null);
+    return { id, row, starts, state, missing };
+  });
+  if (names.size) {
     const [named] = await pool.query(
-      'SELECT t.id AS topic_id, t.name AS topic_name, s.id AS subject_id, s.name AS subject_name FROM topics t JOIN subjects s ON s.id = t.subject_id WHERE t.id IN (?)', [missing]);
-    for (const n of named) topics.push({ ...n, answers: starts.get(Number(n.topic_id)).items });
+      'SELECT t.id AS topic_id, t.name AS topic_name, s.id AS subject_id, s.name AS subject_name FROM topics t JOIN subjects s ON s.id = t.subject_id WHERE t.id IN (?)', [[...names.keys()]]);
+    for (const n of named) names.set(Number(n.topic_id), n);
   }
-  for (const t of topics) {
-    const st = starts.get(Number(t.topic_id));
-    if (st) Object.assign(t, { knowledge: st.knowledge, level: st.level, source: 'evaluation' });
-    else if (t.level !== 'unassessed' && t.knowledge != null) t.level = levelOf(t.knowledge);
+  for (const { id, row, starts, state, missing } of found) {
+    const topics = state.topics.map((t) => ({ ...t }));
+    for (const t of missing) if (names.get(t)) topics.push({ ...names.get(t), answers: starts.get(t).items });
+    for (const t of topics) {
+      const st = starts.get(Number(t.topic_id));
+      if (st) Object.assign(t, { knowledge: st.knowledge, level: st.level, source: 'evaluation' });
+      else if (t.level !== 'unassessed' && t.knowledge != null) t.level = levelOf(t.knowledge);
+    }
+    out.set(id, finishState({ ...state, bands: state.bands ?? bands, topics, stale: true, saved_at: row?.updated_at ?? null }));
   }
-  return finishState({ ...state, bands: state.bands ?? bands, topics, stale: true, saved_at: row?.updated_at ?? null });
+  return out;
 }
+
+/** The same for one student, or null when there is no evidence at all. */
+export const fallbackKtState = async (userId) => (await fallbackKtStates([userId])).get(Number(userId)) ?? null;
 
 /** ML state via `fetch`; saved on success. If the ML service is down (502/503/timeout), the fallback. */
 export async function ktStateOrFallback(userId, fetch, fallback = fallbackKtState) {
@@ -86,19 +103,12 @@ export async function loadCohort(slot) {
   return row ? { data: JSON.parse(row.state), saved_at: row.updated_at } : null;
 }
 
-/** Cohort rows for students the saved cohort does not know yet but who have an accepted evaluation. */
-export async function cohortRowsFromStarts(userIds) {
-  const starts = await evaluationStartsFor(userIds);
-  const out = new Map();
-  for (const [uid, topics] of starts) {
-    const list = [...topics.entries()].map(([topicId, s]) => ({ topic_id: topicId, knowledge: s.knowledge, level: s.level }));
-    const k = Math.round((10 * list.reduce((n, t) => n + t.knowledge, 0)) / list.length) / 10;
-    out.set(uid, {
-      id: uid,
-      overall: { knowledge: k, level: levelOf(k) },
-      summary: { strong: list.filter((t) => t.level === 'strong').length, developing: list.filter((t) => t.level === 'developing').length, weak: list.filter((t) => t.level === 'weak').length, unassessed: 0 },
-      weakest: [],
-    });
-  }
-  return out;
+/** The teacher's list while the ML service sleeps: a row from each student's own saved state, the one their pages
+ * show then, so the list and the student's page agree. Students with neither a state nor an evaluation are left out. */
+export async function savedCohortRows(userIds) {
+  const states = await fallbackKtStates(userIds);
+  return new Map([...states].map(([id, s]) => [id, {
+    id, overall: s.overall, summary: s.summary,
+    weakest: s.to_strengthen.slice(0, 3).map(({ topic_id, topic_name, knowledge }) => ({ topic_id, topic_name, knowledge })),
+  }]));
 }

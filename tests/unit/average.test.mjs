@@ -5,6 +5,10 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { averageOf, meanOf } from '../../backend/src/utils/average.js';
 import { overallKnowledge, fmtKnowledge } from '../../frontend/src/components/knowledge/knowledgeUtils.js';
+import { finishState } from '../../backend/src/services/ktStateStore.js';
+import { classKnowledge } from '../../backend/src/services/monitorService.js';
+import { knowledgeToContext, onlyCurrentTopics } from '../../backend/src/services/steveService.js';
+import { bandOf } from '../../backend/src/services/personalise/profileRules.js';
 import { onePlace } from '../../frontend/src/components/admin/onePlace.js';
 
 /** Repeatable random lists of 1 to 40 whole units from 0 to max. */
@@ -43,16 +47,40 @@ test('the class results use it', async () => {
   } finally { m.mock.restore(); }
 });
 
-test('overall and cohort knowledge: the whole number shown is the true average, rounded down once', () => {
+test('overall knowledge, from the topics and from a saved state: the whole number shown is the true average, rounded down once', () => {
   assert.equal(fmtKnowledge(overallKnowledge([65.2, 87.5, 20.7, 62.6].map((knowledge) => ({ knowledge, level: 'weak' })))), '59');
   const wrong = [];
   for (const l of lists(1000, 50000)) {
     const want = `${Math.floor(total(l) / (10 * l.length))}`;
     if (fmtKnowledge(overallKnowledge(l.map((x) => ({ knowledge: x / 10, level: 'weak' })))) !== want) wrong.push(['student', l]);
-    if (fmtKnowledge(meanOf(l.map((x) => x / 10), 1)) !== want) wrong.push(['cohort', l]);
+    if (fmtKnowledge(finishState({ topics: l.map((x) => ({ knowledge: x / 10, level: 'weak' })) }).overall.knowledge) !== want) wrong.push(['saved', l]);
   }
   none(wrong);
-  assert.equal(meanOf([], 1), null); assert.equal(overallKnowledge([]), null);
+  assert.equal(meanOf([], 0), null); assert.equal(overallKnowledge([]), null);
+});
+
+test('58.95 is 58 and 61.95 is 61 and Weak: the saved state and what Steve is told', () => {
+  for (const [topics, number, level] of [[[58.9, 59], 58, 'Weak'], [[61.9, 62], 61, 'Weak'], [[62, 62], 62, 'Developing'], [[79.9, 80], 79, 'Developing'], [[80, 80], 80, 'Strong']]) {
+    const state = finishState({ answers: 4, topics: topics.map((knowledge, i) => ({ topic_id: i, topic_name: `T${i}`, knowledge, level: bandOf(knowledge) })) });
+    assert.equal(state.overall.knowledge, (topics[0] * 10 + topics[1] * 10) / 20);
+    assert.match(knowledgeToContext(onlyCurrentTopics(state, [0, 1])), new RegExp(`^Overall knowledge: ${number}/100\nOverall level: ${level}$`, 'm'));
+  }
+  assert.equal(finishState({ topics: [{ level: 'unassessed', knowledge: null }] }).overall.knowledge, null);
+});
+
+test('class knowledge: from students’ four-decimal figures, the whole number shown is the true average', () => {
+  const student = (tenths) => ({ knowledge: averageOf(tenths.map((x) => x / 10), 4), knowledge_summary: { weak: tenths.length, developing: 0, strong: 0 } });
+  // 58 1/3, 59 1/3 and 59 1/3 make exactly 59
+  assert.equal(fmtKnowledge(classKnowledge([[583, 583, 584], [593, 593, 594], [593, 593, 594]].map(student))), '59');
+  assert.equal(classKnowledge([]), null);
+  let s = 20261224; const next = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+  const wrong = [];
+  for (let i = 0; i < 100000; i += 1) {
+    const all = Array.from({ length: 1 + Math.floor(next() * (i % 2 ? 6 : 60)) }, () => Array.from({ length: 1 + Math.floor(next() * 11) }, () => Math.floor(next() * 1001)));
+    const parts = all.reduce((n, l) => n + total(l) * (27720 / l.length), 0); // 27720: divisible by 1 to 11
+    if (fmtKnowledge(classKnowledge(all.map(student))) !== `${Math.floor(parts / (277200 * all.length))}`) wrong.push(all);
+  }
+  none(wrong);
 });
 
 test('average engagement is rounded once: 989 over 20 students is 49%, not 50%', () => {

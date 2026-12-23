@@ -76,7 +76,7 @@ export const FALLBACK = {
 };
 
 const DAY_MS = 86400000;
-const BAND_LABEL = { weak: 'Weak', developing: 'Developing', strong: 'Strong', unknown: 'not measured yet' };
+export const BAND_LABEL = { weak: 'Weak', developing: 'Developing', strong: 'Strong', unknown: 'not measured yet' };
 // Knowledge is shown floored everywhere (a 79.6 must not read "80 (Developing)"), like the screens.
 const k0 = (x) => Math.floor(Number(x));
 const r1 = (x) => Math.round(Number(x) * 10) / 10;

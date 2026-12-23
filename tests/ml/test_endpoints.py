@@ -1,10 +1,13 @@
 """Every ML endpoint: answers, shapes, determinism, an empty database, no database, the shared secret."""
+import math
 import os
 
 import pytest
 
 from app import config, db
 from app.atrisk import api as atrisk_api
+from app.kt import api as kt_api
+from app.kt.api import _band
 
 LEVELS = {"weak", "developing", "strong", "unassessed"}
 
@@ -75,6 +78,21 @@ def test_kt_cohort_agrees_with_each_student(client, sim):
     for t in c["topics"]:
         assert t["weak"] + t["developing"] + t["strong"] == t["assessed"]
     assert all(not r["is_synthetic"] for r in get(client, "/kt/cohort?include_synthetic=false")["students"])
+
+
+@pytest.mark.parametrize("low, high, number, level", [(58.9, 59.0, 58, "weak"), (61.9, 62.0, 61, "weak"), (79.9, 80.0, 79, "developing")])
+def test_overall_and_topic_averages_are_not_rounded_up(client, sim, monkeypatch, low, high, number, level):
+    """58.95 went out as 59.0 and 61.95 as 62.0 (Developing); the page rounds down, so both read 1 too high."""
+    topics = [t["topic_id"] for t in get(client, f"/kt/student/{sim[0]}/state")["topics"]]
+    everyone = [s["id"] for s in get(client, "/kt/cohort")["students"]]
+    # every topic at `high` but one at `low`: just under `high`, for the student and for the class on that topic
+    monkeypatch.setattr(kt_api, "starts_for", lambda ids: {u: {t: low if (u == sim[0]) and t == topics[0] else high for t in topics} for u in everyone})
+    c = get(client, "/kt/cohort")
+    for overall in (get(client, f"/kt/student/{sim[0]}/state")["overall"], next(s for s in c["students"] if s["id"] == sim[0])["overall"]):
+        assert overall["knowledge"] == round((low + high * (len(topics) - 1)) / len(topics), 4)
+        assert math.floor(overall["knowledge"]) == number and _band(overall["knowledge"], 1) == level
+    topic = next(t for t in c["topics"] if t["topic_id"] == topics[0])
+    assert topic["mean_knowledge"] == round((low + high * (topic["assessed"] - 1)) / topic["assessed"], 4) < high
 
 
 def test_metrics(client):
