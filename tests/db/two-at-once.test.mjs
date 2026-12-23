@@ -3,6 +3,7 @@
 // once, and everybody can read the same result afterwards. Services inside this process (tests/lib/in-process.mjs).
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { openServices, person } from '../lib/in-process.mjs';
 import { allRight, fromJson, useDb } from '../lib/users.mjs';
 
@@ -141,8 +142,8 @@ test('an answer that arrives while the test is being ended is either counted or 
     const a = await one('SELECT status, score_pct FROM assessment_attempts WHERE id = ?', [x.id]);
     const stored = fromJson((await one('SELECT response FROM assessment_answers WHERE attempt_id = ? AND question_id = ?', [x.id, x.right[0].question_id])).response);
     assert.equal(a.status, 'completed');
-    // The saved score belongs to the saved answer, whichever of the two it is.
-    if (JSON.stringify(stored) === JSON.stringify(x.right[0].response)) assert.equal(Number(a.score_pct), 100); else { assert.deepEqual(stored, wrong); assert.ok(Number(a.score_pct) < 100); }
+    // The saved score belongs to the saved answer, whichever of the two it is. (TiDB gives the keys of an answer back in its own order.)
+    if (isDeepStrictEqual(stored, x.right[0].response)) assert.equal(Number(a.score_pct), 100); else { assert.deepEqual(stored, wrong); assert.ok(Number(a.score_pct) < 100); }
     await s.live.reportAnswer(x.u, { attemptId: x.id, questionId: x.right[0].question_id, index: 0, response: x.right[0].response }); // the page sends it again: ignored
     assert.equal(Number((await one('SELECT score_pct FROM assessment_attempts WHERE id = ?', [x.id])).score_pct), Number(a.score_pct));
   }

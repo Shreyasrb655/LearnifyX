@@ -184,8 +184,9 @@ test('a question removed while the test runs: the student, the teacher and the e
       const seen = await s.assessment.getAttemptResult(x.u.id, x.id);
       assert.deepEqual([seen.overall_pct, seen.correct_count, seen.total_questions], [100, 2, 2], finish);
     } finally {
-      const cols = Object.keys(copy);
-      await db.query(`INSERT INTO assessment_questions (${cols.map((c) => `\`${c}\``).join(', ')}) VALUES (?)`, [Object.values(copy)]);
+      const cols = Object.keys(copy); // TiDB gives the JSON columns back as objects, MariaDB as text
+      const back = Object.values(copy).map((v) => (v && typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v));
+      await db.query(`INSERT INTO assessment_questions (${cols.map((c) => `\`${c}\``).join(', ')}) VALUES (?)`, [back]);
     }
   }
   // An answer for a question the test never had is still refused.
