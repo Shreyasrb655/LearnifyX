@@ -6,6 +6,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { secondsDown } from '../utils/time.js';
 import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
+import { SQL_HAND_IN_MS, sqlUnavailable } from '../tasks/sqlRunner.js';
 import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
 import { awardForAttempt } from './rewardService.js';
 import { markEvaluationCleared } from './evaluationGate.js';
@@ -452,12 +453,38 @@ export async function recomputeMastery(userId, topicId, { evaluationScore, topic
 
 // ---------- 2. grading ----------
 
+/** The answers of a hand-in that need their SQL run: one per question, by the same rule gradeAttempt uses. */
+const runsSql = (attempt, q, response) => q.qtype === 'task' && response?.task === 'sql_query' && parseJson(q.presentation)?.task === 'sql_query'
+  && (attempt.kind === 'evaluation' ? meaningfulAnswer(q, response) : isAnswered(response));
+
+/**
+ * Runs and grades the SQL answers of a hand-in, outside any transaction: starting an engine takes seconds on a
+ * busy server, and no row may stay locked that long. Returns Map(question id -> { sql, graded }).
+ * Only for the student's own running attempt: anything else gets no worker, and the transaction refuses it.
+ * Throws SQL_GRADING_UNAVAILABLE when an answer cannot be checked within SQL_HAND_IN_MS: then nothing was saved.
+ */
+async function gradeSqlAnswers(userId, attemptId, answers) {
+  const checked = new Map();
+  if (!answers.some((a) => a?.response?.task === 'sql_query')) return checked;
+  const deadline = Date.now() + SQL_HAND_IN_MS;
+  const [[attempt]] = await pool.execute('SELECT id, user_id, kind, status, served_question_ids FROM assessment_attempts WHERE id = ?', [attemptId]);
+  if (!attempt || attempt.user_id !== userId || attempt.status !== 'in_progress') return checked;
+  const served = new Map((await servedQuestions(pool, attempt)).map((q) => [q.id, q]));
+  for (const { question_id: id, response } of answers) {
+    const q = served.get(id);
+    if (!q || checked.has(id) || !runsSql(attempt, q, response)) continue;
+    checked.set(id, { sql: response.sql, graded: await gradeTask(parseJson(q.presentation), parseJson(q.correct), response, { deadline }) });
+  }
+  return checked;
+}
+
 /**
  * Grade a submitted attempt. answers: [{ question_id, response, time_taken? }].
  * Every served question gets an assessment_answers row; unanswered ones score 0.
  * Must run inside the caller's transaction with the attempt row locked.
+ * sqlResults: what gradeSqlAnswers found. Without it (the seed scripts) SQL is run here.
  */
-export async function gradeAttempt(attemptId, answers, conn = pool) {
+export async function gradeAttempt(attemptId, answers, conn = pool, sqlResults = null) {
   const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
   const questions = await servedQuestions(conn, attempt);
   const served = new Set(questions.map((q) => q.id));
@@ -488,7 +515,11 @@ export async function gradeAttempt(attemptId, answers, conn = pool) {
     let is_correct; let partial_score;
     if (q.qtype === 'task') {
       // Interactive task: graded by its kind's solver-based grader; untouched = unanswered = 0 marks.
-      if (counts) ({ is_correct, partial_score, rubric } = await gradeTask(parseJson(q.presentation), parseJson(q.correct), response));
+      if (counts && sqlResults && runsSql(attempt, q, response)) {
+        const run = sqlResults.get(q.id); // only a result of this very query for this very question
+        if (run?.sql !== response.sql) throw sqlUnavailable('its result is missing');
+        ({ is_correct, partial_score, rubric } = run.graded);
+      } else if (counts) ({ is_correct, partial_score, rubric } = await gradeTask(parseJson(q.presentation), parseJson(q.correct), response));
       else { is_correct = false; partial_score = 0; }
     } else if (!counts && attempt.kind === 'evaluation') { is_correct = false; partial_score = 0; }
     else ({ is_correct, partial_score } = gradeAnswer(q.qtype, parseJson(q.correct), response));
@@ -637,18 +668,23 @@ export function lateBySeconds(attempt) {
  * from the database inside this transaction, and with the checks on TiDB made every student in a class
  * wait for the same topics/questions rows. Retried whole on a deadlock; the status check in step 1 and
  * the rewards inside the transaction keep a retry from giving a second result or reward.
+ * SQL answers are run before it begins (gradeSqlAnswers): if one cannot be checked, it never begins.
  * Nothing is written outside the transaction here; notifications about hand-ins are sent by the
  * callers after it commits (liveTestService strike hooks).
  */
 export async function submitAttempt(userId, attemptId, answers) {
-  return duringHandIn(userId, () => withTransaction(async (conn) => {
+  const received = Date.now();
+  const withSqlResults = (then) => async () => then(await gradeSqlAnswers(userId, attemptId, answers)); // before the transaction; a retry uses them again
+  return duringHandIn(userId, withSqlResults((sqlResults) => withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
       'SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed_s FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
     if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
     if (attempt.status !== 'in_progress') throw ApiError.conflict(`This attempt is already ${attempt.status}`);
+    // Late is when the hand-in arrived: the time the server took to run its SQL is not the student's.
+    if (attempt.elapsed_s != null) attempt.elapsed_s = Number(attempt.elapsed_s) - Math.floor((Date.now() - received) / 1000);
     const lateBy = lateBySeconds(attempt);
 
-    const graded = await gradeAttempt(attemptId, answers, conn);
+    const graded = await gradeAttempt(attemptId, answers, conn, sqlResults);
     const answeredCount = graded.outcomes.filter((o) => o.answered).length;
     // logic-fixes 2.2: an evaluation (also one the timer or a teacher ended) counts only if enough tasks
     // were answered. Otherwise it is saved as not accepted: no knowledge, no XP/badge/streak, gate stays
@@ -710,7 +746,7 @@ export async function submitAttempt(userId, attemptId, answers) {
       ...(lateBy ? { late: true, late_by_seconds: lateBy } : {}),
       answered_count: answeredCount,
     };
-  }, { foreignKeyChecks: false }));
+  }, { foreignKeyChecks: false })));
 }
 
 /**

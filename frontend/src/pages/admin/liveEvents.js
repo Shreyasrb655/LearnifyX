@@ -23,7 +23,8 @@ const EVENT_LABEL = {
 const lateText = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`);
 
 // Final pass A5: with partial marks, "0 right" next to a non-zero score was confusing.
-export const rightText = (full, partly) => `${full ?? 0} fully right${partly ? `, ${partly} partly right` : ''}`;
+// notChecked: SQL answers the server has saved but could not run yet; they are neither right nor wrong.
+export const rightText = (full, partly, notChecked) => `${full ?? 0} fully right${partly ? `, ${partly} partly right` : ''}${notChecked ? `, ${notChecked} not checked yet` : ''}`;
 
 // An evaluation with too few real attempts is not accepted and gets no score: the event then has
 // score_pct null or, for "End test" and "time up", no score_pct at all (JSON drops undefined).
@@ -33,7 +34,7 @@ const outcome = (p) => (hasScore(p) ? `score ${p.score_pct}%` : 'not accepted: t
 export function eventText(e) {
   const p = e.payload ?? {};
   const base = EVENT_LABEL[e.type] ?? e.type;
-  if (e.type === 'answered') return `${base} Q${(p.index ?? 0) + 1} (${p.answered}/${p.of} answered, ${rightText(p.running_correct, p.running_partly)} so far)`;
+  if (e.type === 'answered') return `${base} Q${(p.index ?? 0) + 1} (${p.answered}/${p.of} answered, ${rightText(p.running_correct, p.running_partly, p.running_unchecked)} so far)`;
   if (e.type === 'focus_lost') return `${base}${p.via === 'visibility' ? ' (switched tab or app)' : ' (window lost focus)'}`;
   if (e.type === 'time_added') return `${base}: +${p.minutes} min by ${p.by}`;
   if (e.type === 'ended_by_admin') return `${base} (${p.by}), ${outcome(p)}`;

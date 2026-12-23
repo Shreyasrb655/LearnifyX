@@ -61,6 +61,7 @@ export const errorHandler = (err, req, res, next) => {
     return res.status(err.statusCode).json({
       success: false,
       message: err.message,
+      ...(err.code && { code: err.code }), // a stable name the page can act on, e.g. SQL_GRADING_UNAVAILABLE
       ...(err.errors.length > 0 && { errors: err.errors }),
     });
   }

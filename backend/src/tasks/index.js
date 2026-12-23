@@ -23,11 +23,14 @@ export async function computeKey(kind, spec, entry = {}) {
   return sync[kind].solve(spec);
 }
 
-/** Grades a response (shape: { task: kind, ... }) -> { is_correct, partial_score, rubric }. Deterministic. */
-export async function gradeTask(presentation, key, response) {
+/**
+ * Grades a response (shape: { task: kind, ... }) -> { is_correct, partial_score, rubric }. Deterministic.
+ * An SQL answer is run (options: see runQuery) and throws SQL_GRADING_UNAVAILABLE when the server cannot check it.
+ */
+export async function gradeTask(presentation, key, response, options = {}) {
   const { kind, spec } = specOf(presentation);
   if (!response || response.task !== kind) return { is_correct: false, partial_score: 0, rubric: { steps: [], first_mistake: 1, counted: 0, of: 0 } };
-  if (kind === 'sql_query') return gradeSql(spec, key, response);
+  if (kind === 'sql_query') return gradeSql(spec, key, response, options);
   return sync[kind].grade(spec, key, response);
 }
 

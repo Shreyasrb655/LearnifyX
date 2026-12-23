@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
+import { SQL_HAND_IN_MS, isSqlUnavailable } from '../tasks/sqlRunner.js';
 import { meaningfulAnswer } from '../tasks/logic/meaningful.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
 import { addMessage, cleanMessage, clearAttemptMessages, markReceipts, messagesFor } from './testMessageService.js';
@@ -71,6 +72,14 @@ async function liveCounter(a) {
   return (r) => { const q = byId.get(Number(r.question_id)); return Boolean(q) && meaningfulAnswer(q, json(r.response)); };
 }
 
+/**
+ * test_live_answers.partial_score of an answer that is saved but not checked yet (an SQL answer the server could
+ * not run): it counts as answered, never as right, partly right or wrong. Checked again with the student's next
+ * answer; a hand-in always grades every answer itself. No real mark is below 0.
+ */
+const NOT_CHECKED = -1;
+const isUnchecked = (r) => Number(r.partial_score) < 0;
+
 async function attemptRow(attemptId) {
   const [[a]] = await pool.execute(
     `SELECT at.*, u.first_name, u.last_name, u.email, t.name AS topic_name, s.name AS topic_subject,
@@ -129,7 +138,8 @@ export async function buildCard(attemptId) {
   const correct = answered.filter((r) => r.is_correct).length;
   // Final pass A5: tasks with partial marks, so "0 right" never hides earned points.
   const partly = answered.filter((r) => !r.is_correct && Number(r.partial_score ?? 0) > 0).length;
-  const points = answered.reduce((sum, r) => sum + Number(r.partial_score ?? 0), 0);
+  const notChecked = answered.filter(isUnchecked).length;
+  const points = answered.reduce((sum, r) => sum + Math.max(0, Number(r.partial_score ?? 0)), 0);
   const total = Number(a.total_questions) || served.length;
 
   // Current state from the event stream.
@@ -187,6 +197,7 @@ export async function buildCard(attemptId) {
     live_score: {
       correct,
       partly,
+      not_checked: notChecked,
       answered: answered.length,
       points: roundMarks(points),
       pct_of_total: percentOf(points, total),
@@ -333,31 +344,104 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const qid = Number(questionId);
   if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
   const [[q]] = await pool.execute('SELECT qtype, options, correct, presentation FROM assessment_questions WHERE id = ?', [qid]);
-  let g = { is_correct: false, partial_score: 0 };
+  if (chancesUsed(a)) throw ApiError.conflict('Your test is being handed in');
   // logic-fixes 2.1: a reset or untouched task is stored as no answer at all.
   if (!isAnswered(response)) response = null;
-  // Phase 1A: an evaluation fragment is kept as a draft but not graded (0, not right), like the hand-in.
-  const gradable = isAnswered(response) && (a.kind !== 'evaluation' || meaningfulAnswer(q, response));
-  try {
-    if (gradable) g = q.qtype === 'task' ? await gradeTask(json(q.presentation), json(q.correct), response) : gradeAnswer(q.qtype, json(q.correct), response);
-  } catch { /* ungradable: counts as wrong */ }
-  reportFullMarksWrong(g, { where: 'live answer', attemptId: a.id, questionId: qid, kind: json(q.presentation)?.task ?? q.qtype });
+  const g = await gradeLive(a, qid, q, response);
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
   touch(a.id);
   await pool.execute(
     `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct), partial_score = VALUES(partial_score)`,
     [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), g.is_correct ? 1 : 0, roundMarks(g.partial_score)]);
+  if (Number(g.partial_score) !== NOT_CHECKED) await checkAgain(a, qid);
   let [[c]] = await pool.execute(
-    'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct, COALESCE(SUM(is_correct = 0 AND partial_score > 0), 0) AS partly FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
+    'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct, COALESCE(SUM(is_correct = 0 AND partial_score > 0), 0) AS partly, COALESCE(SUM(partial_score < 0), 0) AS unchecked FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
     [a.id]);
   if (a.kind === 'evaluation') { // Phase 1A: the same count the teacher's card and the hand-in use
     const [live] = await pool.execute('SELECT question_id, response, is_correct, partial_score FROM test_live_answers WHERE attempt_id = ?', [a.id]);
     const counted = live.filter(await liveCounter(a));
     c = { answered: counted.length, correct: counted.filter((r) => r.is_correct).length,
-      partly: counted.filter((r) => !r.is_correct && Number(r.partial_score) > 0).length };
+      partly: counted.filter((r) => !r.is_correct && Number(r.partial_score) > 0).length, unchecked: counted.filter(isUnchecked).length };
   }
-  await track(a, 'answered', { index: idx, answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct), running_partly: Number(c.partly) });
+  await track(a, 'answered', { index: idx, answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct), running_partly: Number(c.partly),
+    ...(Number(c.unchecked) ? { running_unchecked: Number(c.unchecked) } : {}) });
+}
+
+/** The marks the teacher sees while the test runs: { is_correct, partial_score }, NOT_CHECKED when SQL cannot be run now. */
+async function gradeLive(a, qid, q, response) {
+  let g = { is_correct: false, partial_score: 0 };
+  // Phase 1A: an evaluation fragment is kept as a draft but not graded (0, not right), like the hand-in.
+  const gradable = isAnswered(response) && (a.kind !== 'evaluation' || meaningfulAnswer(q, response));
+  try {
+    if (gradable) {
+      g = q.qtype === 'task' ? await gradeTask(json(q.presentation), json(q.correct), response, { deadline: Date.now() + SQL_HAND_IN_MS })
+        : gradeAnswer(q.qtype, json(q.correct), response);
+    }
+  } catch (err) {
+    if (isSqlUnavailable(err)) return { is_correct: false, partial_score: NOT_CHECKED };
+    /* ungradable: counts as wrong */
+  }
+  reportFullMarksWrong(g, { where: 'live answer', attemptId: a.id, questionId: qid, kind: json(q.presentation)?.task ?? q.qtype });
+  return g;
+}
+
+/** The other answers of this test that could not be checked when they came in: the engine works again now. */
+async function checkAgain(a, notThis) {
+  const [rows] = await pool.execute(
+    `SELECT l.question_id, l.response, q.qtype, q.options, q.correct, q.presentation FROM test_live_answers l JOIN assessment_questions q ON q.id = l.question_id
+      WHERE l.attempt_id = ? AND l.partial_score < 0 AND l.question_id <> ?`, [a.id, notThis]);
+  for (const r of rows) {
+    const g = await gradeLive(a, Number(r.question_id), r, json(r.response));
+    if (Number(g.partial_score) === NOT_CHECKED) return;
+    await pool.execute('UPDATE test_live_answers SET is_correct = ?, partial_score = ? WHERE attempt_id = ? AND question_id = ?',
+      [g.is_correct ? 1 : 0, roundMarks(g.partial_score), a.id, r.question_id]);
+  }
+}
+
+/**
+ * A student's hand-in could not be graded: what they handed in replaces the saved live answers, so nothing is
+ * lost if the page closes, the teacher ends the test or its time runs out. A saved answer they took back since is
+ * emptied; an unfinished one (Phase 1A: the page leaves those out) stays. True only when everything is saved.
+ */
+async function keepAnswers(a, answers) {
+  const served = json(a.served_question_ids) ?? [];
+  const given = new Map(answers.filter((x) => isAnswered(x.response)).map((x) => [x.question_id, x.response]));
+  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  const counts = await liveCounter(a);
+  const takenBack = new Set(rows.filter((r) => !given.has(Number(r.question_id)) && counts(r)).map((r) => Number(r.question_id)));
+  for (const [i, qid] of served.entries()) {
+    if (!given.has(qid) && !takenBack.has(qid)) continue;
+    // An answer that was already there keeps the marks it has (they are set before `response` changes).
+    await pool.execute(
+      `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, 0, ?)
+       ON DUPLICATE KEY UPDATE is_correct = IF(response <=> VALUES(response), is_correct, 0),
+         partial_score = IF(response <=> VALUES(response), partial_score, VALUES(partial_score)), response = VALUES(response)`,
+      [a.id, qid, i, JSON.stringify(given.get(qid) ?? null), given.has(qid) ? NOT_CHECKED : 0]);
+  }
+  return true;
+}
+
+/**
+ * The student hands in. { result, ended }: ended says the server had already decided to hand this test in (the
+ * chances to leave the window are used up): then the saved answers count, not what the page sends now.
+ * When SQL answers cannot be checked: SQL_GRADING_UNAVAILABLE, the test keeps running and the answers are kept.
+ */
+export async function handIn(userId, attemptId, answers) {
+  const a = await attemptRow(Number(attemptId));
+  const mine = a && a.user_id === userId && a.status === 'in_progress' && isMonitoredTest(a.kind, a.test_pool);
+  if (mine && chancesUsed(a)) {
+    const result = await handInLeftWindow(a);
+    if (result) return { result, ended: true };
+  }
+  try {
+    return { result: await assessmentService.submitAttempt(userId, Number(attemptId), answers), ended: false };
+  } catch (err) {
+    if (isSqlUnavailable(err) && mine && await keepAnswers(a, answers).catch(() => false)) {
+      err.message = "We couldn't finish checking your answer. Your answers are saved. Please try again.";
+    }
+    throw err;
+  }
 }
 
 /** Moving to a question (no answer change) only updates "question x of n". */
@@ -444,22 +528,39 @@ export async function reportAway(user, { attemptId, ms }) {
     await strikeHooks.warned({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
     return { counted: true, count, max, auto_submitted: false };
   }
-  // Chances used up: submit what they have, like "End test", with its own reason.
-  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
-  const answers = rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
+  // Chances used up: submit what they have. If that fails now, chancesUsed() keeps the answers as they are and
+  // the server's own tick hands the test in (submitExpired).
+  const result = await handInLeftWindow({ ...a, tab_switches: count });
+  return { counted: true, count, max, auto_submitted: Boolean(result) };
+}
+
+/** The student has left the window more often than allowed: the test is over, whether or not it is graded yet. */
+const chancesUsed = (a) => a.kind === 'class_test' && Number(a.tab_switches ?? 0) > Number(a.class_test_max_warnings ?? 2);
+
+/** Hands in the saved answers like "End test", with its own reason. null when it was already handed in. */
+async function handInLeftWindow(a) {
+  const count = Number(a.tab_switches); const max = Number(a.class_test_max_warnings ?? 2);
+  const answers = await savedAnswers(a.id);
   let result = null;
   try {
     result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
   } catch (err) {
     if (err?.statusCode !== 409) throw err; // already submitted: nothing more to do
-    return { counted: true, count, max, auto_submitted: false };
+    return null;
   }
   await pool.execute("UPDATE assessment_attempts SET ended_reason = 'left_window' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
   await track(a, 'auto_submitted', { reason: 'left_window', count, of: max, answered: result?.answered_count ?? answers.length, score_pct: result?.overall_pct ?? null });
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'left_window', count, max });
+  const name = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim() || a.email;
   await strikeHooks.autoSubmitted({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
   await clearPresence(a.id);
-  return { counted: true, count, max, auto_submitted: true };
+  return result;
+}
+
+/** What the server holds of a running test, as a hand-in. */
+async function savedAnswers(attemptId) {
+  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [attemptId]);
+  return rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
 }
 
 /** Admin: set a running class-test attempt's switch count back to 0 (logged as an event). */
@@ -504,13 +605,15 @@ export async function addTime(admin, attemptId, minutes) {
 
 /**
  * class-tests: a class-test attempt whose time ran out while the student's tab was closed (so the
- * runner never auto-submitted) is submitted from its live answers, like "End test" does.
+ * runner never auto-submitted) is submitted from its live answers, like "End test" does. The same for one whose
+ * chances to leave the window are used up but which could not be graded then. Throws when it cannot be graded
+ * now: the attempt keeps running and the next tick tries again.
  */
 export async function submitExpired(attemptId) {
   const a = await attemptRow(Number(attemptId));
   if (!a || a.status !== 'in_progress') return null;
-  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
-  const answers = rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
+  if (chancesUsed(a)) return handInLeftWindow(a);
+  const answers = await savedAnswers(a.id);
   let result;
   try {
     result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
@@ -529,10 +632,12 @@ export async function endTest(admin, attemptId) {
   const a = await attemptRow(Number(attemptId));
   if (!a || !isMonitoredTest(a.kind, a.test_pool)) throw ApiError.notFound('Test not found');
   if (a.status !== 'in_progress') throw ApiError.conflict('This test has already finished');
-  const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [a.id]);
-  const answers = rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
+  const answers = await savedAnswers(a.id);
   // The normal submit path grades it (grader unchanged), so mastery/evaluation results stay consistent.
-  const result = await assessmentService.submitAttempt(a.user_id, a.id, answers);
+  const result = await assessmentService.submitAttempt(a.user_id, a.id, answers).catch((err) => {
+    if (isSqlUnavailable(err)) err.message = 'The answers could not be checked just now. The test is still running and nothing is lost. Please press End test again.';
+    throw err;
+  });
   await pool.execute("UPDATE assessment_attempts SET ended_by = ?, ended_reason = CASE WHEN ended_reason = 'not_accepted' THEN ended_reason ELSE 'admin_ended' END WHERE id = ?", [admin.id, a.id]);
   await track(a, 'ended_by_admin', { by: admin.email, answered: result.answered_count ?? answers.length, score_pct: result.overall_pct }, admin.id);
   io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id });

@@ -10,7 +10,7 @@ registerHooks({
   load(url, context, next) {
     const r = next(url, context);
     if (/backend\/src\/services\/grading\.js$/.test(url)) return { ...r, source: String(r.source).replace('export function gradeAnswer(qtype, correct, response) {', '$&\n  if (response === "BROKEN") return { is_correct: false, partial_score: 0.9996 };') };
-    if (/backend\/src\/tasks\/index\.js$/.test(url)) return { ...r, source: String(r.source).replace('export async function gradeTask(presentation, key, response) {', '$&\n  if (response?.broken) return { is_correct: false, partial_score: 1, rubric: null };') };
+    if (/backend\/src\/tasks\/index\.js$/.test(url)) return { ...r, source: String(r.source).replace('export async function gradeTask(presentation, key, response, options = {}) {', '$&\n  if (response?.broken) return { is_correct: false, partial_score: 1, rubric: null };') };
     return r;
   },
 });

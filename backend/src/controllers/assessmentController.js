@@ -3,7 +3,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { assessmentService } from '../services/assessmentService.js';
 import { currentApproach } from '../services/personalise/personaliseService.js';
 import { orderQuestions, testOrderFor } from '../services/personalise/profileRules.js';
-import { onStarted, onSubmitted } from '../services/liveTestService.js';
+import { handIn, onStarted, onSubmitted } from '../services/liveTestService.js';
 import { evaluationGateStatus } from '../services/evaluationGate.js';
 import { onClassTestSubmitted } from '../services/classTestService.js';
 import { wakeMl } from '../services/mlService.js';
@@ -44,10 +44,10 @@ export const getTopicTestPools = catchAsync(async (req, res) => {
 });
 
 export const submitAttempt = catchAsync(async (req, res) => {
-  const data = await assessmentService.submitAttempt(req.user.id, req.params.attemptId, req.body.answers);
+  const { result: data, ended } = await handIn(req.user.id, req.params.attemptId, req.body.answers);
   // personalise-fixes 5: the ML service often slept through the evaluation; wake it before the dashboard asks.
   if (data.kind === 'evaluation') wakeMl();
-  await onSubmitted(req.params.attemptId, data); // Phase 13 C: no-op for unmonitored tests
+  if (!ended) await onSubmitted(req.params.attemptId, data); // Phase 13 C: no-op for unmonitored tests
   if (data.kind === 'class_test') await onClassTestSubmitted(req.params.attemptId).catch(() => {});
   ApiResponse.success(res, data, 'Attempt graded');
 });

@@ -160,7 +160,7 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, onMessage, b
           <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{running ? 'Live score' : 'Final score'}</dt>
           <dd className="font-black tabular-nums text-slate-900 dark:text-white" data-testid="live-score">
             {!running && card.answered === 0 ? `Not attempted · 0/${card.question.of}`
-              : `${fmtPct(running ? s.pct_of_total : (card.final_score ?? s.pct_of_total))} · ${rightText(s.correct, s.partly)}`}
+              : `${fmtPct(running ? s.pct_of_total : (card.final_score ?? s.pct_of_total))} · ${rightText(s.correct, s.partly, s.not_checked)}`}
           </dd>
         </div>
       </dl>

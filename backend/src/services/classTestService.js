@@ -431,11 +431,13 @@ export async function tick() {
     const [u] = await pool.execute('UPDATE class_tests SET start_notified_at = ? WHERE id = ? AND start_notified_at IS NULL', [now, ct.id]);
     if (u.affectedRows) await hooks.starting(ct);
   }
-  // 2. Attempts whose time ran out with no tab open to auto-submit them.
+  // 2. Attempts whose time ran out with no tab open to auto-submit them, and those whose chances to leave the
+  // window are used up but which could not be graded at that moment.
   const [open] = await pool.query(
-    `SELECT id, started_at, time_limit_seconds, extra_seconds FROM assessment_attempts
-      WHERE kind = 'class_test' AND status = 'in_progress' AND time_limit_seconds IS NOT NULL LIMIT 500`);
-  const expired = open.filter((a) => new Date(a.started_at).getTime()
+    `SELECT a.id, a.started_at, a.time_limit_seconds, a.extra_seconds, a.tab_switches, ct.max_warnings
+       FROM assessment_attempts a JOIN class_tests ct ON ct.id = a.class_test_id
+      WHERE a.kind = 'class_test' AND a.status = 'in_progress' AND a.time_limit_seconds IS NOT NULL LIMIT 500`);
+  const expired = open.filter((a) => Number(a.tab_switches ?? 0) > Number(a.max_warnings ?? 2) || new Date(a.started_at).getTime()
     + (Number(a.time_limit_seconds) + Number(a.extra_seconds ?? 0) + EXPIRE_GRACE_SECONDS) * 1000 < now.getTime()).slice(0, 50);
   for (const a of expired) {
     try { if (await submitExpired(a.id)) await onClassTestSubmitted(a.id); } catch (err) { console.error('[class-tests] expire failed:', err.message); }

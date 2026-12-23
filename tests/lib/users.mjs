@@ -7,6 +7,8 @@ import { api } from './client.mjs';
 let shared = null;
 /** The test process's own connection pool to the test database. */
 export const db = () => (shared ??= makePool({}));
+/** Reads from another test database from now on (a test with a database of its own). */
+export const useDb = (pool) => { shared = pool; };
 export const closeDb = async () => { await shared?.end(); shared = null; };
 
 export const PASSWORD = 'Test@12345';
