@@ -225,3 +225,20 @@ test('list_sql_timeouts.mjs names the saved answers that got 0 without a result,
   assert.match(r.out, /^2 saved SQL answers without a result\. Nothing was changed\.$/m);
   assert.equal(await rows(), before);
 });
+
+test('the same test handed in many times at once runs its SQL once, not once for each request', async () => {
+  const x = await inClassTest(); const other = await inClassTest();
+  fault({ startDelayMs: 300 });
+  const many = Promise.allSettled(Array.from({ length: 12 }, () => s.live.handIn(x.u.id, x.id, x.right)));
+  assert.equal((await s.live.handIn(other.u.id, other.id, other.right)).result.overall_pct, 100); // someone else, meanwhile
+  const all = await many;
+  assert.deepEqual(all.filter((r) => r.status === 'fulfilled').map((r) => r.value.result.overall_pct), [100]);
+  assert.ok(all.filter((r) => r.status === 'rejected').every((r) => r.reason.statusCode === 409));
+  assert.equal(workersStarted(), 6, 'three for each of the two students');
+  // The first cannot be checked: the one behind it is a try of its own, not a copy of the failure.
+  const y = await inClassTest();
+  fault({ crash: 'start', times: 1 });
+  const [p, q] = await Promise.allSettled([s.live.handIn(y.u.id, y.id, y.right), s.live.handIn(y.u.id, y.id, y.right)]);
+  assert.equal([p, q].filter((r) => r.status === 'fulfilled').length, 1, `${p.reason?.message} / ${q.reason?.message}`);
+  assert.deepEqual([(await attemptOf(y.id)).status, Number((await attemptOf(y.id)).score_pct)], ['completed', 100]);
+});

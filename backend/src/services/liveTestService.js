@@ -592,10 +592,10 @@ async function handInLeftWindow(a) {
   return result;
 }
 
-/** What the server holds of a running test, as a hand-in. */
+/** What the server holds of a running test, as a hand-in. An answer no page could have sent (saved by an older version) counts as none. */
 async function savedAnswers(attemptId) {
   const [rows] = await pool.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ?', [attemptId]);
-  return rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response));
+  return rows.map((r) => ({ question_id: r.question_id, response: json(r.response) })).filter((r) => isAnswered(r.response) && !responseProblem(r.response));
 }
 
 /** Admin: set a running class-test attempt's switch count back to 0 (logged as an event). */

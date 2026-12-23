@@ -7,6 +7,7 @@ import { secondsDown } from '../utils/time.js';
 import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { SQL_HAND_IN_MS, sqlUnavailable } from '../tasks/sqlRunner.js';
+import { responseProblem } from '../tasks/logic/limits.js';
 import { meaningfulAnswer, neededAnswers as neededFor, EVAL_MIN_ANSWERED as EVAL_MIN } from '../tasks/logic/meaningful.js';
 import { awardForAttempt } from './rewardService.js';
 import { markEvaluationCleared } from './evaluationGate.js';
@@ -196,7 +197,7 @@ async function resumedPayload(conn, attempt) {
   const questions = await servedQuestions(conn, attempt);
   const served = new Set(questions.map((q) => q.id));
   const [rows] = await conn.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ? ORDER BY question_index, question_id', [attempt.id]);
-  const saved = rows.map((r) => ({ question_id: Number(r.question_id), response: parseJson(r.response) })).filter((r) => served.has(r.question_id) && isAnswered(r.response));
+  const saved = rows.map((r) => ({ question_id: Number(r.question_id), response: parseJson(r.response) })).filter((r) => served.has(r.question_id) && isAnswered(r.response) && !responseProblem(r.response));
   return { ...attemptPayload(attempt, questions, true), saved_answers: saved };
 }
 
@@ -497,7 +498,9 @@ async function gradeSqlAnswers(userId, attemptId, answers) {
 export async function gradeAttempt(attemptId, answers, conn = pool, sqlResults = null) {
   const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
   const questions = await servedQuestions(conn, attempt);
-  const served = new Set(questions.map((q) => q.id));
+  // All the test was given, also a question that was removed since (its topic deleted): its answer no longer counts,
+  // but it must not refuse the hand-in either, or the test could never end.
+  const served = new Set((parseJson(attempt.served_question_ids) ?? []).map(Number));
 
   const unseen = answers.map((a) => a.question_id).filter((id) => !served.has(id));
   if (unseen.length) {
@@ -684,6 +687,23 @@ export function lateBySeconds(attempt) {
  */
 export async function submitAttempt(userId, attemptId, answers) {
   const received = Date.now();
+  return inTurn(`${userId}:${attemptId}`, () => handInNow(userId, attemptId, answers, received));
+}
+
+/**
+ * One hand-in of a test at a time. SQL runs before the row lock, so without this every copy of a request sent
+ * several times would run it again, in the few places the whole class shares. The next one finds the test finished.
+ */
+const turns = new Map(); // `${user}:${attempt}` -> the last hand-in, running or waiting (never rejects)
+async function inTurn(key, handIn) {
+  const before = turns.get(key);
+  const mine = before ? before.then(handIn) : handIn();
+  const last = mine.catch(() => {});
+  turns.set(key, last);
+  try { return await mine; } finally { if (turns.get(key) === last) turns.delete(key); }
+}
+
+function handInNow(userId, attemptId, answers, received) {
   const withSqlResults = (then) => async () => then(await gradeSqlAnswers(userId, attemptId, answers)); // before the transaction; a retry uses them again
   return duringHandIn(userId, withSqlResults((sqlResults) => withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
@@ -701,17 +721,17 @@ export async function submitAttempt(userId, attemptId, answers) {
     // locked, retake allowed. 'abandoned' keeps it out of every "completed" query.
     if (attempt.kind === 'evaluation' && answeredCount < neededAnswers(graded.totalQuestions)) {
       await conn.execute(
-        `UPDATE assessment_attempts SET status = 'abandoned', ended_reason = 'not_accepted', correct_count = ?, score_pct = ?,
+        `UPDATE assessment_attempts SET status = 'abandoned', ended_reason = 'not_accepted', correct_count = ?, total_questions = ?, score_pct = ?,
            completed_at = NOW(), time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW()) WHERE id = ?`,
-        [graded.correctCount, graded.overallPct, attemptId]);
+        [graded.correctCount, graded.totalQuestions, graded.overallPct, attemptId]);
       return notAccepted(attempt.id, answeredCount, graded.totalQuestions);
     }
     await conn.execute(
       `UPDATE assessment_attempts
-       SET status = 'completed', correct_count = ?, score_pct = ?, completed_at = NOW(),
+       SET status = 'completed', correct_count = ?, total_questions = ?, score_pct = ?, completed_at = NOW(),
            time_taken = TIMESTAMPDIFF(SECOND, started_at, NOW())${lateBy ? ", ended_reason = 'late'" : ''}
        WHERE id = ?`,
-      [graded.correctCount, graded.overallPct, attemptId]
+      [graded.correctCount, graded.totalQuestions, graded.overallPct, attemptId]
     );
 
     // class-tests: a class test is graded like any test but changes nothing else: no mastery,

@@ -59,7 +59,7 @@ test('it opens by itself at its time, and the class hears it live', async () => 
   const ct = await classTest(a, { starts_at: new Date(Date.now() + 2500).toISOString() });
   await fails('POST', `/class-tests/${ct.id}/join`, { token: x.token }, 409, /not started/);
   const sock = await connect(x.token);
-  const note = await until(sock, 'notification:new', (n) => JSON.stringify(n).includes('class_test_starting'), { ms: 20000 });
+  const note = await until(sock, 'notification:new', (n) => JSON.stringify(n).includes('class_test_starting') && JSON.stringify(n).includes(`/class-tests/${ct.id}`), { ms: 20000 }); // this one, not another test of the class
   assert.ok(note);
   assert.ok((await join(x, ct)).attempt_id);
 });

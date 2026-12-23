@@ -148,3 +148,61 @@ test('a check that ends after the student moved on does not put the teacher\u201
   await report(x, 1, x.right[1].response);
   assert.equal((await s.live.buildCard(x.id)).question.index, 1);
 });
+
+// ---------- nothing that happens around a test can lock it ----------
+
+test('an unreadable answer from an older version cannot stop End test, and is not sent back to the page', async () => {
+  const x = await seated();
+  await report(x, 1, x.right[1].response);
+  await db.query('INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, 0, ?, 0, 0), (?, ?, 2, ?, 0, 0)',
+    [x.id, x.right[0].question_id, JSON.stringify({ task: 'normalise', tables: [[{ toString: 1 }]] }), x.id, x.right[2].question_id, JSON.stringify(made(5000))]);
+  const again = await s.classTests.joinClassTest(x.u, x.ct.id);
+  assert.deepEqual(again.saved_answers, [{ question_id: x.right[1].question_id, response: x.right[1].response }]);
+  await s.live.endTest(teacher, x.id);
+  const a = await attemptOf(x.id);
+  assert.deepEqual([a.status, Number(a.score_pct)], ['completed', 33.33]);
+});
+
+test('a question removed while the test runs: the student, the teacher and the end of the time can still hand it in', async () => {
+  for (const finish of ['student', 'endTest', 'tick']) {
+    const x = await seated();
+    for (const i of [0, 1, 2]) await report(x, i, x.right[i].response);
+    // As when its topic is deleted: the question is gone, the page and the saved answers still have it.
+    const [[copy]] = await db.query('SELECT * FROM assessment_questions WHERE id = ?', [x.right[2].question_id]);
+    await db.query('DELETE FROM assessment_answers WHERE question_id = ?', [copy.id]);
+    await db.query('DELETE FROM assessment_questions WHERE id = ?', [copy.id]);
+    try {
+      if (finish === 'student') await s.live.handIn(x.u.id, x.id, x.right);
+      else if (finish === 'endTest') await s.live.endTest(teacher, x.id);
+      else {
+        await db.query('UPDATE assessment_attempts SET started_at = started_at - INTERVAL 30 MINUTE WHERE id = ?', [x.id]);
+        await db.query('UPDATE class_tests SET starts_at = starts_at - INTERVAL 30 MINUTE WHERE id = ?', [x.ct.id]);
+        await s.classTests.tick();
+      }
+      const a = await one('SELECT status, score_pct, correct_count, total_questions FROM assessment_attempts WHERE id = ?', [x.id]);
+      assert.deepEqual([a.status, Number(a.score_pct), a.correct_count, a.total_questions], ['completed', 100, 2, 2], finish);
+      const seen = await s.assessment.getAttemptResult(x.u.id, x.id);
+      assert.deepEqual([seen.overall_pct, seen.correct_count, seen.total_questions], [100, 2, 2], finish);
+    } finally {
+      const cols = Object.keys(copy);
+      await db.query(`INSERT INTO assessment_questions (${cols.map((c) => `\`${c}\``).join(', ')}) VALUES (?)`, [Object.values(copy)]);
+    }
+  }
+  // An answer for a question the test never had is still refused.
+  const x = await seated();
+  await assert.rejects(s.live.handIn(x.u.id, x.id, [...x.right, { question_id: 999999, response: 'A' }]), /not served/);
+});
+
+test('"starting now" is never sent before the test can be joined', async () => {
+  const u = await person(db);
+  const starts = new Date(Math.ceil((Date.now() + 1500) / 1000) * 1000);
+  const ct = await s.classTests.createClassTest(teacher, { title: 'On time', subject_id: 410, topic_ids: [43], task_count: 2, duration_minutes: 10, starts_at: starts.toISOString(), branch: 'ISE', semester: 4, max_warnings: 2 });
+  const told = () => one('SELECT start_notified_at FROM class_tests WHERE id = ?', [ct.id]).then((r) => r.start_notified_at);
+  await wait(starts.getTime() - Date.now() - 450);
+  await s.classTests.tick(); // 0.45 s early: a database that rounds the time to seconds would call this "now"
+  if (Date.now() < starts.getTime()) assert.equal(await told(), null);
+  await wait(Math.max(0, starts.getTime() - Date.now()) + 5);
+  await s.classTests.tick();
+  assert.ok(await told());
+  assert.equal((await s.classTests.joinClassTest(u, ct.id)).status, 'in_progress');
+});
