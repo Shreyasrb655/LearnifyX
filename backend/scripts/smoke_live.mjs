@@ -132,6 +132,26 @@ try {
   const g2 = await call('GET', '/assessments/mastery', { token: S.token });
   step(g2.status === 403, 'gate stays shut after a rejected evaluation', g2.status);
 
+  // 5b. Phase 1C: two honest evaluations ("I don't know this yet" on every question) open the lessons, and are no pass
+  const honest = async () => {
+    const e = await call('POST', '/assessments/evaluation/start', { token: S.token });
+    const answers = (e.data?.questions ?? []).map((q) => ({ question_id: q.question_id, response: null, self_report: 'unsure' }));
+    return call('POST', `/assessments/${e.data?.attempt_id}/submit`, { token: S.token, body: { answers } });
+  };
+  const status = () => call('GET', '/assessments/evaluation/status', { token: S.token });
+  const h1 = await honest(); const st1 = await status();
+  step(h1.status === 200 && h1.data?.accepted === false && h1.data?.qualifies === true && st1.data?.required === true && st1.data?.qualifying_attempts === 1,
+    'one evaluation of "I don\'t know this yet": saved, not accepted, lessons still closed', h1.status, `${st1.data?.qualifying_attempts ?? '?'} of ${st1.data?.qualifying_needed ?? '?'}`);
+  const h2 = await honest(); const st2 = await status();
+  step(h2.status === 200 && h2.data?.accepted === false && st2.data?.required === false && st2.data?.reason === 'beginner' && st2.data?.provisional === true,
+    'the second one opens the lessons as beginner access', st2.status, st2.data?.reason);
+  const bm = await call('GET', '/assessments/mastery', { token: S.token });
+  const bt = (bm.data?.subjects ?? []).flatMap((s) => s.topics ?? []);
+  step(bm.status === 200 && bt.length > 0 && !(Number(bm.data?.tests_completed?.evaluation ?? 0) > 0) && bt.every((t) => t.state === 'unassessed' && t.starting_level == null),
+    'not shown as evaluated: no evaluation counted, every topic "not assessed"', bm.status, `${bt.length} topics`);
+  const bp = bt.length ? await call('GET', `/personalise/topics/${bt[0].topic_id}/profile`, { token: S.token }) : { status: null };
+  step(bp.status === 200 && bp.data?.recommended?.rule === 'beginner', 'its lessons start with the beginner support', bp.status, bp.data?.recommended?.approach);
+
   // 6. Enough answers: accepted, gate opens
   ev = await call('POST', '/assessments/evaluation/start', { token: S.token });
   const qs2 = ev.data?.questions ?? [];
@@ -140,7 +160,8 @@ try {
   const r2 = await call('POST', `/assessments/${ev.data?.attempt_id}/submit`, { token: S.token, body: { answers: enough } });
   step(r2.status === 200 && r2.data?.accepted !== false && enough.length >= need, `evaluation with ${enough.length} of ${qs2.length} answered is accepted`, r2.status, r2.data?.message);
   const g3 = await call('GET', '/assessments/mastery', { token: S.token });
-  step(g3.status === 200, 'gate opens after the accepted evaluation', g3.status);
+  const st3 = await status();
+  step(g3.status === 200 && st3.data?.reason === 'done' && Number(g3.data?.tests_completed?.evaluation) === 1, 'the accepted evaluation takes the place of the beginner access', g3.status, st3.data?.reason);
   mastery = g3.data;
 
   // 7. The same starting level on the result, the roadmap and the dashboard (KT state)
