@@ -81,10 +81,12 @@ export default function SteveProvider({ children }) {
   const currentRef = useRef(null);
   const queue = useRef([]);
   const timer = useRef(null);
+  const kept = useRef(false); // the student opened the shown message: no timer until it is closed
   const greeted = useRef(false);
 
   const show = useCallback(function showEntry(entry) {
     clearTimeout(timer.current);
+    kept.current = false;
     currentRef.current = entry;
     setCurrent(entry);
     if (entry) timer.current = setTimeout(() => showEntry(queue.current.shift() ?? null), entry.duration);
@@ -96,9 +98,10 @@ export default function SteveProvider({ children }) {
     const shown = currentRef.current;
     // A newer page/answer reaction replaces a stale one instead of queueing behind it.
     if (entry.replaceable) queue.current = queue.current.filter((r) => !r.replaceable);
-    if (!shown || (entry.replaceable && shown.replaceable)) show(entry);
-    else queue.current.push(entry);
-  }, [show]);
+    if (!shown || (entry.replaceable && shown.replaceable)) return show(entry);
+    queue.current.push(entry);
+    if (kept.current) showNext(); // an opened message has no timer to make room
+  }, [show, showNext]);
 
   const say = useCallback((text, mood = 'wave', extra = {}) => enqueue({ mood, text, duration: 3200, replaceable: true, ...extra }), [enqueue]);
   const dismissBubble = useCallback(() => showNext(), [showNext]);
@@ -109,6 +112,19 @@ export default function SteveProvider({ children }) {
     show(null);
   }, [show]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // A message the student opened on a phone (its bubble id) stays until they close it or a new one arrives.
+  // The returned function lets it go: from then on it leaves after its own time, like one never opened.
+  const keepBubble = useCallback((id) => {
+    if (currentRef.current?.id !== id) return undefined;
+    clearTimeout(timer.current);
+    kept.current = true;
+    return () => {
+      if (currentRef.current?.id !== id) return;
+      kept.current = false;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(showNext, currentRef.current.duration);
+    };
+  }, [showNext]);
 
   // ---- pose: { name, n }; n changes on every play so a repeated pose replays ----
   const [pose, setPose] = useState({ name: 'idle', n: 0 });
@@ -205,7 +221,7 @@ export default function SteveProvider({ children }) {
       if (idleRef.current) {
         idleRef.current = false;
         setIdle(false);
-        say(pickLine(STEVE_LINES.wakeUp));
+        if (!kept.current) say(pickLine(STEVE_LINES.wakeUp)); // never in place of a message being read
       }
     };
     const check = setInterval(() => {
@@ -304,11 +320,11 @@ export default function SteveProvider({ children }) {
   }, [enqueue]);
 
   const value = useMemo(() => ({
-    mood, pose: poseName, poseKey: pose.n, bubble: current?.text ? current : null, dismissBubble, clearBubble, say, runAction,
+    mood, pose: poseName, poseKey: pose.n, bubble: current?.text ? current : null, dismissBubble, clearBubble, keepBubble, say, runAction,
     skin, chats, ask, topic, setTopic, chatLocked, setChatLocked, openers, openLesson,
     panelOpen: panelOpen && !chatLocked, openPanel, closePanel: () => setPanelOpen(false), embedded, setEmbedded,
     reveal: reveals[0] ?? null, revealCount: reveals.length, nextReveal,
-  }), [mood, poseName, pose.n, current, dismissBubble, clearBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal, embedded]);
+  }), [mood, poseName, pose.n, current, dismissBubble, clearBubble, keepBubble, say, runAction, skin, chats, ask, topic, chatLocked, openers, openLesson, panelOpen, openPanel, reveals, nextReveal, embedded]);
 
   return <SteveContext.Provider value={value}>{children}</SteveContext.Provider>;
 }

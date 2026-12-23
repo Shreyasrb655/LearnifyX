@@ -95,3 +95,67 @@ test('on a phone the sentence is shown once and announced once; the bar keeps it
   expect(said.filter((t) => t.includes(text)), 'announced once').toHaveLength(1);
   expect(said.filter((t) => t.includes('Hide message'))).toEqual([]);
 });
+
+const line = (page) => page.locator('[data-steve-bar-ui] button[aria-expanded]');
+const opened = (page) => page.locator('[data-steve-bar] .steve-bubble');
+
+test('on a phone an opened message stays until the student closes it; one never opened leaves by itself', async ({ page }) => {
+  await withLine(page, 390);
+  const text = (await line(page).innerText()).trim();
+  await line(page).click();
+  await expect(opened(page)).toContainText(text);
+  await page.clock.runFor(4 * 60000);
+  await expect(opened(page), 'closed by itself').toContainText(text);
+  // Four minutes without a touch: Steve naps. The tap that closes the message must not first swap it for a greeting.
+  await line(page).click();
+  await expect(opened(page)).toHaveCount(0);
+  await expect(line(page)).toHaveText(text);
+  // closed again it is like one never opened: it leaves after its own time
+  await page.clock.runFor(15000);
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.locator('[data-steve-bar-ui]')).toContainText('Ask Steve anything');
+});
+
+test('on a phone the close button ends an opened message, and a new message replaces one', async ({ page }) => {
+  await withLine(page, 390);
+  const text = (await line(page).innerText()).trim();
+  await line(page).click();
+  await page.clock.runFor(30000);
+  await expect(opened(page)).toContainText(text);
+  await page.evaluate(() => document.querySelector('a[href="/progress"]').click()); // another page: he says something new
+  await expect(line(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(line(page)).not.toHaveText(text);
+  await expect(opened(page)).toHaveCount(0);
+  await line(page).click();
+  await page.clock.runFor(30000);
+  await opened(page).getByRole('button', { name: 'Dismiss' }).click();
+  await expect(opened(page)).toHaveCount(0);
+  await expect(page.locator('[data-steve-bar-ui]')).toContainText('Ask Steve anything');
+});
+
+test('on a phone, opening the chat lets an opened message go in its own time', async ({ page }) => {
+  await withLine(page, 390);
+  await line(page).click();
+  await page.clock.runFor(30000);
+  await page.getByRole('button', { name: 'Chat with Steve' }).click();
+  await expect(page.locator('[data-steve-bar]')).toHaveCount(0);
+  await page.clock.runFor(15000);
+  await page.getByRole('button', { name: 'Close chat' }).click();
+  await expect(page.locator('[data-steve-bar-ui]')).toContainText('Ask Steve anything');
+});
+
+test('in lesson steps on a phone, a message opened from its button stays until it is closed', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.clock.install();
+  await signInAs(page, await student());
+  await page.goto('/topics/42?view=steps');
+  const chip = page.getByRole('button', { name: "Show Steve's message" }); const bubble = page.locator('[data-steve-bubble]');
+  for (let i = 0; i < 12 && !(await chip.isVisible()); i += 1) await page.clock.runFor(250); // hidden where it would cover the step
+  await chip.click();
+  await expect(bubble).toBeVisible();
+  const text = (await bubble.innerText()).trim();
+  await page.clock.runFor(60000);
+  await expect(bubble).toHaveText(text);
+  await bubble.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(bubble).toHaveCount(0);
+});

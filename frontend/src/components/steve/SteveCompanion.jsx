@@ -397,6 +397,11 @@ export default function SteveCompanion() {
     return () => { window.removeEventListener('scroll', on, true); window.removeEventListener('resize', on); clearInterval(poll); };
   }, [checkPhoneBubble]);
 
+  // A message opened from the chip (lesson steps on a phone) stays until it is closed or a new one arrives.
+  const keepBubble = steve?.keepBubble;
+  const openedId = lessonGeo?.kind === 'dock' && !panelIsOpen && !steve?.embedded && bubbleFit.expanded && bubbleFit.id === bubbleId ? bubbleId : null;
+  useEffect(() => (openedId ? keepBubble?.(openedId) : undefined), [openedId, keepBubble]);
+
   // A scene lesson has its own Steve in the page (SteveProvider.embedded).
   if (!steve || steve.embedded) return null;
   const { mood, pose, poseKey, bubble, dismissBubble, runAction, panelOpen, openPanel, closePanel, topic } = steve;
@@ -514,7 +519,7 @@ export default function SteveCompanion() {
   }
 
   if (barMode) {
-    return <SteveBar mood={mood} pose={pose} poseKey={poseKey} bubble={bubble} body={bubbleBody} openPanel={openPanel} />;
+    return <SteveBar mood={mood} pose={pose} poseKey={poseKey} bubble={bubble} body={bubbleBody} openPanel={openPanel} keepBubble={keepBubble} />;
   }
 
   // Bubble opens toward the middle of the screen: below him near the top, leftward on the right side.
@@ -578,9 +583,12 @@ const ANNOUNCE_MS = 1500; // long enough for a screen reader to pick his line up
  * button. StudentLayout pads every page by the bar's measured height (--fixed-bottom, fixedBottom.js), so at the end of a page nothing sits
  * under it, and he never floats over a card or a button.
  */
-function SteveBar({ mood, pose, poseKey, bubble, body, openPanel }) {
+function SteveBar({ mood, pose, poseKey, bubble, body, openPanel, keepBubble }) {
   const [openId, setOpenId] = useState(null);
   const expanded = Boolean(bubble) && openId === bubble.id;
+  // Opened: it stays until the student closes it or a new message arrives (SteveProvider.keepBubble).
+  const openedId = expanded ? bubble.id : null;
+  useEffect(() => (openedId ? keepBubble?.(openedId) : undefined), [openedId, keepBubble]);
   const barRef = useRef(null);
   useFixedBottom(barRef);
   // His line is announced once, when it arrives. The live region is separate from the button, so opening and
