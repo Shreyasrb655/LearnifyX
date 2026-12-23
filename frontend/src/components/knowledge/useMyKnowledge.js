@@ -59,25 +59,4 @@ export function useMyKnowledge() {
   return k;
 }
 
-/** The knowledge entry for a topic, or a not-started one. */
-export function topicKnowledge(k, topicId) {
-  const t = k?.byTopic.get(Number(topicId));
-  if (!t || t.level === 'unassessed' || t.knowledge == null) return { knowledge: null, level: 'unassessed' };
-  return { knowledge: t.knowledge, level: t.level };
-}
-
-/** A subject's topics (ids in `id` or `topic_id`) summarised by knowledge: average over started topics
- * (floored like every knowledge number, see fmtKnowledge). */
-export function summarizeKnowledge(topics, k) {
-  const rows = topics.map((t) => topicKnowledge(k, t.id ?? t.topic_id));
-  const started = rows.filter((r) => r.knowledge != null);
-  const count = (level) => rows.filter((r) => r.level === level).length;
-  return {
-    topicCount: topics.length,
-    started: started.length,
-    avg: started.length ? Math.floor(started.reduce((n, r) => n + r.knowledge, 0) / started.length) : null,
-    weak: count('weak'),
-    developing: count('developing'),
-    strong: count('strong'),
-  };
-}
+export { summarizeKnowledge, topicKnowledge } from './knowledgeUtils';

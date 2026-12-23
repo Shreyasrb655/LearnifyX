@@ -4,7 +4,7 @@ import '../lib/unit-env.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { averageOf, meanOf } from '../../backend/src/utils/average.js';
-import { overallKnowledge, fmtKnowledge } from '../../frontend/src/components/knowledge/knowledgeUtils.js';
+import { overallKnowledge, fmtKnowledge, summarizeKnowledge } from '../../frontend/src/components/knowledge/knowledgeUtils.js';
 import { finishState } from '../../backend/src/services/ktStateStore.js';
 import { classKnowledge } from '../../backend/src/services/monitorService.js';
 import { knowledgeToContext, onlyCurrentTopics } from '../../backend/src/services/steveService.js';
@@ -57,6 +57,16 @@ test('overall knowledge, from the topics and from a saved state: the whole numbe
   }
   none(wrong);
   assert.equal(meanOf([], 0), null); assert.equal(overallKnowledge([]), null);
+});
+
+test('the student’s Subjects pages and dashboard: the same average as every other page', () => {
+  const k = (tenths) => ({ byTopic: new Map(tenths.map((x, i) => [i, { knowledge: x / 10, level: bandOf(x / 10), answers: 2 }])) });
+  const topics = (tenths) => [...tenths.map((x, id) => ({ id })), { id: 999 }]; // and one not started
+  assert.equal(summarizeKnowledge(topics([652, 875, 207, 626]), k([652, 875, 207, 626])).avg, 59);
+  const wrong = [];
+  for (const l of lists(1000, 50000)) if (summarizeKnowledge(topics(l), k(l)).avg !== Math.floor(total(l) / (10 * l.length))) wrong.push(l);
+  none(wrong);
+  assert.deepEqual(summarizeKnowledge(topics([]), k([])), { topicCount: 1, started: 0, avg: null, weak: 0, developing: 0, strong: 0 });
 });
 
 test('58.95 is 58 and 61.95 is 61 and Weak: the saved state and what Steve is told', () => {
