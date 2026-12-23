@@ -482,6 +482,25 @@ test('G08: in an accepted evaluation an "unsure" topic stays Not assessed, and t
   assert.deepEqual([m.state, m.starting_level, m.evaluation_score], ['unassessed', null, null]);
 });
 
+test('E08, E09: the student\u2019s result, the same result after a reload and the teacher\u2019s card count alike, handed in or ended', async () => {
+  const cases = [{ real: 3, unsure: 4, fragment: 2 }, { real: 6 }, { real: 8, unsure: 2, fragment: 1 }, { unsure: 7, byTeacher: true }];
+  for (const { byTeacher, ...what } of cases) {
+    const label = JSON.stringify(what); const u = await person(db); const at = await start(u); const given = await answers(at, what);
+    for (const a of given) await report(u, at, at.questions.findIndex((q) => q.question_id === a.question_id), a.response, { selfReport: a.self_report });
+    const cardOf = async () => (await s.live.liveCards()).find((c) => c.attempt_id === at.attempt_id);
+    const want = [what.real ?? 0, what.unsure ?? 0];
+    const running = await cardOf(); assert.deepEqual([running.answered, running.unsure], want, `${label} while it runs`);
+    if (byTeacher) await s.live.endTest(teacher, at.attempt_id); else await submit(u, at, given);
+    const again = await s.assessment.getAttemptResult(u.id, at.attempt_id);
+    const done = await cardOf(); assert.deepEqual([done.answered, done.unsure], want, `${label} after it`);
+    const attempted = again.accepted === false ? again.answered_count : again.topics.reduce((n, t) => n + t.answered, 0);
+    assert.deepEqual([attempted, again.unsure_count], want, `${label} for the student`);
+    assert.equal(done.question.of, again.total_questions, label);
+    if (again.accepted === false) assert.deepEqual([again.overall_pct, again.correct_count], [undefined, undefined], `${label}: a score for an evaluation that does not count`);
+    else assert.deepEqual([done.final_score, done.live_score.correct], [again.overall_pct, again.correct_count], label);
+  }
+});
+
 test('F06, F07, E10: exempt accounts, branches without content, missing profiles and teachers are treated as before', async () => {
   const exempt = await person(db); await db.query("UPDATE users SET evaluation_cleared_at = NOW(), evaluation_cleared_by = 'history' WHERE id = ?", [exempt.id]);
   assert.deepEqual(await status(exempt), { required: false, reason: 'exempt' });
