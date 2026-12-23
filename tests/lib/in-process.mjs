@@ -28,7 +28,7 @@ export async function openServices(tag) {
     await config.default.end(); await db.end();
     const c = await connect({ target, name }); await c.query(`DROP DATABASE IF EXISTS \`${name}\``); await c.end();
   };
-  return { db, pool: config.default, assessment, live, classTests, notifications, sent, drop, script: (file, args = []) => runScript(target, file, args, { name }) };
+  return { name, db, pool: config.default, assessment, live, classTests, notifications, sent, drop, script: (file, args = []) => runScript(target, file, args, { name }) };
 }
 
 let n = 0;

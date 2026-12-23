@@ -97,8 +97,9 @@ export async function learnerFor(userId, topicId) {
   const profile = buildProfile(signals);
   // The stored approach for this topic; with none yet, the one the Phase 11 selector WOULD pick
   // (selectApproach is pure, so nothing is written).
-  const [[c]] = await db.query(
-    'SELECT approach, rule FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1', [userId, topicId]);
+  // Oldest first, last row: see lastChoice in personaliseService.
+  const [choices] = await db.query('SELECT approach, rule FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at, id', [userId, topicId]);
+  const c = choices.at(-1);
   const picked = c ? { approach: c.approach, variant: c.rule === 'weak_guided' ? 'guided' : null } : selectApproach(profile, { available: signals.topic.available });
   // personalise-fixes 1: tier = 'basics' (< 45) / 'guided' (45-61) inside Weak, the same rule the lesson uses.
   return { band: profile.knowledge.band, tier: profile.knowledge.tier ?? null, knowledge: profile.knowledge, pace: profile.pace.pace, paceReason: profile.pace.reason,

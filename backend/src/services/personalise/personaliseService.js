@@ -194,16 +194,19 @@ export async function computeProfile(userId, topicId, opts = {}) {
 // JSON fields are read with JSON_UNQUOTE(JSON_EXTRACT(...)), not JSON_VALUE: TiDB has no JSON_VALUE.
 const slim = (p) => ({ knowledge: p.knowledge, pace: { pace: p.pace.pace, ratio: p.pace.ratio, wrongPerMission: p.pace.wrongPerMission }, engagement: p.engagement });
 
+// The newest choice is read oldest first and the last row is used (here, in currentApproach and in videoService's
+// learnerFor). Read newest first, TiDB's test server fails with error 8133 when another choice is saved at that
+// moment: docs/PHASE1_GITHUB_DATABASE_ERROR.md. A student has a handful of choices for a topic.
 async function lastChoice(userId, topicId) {
-  const [[c]] = await pool.execute(
+  const [rows] = await pool.execute(
     `SELECT approach, source, rule, reason, created_at, NULLIF(JSON_UNQUOTE(JSON_EXTRACT(profile, '$.knowledge.band')), 'null') AS band,
             NULLIF(JSON_UNQUOTE(JSON_EXTRACT(profile, '$.knowledge.tier')), 'null') AS tier,
             (SELECT COUNT(*) FROM assessment_attempts a WHERE a.user_id = c.user_id AND a.topic_id = c.topic_id AND a.kind = 'topic'
                AND a.status = 'completed' AND a.completed_at >= c.created_at) AS tests_since
-     FROM approach_choices c WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
+     FROM approach_choices c WHERE user_id = ? AND topic_id = ? ORDER BY created_at, id`,
     [userId, topicId],
   );
-  return c ?? null;
+  return rows.at(-1) ?? null;
 }
 
 async function logChoice(userId, topicId, choice, profile, mastery) {
@@ -322,11 +325,11 @@ export async function studentOverview(userId) {
 
 /** The approach a student is on for a topic (their latest choice), or discovery if none yet. */
 export async function currentApproach(userId, topicId) {
-  const [[c]] = await pool.execute(
-    'SELECT approach FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+  const [rows] = await pool.execute(
+    'SELECT approach FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at, id',
     [userId, topicId],
   );
-  return c?.approach ?? 'discovery';
+  return rows.at(-1)?.approach ?? 'discovery';
 }
 
 /**
