@@ -5,6 +5,7 @@ import { api, fails, ok } from '../lib/client.mjs';
 import { admin, answersFor, closeDb, db, student } from '../lib/users.mjs';
 import { dbTarget } from '../lib/env.mjs';
 import { freePort, services, startApi, stop } from '../lib/services.mjs';
+import { buildUpNext, currentSubjects } from '../../frontend/src/components/dashboard/upNext.js';
 
 after(closeDb);
 const get = (p, u, base) => ok('GET', p, { token: u.token, base });
@@ -50,6 +51,26 @@ test('E06, E07, D01: the models see nothing of it: no answer, no knowledge, no t
   assert.equal(kv.topics.find((t) => t.topic_id === last).level, 'unassessed');
   assert.equal(kv.topics.reduce((sum, t) => sum + Number(t.answers ?? 0), 0), at.questions.filter((q) => q.topic_id !== last).length);
   await ok('GET', `/admin/monitor/students/${u.id}`, { token: a.token });
+});
+
+test('D05: a beginner\u2019s lessons are ranked like everybody\u2019s: weak first, then developing, then not assessed, strong left out', async () => {
+  const u = await student({ cleared: false }); await honest(u); await honest(u);
+  const take = async (topic, right) => { const at = await ok('POST', `/assessments/topic/${topic}/start`, { token: u.token, body: { pool: 'visual' } }); await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(at.questions, right) } }); };
+  await take(46, () => false); await take(42, () => true); await take(45, (i) => i !== 0);
+  const state = (await get('/ml/kt/me/state', u)).topics;
+  const level = Object.fromEntries(state.map((t) => [t.topic_id, t.level])); const known = Object.fromEntries(state.map((t) => [t.topic_id, t.level === 'unassessed' ? null : t.knowledge]));
+  assert.equal(level[46], 'weak');
+  // So few answers give no learner profile: the ML roadmap is empty and the dashboard ranks the page's own levels.
+  const reco = await get('/ml/reco/me?limit=11', u);
+  const m = await get('/assessments/mastery', u);
+  const levelOf = (id) => ({ level: level[id], knowledge: known[id] });
+  const topics = currentSubjects(m).flatMap((x) => x.topics.map((t) => ({ ...t, subject_id: x.subject_id, ...levelOf(t.topic_id) })));
+  const next = buildUpNext({ reco, topics, levelOf, limit: 20 });
+  assert.equal(topics.length, 11); assert.equal(next[0].topic_id, 46);
+  const order = { weak: 0, developing: 1, unassessed: 2 };
+  assert.deepEqual(next.map((x) => order[x.level]), next.map((x) => order[x.level]).sort(), `${next.map((x) => x.level)}`);
+  assert.equal(next.length, topics.filter((t) => t.level !== 'strong').length);
+  assert.ok(next.some((x) => x.level === 'developing') && next.some((x) => x.level === 'unassessed'));
 });
 
 test('B09: only "unsure" is accepted, and nobody can say who ended a test', async () => {

@@ -417,6 +417,42 @@ test('C07: student and teacher at the same time: one result, and whoever was fir
   assert.ok(who.size >= 1);
 });
 
+test('C08: the server\u2019s clock and the student at the same time: one result, one step toward the lessons, and never the teacher\u2019s', async () => {
+  for (let k = 0; k < 6; k += 1) {
+    const u = await person(db); const at = await start(u); const a = await answers(at, { real: 2, unsure: 5 });
+    for (const x of a) await report(u, at, at.questions.findIndex((q) => q.question_id === x.question_id), x.response, { selfReport: x.self_report });
+    await db.query('UPDATE assessment_attempts SET started_at = started_at - INTERVAL 31 MINUTE WHERE id = ?', [at.attempt_id]);
+    const mine = () => s.live.handIn(u.id, at.attempt_id, a); const clock = () => s.live.submitExpired(at.attempt_id);
+    const rs = await Promise.allSettled(k % 2 ? [mine(), clock()] : [clock(), mine()]);
+    const [m, c] = k % 2 ? rs : [rs[1], rs[0]];
+    assert.equal(c.status, 'fulfilled'); // it steps back when the student was first
+    assert.equal((m.status === 'fulfilled') + Boolean(c.value), 1, 'exactly one of them handed it in');
+    if (m.status === 'rejected') assert.equal(m.reason.statusCode, 409);
+    const row = await attempt(at.attempt_id);
+    assert.deepEqual([row.status, row.ended_reason, row.ended_by, row.addressed_count], ['abandoned', 'not_accepted', null, 7]);
+    assert.equal((await answerRows(at.attempt_id)).length, 11);
+    assert.equal((await status(u)).qualifying_attempts, 1);
+    await noTraces(u);
+  }
+});
+
+test('A10: made-up, oversized and deeply nested input to the new fields is refused or ignored at once, and the test can still be handed in', async () => {
+  const u = await person(db); const at = await start(u); const id = at.questions[0].question_id;
+  let deep = 'x'; for (let k = 0; k < 40000; k += 1) deep = [deep];
+  const send = (over) => s.live.reportAnswer(u, { attemptId: at.attempt_id, questionId: id, index: 0, response: null, ...over }).then(() => 'ok', (e) => e.statusCode ?? e.name);
+  const t0 = Date.now();
+  for (const selfReport of ['sure', 'UNSURE', 1, true, ['unsure'], { a: 'unsure' }, 'x'.repeat(1e6)]) assert.equal(await send({ selfReport }), 400, String(selfReport).slice(0, 20));
+  assert.equal(await send({ selfReport: 'unsure' }), 'ok');
+  for (const replaces of ['unsure', { 0: 'unsure', length: 1 }, 7, [null, {}, ['unsure']], [...Array(1e6).fill('a'), 'unsure'], [deep]]) {
+    assert.equal(await send({ replaces }), 'ok'); // a blank that does not know the "unsure" it would remove
+    assert.deepEqual((await seen(at.attempt_id, at.questions[0])).slice(0, 2), [null, 'unsure']);
+  }
+  await send({ response: deep }); await send({ response: { task: 'agent_run', actions: deep } }); await send({ selfReport: 'unsure', response: deep, replaces: ['unsure'] });
+  assert.ok(Date.now() - t0 < 4000, `took ${Date.now() - t0} ms`);
+  const r = await submit(u, at, at.questions.map((q) => ({ ...unsure(q), addressed_count: 99, ended_by: 1 })));
+  assert.deepEqual([r.accepted, r.qualifies, r.unsure_count, (await attempt(at.attempt_id)).addressed_count], [false, true, 11, 11]);
+});
+
 test('a teacher\u2019s "End test" of other tests keeps its reason and its name, in one step', async () => {
   const u = await person(db); const at = await start(u);
   for (const a of await answers(at, { real: 7 })) await report(u, at, at.questions.findIndex((q) => q.question_id === a.question_id), a.response);
