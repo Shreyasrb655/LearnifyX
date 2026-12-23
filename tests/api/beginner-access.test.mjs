@@ -1,0 +1,71 @@
+// Phase 1C through the HTTP API and the ML service: what opens, what the models see, and the same with the ML service off.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { api, fails, ok } from '../lib/client.mjs';
+import { admin, answersFor, closeDb, db, student } from '../lib/users.mjs';
+import { dbTarget } from '../lib/env.mjs';
+import { freePort, services, startApi, stop } from '../lib/services.mjs';
+
+after(closeDb);
+const get = (p, u, base) => ok('GET', p, { token: u.token, base });
+const honest = async (u, base) => {
+  const at = await ok('POST', '/assessments/evaluation/start', { token: u.token, base });
+  return ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, base, body: { answers: at.questions.map((q) => ({ question_id: q.question_id, response: null, self_report: 'unsure' })) } });
+};
+const LEARNING = ['/subjects/mine', '/topics/42/lesson', '/personalise/topics/42/profile', '/rewards', '/assessments/mastery'];
+
+test('the lessons are closed after one honest evaluation and open after two, on every server, also a new one (C11)', async () => {
+  const u = await student({ cleared: false });
+  await fails('GET', '/topics/42/lesson', { token: u.token }, 403);
+  const first = await honest(u); assert.equal(first.qualifies, true);
+  await fails('GET', '/topics/42/lesson', { token: u.token }, 403);
+  await honest(u);
+  const st = await get('/assessments/evaluation/status', u);
+  assert.deepEqual([st.required, st.reason, st.provisional], [false, 'beginner', true]);
+  for (const p of LEARNING) await get(p, u);
+  const sv = services();
+  const { url, child } = await startApi({ db: dbTarget(), port: await freePort(), mlUrl: `http://127.0.0.1:${await freePort()}`, webUrl: sv.web, smtpPort: sv.smtpPort, name: 'api-beginner-ml-down' });
+  try { // D07: and with the ML service off
+    for (const p of LEARNING) await get(p, u, url);
+    assert.equal((await ok('POST', '/personalise/topics/42/start', { token: u.token, base: url, body: {} })).choice.rule, 'beginner');
+  } finally { await stop(child); }
+});
+
+test('E06, E07, D01: the models see nothing of it: no answer, no knowledge, no time, no abandoned test', async () => {
+  const u = await student({ cleared: false }); const a = await admin();
+  await honest(u); await honest(u);
+  const k = await get('/ml/kt/me/state', u);
+  assert.equal(k.topics.length, 11);
+  assert.ok(k.topics.every((t) => t.level === 'unassessed' && Number(t.answers ?? 0) === 0), JSON.stringify(k.topics[0]));
+  assert.equal(k.summary.unassessed, 11);
+  const r = await get('/ml/reco/me?limit=11', u);
+  assert.ok((r.recommendations ?? []).every((x) => x.level === 'unassessed'));
+  const [[n]] = await db().query('SELECT COUNT(*) AS n, SUM(response IS NOT NULL) AS r, SUM(is_correct IS NOT NULL) AS c, SUM(a.time_taken IS NOT NULL) AS t, SUM(a.answered_at IS NOT NULL) AS w FROM assessment_answers a JOIN assessment_attempts at ON at.id = a.attempt_id WHERE at.user_id = ?', [u.id]);
+  assert.deepEqual(Object.values(n).map(Number), [22, 0, 0, 0, 0]);
+  // In an accepted evaluation: only the real answers are evidence.
+  const v = await student({ cleared: false }); const at = await ok('POST', '/assessments/evaluation/start', { token: v.token });
+  const last = at.questions.at(-1).topic_id;
+  await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: v.token, body: { answers: [...await answersFor(at.questions.filter((q) => q.topic_id !== last)), ...at.questions.filter((q) => q.topic_id === last).map((q) => ({ question_id: q.question_id, response: null, self_report: 'unsure' }))] } });
+  const kv = await get('/ml/kt/me/state', v);
+  assert.equal(kv.topics.find((t) => t.topic_id === last).level, 'unassessed');
+  assert.equal(kv.topics.reduce((sum, t) => sum + Number(t.answers ?? 0), 0), at.questions.filter((q) => q.topic_id !== last).length);
+  await ok('GET', `/admin/monitor/students/${u.id}`, { token: a.token });
+});
+
+test('B09: only "unsure" is accepted, and nobody can say who ended a test', async () => {
+  const u = await student({ cleared: false }); const at = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+  const id = at.questions[0].question_id;
+  for (const v of ['sure', 'UNSURE', '', 1, true, ['unsure'], { a: 1 }]) await fails('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: [{ question_id: id, response: null, self_report: v }] } }, 400);
+  const r = await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { endedBy: 1, ended_by: 1, addressed_count: 11, answers: [{ question_id: id, response: null, self_report: 'unsure' }] } });
+  assert.deepEqual([r.accepted, r.qualifies, r.ended_by_teacher, r.unsure_count], [false, false, false, 1]);
+  const [[row]] = await db().query('SELECT ended_by, addressed_count FROM assessment_attempts WHERE id = ?', [at.attempt_id]);
+  assert.deepEqual([row.ended_by, row.addressed_count], [null, 1]);
+  assert.equal((await api('GET', `/assessments/${at.attempt_id}`, { token: (await student()).token })).status, 404);
+});
+
+test('G07: a page from before the deploy (no "unsure") hands in as it did', async () => {
+  const u = await student({ cleared: false }); const at = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+  const r = await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: (await answersFor(at.questions)).slice(0, 6) } });
+  assert.deepEqual([r.accepted, r.answered_count, r.needed_count, r.total_questions, r.message], [false, 6, 7, 11, 'Answer at least 7 of 11 so Steve can personalise your lessons']);
+  assert.equal((await get('/assessments/evaluation/status', u)).qualifying_attempts, 0);
+});

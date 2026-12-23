@@ -172,6 +172,21 @@ export function EvaluationHero() {
   );
 }
 
+/** Phase 1C: beginner access. Why the lessons start with extra support, and the evaluation as an offer, never a condition. */
+export function BeginnerNotice() {
+  return (
+    <section className="game-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" aria-label="Starting from the basics" data-testid="beginner-dashboard">
+      <p className="min-w-0 text-sm text-text-main">
+        <strong className="block text-base font-extrabold">You&apos;re starting from the basics</strong>
+        On topics that aren&apos;t assessed yet, Steve shows each example in full first, then you try. Whenever you&apos;re ready, take the evaluation so he can fit the lessons to you.
+      </p>
+      <Link to="/assessments/evaluation" className="inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-bold text-accent-ink underline-offset-4 hover:underline" data-testid="beginner-evaluation">
+        <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Take the evaluation
+      </Link>
+    </section>
+  );
+}
+
 /** The recommended video for the next topic (Phase 12 ranking), played in the in-app player. */
 export function NextVideo({ topicId, topicName, compact = false }) {
   const { status, data, reload } = useVideoPicks(topicId, 1);

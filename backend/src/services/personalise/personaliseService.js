@@ -3,6 +3,7 @@ import { ktState } from '../ktRequests.js';
 import { evaluationStartsOf } from '../evaluationStarts.js';
 import { ktStateOrFallback } from '../ktStateStore.js';
 import { requireStudent } from '../userService.js';
+import { evaluationGateStatus } from '../evaluationGate.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
@@ -191,6 +192,9 @@ export async function computeProfile(userId, topicId, opts = {}) {
   return { profile, topic: s.topic, mastery: s.mastery };
 }
 
+/** Phase 1C: on beginner access? Asked only for a topic without any evidence; no query for a student who is through the gate. */
+const onBeginnerAccess = async (userId, profile) => profile.knowledge.band === 'unknown' && (await evaluationGateStatus(userId)).reason === 'beginner';
+
 // JSON fields are read with JSON_UNQUOTE(JSON_EXTRACT(...)), not JSON_VALUE: TiDB has no JSON_VALUE.
 const slim = (p) => ({ knowledge: p.knowledge, pace: { pace: p.pace.pace, ratio: p.pace.ratio, wrongPerMission: p.pace.wrongPerMission }, engagement: p.engagement });
 
@@ -225,12 +229,13 @@ const variantOfRule = (rule) => (rule === 'weak_guided' ? 'guided' : null);
  * Lesson start: recompute the profile, pick the approach, log the choice when it changed.
  * A student's own switch sticks for that topic until they switch again. A rules choice also sticks
  * while the topic is in progress (so a lesson is not reshuffled between visits) until the knowledge
- * band changes or a topic test is taken; then the rules run again. The rules' current pick is always
+ * band changes or a topic test is taken; then the rules run again. The beginner support ends with the
+ * beginner access itself (Phase 1C). The rules' current pick is always
  * returned as `recommended`.
  */
 export async function startLesson(userId, topicId, { revision = false, kt } = {}) {
   const { profile, topic, mastery } = await computeProfile(userId, topicId, kt === undefined ? {} : { kt });
-  const rec = selectApproach(profile, { revision, available: topic.available });
+  const rec = selectApproach(profile, { revision, beginner: await onBeginnerAccess(userId, profile), available: topic.available });
   const last = await lastChoice(userId, topicId);
   let choice;
   // Turning on exam-revision mode is a fresh request: the rules run again over any sticky choice.
@@ -238,7 +243,7 @@ export async function startLesson(userId, topicId, { revision = false, kt } = {}
     choice = describe(last.approach, { source: 'student', rule: 'student', reason: last.reason });
   } else if (!revision && last && topic.available.includes(last.approach) && last.band === profile.knowledge.band
     && (last.tier ?? null) === (profile.knowledge.tier ?? null) && Number(last.tests_since) === 0
-    && (last.approach !== rec.approach || last.rule !== rec.rule)) {
+    && (last.approach !== rec.approach || last.rule !== rec.rule) && !(last.rule === 'beginner' && rec.rule !== 'beginner')) {
     choice = describe(last.approach, { variant: variantOfRule(last.rule), source: last.source, rule: last.rule, reason: last.reason, kept: true });
   } else {
     choice = rec;
@@ -253,7 +258,7 @@ export async function switchApproach(userId, topicId, approach) {
   if (!topic.available.includes(approach)) throw new ApiError(400, `${APPROACH_LABEL[approach]} isn't available for this topic yet`);
   const choice = describe(approach, { source: 'student', rule: 'student', reason: `${APPROACH_LABEL[approach]}: you chose this approach yourself` });
   await logChoice(userId, topicId, choice, profile, mastery);
-  return { profile, choice, recommended: selectApproach(profile, { available: topic.available }), available: topic.available.map((a) => describe(a)) };
+  return { profile, choice, recommended: selectApproach(profile, { beginner: await onBeginnerAccess(userId, profile), available: topic.available }), available: topic.available.map((a) => describe(a)) };
 }
 
 /** A mission finished or abandoned; the profile is recomputed after it. */
@@ -295,7 +300,7 @@ export async function recordMisconception(userId, topicId, { misconception_id: i
 
 export async function getProfile(userId, topicId) {
   const { profile, topic } = await computeProfile(userId, topicId);
-  return { profile, recommended: selectApproach(profile, { available: topic.available }) };
+  return { profile, recommended: selectApproach(profile, { beginner: await onBeginnerAccess(userId, profile), available: topic.available }) };
 }
 
 /** Admin: every profiled topic for a student, with the choice log (switch history). */

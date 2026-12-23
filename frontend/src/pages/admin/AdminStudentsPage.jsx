@@ -3,6 +3,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import StackTable from '../../components/common/StackTable.jsx';
 import { Users } from 'lucide-react';
 import { AdminTitle } from '../../components/admin/AdminGame.jsx';
+import BeginnerLabel from '../../components/admin/BeginnerLabel';
 import { adminService } from '../../services/admin.service.js';
 import api from '../../services/api.js';
 import DeviceLockCard from '../../components/admin/DeviceLockCard.jsx';
@@ -113,6 +114,7 @@ export default function AdminStudentsPage() {
                   <td className="py-3 px-4"><span className="inline-flex rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold tabular-nums text-slate-700 dark:bg-slate-700 dark:text-slate-200">#{item.id}</span></td>
                   <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-200">
                     {item.name || item.title || item.question_text || item.email || 'Untitled'}
+                    {item.beginner_access && <BeginnerLabel />}
                   </td>
                   <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-300" data-testid="student-device" data-student={item.id}>
                     {item.device_label ? <>{item.device_label}<span className="block text-xs text-slate-500">since {fmtIstWhen(item.device_registered_at)}</span></> : 'None yet'}

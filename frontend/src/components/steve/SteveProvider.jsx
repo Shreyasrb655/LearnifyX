@@ -165,15 +165,17 @@ export default function SteveProvider({ children }) {
   // Before the evaluation the mastery route answers 403 (the gate): such a student is new by definition.
   const { status: gate, loading: gateLoading } = useEvaluationGate();
   const gated = gateLoading || Boolean(gate?.required);
+  const beginner = gate?.reason === 'beginner';
   const loadActivity = useCallback(() => {
     if (gated) { if (gate?.required) isNew.current = true; return; }
     assessmentService.getMastery()
       .then((res) => {
         const m = res.data;
-        isNew.current = (m.tests_completed?.evaluation ?? 0) === 0 && (m.attempts ?? []).length === 0;
+        // Phase 1C: a beginner has done two evaluations; "your first step: the evaluation" is not for them.
+        isNew.current = !beginner && (m.tests_completed?.evaluation ?? 0) === 0 && (m.attempts ?? []).length === 0;
       })
       .catch(() => {}); // stay neutral
-  }, [gated, gate?.required]);
+  }, [gated, gate?.required, beginner]);
   useEffect(loadActivity, [loadActivity]);
 
   // Layout effect so the subscription exists before children's effects fire (the companion

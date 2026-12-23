@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { beginnerStudents } from './evaluationGate.js';
 import { COHORT_SLOT, saveCohort, loadCohort, savedCohortRows } from './ktStateStore.js';
 import { mlRequest } from './mlService.js';
 import { isTooNew, tooNewRisk } from './riskAge.js';
@@ -220,7 +221,7 @@ export async function cohort({ includeSynthetic, adminId }) {
 /** One student's activity stats for the detail page (null if they aren't a student). */
 export async function studentStats(id) {
   const [row] = await activityStats({ userIds: [id] });
-  return row ?? null;
+  return row ? { ...row, beginner_access: (await beginnerStudents([row.id])).has(Number(row.id)) } : null;
 }
 
 export const ENGAGEMENT_WINDOW_DAYS = ENGAGEMENT_DAYS;

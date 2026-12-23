@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { ArrowRight, Crown, Play, Trophy, Users } from 'lucide-react';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
-import { BadgeStrip, EvaluationHero, NextVideo, QuestList, Ring, StatChips, UpNextList, XpRing } from './gameBits';
+import { BadgeStrip, BeginnerNotice, EvaluationHero, NextVideo, QuestList, Ring, StatChips, UpNextList, XpRing } from './gameBits';
 import { knowledgeLabel, levelStyle } from './useDashboardData';
 
 // Phase 15 Part 2, direction B "Today" feed: one big next-lesson card on its topic gradient, then
@@ -21,7 +21,8 @@ export default function TodayDashboard({ greeting, d }) {
         <StatChips rewards={d.rewards} />
       </header>
 
-      {!d.evalDone ? <EvaluationHero /> : <NextHero d={d} />}
+      {d.beginner && <BeginnerNotice />}
+      {!d.canLearn ? <EvaluationHero /> : <NextHero d={d} />}
 
       <section aria-labelledby="subjects-b">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -53,7 +54,7 @@ export default function TodayDashboard({ greeting, d }) {
         </ul>
       </section>
 
-      {d.evalDone && d.next && (
+      {d.canLearn && d.next && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
           <NextVideo topicId={d.next.topic_id} topicName={d.next.name} />
           {d.upNext.length > 1 && (

@@ -233,3 +233,22 @@ test('visual test order by approach: same questions, only the order changes', as
   assert.deepEqual(orderQuestions(qs, 'hard_to_easy').map((q) => q.question_id), ['b', 'a', 'd', 'c', 'e']);
   assert.strictEqual(orderQuestions(qs, 'as_served'), qs);
 });
+
+// Phase 1C (G09, D02, D04, D11): extra support for a beginner's not assessed topic, and for nobody and nothing else.
+test('beginner access: a not assessed topic gets the full worked example, without calling it weak', () => {
+  const beginner = { beginner: true };
+  const none = profile(); const r = selectApproach(none, beginner);
+  assert.deepEqual([r.approach, r.variant, r.rule, r.source], ['worked_example', null, 'beginner', 'rules']);
+  assert.match(r.reason, /is not assessed yet and you're starting from the basics, so Steve shows each example in full first/);
+  assert.doesNotMatch(r.reason, /weak|\d/i);
+  assert.equal(none.knowledge.score, null);
+  assert.equal(ruleFor(profile({ last: daysAgo(30) }), beginner).rule, 'beginner', 'before the disengaged rule');
+  assert.equal(ruleFor(none).approach, 'discovery'); // everybody else, as before
+  assert.equal(ruleFor(none, { beginner: true, revision: true }).rule, 'revision');
+  for (const [level, knowledge] of [['weak', 30], ['weak', 50], ['developing', 70], ['strong', 90]]) {
+    const p = profile({ kt: { knowledge, level } });
+    assert.deepEqual(ruleFor(p, beginner), ruleFor(p), level);
+  }
+  assert.equal(ruleFor(profile({ mastery: { state: 'weak', mastery_score: 0 } }), beginner).rule, 'weak', 'a known zero is not "not assessed"');
+  assert.equal(selectApproach(none, { beginner: true, available: ['discovery', 'story'] }).approach, 'discovery', 'no worked example written: the usual fallback');
+});

@@ -1,6 +1,7 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { deleteUserSideRows } from './userCleanup.js';
+import { beginnerStudents } from './evaluationGate.js';
 import { paging } from '../utils/sqlInt.js';
 
 /** 404 unless this is a student's id (a teacher's id is not one). */
@@ -92,9 +93,10 @@ class UserService {
     
     const [countResult] = await pool.execute("SELECT COUNT(*) as total FROM users WHERE role = 'STUDENT'");
     const total = countResult[0].total;
+    const beginners = await beginnerStudents(students.map((s) => s.id));
     
     return {
-      students,
+      students: students.map((s) => ({ ...s, beginner_access: beginners.has(Number(s.id)) })),
       pagination: {
         total,
         page,

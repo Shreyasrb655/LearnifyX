@@ -90,6 +90,20 @@ export async function evaluationGateStatus(userId, role = 'STUDENT') {
   return { required: true, reason: 'required', message: GATE_MESSAGE, in_progress, qualifying_attempts: count, qualifying_needed: BEGINNER_ATTEMPTS };
 }
 
+/** Phase 1C, for the teacher's pages: which of these students are in the lessons on beginner access. Set of ids, one query. */
+export async function beginnerStudents(userIds) {
+  if (!userIds.length) return new Set();
+  const [rows] = await pool.query(
+    `SELECT a.user_id, a.id, a.kind, a.status, a.ended_reason, a.ended_by, a.total_questions, a.addressed_count, a.completed_at
+     FROM assessment_attempts a JOIN users u ON u.id = a.user_id
+     WHERE a.user_id IN (?) AND a.kind = 'evaluation' AND a.status IN ('completed', 'abandoned')
+       AND u.evaluation_cleared_at IS NULL AND u.branch IS NOT NULL AND u.semester IS NOT NULL`, [userIds]
+  );
+  const byUser = new Map();
+  for (const r of rows) byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r]);
+  return new Set([...byUser].filter(([, list]) => !list.some((a) => a.status === 'completed') && beginnerProgress(list).since).map(([id]) => Number(id)));
+}
+
 /** For tests and admin tools that change a student's state directly in the DB. */
 export function forgetEvaluationGate(userId) {
   if (userId == null) cleared.clear();

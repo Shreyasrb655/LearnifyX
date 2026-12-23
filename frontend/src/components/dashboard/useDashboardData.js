@@ -47,6 +47,9 @@ export function useDashboardData(mastery, k, reco) {
   // eval-gate: students exempted for their history, and those whose branch/semester has no
   // evaluation yet, get their path as if they had taken it (the gate let them through).
   const evalDone = (mastery?.tests_completed?.evaluation ?? 0) > 0 || gate?.reason === 'exempt' || gate?.reason === 'no_content';
+  // Phase 1C: a beginner may learn without it. The evaluation stays open for them, so evalDone stays false.
+  const beginner = !evalDone && gate?.reason === 'beginner';
+  const canLearn = evalDone || beginner;
   // Phase 1 corrections: only the student's current topics. Those of an earlier semester are on Progress.
   const subjects = (currentSubjects(mastery) ?? []).map((s) => {
     const topics = [...s.topics]
@@ -75,6 +78,8 @@ export function useDashboardData(mastery, k, reco) {
     allStrong,
     loading,
     evalDone,
+    beginner,
+    canLearn,
     gateNotice: gate?.reason === 'no_content' ? gate.notice : null,
     stale: Boolean(k?.stale),
     subjects,

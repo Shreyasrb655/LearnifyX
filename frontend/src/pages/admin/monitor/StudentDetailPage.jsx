@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ShieldAlert, Users } from 'lucide-react';
 import { knowledgeService } from '../../../services/knowledgeService';
+import BeginnerLabel from '../../../components/admin/BeginnerLabel';
 import { LevelPill, Loading, MonitorError, Panel } from '../../../components/admin/monitor/MonitorUI';
 import { RiskBadge, RiskFactors } from '../../../components/admin/monitor/RiskUI';
 import KnowledgeChart from '../../../components/knowledge/KnowledgeChart';
@@ -134,6 +135,7 @@ export default function StudentDetailPage() {
               <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
                 {[stats.usn, stats.email, stats.branch && `${stats.branch} · Sem ${stats.semester}`].filter(Boolean).join(' · ')}
               </p>
+              {stats.beginner_access && <BeginnerLabel />}
             </div>
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-4">

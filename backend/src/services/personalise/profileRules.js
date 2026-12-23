@@ -16,6 +16,8 @@
 //   1 knowledge weak, below 45                               -> worked_example (full demo, then "Your turn")
 //     knowledge weak, 45-61                                  -> worked_example, guided variant (Steve
 //                                                                starts each example, the student finishes it)
+//     not assessed, for a student in the lessons on beginner access (Phase 1C) -> worked_example (full demo);
+//                                                                exam-revision mode still wins
 //   2 disengaged: 7+ days idle or 2+ abandoned missions      -> story
 //   3 rushing (pace fast + 1.5+ wrong moves a mission)
 //     or exam-revision mode                                  -> recap_drill
@@ -262,7 +264,7 @@ export function effectivenessFrom({ missionStats = {}, episodes = [] }) {
 }
 
 /** Which rule fires for a profile (before the effectiveness loop). */
-export function ruleFor(profile, { revision = false } = {}) {
+export function ruleFor(profile, { revision = false, beginner = false } = {}) {
   const k = profile.knowledge;
   const e = profile.engagement;
   const p = profile.pace;
@@ -274,6 +276,10 @@ export function ruleFor(profile, { revision = false } = {}) {
         why: `${knowledgePhrase(k, profile.topicName)}, so you've got the basics: Steve starts each example and you finish it` };
     }
     return { approach: 'worked_example', rule: 'weak', why: `${knowledgePhrase(k, profile.topicName)}, so Steve shows each example in full first` };
+  }
+  // Phase 1C: support, not a level: the topic stays not assessed. Its first real evidence gives it a band, and the rules below.
+  if (beginner && !revision && k.band === 'unknown') {
+    return { approach: 'worked_example', rule: 'beginner', why: `${knowledgePhrase(k, profile.topicName)} and you're starting from the basics, so Steve shows each example in full first` };
   }
   if (e.disengaged) return { approach: 'story', rule: 'disengaged', why: e.reason.charAt(0).toLowerCase() + e.reason.slice(1) };
   const rushing = p.pace === 'fast' && (p.wrongPerMission ?? 0) >= RUSH_WRONG_PER_MISSION;
@@ -288,11 +294,12 @@ export function ruleFor(profile, { revision = false } = {}) {
 
 /**
  * The approach for this lesson, with its reason.
+ *   beginner: the student is in the lessons on beginner access (evaluationGate.js).
  *   available: approaches with content for this topic (discovery is always there).
  * Returns { approach, label, role, rule, source: 'rules'|'effectiveness', reason, ruleApproach, ruledOut }
  */
-export function selectApproach(profile, { revision = false, available = APPROACHES } = {}) {
-  const base = ruleFor(profile, { revision });
+export function selectApproach(profile, { revision = false, beginner = false, available = APPROACHES } = {}) {
+  const base = ruleFor(profile, { revision, beginner });
   const eff = profile.effectiveness ?? {};
   const failed = (a) => (eff[a]?.noGainTopics?.length ?? 0) >= NO_GAIN_TOPICS;
   const can = (a) => a === 'discovery' || available.includes(a);

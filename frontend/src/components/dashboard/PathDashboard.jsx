@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ChevronDown, Crown, Flame, Info, Medal, Play, Users } from 'lucide-react';
 import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
-import { EvaluationHero, LevelPill, NextVideo, XpRing } from './gameBits';
+import { BeginnerNotice, EvaluationHero, LevelPill, NextVideo, XpRing } from './gameBits';
 import SubjectPath, { SubjectSwitch, shortSubject, subjectPlan, useActiveSubject } from './SubjectPath';
 import { knowledgeLabel, isAllStrong } from './useDashboardData';
 import KnowledgeTip from '../knowledge/KnowledgeTip';
@@ -35,6 +35,7 @@ export default function PathDashboard({ greeting, d, liveCard = null }) {
             <Info className="h-5 w-5 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" /> {d.gateNotice}
           </p>
         )}
+        {d.beginner && <BeginnerNotice />}
         <KnowledgeUpdating stale={d.stale} />
         {liveCard}
         <SubjectSwitch list={list} active={active} pick={pick} />
@@ -42,7 +43,7 @@ export default function PathDashboard({ greeting, d, liveCard = null }) {
       <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-12 xl:gap-y-6">
         {/* a) */}
         <div className="min-w-0 space-y-5 xl:col-start-2 xl:row-start-1">
-          {!d.evalDone ? <EvaluationHero /> : (
+          {!d.canLearn ? <EvaluationHero /> : (
             <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2 2xl:items-start">
               <TodayLesson d={view} subject={active} />
               {view.next && <NextVideo key={view.next.topic_id} topicId={view.next.topic_id} topicName={view.next.name} compact />}
@@ -52,12 +53,12 @@ export default function PathDashboard({ greeting, d, liveCard = null }) {
 
         {/* b) */}
         <div className="min-w-0 xl:col-start-1 xl:row-start-1 xl:row-span-2">
-          <SubjectPath active={active} single={list.length === 1} nextTopicId={d.evalDone ? view.next?.topic_id : null} />
+          <SubjectPath active={active} single={list.length === 1} nextTopicId={d.canLearn ? view.next?.topic_id : null} />
         </div>
 
         {/* c) + d) */}
         <div className="min-w-0 space-y-8 xl:space-y-6 xl:col-start-2 xl:row-start-2 xl:self-start">
-          {d.evalDone && !d.loading && <UpNext key={active?.id} items={plan.upNext} />}
+          {d.canLearn && !d.loading && <UpNext key={active?.id} items={plan.upNext} />}
           {d.rewards && <ProgressStrip rewards={d.rewards} />}
         </div>
       </div>
