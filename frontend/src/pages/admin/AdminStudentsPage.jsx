@@ -116,11 +116,11 @@ export default function AdminStudentsPage() {
                   </td>
                   <td className="py-3 px-4 text-sm text-slate-600 dark:text-slate-300" data-testid="student-device" data-student={item.id}>
                     {item.device_label ? <>{item.device_label}<span className="block text-xs text-slate-500">since {fmtIstWhen(item.device_registered_at)}</span></> : 'None yet'}
-                    {Number(item.refused_logins) > 0 && <span className="block text-xs font-bold text-red-600">{item.refused_logins} refused login{Number(item.refused_logins) === 1 ? '' : 's'}</span>}
+                    {Number(item.refused_logins) > 0 && <span className="block text-xs font-bold text-red-600 dark:text-red-400">{item.refused_logins} refused login{Number(item.refused_logins) === 1 ? '' : 's'}</span>}
                   </td>
                   <td className="py-3 px-4 text-right">
                     {item.device_label && (
-                      <button onClick={() => handleResetDevice(item)} data-testid="reset-device" data-student={item.id} className="mr-4 text-brand-600 hover:text-brand-700 text-sm font-medium">Reset device</button>
+                      <button onClick={() => handleResetDevice(item)} data-testid="reset-device" data-student={item.id} className="mr-4 text-brand-600 dark:text-brand-300 hover:text-brand-700 dark:hover:text-brand-200 text-sm font-medium">Reset device</button>
                     )}
                     <button onClick={() => handleDelete(item.id)} className="text-red-500 hover:text-red-700 text-sm font-medium">Delete</button>
                   </td>

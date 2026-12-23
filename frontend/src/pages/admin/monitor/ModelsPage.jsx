@@ -98,7 +98,7 @@ export default function ModelsPage() {
                       <p className="text-xs text-slate-500 dark:text-slate-400">{r.note}</p>
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                      {pct(row.auc)} <span className="text-xs font-normal text-slate-400">± {row.auc_sd.toFixed(3)}</span>
+                      {pct(row.auc)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">± {row.auc_sd.toFixed(3)}</span>
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-200">{pct(row.accuracy)}</td>
                     <td className="px-4 pr-5 sm:pr-6 py-2.5">

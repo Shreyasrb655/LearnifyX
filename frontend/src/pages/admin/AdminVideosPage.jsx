@@ -77,11 +77,12 @@ export default function AdminVideosPage() {
         ))}
       </div>
 
-      {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
-      {note && <p className="text-sm text-text-main">{note}</p>}
+      {/* Phase 1C A8: these lines sit on the page, not on a navy card, so they take the page's own colours. */}
+      {error && <p className="text-sm text-red-700 dark:text-red-400" role="alert">{error}</p>}
+      {note && <p className="text-sm text-slate-900 dark:text-slate-100">{note}</p>}
 
       {data.topic && (
-        <p className="text-sm text-text-muted">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Approved: {counts('basic')} basic, {counts('intermediate')} intermediate, {counts('advanced')} advanced
           (target: 4+, 4+, 3+). Misconceptions: {data.topic.misconceptions.map((m) => m.id).join(', ') || 'none'}.
         </p>

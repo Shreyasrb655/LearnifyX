@@ -76,7 +76,7 @@ function Roc({ classifiers }) {
           {Object.entries(classifiers).map(([name, r]) => (
             <li key={name} className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
               <span className="h-0.5 w-4 rounded" style={{ background: CLF_COLORS[name] }} />
-              {name} <span className="tabular-nums text-slate-400">AUC {f3(r.roc.auc)}</span>
+              {name} <span className="tabular-nums text-slate-500 dark:text-slate-400">AUC {f3(r.roc.auc)}</span>
             </li>
           ))}
         </ul>
@@ -146,7 +146,7 @@ export function AtRiskModelPanel({ m }) {
                 {METRICS.map(([k]) => (
                   <td key={k} className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap last:pr-5 sm:last:pr-6">
                     <span className={`font-semibold ${k === 'f1' ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>{f3(r.metrics[k].mean)}</span>
-                    <span className="text-xs text-slate-400"> ± {r.metrics[k].sd.toFixed(2)}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400"> ± {r.metrics[k].sd.toFixed(2)}</span>
                   </td>
                 ))}
               </tr>
@@ -242,10 +242,10 @@ export function FeatureSelectionPanel({ m }) {
                     <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">{name}</td>
                     <td className="px-3 py-2 text-right font-semibold text-slate-900 dark:text-white">{f3(r.selected.f1.mean)}</td>
                     <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{f3(r.all.f1.mean)}</td>
-                    <td className={`px-3 py-2 text-right font-semibold ${r.f1_lift > 0.005 ? 'text-emerald-600 dark:text-emerald-400' : r.f1_lift < -0.005 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>{signed(r.f1_lift)}</td>
+                    <td className={`px-3 py-2 text-right font-semibold ${r.f1_lift > 0.005 ? 'text-emerald-600 dark:text-emerald-400' : r.f1_lift < -0.005 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>{signed(r.f1_lift)}</td>
                     <td className="px-3 py-2 text-right font-semibold text-slate-900 dark:text-white">{f3(r.selected.accuracy.mean)}</td>
                     <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{f3(r.all.accuracy.mean)}</td>
-                    <td className={`px-3 py-2 text-right font-semibold ${r.accuracy_lift > 0.005 ? 'text-emerald-600 dark:text-emerald-400' : r.accuracy_lift < -0.005 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>{signed(r.accuracy_lift)}</td>
+                    <td className={`px-3 py-2 text-right font-semibold ${r.accuracy_lift > 0.005 ? 'text-emerald-600 dark:text-emerald-400' : r.accuracy_lift < -0.005 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>{signed(r.accuracy_lift)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -273,7 +273,7 @@ export function FeatureSelectionPanel({ m }) {
           <tbody>
             {s.ranking.map((r) => (
               <tr key={r.feature} className={`border-b border-slate-100 dark:border-slate-700/60 ${r.selected ? 'bg-violet-50/50 dark:bg-violet-500/10' : ''}`}>
-                <td className="px-4 pl-5 sm:pl-6 py-2 tabular-nums text-slate-400">{r.rank}</td>
+                <td className="px-4 pl-5 sm:pl-6 py-2 tabular-nums text-slate-500 dark:text-slate-400">{r.rank}</td>
                 <td className="px-4 py-2 font-medium text-slate-900 dark:text-white">
                   <span className="inline-flex items-center gap-1.5">{r.selected && <CheckCircle2 className="w-4 h-4 text-violet-600 dark:text-violet-400" />}{r.label}</span>
                 </td>

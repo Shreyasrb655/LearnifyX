@@ -34,7 +34,7 @@ function Legend({ counts, order }) {
           <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${BAND_COLORS[k]}`} />
           <span className="min-w-0">{BAND_LABELS[k]}</span>
           <span className="ml-auto shrink-0 font-semibold tabular-nums text-slate-900 dark:text-white">{counts[k] ?? 0}</span>
-          <span className="w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums">{Math.round((100 * (counts[k] ?? 0)) / total)}%</span>
+          <span className="w-10 shrink-0 text-right text-xs text-slate-500 dark:text-slate-400 tabular-nums">{Math.round((100 * (counts[k] ?? 0)) / total)}%</span>
         </li>
       ))}
     </ul>

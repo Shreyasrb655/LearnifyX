@@ -55,7 +55,7 @@ export function RiskFactors({ factors }) {
           <li key={f.feature}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="font-medium text-slate-900 dark:text-white">{f.label}</span>
-              <span className={`tabular-nums text-xs font-semibold ${up ? 'text-red-600 dark:text-red-400' : down ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+              <span className={`tabular-nums text-xs font-semibold ${up ? 'text-red-600 dark:text-red-400' : down ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>
                 {f.contribution > 0 ? '+' : ''}{Math.round(100 * f.contribution)} pts
               </span>
             </div>
@@ -69,7 +69,7 @@ export function RiskFactors({ factors }) {
               </div>
             </div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {fmtFeature(f.value, f.unit)} <span className="text-slate-400">· typical {fmtFeature(f.typical, f.unit)}</span>
+              {fmtFeature(f.value, f.unit)} <span className="text-slate-500 dark:text-slate-400">· typical {fmtFeature(f.typical, f.unit)}</span>
             </p>
           </li>
         );

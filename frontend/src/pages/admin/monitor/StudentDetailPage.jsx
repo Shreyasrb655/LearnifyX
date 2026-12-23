@@ -147,7 +147,7 @@ export default function StudentDetailPage() {
             <HeaderStat label="Last active">{daysAgo(stats.last_active)}</HeaderStat>
             <HeaderStat label="Risk">
               <span className="inline-flex items-center gap-1.5 text-sm font-medium">
-                <ShieldAlert className={`w-4 h-4 ${risk?.at_risk ? 'text-red-500' : 'text-slate-400'}`} />
+                <ShieldAlert className={`w-4 h-4 ${risk?.at_risk ? 'text-red-500' : 'text-slate-500 dark:text-slate-400'}`} />
                 <RiskBadge risk={risk} />
               </span>
             </HeaderStat>

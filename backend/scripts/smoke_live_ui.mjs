@@ -23,6 +23,7 @@ import readline from 'node:readline';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from 'playwright';
+import { contrasts } from './page_contrast.mjs';
 import { TASKS } from '../src/tasks/bank.js';
 import { computeKey } from '../src/tasks/index.js';
 
@@ -400,6 +401,9 @@ try {
   await sleep(1500);
   const page = await t.innerText('body');
   await shot(t, 'teacher_results');
+  // Phase 1C A8: these results were once near-white on white. Nothing under 3:1 may come back.
+  const faint = (await contrasts(t)).filter((x) => x.ratio < 3).map((x) => `${x.ratio}:1 "${x.text}"`);
+  check(!faint.length, "every text of the teacher's results can be read", faint.slice(0, 5).join(', '));
   check(row && row.correct === sCorrect && Math.round(row.score_pct) === Number(String(score).replace(/[^\d]/g, '')) && page.includes(S.name),
     "teacher's results match the student's", row ? `teacher: ${row.correct}/${row.total_questions ?? sTotal} correct, ${row.score_pct}%; student: ${sCorrect}/${sTotal}, ${score?.trim()}` : 'student not in the results');
 

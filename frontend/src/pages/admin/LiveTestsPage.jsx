@@ -125,7 +125,7 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, onMessage, b
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${st.cls}`}>{st.label}</span>
           {running && (
-            <span className={`inline-flex items-center gap-1 text-xs font-medium ${card.connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} data-testid="live-connection">
+            <span className={`inline-flex items-center gap-1 text-xs font-medium ${card.connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`} data-testid="live-connection">
               {card.connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />} {card.connected ? 'Online' : 'Disconnected'}
             </span>
           )}
@@ -200,7 +200,7 @@ function LiveCard({ card, now, flashing, onAddTime, onEnd, onReset, onMessage, b
       <ol className="mt-3 flex-1 space-y-1 border-t border-slate-100 pt-3 text-xs dark:border-slate-700" aria-label="Recent events" data-testid="live-events">
         {card.events.slice(0, 5).map((e) => (
           <li key={e.id} className="flex gap-2 text-slate-600 dark:text-slate-300">
-            <span className="shrink-0 tabular-nums text-slate-400">{timeOf(e.at)}</span>
+            <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">{timeOf(e.at)}</span>
             <span className={`min-w-0 break-words ${['focus_lost', 'disconnected', 'idle'].includes(e.type) ? 'font-semibold text-red-600 dark:text-red-400' : ''}`}>{eventText(e)}</span>
           </li>
         ))}

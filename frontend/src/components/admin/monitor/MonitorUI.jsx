@@ -25,7 +25,7 @@ export function Placeholder({ title, feature, children, compact = false }) {
   return (
     <div className={`rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50/60 dark:bg-slate-900/30 ${compact ? 'p-4' : 'p-5 sm:p-6'}`}>
       <div className="flex items-center gap-2">
-        <Clock className="w-4 h-4 text-slate-400" />
+        <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
         <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{title}</p>
       </div>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

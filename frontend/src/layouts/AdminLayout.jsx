@@ -89,7 +89,9 @@ const AdminLayout = () => {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      {/* Phase 1C A8: one text colour for the whole content area. body uses the student pages' near-white text, which was
+          unreadable on the white admin pages wherever a page set no colour of its own. */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden text-slate-900 dark:text-slate-100" data-testid="admin-content">
         <header className="h-16 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6">
           <button type="button" aria-label="Open menu" onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 -ml-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
             <Menu className="w-6 h-6" />
