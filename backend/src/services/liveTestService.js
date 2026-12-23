@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import pool from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
@@ -74,9 +75,9 @@ async function liveCounter(a) {
 }
 
 /**
- * test_live_answers.partial_score of an answer that is saved but not checked yet (an SQL answer the server could
- * not run): it counts as answered, never as right, partly right or wrong. Checked again with the student's next
- * answer; a hand-in always grades every answer itself. No real mark is below 0.
+ * test_live_answers.partial_score of an answer that is saved but not checked yet (just in, or an SQL answer the
+ * server could not run): it counts as answered, never as right, partly right or wrong. Checked again with the
+ * student's next answer; a hand-in always grades every answer itself. No real mark is below 0.
  */
 const NOT_CHECKED = -1;
 const isUnchecked = (r) => Number(r.partial_score) < 0;
@@ -147,7 +148,7 @@ export async function buildCard(attemptId) {
   let index = 0; let focus = 'in'; let idle = false; let connected = false; let focusLost = 0; let lastSeen = null;
   for (const e of events) {
     const p = json(e.payload) ?? {};
-    if (Number.isInteger(p.index)) index = p.index;
+    if (Number.isInteger(p.at_index ?? p.index)) index = p.at_index ?? p.index;
     switch (e.type) {
       case 'focus_lost': focus = 'out'; focusLost += 1; break;
       case 'focus_regained': focus = 'in'; break;
@@ -338,7 +339,13 @@ export async function reportReceipt(user, { attemptId, ids, state }) {
   await pushCard(a.id);
 }
 
-export async function reportAnswer(user, { attemptId, questionId, index, response }) {
+/**
+ * The student changed an answer. It is saved first, without marks, and then checked: a slow check (SQL) can never
+ * lose it, and the marks are stored only if the saved answer is still the one that was checked. onSaved tells the
+ * caller that the next message of this page may be handled. The page sends all its answers again after a lost
+ * connection: one that is saved already changes nothing.
+ */
+export async function reportAnswer(user, { attemptId, questionId, index, response }, onSaved = () => {}) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress') return;
   const served = json(a.served_question_ids) ?? [];
@@ -346,18 +353,22 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
   const problem = responseProblem(response);
   if (problem) throw ApiError.badRequest(problem);
-  const [[q]] = await pool.execute('SELECT qtype, options, correct, presentation FROM assessment_questions WHERE id = ?', [qid]);
   if (chancesUsed(a)) throw ApiError.conflict('Your test is being handed in');
   // logic-fixes 2.1: a reset or untouched task is stored as no answer at all.
   if (!isAnswered(response)) response = null;
-  const g = await gradeLive(a, qid, q, response);
   const idx = Number.isInteger(index) ? index : served.indexOf(qid);
-  touch(a.id);
-  await pool.execute(
-    `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = VALUES(is_correct), partial_score = VALUES(partial_score)`,
-    [a.id, qid, idx, response === undefined ? null : JSON.stringify(response), g.is_correct ? 1 : 0, roundMarks(g.partial_score)]);
-  if (Number(g.partial_score) !== NOT_CHECKED) await checkAgain(a, qid);
+  const [[had]] = await pool.execute('SELECT response, partial_score FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [a.id, qid]);
+  const again = Boolean(had) && isDeepStrictEqual(json(had.response), response);
+  if (!again) {
+    await pool.execute(
+      `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, 0, ?)
+       ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = 0, partial_score = VALUES(partial_score)`,
+      [a.id, qid, idx, JSON.stringify(response), response === null ? 0 : NOT_CHECKED]);
+  }
+  touch(a.id, again ? {} : { index: idx });
+  onSaved();
+  if (again && !isUnchecked(had)) return;
+  await checkSaved(a);
   let [[c]] = await pool.execute(
     'SELECT COUNT(*) AS answered, COALESCE(SUM(is_correct), 0) AS correct, COALESCE(SUM(is_correct = 0 AND partial_score > 0), 0) AS partly, COALESCE(SUM(partial_score < 0), 0) AS unchecked FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN (\'null\', \'""\', \'[]\', \'{}\')',
     [a.id]);
@@ -367,8 +378,42 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
     c = { answered: counted.length, correct: counted.filter((r) => r.is_correct).length,
       partly: counted.filter((r) => !r.is_correct && Number(r.partial_score) > 0).length, unchecked: counted.filter(isUnchecked).length };
   }
-  await track(a, 'answered', { index: idx, answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct), running_partly: Number(c.partly),
+  if ((await attemptRow(a.id))?.status !== 'in_progress') return; // handed in while this was checked
+  // The student may be on another question by now: then this event must not move "task x of n" back.
+  const here = presence.get(a.id)?.index ?? idx;
+  await track(a, 'answered', { index: idx, ...(here === idx ? {} : { at_index: here }), answered: Number(c.answered), of: Number(a.total_questions), running_correct: Number(c.correct), running_partly: Number(c.partly),
     ...(Number(c.unchecked) ? { running_unchecked: Number(c.unchecked) } : {}) });
+}
+
+/** One check at a time for each attempt: an answer saved meanwhile is picked up by the check that is running. */
+const checking = new Map();
+function checkSaved(a) {
+  const now = checking.get(a.id);
+  if (now) { now.again = true; return now.done; }
+  const run = { again: true };
+  checking.set(a.id, run);
+  run.done = (async () => {
+    try { while (run.again) { run.again = false; await checkAll(a); } } finally { checking.delete(a.id); }
+  })();
+  return run.done;
+}
+
+/** Checks every saved answer that has no marks yet, SQL last: when that cannot be run now, it stays NOT_CHECKED. */
+async function checkAll(a) {
+  for (;;) {
+    const [rows] = await pool.execute(
+      `SELECT l.question_id, l.response, q.qtype, q.options, q.correct, q.presentation
+         FROM test_live_answers l JOIN assessment_questions q ON q.id = l.question_id JOIN assessment_attempts at ON at.id = l.attempt_id
+        WHERE l.attempt_id = ? AND l.partial_score < 0 AND at.status = 'in_progress'`, [a.id]);
+    const isSql = (r) => json(r.presentation)?.task === 'sql_query';
+    const r = rows.find((x) => !isSql(x)) ?? rows[0];
+    if (!r) return;
+    const g = await gradeLive(a, Number(r.question_id), r, json(r.response));
+    if (Number(g.partial_score) === NOT_CHECKED) return;
+    // Changed while it was checked: no marks from here, the next round checks the new answer.
+    await pool.execute('UPDATE test_live_answers SET is_correct = ?, partial_score = ? WHERE attempt_id = ? AND question_id = ? AND response = ?',
+      [g.is_correct ? 1 : 0, roundMarks(g.partial_score), a.id, r.question_id, r.response]);
+  }
 }
 
 /** The marks the teacher sees while the test runs: { is_correct, partial_score }, NOT_CHECKED when SQL cannot be run now. */
@@ -387,19 +432,6 @@ async function gradeLive(a, qid, q, response) {
   }
   reportFullMarksWrong(g, { where: 'live answer', attemptId: a.id, questionId: qid, kind: json(q.presentation)?.task ?? q.qtype });
   return g;
-}
-
-/** The other answers of this test that could not be checked when they came in: the engine works again now. */
-async function checkAgain(a, notThis) {
-  const [rows] = await pool.execute(
-    `SELECT l.question_id, l.response, q.qtype, q.options, q.correct, q.presentation FROM test_live_answers l JOIN assessment_questions q ON q.id = l.question_id
-      WHERE l.attempt_id = ? AND l.partial_score < 0 AND l.question_id <> ?`, [a.id, notThis]);
-  for (const r of rows) {
-    const g = await gradeLive(a, Number(r.question_id), r, json(r.response));
-    if (Number(g.partial_score) === NOT_CHECKED) return;
-    await pool.execute('UPDATE test_live_answers SET is_correct = ?, partial_score = ? WHERE attempt_id = ? AND question_id = ?',
-      [g.is_correct ? 1 : 0, roundMarks(g.partial_score), a.id, r.question_id]);
-  }
 }
 
 /**
@@ -451,7 +483,7 @@ export async function handIn(userId, attemptId, answers) {
 export async function reportPosition(user, { attemptId, index }) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress' || !Number.isInteger(index)) return;
-  touch(a.id);
+  touch(a.id, { index });
   await track(a, 'viewing', { index });
 }
 

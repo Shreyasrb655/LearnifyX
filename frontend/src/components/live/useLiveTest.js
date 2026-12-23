@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { openSocket, request } from '../../services/socket';
 import { deviceHints } from '../../services/deviceHints';
 import { assessmentService } from '../../services/assessmentService';
@@ -28,6 +28,31 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
   // logic-fixes 3.4: messages from the teacher during this test.
   const [messages, setMessages] = useState([]);
 
+  // Answer changes, debounced per question (a slider drag sends once it settles).
+  // What the server holds, as far as this page knows: a difference (also a cleared answer) is sent.
+  const [held] = useState(() => Object.fromEntries((attempt?.saved_answers ?? []).map((a) => [a.question_id, JSON.stringify(a.response)])));
+  const sent = useRef(held);
+  const pending = useRef({});
+  const queued = useRef({});
+  const onScreen = useRef({ index, answers });
+  useEffect(() => { onScreen.current = { index, answers }; }, [index, answers]);
+  const send = useCallback((qid, i, key, response) => {
+    clearTimeout(pending.current[qid]);
+    delete queued.current[qid];
+    sent.current[qid] = key;
+    socketRef.current?.emit('test:answer', { attemptId, questionId: qid, index: i, response });
+  }, [attemptId]);
+  // After every (re)connect: what was sent while the connection was lost may never have arrived, so every answer on
+  // the page goes again, also one that was cleared. The server skips what it has already.
+  const sendAll = useCallback(() => {
+    (attempt?.questions ?? []).forEach((q, i) => {
+      const value = onScreen.current.answers?.[q.question_id] ?? null;
+      if (value === null && !(q.question_id in sent.current)) return; // never answered
+      send(q.question_id, i, JSON.stringify(value), value);
+    });
+    socketRef.current?.emit('test:position', { attemptId, index: onScreen.current.index });
+  }, [attempt, attemptId, send]);
+
   // Connection, focus and idle.
   useEffect(() => {
     if (!active) return undefined;
@@ -48,6 +73,7 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       const device = await deviceHints();
       const res = await request(socket, 'test:join', { attemptId, device });
       if (res?.ok) receive(res.messages);
+      sendAll();
     };
     socket.on('connect', join);
     socket.on('test:message', (m) => {
@@ -159,29 +185,18 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
       inputs.forEach((e) => window.removeEventListener(e, onInput, { capture: true }));
+      Object.values(queued.current).forEach((now) => now()); // an answer still waiting (the evaluation was paused)
       socket.emit('test:leave');
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [active, attemptId, isClassTest]);
-
-  // Answer changes, debounced per question (a slider drag sends once it settles).
-  // What the server holds, as far as this page knows: a difference (also a cleared answer) is sent.
-  const [held] = useState(() => Object.fromEntries((attempt?.saved_answers ?? []).map((a) => [a.question_id, JSON.stringify(a.response)])));
-  const sent = useRef(held);
-  const pending = useRef({});
-  const queued = useRef({});
+  }, [active, attemptId, isClassTest, sendAll]);
 
   // The question on screen. A debounced answer still waiting is sent first: sent after the move, its
   // index (the question answered) would put the teacher's "task x of n" back on the previous task.
   useEffect(() => {
     if (!active || !socketRef.current) return;
-    for (const [qid, payload] of Object.entries(queued.current)) {
-      clearTimeout(pending.current[qid]);
-      sent.current[qid] = payload.key;
-      socketRef.current.emit('test:answer', payload.message);
-    }
-    queued.current = {};
+    for (const now of Object.values(queued.current)) now();
     socketRef.current.emit('test:position', { attemptId, index });
   }, [active, attemptId, index]);
 
@@ -193,16 +208,11 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
       const key = JSON.stringify(value ?? null);
       if ((sent.current[qid] ?? 'null') === key) continue;
       clearTimeout(pending.current[qid]);
-      const message = { attemptId, questionId: qid, index: i, response: value ?? null };
-      queued.current[qid] = { key, message };
-      pending.current[qid] = setTimeout(() => {
-        delete queued.current[qid];
-        sent.current[qid] = key;
-        socketRef.current?.emit('test:answer', message);
-      }, ANSWER_DEBOUNCE_MS);
+      queued.current[qid] = () => send(qid, i, key, value ?? null);
+      pending.current[qid] = setTimeout(queued.current[qid], ANSWER_DEBOUNCE_MS);
     }
     return undefined;
-  }, [active, attempt, attemptId, answers]);
+  }, [active, attempt, answers, send]);
 
   const markSeen = (ids) => {
     if (!ids.length) return;

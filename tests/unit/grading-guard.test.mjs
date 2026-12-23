@@ -26,8 +26,12 @@ const QUESTIONS = [
 ];
 const attempt = { id: 7, user_id: 3, kind: 'topic', test_pool: 'visual', status: 'in_progress', served_question_ids: '[11,12]', total_questions: 2 };
 const saved = [];
+const live = new Map(); // test_live_answers: question id -> its row
 const answer = async (sql, params = []) => {
   if (/^\s*INSERT INTO (assessment_answers|test_live_answers)/.test(sql)) saved.push(params);
+  if (/^\s*INSERT INTO test_live_answers/.test(sql)) live.set(params[1], { question_id: params[1], response: params[3], is_correct: 0, partial_score: params[4] });
+  if (/^\s*UPDATE test_live_answers/.test(sql)) { const r = live.get(params[3]); assert.equal(params[4], r.response); Object.assign(r, { is_correct: params[0], partial_score: params[1] }); }
+  if (/FROM test_live_answers l JOIN/.test(sql)) return [[...live.values()].filter((r) => r.partial_score < 0).map((r) => ({ ...QUESTIONS.find((q) => q.id === r.question_id), ...r }))];
   if (/FROM assessment_attempts/.test(sql)) return [[attempt]];
   if (/FROM assessment_questions/.test(sql)) return [/WHERE id = \?/.test(sql) ? QUESTIONS.filter((q) => q.id === params[0]) : QUESTIONS];
   if (/COUNT\(\*\)/.test(sql)) return [[{ answered: 1, correct: 0, partly: 1 }]];
@@ -49,7 +53,7 @@ test('hand-in: a broken grader is logged, its score is kept and the hand-in goes
 });
 
 test('live monitor: the same, and the answer is still saved', async () => {
-  saved.length = 0;
+  live.clear();
   mock.method(pool, 'execute', answer); mock.method(pool, 'query', answer);
   const { lines } = await logged(async () => {
     await reportAnswer({ id: 3 }, { attemptId: 7, questionId: 11, index: 0, response: 'BROKEN' });
@@ -57,7 +61,7 @@ test('live monitor: the same, and the answer is still saved', async () => {
   });
   assert.equal(lines.length, 2);
   assert.match(lines[0], /live answer, attempt 7, question 11, kind mcq/); assert.match(lines[1], /live answer, attempt 7, question 12, kind agent_run/);
-  assert.deepEqual(saved.map((r) => [r[4], r[5]]), [[0, 1], [0, 1]]);
+  assert.deepEqual([...live.values()].map((r) => [r.is_correct, r.partial_score]), [[0, 1], [0, 1]]);
 });
 
 test('nothing is logged for right answers, partial marks or no marks', async () => {

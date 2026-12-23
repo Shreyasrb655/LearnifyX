@@ -44,12 +44,12 @@ export function initSocket(httpServer) {
   // Wraps a handler: errors go back in the ack (if any), never crash the socket.
   // Answers and moves from one socket are handled in the order they were sent: a debounced answer that
   // is still being saved must not land after the move and put "task x of n" back on the earlier task.
-  const inOrder = (socket, fn) => {
-    const run = handle(socket, fn);
-    return (payload, ack) => {
-      socket.data.liveChain = (socket.data.liveChain ?? Promise.resolve()).then(() => run(payload, ack));
-      return socket.data.liveChain;
-    };
+  // The next message waits until fn calls its second argument (saved) or ends: checking an SQL answer may take
+  // seconds, and the answers behind it must be saved by then.
+  const inOrder = (socket, fn) => (payload, ack) => {
+    const turn = () => new Promise((next) => { handle(socket, (p) => fn(p, next))(payload, ack).then(next, next); });
+    socket.data.liveChain = (socket.data.liveChain ?? Promise.resolve()).then(turn);
+    return socket.data.liveChain;
   };
   const handle = (socket, fn) => async (payload, ack) => {
     try {
@@ -90,7 +90,7 @@ export function initSocket(httpServer) {
     // logic-fixes 3.4: delivered / seen receipts for teacher messages (students never send text).
     socket.on('test:message-ack', handle(socket, (p) => live.reportReceipt(user, p)));
 
-    socket.on('test:answer', inOrder(socket, (p) => live.reportAnswer(user, p)));
+    socket.on('test:answer', inOrder(socket, (p, saved) => live.reportAnswer(user, p, saved)));
     socket.on('test:position', inOrder(socket, (p) => live.reportPosition(user, p)));
     socket.on('test:focus', handle(socket, (p) => live.reportFocus(user, p)));
     socket.on('test:idle', handle(socket, (p) => live.reportIdle(user, p)));

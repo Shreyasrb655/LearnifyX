@@ -2,14 +2,16 @@
 // teacher always belong to the answer that is saved. Services inside this process (tests/lib/in-process.mjs).
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { fault, faultsHere, workersStarted } from '../lib/sql-faults.mjs';
 import { openServices, person } from '../lib/in-process.mjs';
 import { answersFor, fromJson, useDb } from '../lib/users.mjs';
 
+faultsHere();
 let s; let db; let teacher;
 const one = async (sql, args) => (await db.query(sql, args))[0][0];
 before(async () => { s = await openServices('kept'); db = s.db; useDb(db); teacher = await person(db, { role: 'ADMIN' }); });
 after(() => s?.drop());
-beforeEach(() => { s.sent.length = 0; });
+beforeEach(() => { fault(); s.sent.length = 0; });
 
 const attemptOf = (id) => one('SELECT status, score_pct, ended_reason FROM assessment_attempts WHERE id = ?', [id]);
 const row = (id, q) => one('SELECT response, is_correct, partial_score FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [id, q]);
@@ -73,4 +75,76 @@ test('opening a test again sends the answers the server holds: question and resp
   const theirs = await s.classTests.joinClassTest(other, x.ct.id);
   assert.equal(theirs.saved_answers, undefined);
   assert.deepEqual((await s.classTests.joinClassTest(other, x.ct.id)).saved_answers, []);
+});
+
+// ---------- saved first, then checked ----------
+const sqlTest = () => seated({ topics: [42] });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const saw = async (x, i) => { const r = await row(x.id, x.right[i].question_id); return r ? [fromJson(r.response)?.sql ?? null, Number(r.is_correct), Number(r.partial_score)] : null; };
+const answeredEvents = async (x) => (await db.query("SELECT payload FROM test_events WHERE attempt_id = ? AND type = 'answered' ORDER BY id", [x.id]))[0].map((e) => fromJson(e.payload));
+
+test('an answer is saved before it is checked: a slow check cannot lose it, and End test counts it', async () => {
+  const x = await sqlTest(); const { sql } = x.right[0].response;
+  fault({ startDelayMs: 1500 });
+  let next = false;
+  const slow = s.live.reportAnswer(x.u, { attemptId: x.id, questionId: x.right[0].question_id, index: 0, response: x.right[0].response }, () => { next = true; });
+  await wait(600);
+  assert.deepEqual(await saw(x, 0), [sql, 0, -1]); assert.equal(next, true, 'the next message of the page has to wait');
+  const card = await s.live.buildCard(x.id);
+  assert.deepEqual([card.answered, card.live_score.correct, card.live_score.not_checked], [1, 0, 1]);
+  fault();
+  await s.live.endTest(teacher, x.id);
+  assert.deepEqual(await attemptOf(x.id), { status: 'completed', score_pct: '33.33', ended_reason: 'admin_ended' });
+  await slow;
+  assert.equal(await row(x.id, x.right[0].question_id), undefined, 'a row came back after the test ended');
+  assert.deepEqual(await answeredEvents(x), []);
+});
+
+test('the older of two answers never wins, and its marks never land on the newer one', async () => {
+  for (const [older, newer, marks] of [['SELECT 1', 'right', [1, 1]], ['right', 'SELECT 1', [0, 0]]]) {
+    const x = await sqlTest();
+    const response = (q) => (q === 'right' ? x.right[0].response : { task: 'sql_query', sql: q });
+    fault({ startDelayMs: 900, times: 1 }); // only the check of the older answer is slow
+    const first = report(x, 0, response(older));
+    await wait(300);
+    await Promise.all([first, report(x, 0, response(newer))]);
+    assert.deepEqual(await saw(x, 0), [response(newer).sql, ...marks], `${older} then ${newer}`);
+    const last = (await answeredEvents(x)).at(-1);
+    assert.deepEqual([last.answered, last.running_correct, last.running_unchecked], [1, marks[0], undefined]);
+  }
+});
+
+test('typing in an SQL answer runs one check at a time, and the last text gets its marks', async () => {
+  const x = await sqlTest(); const { sql } = x.right[0].response;
+  fault({ startDelayMs: 300 });
+  const all = [];
+  for (let i = 4; i >= 0; i -= 1) { all.push(report(x, 0, { task: 'sql_query', sql: sql.slice(0, sql.length - i) })); await wait(40); }
+  await Promise.all(all);
+  assert.deepEqual(await saw(x, 0), [sql, 1, 1]);
+  assert.ok(workersStarted() <= 6, `${workersStarted()} engines for five versions of one answer`);
+});
+
+test('the same answers sent again after a lost connection change nothing and run nothing', async () => {
+  const x = await sqlTest();
+  for (const i of [0, 1]) await report(x, i, x.right[i].response);
+  await report(x, 2, { task: 'sql_query', sql: 'SELECT 1' }); await report(x, 2, null);
+  const before = [await answeredEvents(x), (await db.query('SELECT * FROM test_live_answers WHERE attempt_id = ?', [x.id]))[0]];
+  fault();
+  for (const i of [0, 1]) await report(x, i, { sql: x.right[i].response.sql, task: 'sql_query' }); // the keys in another order
+  await report(x, 2, null);
+  assert.deepEqual([await answeredEvents(x), (await db.query('SELECT * FROM test_live_answers WHERE attempt_id = ?', [x.id]))[0]], before);
+  assert.equal(workersStarted(), 0);
+});
+
+test('a check that ends after the student moved on does not put the teacher\u2019s "task x of n" back', async () => {
+  const x = await sqlTest();
+  fault({ startDelayMs: 700 });
+  const slow = report(x, 0, x.right[0].response);
+  await wait(250);
+  await s.live.reportPosition(x.u, { attemptId: x.id, index: 2 });
+  await slow;
+  const card = await s.live.buildCard(x.id);
+  assert.deepEqual([card.question.index, card.live_score.correct, (await answeredEvents(x)).at(-1).index], [2, 1, 0]);
+  await report(x, 1, x.right[1].response);
+  assert.equal((await s.live.buildCard(x.id)).question.index, 1);
 });
