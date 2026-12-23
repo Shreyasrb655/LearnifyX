@@ -39,7 +39,7 @@ test('a table of made-up columns is graded at once, live and in a hand-in, and g
 test('an answer that is too long or not readable is refused, and the saved one stays', async () => {
   const x = await seated();
   await report(x, 0, x.right[0].response);
-  for (const [bad, why] of [[made(4000), /too long/], [{ task: 'normalise', tables: [[{ toString: 1 }]] }, /could not be read/], ['x'.repeat(30000), /too long/]]) {
+  for (const [bad, why] of [[made(20000), /too long/], [{ task: 'normalise', tables: [[{ toString: 1 }]] }, /could not be read/], ['x'.repeat(150000), /too long/]]) {
     await assert.rejects(report(x, 0, bad), (err) => err.statusCode === 400 && why.test(err.message));
   }
   assert.deepEqual(fromJson((await row(x.id, x.right[0].question_id)).response), x.right[0].response);
@@ -155,7 +155,7 @@ test('an unreadable answer from an older version cannot stop End test, and is no
   const x = await seated();
   await report(x, 1, x.right[1].response);
   await db.query('INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, 0, ?, 0, 0), (?, ?, 2, ?, 0, 0)',
-    [x.id, x.right[0].question_id, JSON.stringify({ task: 'normalise', tables: [[{ toString: 1 }]] }), x.id, x.right[2].question_id, JSON.stringify(made(5000))]);
+    [x.id, x.right[0].question_id, JSON.stringify({ task: 'normalise', tables: [[{ toString: 1 }]] }), x.id, x.right[2].question_id, JSON.stringify(made(20000))]);
   const again = await s.classTests.joinClassTest(x.u, x.ct.id);
   assert.deepEqual(again.saved_answers, [{ question_id: x.right[1].question_id, response: x.right[1].response }]);
   await s.live.endTest(teacher, x.id);

@@ -58,7 +58,7 @@ test('hostile live answers are refused too, and the honest hand-in still works',
     assert.equal(r.ok, false, kind); assert.match(r.message, /One of your answers/); assert.ok(performance.now() - t < 3000, kind);
   }
   const t = performance.now();
-  assert.equal((await send({ task: 'sql_query', sql: `${';'.repeat(19000)}x` })).ok, true);
+  assert.equal((await send({ task: 'sql_query', sql: `${';'.repeat(90000)}x` })).ok, true);
   assert.ok(performance.now() - t < 1500, `the query check took ${Math.round(performance.now() - t)} ms`);
   const res = await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: await allRight(at.questions) } });
   assert.equal(res.overall_pct, 100);

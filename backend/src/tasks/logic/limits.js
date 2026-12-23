@@ -1,8 +1,11 @@
 // How large one answer may be, and what cannot be an answer at all. Pure, shared (see agentRun.js).
 // The server refuses anything else before it is stored or graded, so one request cannot hold up everybody.
 
-/** One answer as JSON text. The largest honest one (40 robot steps, a 1,000-character query) is under a tenth of it. */
-export const MAX_RESPONSE_CHARS = 20000;
+/**
+ * One answer as JSON text. The largest honest one (40 robot steps, a 1,000-character query) is far below it. Every grader
+ * takes a few milliseconds at this size, and an answer with 20,000 made-up steps is still marked, near 0, as before.
+ */
+export const MAX_RESPONSE_CHARS = 100000;
 /** What a text box of a question takes (page only). */
 export const MAX_TEXT_CHARS = 2000;
 

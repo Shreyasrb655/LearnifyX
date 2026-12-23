@@ -253,7 +253,7 @@ test('an answer no page can send is refused with a message for the student, and 
   const answers = await answersFor(at.questions);
   const send = (response) => api('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: [{ ...answers[0], response }, ...answers.slice(1)] } });
   for (const [response, message] of [
-    [{ task: 'normalise', tables: [Array.from({ length: 5000 }, (_, i) => `c${i}`)] }, /^One of your answers is too long \(more than 20000 characters\)\. Please shorten it and try again\.$/],
+    [{ task: 'normalise', tables: [Array.from({ length: 20000 }, (_, i) => `c${i}`)] }, /^One of your answers is too long \(more than 100000 characters\)\. Please shorten it and try again\.$/],
     [{ task: 'normalise', tables: [[{ toString: 1 }]] }, /^One of your answers could not be read\. Please clear that question and answer it again\.$/],
   ]) {
     const r = await send(response);

@@ -11,7 +11,7 @@ import { computeKey, gradeTask, taskAnswered } from '../../backend/src/tasks/ind
 import { QTYPES, gradeAnswer } from '../../backend/src/services/grading.js';
 import { TASKS } from '../../backend/src/tasks/bank.js';
 
-const MAX = 20000;
+const MAX = 100000;
 const KEYS = { mcq: 'A', multi: ['A', 'B'], fill_blank: ['a', 'b'], numeric: { value: 1, tolerance: 0.5 }, code_output: '1\n2', ordering: ['A', 'B', 'C'] };
 const limits = () => import('../../backend/src/tasks/logic/limits.js');
 const tasks = TASKS.filter((t) => t.kind === 'normalise');
@@ -66,8 +66,9 @@ test('the largest answer the pages can send is under half the limit, for every t
 test('too long, too deep, or with its own toString: refused with a message; every other answer goes on to be graded', async () => {
   const { MAX_RESPONSE_CHARS, responseProblem } = await limits();
   assert.equal(responseProblem('x'.repeat(MAX_RESPONSE_CHARS - 2)), null);
-  assert.match(responseProblem('x'.repeat(MAX_RESPONSE_CHARS - 1)), /too long \(more than 20000 characters\)/);
-  assert.match(responseProblem({ task: 'normalise', tables: [made(6000)] }), /too long/);
+  assert.match(responseProblem('x'.repeat(MAX_RESPONSE_CHARS - 1)), /too long \(more than 100000 characters\)/);
+  assert.match(responseProblem({ task: 'normalise', tables: [made(20000)] }), /too long/);
+  assert.equal(responseProblem({ task: 'search_order', expand: ['S'], path: Array(20000).fill('A') }), null); // still marked, near 0 (tests/api/grading-scores)
   const deep = JSON.parse(`${'['.repeat(50000)}${']'.repeat(50000)}`);
   for (const bad of [deep, { task: 'normalise', tables: deep }, { toString: 1 }, { valueOf: null, value: 2 }, { task: 'normalise', tables: [[{ toString: 1 }]] }, { task: 'sql_query', sql: { toString: 1 } }]) {
     assert.match(responseProblem(bad), /could not be read/);
@@ -116,5 +117,18 @@ test('an answer of any shape the limit lets through gets marks from 0 to 1 and n
     meaningfulAnswer({ qtype: 'task', presentation }, response); taskAnswered(response);
     if (keys.get(t.id)) fine(await gradeTask(presentation, keys.get(t.id), response), JSON.stringify(response));
     for (const q of QTYPES) fine(gradeAnswer(q, KEYS[q], response), `${q} ${JSON.stringify(response)}`);
+  }
+});
+
+test('an answer at the limit takes a moment to mark, for every step and table task', async () => {
+  const fill = (task, field, make) => { const list = []; let size = 100; for (let i = 0; size < MAX - 100; i += 1) { list.push(make(i)); size += JSON.stringify(list.at(-1)).length + 1; } return { task, expand: [], path: [], [field]: list }; };
+  for (const t of TASKS.filter((x) => x.kind !== 'sql_query')) {
+    const key = await computeKey(t.kind, t.spec, t); const presentation = { task: t.kind, ...t.spec }; const attrs = t.spec.attrs ?? [];
+    const answers = t.kind === 'normalise' ? [fill(t.kind, 'tables', () => attrs), fill(t.kind, 'tables', (i) => attrs.filter((_, k) => (i >> k) & 1)), fill(t.kind, 'tables', () => [])]
+      : t.kind === 'agent_run' ? [fill(t.kind, 'actions', (i) => ['Forward', 'Suck', 'A'][i % 3])] : [fill(t.kind, 'expand', () => 'A'), { ...fill(t.kind, 'path', () => 'A'), expand: key.expand ?? [] }];
+    for (const response of answers) {
+      const started = performance.now(); const g = await gradeTask(presentation, key, response); const ms = performance.now() - started;
+      assert.ok(ms < 250, `${t.id}: ${Math.round(ms)} ms`); assert.ok(g.partial_score >= 0 && g.partial_score < 1 && !g.is_correct);
+    }
   }
 });

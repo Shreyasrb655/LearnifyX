@@ -5,7 +5,7 @@ import { ApiError } from '../utils/ApiError.js';
  * hundreds of thousands of empty objects, and the checks of a route look at every element of a list. One such request
  * held the whole server for minutes. The largest honest body, a hand-in, has a few hundred values.
  */
-export const MAX_VALUES = 20000;
+export const MAX_VALUES = 100000;
 export const MAX_DEPTH = 40;
 
 export function bodyInBounds(req, res, next) {
