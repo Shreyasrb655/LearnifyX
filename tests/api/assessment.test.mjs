@@ -247,6 +247,24 @@ test('an answer of the wrong shape is wrong, not an error', async () => {
   }
 });
 
+test('an answer no page can send is refused with a message for the student, and the test stays open', async () => {
+  const u = await student();
+  const at = await startTopic(u, 43);
+  const answers = await answersFor(at.questions);
+  const send = (response) => api('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: [{ ...answers[0], response }, ...answers.slice(1)] } });
+  for (const [response, message] of [
+    [{ task: 'normalise', tables: [Array.from({ length: 5000 }, (_, i) => `c${i}`)] }, /^One of your answers is too long \(more than 20000 characters\)\. Please shorten it and try again\.$/],
+    [{ task: 'normalise', tables: [[{ toString: 1 }]] }, /^One of your answers could not be read\. Please clear that question and answer it again\.$/],
+  ]) {
+    const r = await send(response);
+    assert.equal(r.status, 400); assert.match(r.json.message, message);
+  }
+  const started = Date.now();
+  const r = await send({ task: 'normalise', tables: [Array.from({ length: 24 }, (_, i) => `c${i}`)] }); // made-up columns: wrong, and at once
+  assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
+  assert.equal(r.status, 200); assert.equal(r.json.data.correct_count, answers.length - 1);
+});
+
 test('the right answers built from the stored keys really are right, for every task kind', async () => {
   const u = await student();
   for (const id of [42, 43, 45, 46]) assert.equal((await takeTopic(u, id)).res.overall_pct, 100, `topic ${id}`);

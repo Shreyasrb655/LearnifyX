@@ -3,6 +3,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { gradeAnswer, percentOf, reportFullMarksWrong, roundMarks } from './grading.js';
 import { gradeTask, taskAnswered } from '../tasks/index.js';
 import { SQL_HAND_IN_MS, isSqlUnavailable } from '../tasks/sqlRunner.js';
+import { responseProblem } from '../tasks/logic/limits.js';
 import { meaningfulAnswer } from '../tasks/logic/meaningful.js';
 import { assessmentService, isMonitoredTest } from './assessmentService.js';
 import { addMessage, cleanMessage, clearAttemptMessages, markReceipts, messagesFor } from './testMessageService.js';
@@ -343,6 +344,8 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const served = json(a.served_question_ids) ?? [];
   const qid = Number(questionId);
   if (!served.includes(qid)) throw ApiError.badRequest('Not a question of this test');
+  const problem = responseProblem(response);
+  if (problem) throw ApiError.badRequest(problem);
   const [[q]] = await pool.execute('SELECT qtype, options, correct, presentation FROM assessment_questions WHERE id = ?', [qid]);
   if (chancesUsed(a)) throw ApiError.conflict('Your test is being handed in');
   // logic-fixes 2.1: a reset or untouched task is stored as no answer at all.

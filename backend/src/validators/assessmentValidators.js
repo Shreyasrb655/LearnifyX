@@ -1,4 +1,6 @@
 import { body, param } from 'express-validator';
+import { responseProblem } from '../tasks/logic/limits.js';
+import { ApiError } from '../utils/ApiError.js';
 
 export const attemptIdParamValidator = [
   param('attemptId').isInt({ min: 1 }).withMessage('attemptId must be a positive integer').toInt()
@@ -12,8 +14,20 @@ export const topicTestPoolValidator = [
   body('pool').optional({ values: 'null' }).isIn(['standard', 'visual']).withMessage('pool must be standard or visual')
 ];
 
+const MAX_ANSWERS = 100;
+/** The size and shape of the answers, before anything looks at each of them. The student's page shows this message. */
+const answersInBounds = (req, res, next) => {
+  const answers = req.body?.answers;
+  if (!Array.isArray(answers)) return next();
+  if (answers.length > MAX_ANSWERS) throw ApiError.badRequest(`A hand-in has at most ${MAX_ANSWERS} answers.`);
+  const problem = answers.map((a) => responseProblem(a?.response)).find(Boolean);
+  if (problem) throw ApiError.badRequest(problem);
+  return next();
+};
+
 export const submitAttemptValidator = [
-  body('answers').isArray({ max: 100 }).withMessage('answers must be an array'),
+  answersInBounds,
+  body('answers').isArray({ max: MAX_ANSWERS }).withMessage('answers must be an array'),
   body('answers.*.question_id').isInt({ min: 1 }).withMessage('question_id must be a positive integer').toInt(),
   body('answers.*.time_taken').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('time_taken must be a non-negative integer').toInt()
 ];

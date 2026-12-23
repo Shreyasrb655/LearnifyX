@@ -4,6 +4,7 @@ import { ValueSlider } from '../scene/scenes/sceneUi';
 import VisualQuestion from '../scene/visual/VisualQuestion';
 import TaskRunner, { TASK_LABELS } from '../tasks/TaskRunner';
 import { VISUAL_LABELS, hasVisual, displayPrompt } from '../scene/visual/visualKinds';
+import { MAX_TEXT_CHARS } from '../tasks/logic/limits.js';
 
 /**
  * Phase 13 B1: the evaluation's questions drawn as scene interactions. The graded qtype underneath is
@@ -160,7 +161,7 @@ function GapSentence({ prompt, value }) {
 
 function FillGap({ value, onChange }) {
   return (
-    <input type="text" aria-label="Your answer" autoComplete="off" spellCheck={false} data-testid="gap-input"
+    <input type="text" aria-label="Your answer" autoComplete="off" spellCheck={false} maxLength={MAX_TEXT_CHARS} data-testid="gap-input"
       placeholder="Type the missing word" value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
       className="w-full max-w-md rounded-2xl border-2 border-scene-line bg-scene-panel px-4 py-3 text-lg font-bold text-scene-ink placeholder:font-normal placeholder:text-scene-ink-soft focus:border-[var(--topic-a)] focus:outline-none" />
   );
@@ -168,7 +169,7 @@ function FillGap({ value, onChange }) {
 
 function TypeOutput({ value, onChange }) {
   return (
-    <textarea rows={4} aria-label="Predicted output" spellCheck={false} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
+    <textarea rows={4} aria-label="Predicted output" spellCheck={false} maxLength={MAX_TEXT_CHARS} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
       className="w-full rounded-2xl border-2 border-scene-line bg-scene-panel px-4 py-3 font-mono text-sm text-scene-ink focus:border-[var(--topic-a)] focus:outline-none" />
   );
 }

@@ -107,17 +107,24 @@ export function solve(spec) {
   return { tables, keys: candidateKeys(sorted(attrs), fds), original_nf: normalFormOf(sorted(attrs), fds) };
 }
 
-/** Grades { task:'normalise', tables:[[cols]] }: checks in order, marks up to the first one that fails. */
+/**
+ * Grades { task:'normalise', tables:[[cols]] }: checks in order, marks up to the first one that fails.
+ * The normal form of a table looks at every subset of its columns, so the work doubles with each column. A
+ * made-up column always fails the first check (0 marks): then no table is looked at. Only columns of the
+ * question are left after that, each once per table, and a table that is there twice is checked once.
+ */
 export function grade(spec, key, response) {
-  const tables = (Array.isArray(response?.tables) ? response.tables : []).map((t) => sorted(Array.isArray(t) ? t : [])).filter((t) => t.length);
   const attrs = sorted(spec.attrs);
-  const covered = attrs.every((a) => tables.some((t) => t.includes(a)));
-  const valid = tables.every((t) => t.every((a) => attrs.includes(a)));
-  const allNf = tables.length > 0 && tables.every((t) => meets(normalFormOf(t, spec.fds), spec.target));
-  const splits = tables.length >= 2 && !tables.some((t) => attrs.every((a) => t.includes(a)));
-  const lossless = covered && valid && tables.length > 0 && isLossless(attrs, tables, spec.fds);
+  const given = (Array.isArray(response?.tables) ? response.tables : []).filter((t) => Array.isArray(t));
+  const valid = given.every((t) => t.every((a) => attrs.includes(a)));
+  const tables = valid ? given.map(sorted).filter((t) => t.length) : [];
+  const distinct = [...new Map(tables.map((t) => [t.join('\u0001'), t])).values()];
+  const covered = attrs.every((a) => distinct.some((t) => t.includes(a)));
+  const allNf = distinct.length > 0 && distinct.every((t) => meets(normalFormOf(t, spec.fds), spec.target));
+  const splits = tables.length >= 2 && !distinct.some((t) => attrs.every((a) => t.includes(a)));
+  const lossless = covered && distinct.length > 0 && isLossless(attrs, distinct, spec.fds);
   const checks = [
-    { label: 'Every column is kept in some table', ok: covered && valid },
+    { label: 'Every column is kept in some table', ok: covered && valid, ...(valid ? {} : { got: 'a column that is not in this question' }) },
     { label: 'The table is split (not left as one table)', ok: splits },
     { label: 'Joining the tables back loses nothing (lossless join)', ok: lossless },
     { label: `Every table is in ${spec.target}`, ok: allNf },

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Square, SquareC
 import VisualQuestion from '../scene/visual/VisualQuestion';
 import TaskRunner, { TASK_LABELS } from '../tasks/TaskRunner';
 import { VISUAL_LABELS, hasVisual, displayPrompt } from '../scene/visual/visualKinds';
+import { MAX_TEXT_CHARS } from '../tasks/logic/limits.js';
 
 /**
  * Renders one assessment question and reports the learner's response in the exact shape
@@ -156,7 +157,7 @@ export default function QuestionRenderer({ question, value, onChange }) {
       break;
     case 'fill_blank':
       input = (
-        <input type="text" aria-label="Your answer" className={fieldClass} placeholder="Type your answer" autoComplete="off" spellCheck={false}
+        <input type="text" aria-label="Your answer" className={fieldClass} placeholder="Type your answer" autoComplete="off" spellCheck={false} maxLength={MAX_TEXT_CHARS}
           value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)} />
       );
       break;
@@ -173,7 +174,7 @@ export default function QuestionRenderer({ question, value, onChange }) {
       break;
     case 'code_output':
       input = (
-        <textarea rows={4} aria-label="Predicted output" className={`${fieldClass} font-mono text-sm`} placeholder="What does it print / return?" spellCheck={false}
+        <textarea rows={4} aria-label="Predicted output" className={`${fieldClass} font-mono text-sm`} placeholder="What does it print / return?" spellCheck={false} maxLength={MAX_TEXT_CHARS}
           value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)} />
       );
       break;
