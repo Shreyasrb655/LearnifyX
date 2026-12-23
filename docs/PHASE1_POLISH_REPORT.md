@@ -13,6 +13,14 @@ Nothing was deployed or merged. `master`, TiDB, the live site and Phase 1C were 
 | 6 | Averages on the teacher's pages | `83e9703` | 0 and 2.53 gave 1.26 | 1.27; four more averages fixed |
 | 7 | Seed scripts | `bb06fae` | demo.student: 7 real answers of 11 | 11 of 11 |
 
+**Last round before the deploy**, on top of `2e31785`:
+
+| # | Item | Commit | Before | After |
+|---|---|---|---|---|
+| 8 | Overall knowledge, number and level | `c362ce3` | 58.95 read 59 in the teacher's list, 58 elsewhere | 58 everywhere |
+| 9 | Average on the student's Subjects pages | `dc78133` | 64.6, 67.8 and 44.6 gave 58 | 59, as on Progress |
+| 10 | Steve's opened message on phones | `4d6ea1e` | closed itself after 3 to 7 s | stays until closed or replaced |
+
 Each commit holds its own test, and each test failed on the old code first. The bubble tests of items 3 and 4 were corrected
 afterwards in a separate `test(steve)` commit (see Tests).
 
@@ -107,24 +115,68 @@ Two results differ from the wording of the request:
   would change their levels. asha stays weak at 41.5; kiran and meera have no tests. rahul's SQL level is 79 to 80, right
   at the edge of Strong, and moves with the seconds between his tests, so he can be Developing or Strong.
 
+## 8. Overall knowledge
+
+**Cause.** Confirmed: the ML service and the saved state rounded to one decimal before the page rounded down. 61.95 read 62 and
+Developing in the teacher's list, and 61 and Weak on the student's page.
+
+**Fix.** Both send four decimals, for a student's overall and for a topic's class average, and the level comes from that value. No
+topic's own knowledge, level limit, model file or at-risk feature changed.
+
+A browser test signs in as the student and the teacher and reads all five places at 58.95 and 61.95, with the ML service on
+and then off:
+
+| Place | 58.95 | 61.95 |
+|---|---|---|
+| Teacher's list | 58, Weak | 61, Weak |
+| Teacher's student page | 58, Weak | 61, Weak |
+| Student's Progress page | 58, Weak | 61, Weak |
+| What Steve is told | 58, Weak | 61, Weak |
+| Student's dashboard (it shows no overall level) | 58 | 61 |
+
+Making the five agree needed three changes beyond the rounding:
+
+- **The teacher's list while the ML service is off.** It used a class list saved at one time, and the student's page a state
+  saved at another. The list now takes each student from the same saved state as that student's own pages.
+- **Steve while the ML service is off.** He knew nothing about the student. He now uses the saved state.
+- **Steve's level.** He was told the number without a level. He now gets both.
+
+The class average also needed more than `meanOf(..., 4)`. Three students at 58 1/3, 59 1/3 and 59 1/3 average exactly 59, but their
+four-decimal figures add up to just under it and would show 58. It now works back to each student's exact average. This
+matches whole-number arithmetic on 100,000 random classes.
+
+## 9. Subjects pages
+
+**Cause.** Confirmed: they added decimals. **Fix.** They use the shared overall average. The dashboard's subject line uses the
+same function, so it is fixed too. 50,000 random lists match whole-number arithmetic.
+
+## 10. Steve's opened message
+
+**Fix.** Opening a message stops its timer. It ends when the student hides it, dismisses it, or a new message arrives. Hidden
+again, or never opened, it leaves in its own time as before. The same goes for lesson steps, where a message opens from
+the small button on Steve. After three minutes without a touch, the next tap makes Steve greet the student. That greeting
+no longer replaces an opened message.
+
 ## Tests
 
 All run here on the final code, with no check loosened, skipped or retried.
 
 | Suite | Passed |
 |---|---|
-| unit | 232 of 232 |
+| unit | 235 of 235 |
 | db | 9 of 9 |
 | api | 112 of 112 |
 | content | 539 of 539 |
-| ml | 25 of 25 |
+| ml | 28 of 28 |
 | live-tests | 22 of 22 |
-| e2e | 130 of 130 |
+| e2e | 137 of 137 |
 
-TiDB audit: 0 errors, 0 warnings. Load test, 30 students at once: join 0.5 s, answer 2.2 s, submit 2.6 s (limit 5 s).
+TiDB audit: 0 errors, 0 warnings. Load test, 30 students at once: join 0.5 s, answer 2.8 s, submit 3.1 s (limit 5 s).
 
-- Two existing tests were touched. The notice test finds Steve's line by its new marker. The unit test
-  count rose from 218 to 232.
+- Existing tests touched: the notice test finds Steve's line by its new marker. The unit test count rose from 218 to 235. In
+  the unit test for averages, the class average moved from `meanOf` to a stricter test of its own, because the page no longer uses it.
+- In the last round the API suite was red once (111 of 112). The fault was in a line I had just added to a test: it expected
+  the student in a class list saved before they signed up. The test now covers that case, and the suite passed in full.
 - Coverage was off here, because Node 25 on this computer crashes with it. GitHub uses Node 24 with coverage on.
 - **GitHub run 21 (commit `a45ca91`) was red:** 3 of the 4 new speech bubble tests failed; every other test passed. The cause was in
   the tests. Steve greets first, and his lesson line replaces the greeting when the server answers. The tests held on
@@ -135,12 +187,14 @@ TiDB audit: 0 errors, 0 warnings. Load test, 30 students at once: join 0.5 s, an
 - **The later run numbers** cannot be inside the commit they test. They are in the reply in the project thread.
 - Screenshots are in that reply too, since only `.md` files may be committed from `docs/`.
 
-## Still wrong, not changed
+## Still open, not changed
 
-1. **Some knowledge figures can still show 1 too high.** The ML service rounds a student's overall and a topic's average to one
-   decimal, and the page then rounds down. 58.95 shows as 59 in the Students list and 58 on the student's own page. About
-   4.6% of random lists are affected. The fix is in the ML service's output, so it needs your decision.
-2. The student's Subjects pages still add decimals for their average. They are not teacher pages, so they were left.
-3. An opened Steve bubble closes by itself after 3 to 7 s, which is short for a slow reader.
-4. The Profile and Progress pages and the evaluation card make their own mastery request.
-5. The live load test has sometimes passed 5 s on this computer in earlier runs. It did not in this one.
+None of these causes a wrong score, a lockout, a crash, lost data or a security risk.
+
+1. While the ML service is on, the teacher's list may be up to 5 minutes behind a test the student just finished, because it
+   reuses the last class list. The student's page in the teacher's area is not reused.
+2. After a semester change, Steve's overall covers the current topics only, as asked in item 5. Progress covers every started topic.
+3. The dashboard shows an average per subject. It equals the overall when all started topics are in one subject.
+4. The Profile and Progress pages and the evaluation card make their own mastery request. Left as asked.
+5. The live load test has sometimes passed 5 s on this computer in earlier runs. Left as asked.
+6. The browser setup on GitHub can take 16 to 21 minutes. Left as asked.
