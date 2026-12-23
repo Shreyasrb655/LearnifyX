@@ -35,8 +35,21 @@ function writeJson(key, value) {
 
 /** In-progress answers per attempt: { index, answers, times }. */
 export const readDraft = (attemptId) => readJson(draftKey(attemptId));
-export const saveDraft = (attemptId, draft) => writeJson(draftKey(attemptId), draft);
+/** A cleared answer is kept as null (JSON leaves undefined out), so the server's copy cannot bring it back. */
+export const saveDraft = (attemptId, draft) => writeJson(draftKey(attemptId), draft && {
+  ...draft, answers: Object.fromEntries(Object.entries(draft.answers ?? {}).map(([id, v]) => [id, v ?? null])),
+});
 export const clearDraft = (attemptId) => writeJson(draftKey(attemptId), null);
+
+/**
+ * The answers a test page starts with. This device's draft wins for every question it knows, also a cleared one;
+ * the others are what the server holds of this attempt (saved_answers: another device, or emptied storage).
+ */
+export function startingAnswers(attempt, draft) {
+  const out = Object.fromEntries((attempt.saved_answers ?? []).map((a) => [a.question_id, a.response]));
+  for (const [id, v] of Object.entries(draft?.answers ?? {})) out[id] = v ?? undefined;
+  return out;
+}
 
 /** Last submit result per attempt, so a 409 (already submitted) can still show results. */
 export const readCachedResult = (attemptId) => readJson(resultKey(attemptId));

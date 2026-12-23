@@ -4,7 +4,7 @@ import test, { after, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { fault, faultsHere, workersStarted } from '../lib/sql-faults.mjs';
 import { openServices, person } from '../lib/in-process.mjs';
-import { answersFor, fromJson, useDb } from '../lib/users.mjs';
+import { allRight, answersFor, fromJson, useDb } from '../lib/users.mjs';
 
 faultsHere();
 let s; let db; let teacher;
@@ -20,11 +20,6 @@ before(async () => { s = await openServices('sql'); db = s.db; useDb(db); teache
 after(() => s?.drop());
 beforeEach(() => { fault(); s.sent.length = 0; mock.method(console, 'warn', () => {}); });
 
-/** Every question right; a slider's answer is the position nearest to the stored value. */
-const allRight = async (questions) => (await answersFor(questions)).map((a, i) => {
-  const slider = questions[i].presentation?.slider;
-  return slider ? { ...a, response: slider.min + Math.round((a.response.value - slider.min) / slider.step) * slider.step } : a;
-});
 /** Nothing of a hand-in is in the database. */
 async function nothingSaved(u, id) {
   assert.deepEqual({ ...await attemptOf(id), tab_switches: 0 }, { status: 'in_progress', score_pct: null, ended_reason: null, tab_switches: 0 });

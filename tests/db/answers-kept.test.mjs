@@ -58,3 +58,19 @@ test('such an answer that is in the database already cannot stop "End test" or t
     assert.deepEqual([a.status, Number(a.score_pct)], ['completed', 33.33], finish);
   }
 });
+
+// ---------- opening a running test again ----------
+
+test('opening a test again sends the answers the server holds: question and response, nothing about right or wrong', async () => {
+  const x = await seated();
+  assert.equal(x.at.saved_answers, undefined); // a new test has none
+  await report(x, 0, x.right[0].response); await report(x, 1, { task: 'normalise', tables: [['usn']] }); await report(x, 2, x.right[2].response);
+  await report(x, 2, null); // cleared again
+  const again = await s.classTests.joinClassTest(x.u, x.ct.id);
+  assert.equal(again.resumed, true);
+  assert.deepEqual(again.saved_answers, [{ question_id: x.right[0].question_id, response: x.right[0].response }, { question_id: x.right[1].question_id, response: { task: 'normalise', tables: [['usn']] } }]);
+  const other = await person(db);
+  const theirs = await s.classTests.joinClassTest(other, x.ct.id);
+  assert.equal(theirs.saved_answers, undefined);
+  assert.deepEqual((await s.classTests.joinClassTest(other, x.ct.id)).saved_answers, []);
+});

@@ -166,7 +166,9 @@ export function useLiveTest({ attempt, index, answers, enabled = true }) {
   }, [active, attemptId, isClassTest]);
 
   // Answer changes, debounced per question (a slider drag sends once it settles).
-  const sent = useRef({});
+  // What the server holds, as far as this page knows: a difference (also a cleared answer) is sent.
+  const [held] = useState(() => Object.fromEntries((attempt?.saved_answers ?? []).map((a) => [a.question_id, JSON.stringify(a.response)])));
+  const sent = useRef(held);
   const pending = useRef({});
   const queued = useRef({});
 

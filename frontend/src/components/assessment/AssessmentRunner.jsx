@@ -7,7 +7,7 @@ import { ProgressBar } from '../ui/ProgressBar';
 import QuestionRenderer from './QuestionRenderer';
 import SteveHintButton from './SteveHintButton';
 import { hasVisual } from '../scene/visual/visualKinds';
-import { isAnswered, readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from './assessmentUtils';
+import { isAnswered, readDraft, saveDraft, startingAnswers, clearDraft, readCachedResult, cacheResult } from './assessmentUtils';
 import { useEndedByAdmin, useLiveTest } from '../live/useLiveTest';
 import { LiveTestNotice } from '../live/LiveTestNotice';
 import { TabWarningModal } from '../live/TabWarningModal';
@@ -26,7 +26,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   const [draft] = useState(() => readDraft(attemptId));
 
   const [index, setIndex] = useState(() => Math.min(draft?.index ?? 0, questions.length - 1));
-  const [answers, setAnswers] = useState(() => draft?.answers ?? {});
+  const [answers, setAnswers] = useState(() => startingAnswers(attempt, draft));
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');

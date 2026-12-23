@@ -188,6 +188,18 @@ export const isMonitoredTest = (kind, testPool) => kind === 'evaluation' || kind
 const timeLimitFor = (kind, testPool) => (kind === 'evaluation' ? TEST_TIME_LIMITS.evaluation
   : isMonitoredTest(kind, testPool) ? TEST_TIME_LIMITS.visual : null);
 
+/**
+ * A test that is opened again: the student's own answers the server holds (question id and response, nothing about
+ * right or wrong). The page fills in what this device has no draft of: another phone, or emptied storage.
+ */
+async function resumedPayload(conn, attempt) {
+  const questions = await servedQuestions(conn, attempt);
+  const served = new Set(questions.map((q) => q.id));
+  const [rows] = await conn.execute('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ? ORDER BY question_index, question_id', [attempt.id]);
+  const saved = rows.map((r) => ({ question_id: Number(r.question_id), response: parseJson(r.response) })).filter((r) => served.has(r.question_id) && isAnswered(r.response));
+  return { ...attemptPayload(attempt, questions, true), saved_answers: saved };
+}
+
 function attemptPayload(attempt, questions, resumed) {
   const limit = attempt.time_limit_seconds == null ? null : Number(attempt.time_limit_seconds) + Number(attempt.extra_seconds ?? 0);
   return {
@@ -291,8 +303,7 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
       [userId, kind, topicId, poolName]
     );
     if (existing) {
-      const questions = await servedQuestions(conn, existing);
-      return attemptPayload(existing, questions, true);
+      return resumedPayload(conn, existing);
     }
 
     if (kind === 'topic') {
@@ -356,8 +367,7 @@ export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
       'SELECT * FROM assessment_attempts WHERE class_test_id = ? AND user_id = ? FOR UPDATE', [classTest.id, userId]);
     if (existing) {
       if (existing.status !== 'in_progress') throw ApiError.conflict('You have already taken this class test');
-      const questions = await servedQuestions(conn, existing);
-      return attemptPayload(existing, questions, true);
+      return resumedPayload(conn, existing);
     }
     // logic-fixes 1.6: a new class test names topics + a number of tasks; each student gets their own
     // draw from the verified task bank, in their own order. (A class test made before that still lists its questions.)

@@ -5,7 +5,7 @@ import { assessmentService } from '../../services/assessmentService';
 import { useElapsedTimer, formatSeconds } from '../../hooks/useElapsedTimer';
 import { useMediaQuery } from '../scene/engine/useMediaQuery';
 import { topicVars } from '../scene/topicTheme';
-import { readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from '../assessment/assessmentUtils';
+import { readDraft, saveDraft, startingAnswers, clearDraft, readCachedResult, cacheResult } from '../assessment/assessmentUtils';
 import { attemptState, neededAnswers, notCountedHint, shortfallText } from './attemptState';
 import EvalQuestion from './EvalInteractive';
 import EvalCoach from './EvalCoach';
@@ -77,7 +77,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const { attempt_id: attemptId, questions } = attempt;
   const [draft] = useState(() => readDraft(attemptId));
   const [index, setIndex] = useState(() => Math.min(draft?.index ?? 0, questions.length - 1));
-  const [answers, setAnswers] = useState(() => draft?.answers ?? {});
+  const [answers, setAnswers] = useState(() => startingAnswers(attempt, draft));
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
