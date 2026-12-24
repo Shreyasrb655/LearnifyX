@@ -11,9 +11,9 @@ test.afterAll(async () => { closeSockets(); await closeDb(); }); test.setTimeout
 const row = async (id, i) => { const [[r]] = await db().query('SELECT response, self_report FROM test_live_answers WHERE attempt_id = ? AND question_index = ?', [id, i]); return r ? (r.self_report ?? (fromJson(r.response) === null ? 'blank' : JSON.stringify(fromJson(r.response)))) : 'no row'; };
 const open = async (browser, u) => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage();
   // dead: nothing gets through. deaf: the server hears the page, the page hears nothing. held: confirmations kept back, for `release`.
-  const d = { page, ctx, dead: false, deaf: false, held: null, last: null, n: 0 };
+  const d = { page, ctx, dead: false, deaf: false, held: null, last: null, n: 0, acks: 0 };
   await page.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { if (!d.dead) s.send(m); });
-    s.onMessage((m) => { if (d.dead || d.deaf) return; if (d.held && /^43\d/.test(m)) d.held.push(m); else ws.send(m); }); d.last = ws; d.n += 1; });
+    s.onMessage((m) => { if (d.dead || d.deaf) return; if (d.held && /^43\d/.test(m)) d.held.push(m); else { ws.send(m); if (/^43\d/.test(m)) d.acks += 1; } }); d.last = ws; d.n += 1; });
   d.release = () => { const all = d.held; d.held = null; all.forEach((m) => d.last.send(m)); };
   await signInAs(page, u); await page.goto('/assessments/evaluation'); await page.getByTestId('start-test').click(); await expect(page.getByTestId('eval-runner')).toBeVisible();
   d.go = (i) => page.locator(`[data-q-dot="${i}"]`).click(); d.unsure = async () => { await page.getByTestId('unsure-toggle').click(); await page.waitForTimeout(1300); };
@@ -105,7 +105,8 @@ test('stale: one device: a change the server saved but never confirmed, taken ba
 });
 test('stale: an answer entered and emptied at once on a new test is nothing: after a reload the other device\'s answer stays', async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
-  await A.go(5); await atOnce(A, 'step', 'reset'); await A.page.waitForTimeout(1300);
+  // Only once the page has joined: it then sends what is on the screen, and a step saved between the two presses is emptied, not nothing.
+  await A.go(5); await expect.poll(() => A.acks).toBeGreaterThan(0); await A.page.waitForTimeout(500); await atOnce(A, 'step', 'reset'); await A.page.waitForTimeout(1300);
   expect(await row(id, 5)).toBe('no row');
   const B = await open(browser, u); await B.go(5); await B.answer(); const now = await row(id, 5); expect(now).toContain('Forward');
   await A.page.reload(); await A.page.getByTestId('start-test').click(); await expect(A.page.getByTestId('eval-runner')).toBeVisible(); await A.page.waitForTimeout(2500);
