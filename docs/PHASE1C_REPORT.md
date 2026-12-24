@@ -414,6 +414,7 @@ The model test found the first and the last. For the first I had to correct its 
 - Tests that had to change, besides those named in the brief: two that hook into the exact database call of a saved answer, the migration test (six columns), and four expectations that now say `false` where nothing was said.
 - The timer test of section 16 now gives five of its seven answers without clicking. It was close to its limit in WebKit on GitHub. Its limit and its checks are the same.
 - One older test of the second device closed the first page as soon as seven answers were saved, although the seventh could still be half finished on a slow computer. It now waits for seven finished answers.
+- **Run 43 on GitHub (`80d5c9c`) was red**, 1,382 of 1,383. The paused page is measured at 360 px, and at that moment another test sent a class test notice to every student. The close button of that pop-up is 40 px, and the check asks for 44. The measured page now gets no notices from other tests; the check is the same. The button itself belongs to the whole app and was not changed.
 - GitHub's limit for a whole run went from 40 to 60 minutes. The last runs took up to 37.
 
 **On this computer**, on the final code: unit 287, db 114, api 129, live 27, content 539, ml 28, browser 252, gates 7, all green in one run. The new, stale page and second device
