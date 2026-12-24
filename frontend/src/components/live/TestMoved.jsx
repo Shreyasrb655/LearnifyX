@@ -25,7 +25,7 @@ export default function TestMoved({ attemptId, remainingSeconds, vibrant = false
     <div className={vibrant ? 'scene-card edge-result p-6 sm:p-8' : 'rounded-2xl border border-card-border bg-card-bg p-6 sm:p-8'} role="alert" data-testid="test-moved" data-steve-avoid>
       <p className={`flex items-center gap-2 text-lg font-extrabold ${vibrant ? 'text-scene-ink' : 'text-text-main'}`}><MonitorSmartphone className="h-5 w-5 shrink-0" aria-hidden="true" /> This test is open somewhere else</p>
       <p className={`mt-2 leading-relaxed ${vibrant ? 'text-scene-ink-soft' : 'text-text-muted'}`}>
-        You opened it in another window or on another device, so this page is paused. Your answers are saved. A test can be used on one page at a time.
+        You opened it in another window or on another device, so this page is paused. Everything that was saved is kept. If you answered something here without a connection, it is not saved yet: press Continue here. A test can be used on one page at a time.
         {remainingSeconds > 0 && <> The timer keeps running: <span className="font-bold tabular-nums">{formatSeconds(remainingSeconds)}</span> left.</>}
       </p>
       {remainingSeconds === 0 && <p className={`mt-3 text-sm font-bold ${vibrant ? 'text-scene-ink' : 'text-text-main'}`} role="status">Time&apos;s up. Your saved answers are being handed in.</p>}

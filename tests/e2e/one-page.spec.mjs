@@ -127,7 +127,8 @@ test('class test: leaving a paused page is not leaving the test; on the page in 
 
 for (const width of [360, 1366]) test(`the paused page at ${width} px: readable, reachable, nothing cut off; no connection is said, and tried again`, { tag: width === 360 ? '@phone' : [] }, async ({ browser }) => {
   const x = await evaluation(); const A = await (await device(browser, x.u, { width })).open(START.evaluation); const other = await ok('POST', '/assessments/evaluation/start', { token: x.u.token, body: { page: 'otherdevice1' } }); expect(other.resumed).toBe(true);
-  await expect(A.moved).toBeVisible(); await expect(A.moved).toContainText('This test is open somewhere else'); await expect(A.moved).toContainText(/The timer keeps running: \d+:\d\d left/); expect((await looksRight(A.page, { touch: width < 768 })).filter((x) => !/Open menu/.test(x))).toEqual([]); // the menu button is the app's own
+  await expect(A.moved).toBeVisible(); await expect(A.moved).toContainText('This test is open somewhere else'); await expect(A.moved).toContainText(/The timer keeps running: \d+:\d\d left/);
+  await expect(A.moved).toContainText('Everything that was saved is kept. If you answered something here without a connection, it is not saved yet: press Continue here.'); expect((await looksRight(A.page, { touch: width < 768 })).filter((x) => !/Open menu/.test(x))).toEqual([]); // the menu button is the app's own
   const axe = await new AxeBuilder({ page: A.page }).include('[data-testid="test-moved"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze(); expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
   await A.page.route('**/api/assessments/evaluation/start', (r) => r.abort(), { times: 1 }); await A.page.getByTestId('continue-here').click(); await expect(A.moved.getByRole('alert')).toContainText('Check your connection'); await A.here(); await expect(A.moved).toHaveCount(0); await A.ctx.close();
 });
