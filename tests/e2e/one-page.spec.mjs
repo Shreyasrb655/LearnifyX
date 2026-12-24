@@ -19,10 +19,10 @@ const over = (id) => expect.poll(async () => (await result(id)).status, { timeou
 /** The time is up for the server and in this browser. */
 const timeIsUp = async (d, id) => { await db().query('UPDATE assessment_attempts SET started_at = TIMESTAMPADD(SECOND, -time_limit_seconds - 2, NOW()) WHERE id = ?', [id]); await d.page.clock.setSystemTime(Date.now() + 31 * 60 * 1000); };
 const START = { evaluation: ['/assessments/evaluation', 'start-test'], topic: ['/assessments/topic/42', 'start-test'] };
-/** A browser of its own (or a tab in one), its live connection in our hands: `dead` lets nothing through. */
-const device = async (browser, u, { ctx = null, width = 1366 } = {}) => {
+/** A browser of its own (or a tab in one), its live connection in our hands: `dead` lets nothing through, `quiet` no notification (a class test of another test file goes to every student). */
+const device = async (browser, u, { ctx = null, width = 1366, quiet = false } = {}) => {
   ctx ??= await browser.newContext({ viewport: { width, height: 900 } }); const page = await ctx.newPage(); const d = { page, ctx, dead: false, n: 0 };
-  await page.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { if (!d.dead) s.send(m); }); s.onMessage((m) => { if (!d.dead) ws.send(m); }); d.last = ws; d.n += 1; });
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { if (!d.dead) s.send(m); }); s.onMessage((m) => { if (!d.dead && !(quiet && String(m).includes('"notification:new"'))) ws.send(m); }); d.last = ws; d.n += 1; });
   await signInAs(page, u);
   d.running = page.getByTestId('test-header'); d.moved = page.getByTestId('test-moved');
   d.open = async ([url, button]) => { await page.goto(url); await page.getByTestId(button).click(); await expect(d.running).toBeVisible({ timeout: 20000 }); await page.waitForTimeout(1200); return d; };
@@ -126,7 +126,7 @@ test('class test: leaving a paused page is not leaving the test; on the page in 
 });
 
 for (const width of [360, 1366]) test(`the paused page at ${width} px: readable, reachable, nothing cut off; no connection is said, and tried again`, { tag: width === 360 ? '@phone' : [] }, async ({ browser }) => {
-  const x = await evaluation(); const A = await (await device(browser, x.u, { width })).open(START.evaluation); const other = await ok('POST', '/assessments/evaluation/start', { token: x.u.token, body: { page: 'otherdevice1' } }); expect(other.resumed).toBe(true);
+  const x = await evaluation(); const A = await (await device(browser, x.u, { width, quiet: true })).open(START.evaluation); const other = await ok('POST', '/assessments/evaluation/start', { token: x.u.token, body: { page: 'otherdevice1' } }); expect(other.resumed).toBe(true);
   await expect(A.moved).toBeVisible(); await expect(A.moved).toContainText('This test is open somewhere else'); await expect(A.moved).toContainText(/The timer keeps running: \d+:\d\d left/);
   await expect(A.moved).toContainText('Everything that was saved is kept. If you answered something here without a connection, it is not saved yet: press Continue here.'); expect((await looksRight(A.page, { touch: width < 768 })).filter((x) => !/Open menu/.test(x))).toEqual([]); // the menu button is the app's own
   const axe = await new AxeBuilder({ page: A.page }).include('[data-testid="test-moved"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze(); expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
