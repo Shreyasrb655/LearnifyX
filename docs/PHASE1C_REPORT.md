@@ -1,7 +1,7 @@
 # Phase 1C: "I don't know this yet" and beginner access
 
 24 December 2026 (IST). Branch `phase1c-beginner-access`, on top of `1f87f0d` (`master`, checked before the branch was made).
-Final code commit: `a22e2eb`. This report is a later commit that changes only `docs/`.
+Final code commit: `a22e2eb`, and after it the video fix of section 15. Sections 1 to 14 are as they were written for `a22e2eb`.
 
 Nothing was deployed or merged. `master`, TiDB and the live site were not touched. No scoring rule was changed, there is one migration, no new
 dependency, and no existing test was removed, skipped or loosened. No test retries by itself.
@@ -274,3 +274,40 @@ GitHub on `a22e2eb`:
 | [36, attempt 3](https://github.com/Shreyasrb655/Major-project/actions/runs/51460815526/attempts/3) | **green** | 1,291 of 1,291 |
 
 Earlier on this branch: [35](https://github.com/Shreyasrb655/Major-project/actions/runs/51454997006) on `b958d6f`, red as described. Runs 28 to 34 were cancelled by the next push. Baseline: [27](https://github.com/Shreyasrb655/Major-project/actions/runs/51438148752) on `1f87f0d`, green.
+
+## 15. Afterwards: the video panel did not know about beginners
+
+Brief: `PHASE1C_VIDEO_FIX.md`. `learnerFor()` in `videoService.js` chose the approach for the videos without asking for beginner access. A beginner's lesson said "Worked examples" and the video
+panel under it "Discovery", until the lesson had been opened once. After an accepted evaluation it was the other way round. I had missed this caller in Phase 1C.
+
+**Fix:** it now asks the same question as the lesson (`onBeginnerAccess`), and a stored beginner choice ends with the beginner access. No score, level or access changes. A student who is through
+the gate gets no extra query.
+
+**Tests, all but the "as before" one failed first:** three through the API (all 11 topics before and after the lesson was opened, and the approach saved with the first watched video; topic 44 after an accepted
+evaluation; everybody else as before), one on the database (the queries), one in the browser, which GitHub also runs in WebKit.
+
+### Every place that uses the approach or the gate's reason
+
+| Place | What a beginner gets there |
+|---|---|
+| `startLesson` (lesson) | The full worked example on a topic without evidence. An own choice and exam revision win |
+| `switchApproach`, `getProfile` | Their own choice; "recommended" is the worked example |
+| `learnerFor`: video panel, "Video for you", videos after a test, approach saved with a watched video | **Fixed here:** the same as the lesson |
+| `ruleFor`, `selectApproach` | The rules themselves; `beginner` comes from the callers above, and there are no others |
+| `lastChoice`, `logChoice` | The stored choice, with the rule `beginner` |
+| `gatherSignals`, `episodesFrom` (what worked for the student) | Like everybody: a choice followed by a topic test counts as experience with that approach |
+| `studentOverview` (teacher's "Learning approach") | The choice and its reason, as stored |
+| `currentApproach`: order of a topic test's questions | See below |
+| `requireEvaluation`, `evaluationGateStatus` | The lessons are open |
+| `beginnerStudents` (student list, student page) | The label "Beginner access" |
+| `useDashboardData` | The beginner's dashboard, the evaluation as an offer |
+| `AssessmentPage`, `EvaluationNotAccepted` | "Start learning", and the evaluation stays open |
+| `SteveProvider` | Steve speaks to a beginner, not to a student who still has to take the evaluation |
+
+`backend/scripts` and the ML service use neither for a decision. `ruleFor` in `AgentWorldScene.jsx` only has the same name.
+
+**Listed, not changed:** `currentApproach()` reads only what is stored. A beginner who takes a topic test without ever opening its lesson gets the questions in the usual order, not easy to hard; every other student without
+a stored choice does too. After an accepted evaluation, a stored beginner choice keeps the order easy to hard until the lesson is opened again. Only the order is affected: the questions, marks and
+results are the same.
+
+On this computer: unit 277, db 89, api 124 and the 26 beginner browser tests (Chromium and WebKit), all green. In all there are now 1,297 tests, 6 more. The two GitHub runs are named in the final message, because adding them here would need another push.
