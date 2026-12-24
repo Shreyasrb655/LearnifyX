@@ -103,3 +103,19 @@ test('B13: the teacher sees "Beginner access" for exactly these students, with o
   assert.deepEqual([(await monitor.studentStats(yes.id)).beginner_access, (await monitor.studentStats(passed.id)).beginner_access, (await monitor.studentStats(yes.id)).evaluations], [true, false, 0]);
   assert.ok(teacher);
 });
+
+test('the video panel asks the gate only while it can matter: no extra query for a student who is through it', async () => {
+  const { learnerFor } = await import('../../backend/src/services/videoService.js');
+  const gateReads = async (id) => {
+    const seen = []; const real = s.pool.execute;
+    s.pool.execute = function f(sql, ...a) { if (/evaluation_cleared_at/.test(sql)) seen.push(sql); return real.call(this, sql, ...a); };
+    try { return { approach: (await learnerFor(id, TOPIC)).approach, n: seen.length }; } finally { s.pool.execute = real; }
+  };
+  const u = await beginner();
+  assert.deepEqual(await gateReads(u.id), { approach: 'worked_example', n: 1 });
+  await personalise.switchApproach(u.id, TOPIC, 'story');
+  assert.deepEqual(await gateReads(u.id), { approach: 'story', n: 0 }, 'an own choice needs no gate');
+  const through = await person(db); await db.query("UPDATE users SET evaluation_cleared_at = NOW(), evaluation_cleared_by = 'evaluation' WHERE id = ?", [through.id]);
+  await gate.evaluationGateStatus(through.id); // as requireEvaluation does before every learning request
+  assert.deepEqual(await gateReads(through.id), { approach: 'discovery', n: 0 });
+});

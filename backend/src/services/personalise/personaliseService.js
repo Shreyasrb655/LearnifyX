@@ -193,7 +193,7 @@ export async function computeProfile(userId, topicId, opts = {}) {
 }
 
 /** Phase 1C: on beginner access? Asked only for a topic without any evidence; no query for a student who is through the gate. */
-const onBeginnerAccess = async (userId, profile) => profile.knowledge.band === 'unknown' && (await evaluationGateStatus(userId)).reason === 'beginner';
+export const onBeginnerAccess = async (userId, profile) => profile.knowledge.band === 'unknown' && (await evaluationGateStatus(userId)).reason === 'beginner';
 
 // JSON fields are read with JSON_UNQUOTE(JSON_EXTRACT(...)), not JSON_VALUE: TiDB has no JSON_VALUE.
 const slim = (p) => ({ knowledge: p.knowledge, pace: { pace: p.pace.pace, ratio: p.pace.ratio, wrongPerMission: p.pace.wrongPerMission }, engagement: p.engagement });

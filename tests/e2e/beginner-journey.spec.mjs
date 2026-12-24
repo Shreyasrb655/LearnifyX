@@ -121,6 +121,26 @@ for (const setup of [{ width: 390, ml: true }, { width: 1366, ml: true }, { widt
   });
 }
 
+test('a beginner\u2019s first visit: the dashboard\u2019s videos, the lesson and the video panel all name one approach', async ({ browser }) => {
+  const u = await beginner();
+  await walk(browser, { width: 390, ml: true }, u, async (page) => {
+    const chips = page.getByTestId('video-approach-chip');
+    const all = async () => [...new Set(await chips.evaluateAll((els) => els.map((e) => e.dataset.approach)))];
+    // "Video for you" on the dashboard names no approach: what it was chosen by is in the answer.
+    const picked = page.waitForResponse((r) => r.url().includes('/students/me/videos?') && r.ok());
+    await page.goto('/dashboard'); expect.soft((await (await picked).json()).data.approach, 'dashboard').toBe('worked_example');
+    await expect(page.locator('#next-video').first()).toBeVisible();
+    await page.goto('/topics/40'); // one of the three where another video came first
+    await expect(page.getByTestId('approach-bar')).toHaveAttribute('data-approach', 'worked_example');
+    await expect(page.getByTestId('scene-lesson')).toHaveAttribute('data-approach', 'worked_example');
+    await expect(page.getByTestId('videos-for-you')).toHaveAttribute('data-approach', /./);
+    await expect(page.getByTestId('videos-for-you')).toHaveAttribute('data-approach', 'worked_example');
+    await expect(chips.first()).toBeVisible();
+    expect(await all()).toEqual(['worked_example']);
+    await expect(page.getByTestId('videos-for-you')).not.toContainText('Discovery');
+  });
+});
+
 test('the teacher sees "Beginner access · Evaluation pending" on both student pages, and it goes with the evaluation', async ({ browser }) => {
   const u = await student({ cleared: false }); const teacher = await admin();
   for (let i = 0; i < 2; i += 1) {

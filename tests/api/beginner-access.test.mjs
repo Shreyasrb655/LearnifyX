@@ -90,3 +90,49 @@ test('G07: a page from before the deploy (no "unsure") hands in as it did', asyn
   assert.deepEqual([r.accepted, r.answered_count, r.needed_count, r.total_questions, r.message], [false, 6, 7, 11, 'Answer at least 7 of 11 so Steve can personalise your lessons']);
   assert.equal((await get('/assessments/evaluation/status', u)).qualifying_attempts, 0);
 });
+
+// PHASE1C_VIDEO_FIX.md: the video panel teaches the same way as the lesson it stands under.
+const panel = (u, t) => get(`/students/me/videos?topicId=${t}`, u);
+const recommended = async (u, t) => (await get(`/personalise/topics/${t}/profile`, u)).recommended;
+const open = async (u, t) => (await ok('POST', `/personalise/topics/${t}/start`, { token: u.token, body: {} })).choice;
+const topicsOf = async (u) => (await get('/assessments/mastery', u)).current_topic_ids;
+const newBeginner = async () => { const u = await student({ cleared: false }); await honest(u); await honest(u); return u; };
+
+test('video panel of a beginner: the lesson\u2019s approach on every topic, before the lesson was opened and after', async () => {
+  const u = await newBeginner(); const topics = await topicsOf(u);
+  assert.equal(topics.length, 11);
+  const seen = async () => Promise.all(topics.map(async (t) => [t, (await panel(u, t)).approach]));
+  const lesson = await Promise.all(topics.map(async (t) => [t, (await recommended(u, t)).approach]));
+  assert.ok(lesson.every(([, a]) => a === 'worked_example'), JSON.stringify(lesson));
+  assert.deepEqual(await seen(), lesson, 'before');
+  // The first video watched from the dashboard is saved with that approach.
+  const { videos: [first] } = await panel(u, topics[0]);
+  await ok('POST', `/students/me/videos/${first.id}/feedback`, { token: u.token, body: { watched: true, seconds: 40, context: 'topic' } });
+  const [[saved]] = await db().query('SELECT approach FROM video_feedback WHERE student_id = ? AND video_id = ?', [u.id, first.id]);
+  assert.equal(saved.approach, 'worked_example');
+  for (const t of topics) assert.equal((await open(u, t)).rule, 'beginner');
+  assert.deepEqual(await seen(), lesson, 'after');
+});
+
+test('video panel after an accepted evaluation: a stored beginner choice ends, also before the lesson is opened again', async () => {
+  const u = await newBeginner(); const TOPIC = 44;
+  assert.equal((await open(u, TOPIC)).rule, 'beginner');
+  const at = await ok('POST', '/assessments/evaluation/start', { token: u.token });
+  const real = await answersFor(at.questions.filter((q) => q.topic_id !== TOPIC));
+  await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: [...real, ...at.questions.filter((q) => q.topic_id === TOPIC).map((q) => ({ question_id: q.question_id, response: null, self_report: 'unsure' }))] } });
+  assert.equal((await get('/assessments/evaluation/status', u)).reason, 'done');
+  const want = await recommended(u, TOPIC);
+  assert.notEqual(want.rule, 'beginner'); assert.notEqual(want.approach, 'worked_example');
+  assert.equal((await panel(u, TOPIC)).approach, want.approach, 'before the lesson is opened');
+  assert.equal((await open(u, TOPIC)).approach, want.approach);
+  assert.equal((await panel(u, TOPIC)).approach, want.approach, 'after');
+});
+
+test('video panel of everybody else: as before', async () => {
+  const u = await student();
+  for (const t of await topicsOf(u)) assert.deepEqual([(await panel(u, t)).approach, (await recommended(u, t)).approach], ['discovery', 'discovery']);
+  for (const v of [u, await newBeginner()]) { // the student's own choice wins, on beginner access too
+    await open(v, 44); await ok('PUT', '/personalise/topics/44/approach', { token: v.token, body: { approach: 'story' } });
+    assert.equal((await panel(v, 44)).approach, 'story'); assert.equal((await open(v, 44)).approach, 'story');
+  }
+});

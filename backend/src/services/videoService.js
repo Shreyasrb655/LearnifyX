@@ -3,7 +3,7 @@ import db from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { requireStudent } from './userService.js';
 import { mlRequest } from './mlService.js';
-import { gatherSignals, buildProfile } from './personalise/personaliseService.js';
+import { gatherSignals, buildProfile, onBeginnerAccess } from './personalise/personaliseService.js';
 import { selectApproach } from './personalise/profileRules.js';
 import { rankVideos, whyLine, APPROACH_LABEL, APPROACH_VARIANT_LABEL, APPROACH_KINDS, LEVELS, minutes } from './videoRanking.js';
 import { youtubeFallback, CACHE_DAYS, fetchDetails } from './youtubeVideos.js';
@@ -100,10 +100,14 @@ export async function learnerFor(userId, topicId) {
   // Oldest first, last row: see lastChoice in personaliseService.
   const [choices] = await db.query('SELECT approach, rule FROM approach_choices WHERE user_id = ? AND topic_id = ? ORDER BY created_at, id', [userId, topicId]);
   const c = choices.at(-1);
-  const picked = c ? { approach: c.approach, variant: c.rule === 'weak_guided' ? 'guided' : null } : selectApproach(profile, { available: signals.topic.available });
+  // Phase 1C: like the lesson itself. A stored beginner choice ends with the beginner access.
+  const beginner = !c || c.rule === 'beginner' ? await onBeginnerAccess(userId, profile) : false;
+  const stored = c && (c.rule !== 'beginner' || beginner);
+  const picked = stored ? { approach: c.approach, variant: c.rule === 'weak_guided' ? 'guided' : null }
+    : selectApproach(profile, { beginner, available: signals.topic.available });
   // personalise-fixes 1: tier = 'basics' (< 45) / 'guided' (45-61) inside Weak, the same rule the lesson uses.
   return { band: profile.knowledge.band, tier: profile.knowledge.tier ?? null, knowledge: profile.knowledge, pace: profile.pace.pace, paceReason: profile.pace.reason,
-    approach: picked.approach, variant: picked.variant ?? null, approachStored: Boolean(c) };
+    approach: picked.approach, variant: picked.variant ?? null, approachStored: Boolean(stored) };
 }
 
 async function lastCheckFor(userId, topicId) {
