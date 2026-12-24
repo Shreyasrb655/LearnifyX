@@ -1,7 +1,7 @@
 # Phase 1C: "I don't know this yet" and beginner access
 
 24 December 2026 (IST). Branch `phase1c-beginner-access`, on top of `1f87f0d` (`master`, checked before the branch was made).
-Final code commit: `a22e2eb`, and after it the video fix of section 15 and the old page of section 16. Sections 1 to 14 are as they were written for `a22e2eb`.
+Final code commit: `a22e2eb`, and after it the video fix of section 15 the old page of section 16 and the one page rule of section 17. Sections 1 to 14 are as they were written for `a22e2eb`, except the migration in section 5.
 
 Nothing was deployed or merged. `master`, TiDB and the live site were not touched. No scoring rule was changed, there is one migration, no new
 dependency, and no existing test was removed, skipped or loosened. No test retries by itself.
@@ -81,10 +81,12 @@ all older evaluations never qualify, and removing a topic later locks nobody out
 | `assessment_answers` | `self_report VARCHAR(20) NULL` |
 | `test_live_answers` | `self_report VARCHAR(20) NULL` |
 | `assessment_attempts` | `addressed_count SMALLINT NULL` |
+| `assessment_attempts` | `active_page VARCHAR(20) NULL`, `current_pages VARCHAR(255) NULL` (section 17) |
+| `test_live_answers` | `page VARCHAR(20) NULL` (section 17) |
 
 No backfill. It can be run again. On a filled database, every old value of six tables is the same afterwards.
 
-**Deploy.** `deploy.ps1` runs it as step 3b, after the backup and before the push. It stops if it does not see all three columns added or already there.
+**Deploy.** `deploy.ps1` runs it as step 3b, after the backup and before the push. It stops if it does not see all six columns added or already there.
 
 **Rollback.** Go back to `1f87f0d`; the database stays as it is. I ran the old code on the new tables: its own live check passes. A beginner is then asked for the
 evaluation again, their work is kept, and an accepted evaluation from that time counts when the new code comes back.
@@ -229,7 +231,7 @@ test with 30 students, so every test after it failed. It is not from Phase 1C: t
 ## 13. Not checked
 
 - **The live site and the real TiDB.** Not touched, as asked. TiDB runs only on GitHub.
-- **A real run of `deploy.ps1`.** `-DryRun` ran twice on the local database (first "3 column(s) added", then "already applied") and `-CheckOnly` once in a copy
+- **A real run of `deploy.ps1`.** `-DryRun` ran twice on the local database, when the migration still had three columns (first "3 column(s) added", then "already applied") and `-CheckOnly` once in a copy
   that points at this computer.
 - **Real phones and a real class.** Browsers on one computer.
 
@@ -352,11 +354,93 @@ Each one has a test that failed on the patch as it was given.
 
 ### Listed, not changed
 
-- **Class tests, an answer emptied without a connection:** if B changed that answer meanwhile, A's empty one still takes its place when A reconnects. I reproduced it. It was so before. The rule for this (rule 2 of the brief) needs the list
-  `replaces`, which only the evaluation page sends. The way to close it is to let the class test page send that list too.
-- From the brief: the student's own "Submit" on the old page hands in what that page shows; when both devices have changes the server never confirmed, the last real answer to arrive counts; an answer cleared on one device can
-  come back when the other one is loaded again.
+- The two limits listed here at first are gone since section 17: a class test answer emptied without a connection, and what an old page may still do.
 
 On this computer everything is green: unit 282, db 96, api 129, live 22, content 539, ml 28, browser 247 (235 since), gates 7. In the full run the setup of one database file (`sql-hand-in.test.mjs`) ended without any message, so its 17 tests did
 not start. That looks like the rare Node 25 crash described earlier, but I could not prove it for this one. The file then passed twice on its own, and the whole database suite passed 96 of 96. The two GitHub runs are named in the final
 message, because adding them here would need another push.
+
+## 17. Afterwards: a running test is used on one page at a time
+
+Brief: `PHASE1C_ONE_PAGE.md` (GPT's findings 1C-03, 1C-04 and 1C-05 in `a0adedb`). Shreyas agreed to the new rule.
+
+### Before and after
+
+I ran the four cases in two real browsers. "Before" is `a0adedb`, "Now" is this branch.
+
+| Case | Before | Now |
+|---|---|---|
+| 1C-03 A: a 7th answer taken back on the second device, then the old page's timer runs out | 7 of 11, 63.64%, accepted | 6 of 11, 54.55%, not accepted |
+| 1C-03 B: the same with "I don't know this yet" | 6 attempts and 1 "I don't know", counts toward beginner access | 6 and 0, does not count |
+| 1C-04: emptied without a connection, answered on the other device, opened again | 6 of 11, 54.55% | 7 of 11, 63.64% |
+| 1C-05: the same in a class test | 2 of 3, 66.67% | 3 of 3, 100% |
+
+### Causes, and why the earlier tests missed them
+
+- **1C-03:** an answer that was emptied was treated like one that was never saved, so the old page's copy filled the gap.
+- **1C-04:** a page that had fetched the newer answer was then allowed to replace it with its own old draft.
+- **1C-05:** the check that stops this existed only for the evaluation.
+
+The earlier tests had the second device give a newer *answer*. None let it *empty* one, or let the first device empty one without a connection, and none tried orders nobody had thought of.
+
+### The rule
+
+- The page that opened a test last is the only one that works. Any other page pauses and shows "This test is open somewhere else", the time left and "Continue here".
+- The server refuses answers, position, focus, idle, leaving the window and the hand-in of a paused page. It decides this under a lock on the attempt.
+- When the time is up, a paused page waits 20 seconds and asks the server to hand in what is saved. It sends no answers.
+- **Emptied is not never saved.** An emptied answer keeps its row, so nobody's old copy fills it. Only where nothing was ever saved does the page's own answer stay.
+- **Old drafts.** Each opening has a name, and each saved answer keeps the name of the page that saved it. A draft counts for a question only when nobody else saved that question since.
+
+### What I corrected
+
+Each one has a test that failed first.
+
+| Fault | What happened | Now |
+|---|---|---|
+| An old draft compared answers, not who gave them | The student answered and emptied a question on the other device, or changed it and changed it back. The old offline answer came back. A change that arrived without its confirmation was lost too | The server says who saved each question last. This is the sixth column, `test_live_answers.page` |
+| A paused page still sent all its answers when the time ran out | The server refused them, but the brief says it sends none | It only asks for what is saved |
+| A page from before the update, without a name, was saved without the lock | It could write after a new page had read the saved answers | The same lock for every page |
+| "I don't know this yet" taken back without a connection, then loaded twice (older than the patch) | The second load showed it again and hid the unfinished answer | It stays taken back |
+
+The model test found the first and the last. For the first I had to correct its own expectation: it compared answers in the same way as the code did.
+
+### Tests
+
+- New in the patch: 41. Added by me: 4 (1 unit, 2 on the database, 1 in the browser). In all there are now 1,383, 45 more than before.
+- **Model test:** 1,000 random sequences of two tabs and a second device, with lost connections, confirmations and replies. It passes with the seeds 20261224, 1, 500000 and 7000000.
+- Tests that had to change, besides those named in the brief: two that hook into the exact database call of a saved answer, the migration test (six columns), and four expectations that now say `false` where nothing was said.
+- The timer test of section 16 now gives five of its seven answers without clicking. It was close to its limit in WebKit on GitHub. Its limit and its checks are the same.
+- GitHub's limit for a whole run went from 40 to 60 minutes. The last runs took up to 37.
+
+**On this computer**, on the final code: unit 287, db 114, api 129, live 27, content 539, ml 28, browser 252, gates 7, all green in one run. The new, stale page and second device
+tests then passed three times in a row: 46 in the browser each time (39 in Chromium, 7 in WebKit), 24 on the database and 5 on the live connection. The GitHub runs are named in the final message, because
+adding them here would need another push.
+
+### Speed of one saved answer
+
+Same computer, old and new code in turn, three times each. Median in milliseconds.
+
+| | `a0adedb` | Now |
+|---|---|---|
+| 30 students at once | 19 to 23 | 29 to 36 |
+| 30 students at once, slowest 5% | 128 to 158 | 139 to 144 |
+| One student alone | 22 to 24 | 22 to 28 |
+
+So an answer costs about 10 ms more when a class saves at once. The student does not wait for it.
+
+### Files
+
+`assessmentService`, `liveTestService`, `socket`, `classTestService`, the two routes and the validators on the server; `movedTest`, `TestMoved`, `useLiveTest`, `assessmentUtils`, `attemptState`,
+the two runners and the two test pages; migration 30 and `deploy.ps1`. The migration was never on TiDB: `master` does not have it, and only two dry runs on this computer used it.
+
+### What is left
+
+- Work done without a connection on a question that somebody else changed since is replaced by the newer one. The student sees that at once.
+- If the page in use has no connection when the time runs out and another page is open, what was saved until then is handed in.
+- A page that was open during the deploy itself sends no name. The old rules hold for it until it is loaded again.
+- From reading the code, not reproduced: two tabs of one browser opened at the same moment can both pause. "Continue here" on either goes on, and nothing is lost.
+- A paused page that has no connection for more than 10 minutes after the time ran out stops asking. "Continue here" still hands in.
+- The paused page says "Your answers are saved". That is not true for work done there without a connection: it stays on that device until "Continue here" is pressed. Only the wording; not changed.
+- Class tests: leaving the window is counted when the student comes back to that page. If they continue on another page instead, it is not counted. From reading the code; it was so before.
+
+**Not checked:** the live site, the real TiDB, a real run of `deploy.ps1`, and real phones.
