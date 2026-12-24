@@ -18,6 +18,7 @@ export default defineConfig({
   use: { baseURL: process.env.TEST_WEB_URL, trace: 'off', screenshot: 'only-on-failure', locale: 'en-IN', timezoneId: 'Asia/Kolkata' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'webkit-iphone', use: { ...devices['iPhone 13'] }, testMatch: /(journey|stale-page)\.spec\.mjs$/, grepInvert: /1C-02/ /* only words */ },
+    { name: 'webkit-iphone', use: { ...devices['iPhone 13'] }, testMatch: /journey\.spec\.mjs$/ },
+    { name: 'webkit-two-devices', use: { ...devices['iPhone 13'] }, testMatch: /stale-page\.spec\.mjs$/, grep: /@phone/ },
   ],
 });

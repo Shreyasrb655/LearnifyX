@@ -1,5 +1,6 @@
 // PHASE1C_STALE_PAGE_FIX.md: a page left open on one device never takes the place of what the student did on another one since,
 // whether it gets its connection back, is loaded again, or its timer hands the test in. Evaluation and class tests.
+// @phone: runs in WebKit too, one test for each way an old page comes back.
 import { test, expect } from '@playwright/test';
 import { ok } from '../lib/client.mjs';
 import { admin, allRight, answersFor, closeDb, db, fromJson, student } from '../lib/users.mjs';
@@ -25,7 +26,7 @@ const cases = {
   'old real answer, then a newer real one': async (A) => { await A.answer(); },
   'old real answer, then a newer "I do not know"': async (A) => { await A.answer(); },
 };
-for (const [name, first] of Object.entries(cases)) test(`stale: ${name}`, async ({ browser }) => {
+for (const [name, first] of Object.entries(cases)) test(`stale: ${name}`, { tag: /^GPT/.test(name) ? '@phone' : [] }, async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u); const t = await admin();
   let q = 0; for (; q < 11; q += 1) { await A.go(q); if ((await A.page.getByTestId('eval-runner').getAttribute('data-topic')) === '45') break; } // robot steps
   await first(A); const was = await row(id, q); A.dead = true;
@@ -35,18 +36,18 @@ for (const [name, first] of Object.entries(cases)) test(`stale: ${name}`, async 
   await A.back(); const after = await row(id, q);
   await ok('POST', `/admin/live-tests/${id}/end`, { token: t.token }); await A.ctx.close(); await B.ctx.close(); expect(after).toBe(now);
 });
-test('stale: the timer hands in from the old page', async ({ browser }) => {
+test('stale: the timer hands in from the old page', { tag: '@phone' }, async ({ browser }) => {
   const u = await student({ cleared: false }); const at = await ok('POST', '/assessments/evaluation/start', { token: u.token });
-  await db().query('UPDATE assessment_attempts SET started_at = NOW() - INTERVAL 1735 SECOND WHERE id = ?', [at.attempt_id]);
   const A = await open(browser, u); const B = await open(browser, u); // A stays open and online, B does the work
   for (let i = 0, n = 0; i < 11 && n < 7; i += 1) { await B.go(i); await answer(B.page); n += 1; } await B.page.waitForTimeout(1500);
   const saved = (await db().query("SELECT COUNT(*) n FROM test_live_answers WHERE attempt_id = ? AND response <> 'null'", [at.attempt_id]))[0][0].n; await B.ctx.close(); // the phone is put away
+  expect(Number(saved)).toBe(7); await timeIsUp(A); // only now: seven answers take longer than any fixed time in a slow browser
   await expect.poll(async () => (await db().query('SELECT status FROM assessment_attempts WHERE id = ?', [at.attempt_id]))[0][0].status, { timeout: 90000 }).not.toBe('in_progress');
   const [[r]] = await db().query('SELECT status, ended_reason, score_pct, (SELECT COUNT(*) FROM assessment_answers x WHERE x.attempt_id = a.id AND x.response IS NOT NULL) n FROM assessment_attempts a WHERE id = ?', [at.attempt_id]);
   await A.ctx.close(); expect(Number(r.n)).toBe(Number(saved));
 });
 
-test('stale: the old page is loaded again', async ({ browser }) => {
+test('stale: the old page is loaded again', { tag: '@phone' }, async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
   await A.go(5); await A.answer({ fragment: true }); await A.go(6); await A.unsure(); await A.unsure(); await A.go(7); await A.unsure(); await A.go(0); await A.page.waitForTimeout(800); A.dead = true;
   const B = await open(browser, u); for (const i of [5, 6, 7]) { await B.go(i); await B.answer(); } const now = [await row(id, 5), await row(id, 6), await row(id, 7)];
@@ -68,7 +69,7 @@ test('stale: one device alone may still clear, change and take back', async ({ b
   await A.answer(); expect(await row(id, 5)).toContain('Forward'); A.dead = true; await A.page.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.page.waitForTimeout(1200); expect(await row(id, 5)).toContain('Forward');
   await A.back(); expect(await row(id, 5)).toBe('blank'); await A.back(); await A.back(); expect(await row(id, 5)).toBe('blank'); await A.ctx.close();
 });
-for (const how of ['timer', 'comes back']) test(`stale: class test, ${how}`, async ({ browser }) => {
+for (const how of ['timer', 'comes back']) test(`stale: class test, ${how}`, { tag: how === 'comes back' ? '@phone' : [] }, async ({ browser }) => {
   const t = await admin(); const u = await student(); const ct = await classTest(t, { subject_id: 411, topic_ids: [45], task_count: 3 });
   const page = async () => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const p = await ctx.newPage(); const d = { p, ctx, dead: false, n: 0 };
     await p.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { if (!d.dead) s.send(m); }); s.onMessage((m) => { if (!d.dead) ws.send(m); }); d.last = ws; d.n += 1; });
@@ -91,7 +92,7 @@ const atOnce = (d, ...presses) => d.page.evaluate(async (list) => {
     await new Promise((r) => setTimeout(r, 60));
   }
 }, presses);
-test('stale: one device: a change the server saved but never confirmed, taken back without a connection, is taken back on the server too', async ({ browser }) => {
+test('stale: one device: a change the server saved but never confirmed, taken back without a connection, is taken back on the server too', { tag: '@phone' }, async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
   await A.go(5); await A.answer(); const X = await row(id, 5); expect(X).toContain('Forward');
   A.deaf = true; await A.unsure(); expect(await row(id, 5)).toBe('unsure'); // saved, but the page does not hear it
