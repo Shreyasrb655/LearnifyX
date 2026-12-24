@@ -1,7 +1,7 @@
 # Phase 1C: "I don't know this yet" and beginner access
 
 24 December 2026 (IST). Branch `phase1c-beginner-access`, on top of `1f87f0d` (`master`, checked before the branch was made).
-Final code commit: `a22e2eb`, and after it the video fix of section 15. Sections 1 to 14 are as they were written for `a22e2eb`.
+Final code commit: `a22e2eb`, and after it the video fix of section 15 and the old page of section 16. Sections 1 to 14 are as they were written for `a22e2eb`.
 
 Nothing was deployed or merged. `master`, TiDB and the live site were not touched. No scoring rule was changed, there is one migration, no new
 dependency, and no existing test was removed, skipped or loosened. No test retries by itself.
@@ -311,3 +311,49 @@ a stored choice does too. After an accepted evaluation, a stored beginner choice
 results are the same.
 
 On this computer: unit 277, db 89, api 124 and the 26 beginner browser tests (Chromium and WebKit), all green. In all there are now 1,297 tests, 6 more. The two GitHub runs are named in the final message, because adding them here would need another push.
+
+## 16. Afterwards: an old page took the place of newer work
+
+Brief: `PHASE1C_STALE_PAGE_FIX.md` (GPT's findings 1C-01 and 1C-02). A student uses two devices, and the page left open on the first one (A) put its old state over what the second one (B) had saved since.
+
+| A comes back by | A's old state | Before (`bbd0e83`) | Now |
+|---|---|---|---|
+| Reconnecting | "I don't know" taken back, or an unfinished answer | B's newer answer lost | B's answer stays |
+| Reconnecting | An older real answer | B's newer answer, or "I don't know", lost | B's stays |
+| The timer running out, A open and online | Untouched | All 7 of B's answers lost, evaluation rejected | 7 handed in, accepted |
+| Being loaded again | Anything the server had confirmed | B's newer answer lost | B's stays, and A shows it |
+| Class test: reconnecting, or the timer | Cleared, or untouched | B's answer lost | B's stays |
+| Retake of "I don't know" with lessons already open (1C-02) | | "Let's start from the basics", "Start learning" | "Your lessons are open", "Continue learning" |
+
+**Rule:** when the page shows exactly what the server last confirmed for a question, it has nothing new, and what the server holds counts. The page remembers what was confirmed (`saved`, also in the draft), marks what it
+sends again as `replay`, and its timer names the questions with nothing new (`use_saved`). The student's own hand-in is unchanged. No migration, no scoring change, no change to the SQL retry rule.
+
+GPT's case with numbers: 7 right of 11 are 63.64%, accepted, with the same mastery and points, paid once. It is the same after A came back 0, 1, 2 and 3 times, by "End test" and by the timer.
+
+### What I corrected in the patch
+
+Each one has a test that failed on the patch as it was given.
+
+| Fault in the patch | What happened | Now |
+|---|---|---|
+| **One device could lose its own answer.** A change reached the server, its confirmation was lost, and the student went back to the earlier answer | The page took the earlier answer for confirmed and sent it as a replay, so the server kept the change the student had taken back. `bbd0e83` did this right | While a change is on its way, the page counts the question as not confirmed (`ON_ITS_WAY`) |
+| An answer entered and emptied at once on a new test, before it was sent | After a reload the empty answer took the place of B's answer | On a new test the page knows that the server holds nothing |
+| A replay for a question without a saved row, at the moment B's answer arrives | The replay could overwrite it | A replay only adds a row, never updates one |
+| `use_saved` was checked entry by entry before its length | A made-up list gave a reply of 1.2 MB, and `[[5]]` was accepted | At most 100 entries, whole numbers only |
+
+### Tests
+
+- On the old code, 10 of the 11 tests of the patch failed, and "one device alone" passed, as it should. The new "its own draft wins" in `second-device.spec.mjs` passed on the old code too.
+- New: 5 unit, 7 on the database, 5 through the API and 19 in the browser, 17 of which run in WebKit too. In all there are now 1,350 tests, 53 more.
+- The two-device tests also run in WebKit, on this computer and on GitHub (not the two about 1C-02, which are only about words).
+
+### Listed, not changed
+
+- **Class tests, an answer emptied without a connection:** if B changed that answer meanwhile, A's empty one still takes its place when A reconnects. I reproduced it. It was so before. The rule for this (rule 2 of the brief) needs the list
+  `replaces`, which only the evaluation page sends. The way to close it is to let the class test page send that list too.
+- From the brief: the student's own "Submit" on the old page hands in what that page shows; when both devices have changes the server never confirmed, the last real answer to arrive counts; an answer cleared on one device can
+  come back when the other one is loaded again.
+
+On this computer everything is green: unit 282, db 96, api 129, live 22, content 539, ml 28, browser 247, gates 7. In the full run the setup of one database file (`sql-hand-in.test.mjs`) ended without any message, so its 17 tests did
+not start. That looks like the rare Node 25 crash described earlier, but I could not prove it for this one. The file then passed twice on its own, and the whole database suite passed 96 of 96. The two GitHub runs are named in the final
+message, because adding them here would need another push.
