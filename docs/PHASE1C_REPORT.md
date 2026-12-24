@@ -1,0 +1,276 @@
+# Phase 1C: "I don't know this yet" and beginner access
+
+24 December 2026 (IST). Branch `phase1c-beginner-access`, on top of `1f87f0d` (`master`, checked before the branch was made).
+Final code commit: `a22e2eb`. This report is a later commit that changes only `docs/`.
+
+Nothing was deployed or merged. `master`, TiDB and the live site were not touched. No scoring rule was changed, there is one migration, no new
+dependency, and no existing test was removed, skipped or loosened. No test retries by itself.
+
+## 1. What a student sees now
+
+- Every evaluation question has a button **"I don't know this yet"**. It is a fourth state next to untouched, in progress and attempted. Work already
+  done on the question comes back when it is pressed again. Only the choice is sent, never that work.
+- It does not count toward the 60% of an accepted evaluation, and it is never right or wrong.
+- An evaluation that is not accepted says why and what to do next. If at least 60% of its questions were dealt with (attempted, or "I don't know"), it
+  counts toward starting from the basics.
+- After **two** of those the lessons open: "beginner access". The first lesson of a topic starts with the full worked example. The evaluation stays open and
+  can be taken any time.
+- The teacher sees "Beginner access · Evaluation pending" on the student list and on the student's page, and "I don't know" counted apart
+  from answers on the live page.
+
+## 2. Commits
+
+| Commit | What |
+|---|---|
+| `6b13e5f` | Display fix 1 (A8): teacher pages readable in light and dark |
+| `e1aef1f` | Display fix 2 (A8): the moon button works, and only on teacher pages |
+| `9c4c932` | The brief |
+| `a3ffdd7` | 1: migration 30, answer states, validation, shared rules |
+| `d3ca809` | 2: hand-in, "End test", qualification, gate |
+| `4dc4201` | 3: student page, drafts, live connection, recovery |
+| `cc7fa32` | 4: dashboard, beginner teaching, teacher label |
+| `6bd4576` | 5: deploy script step 3b, beginner journey in the live check |
+| `1e64ec2` | Fault of my own display fix, found by the end-of-run check (section 11) |
+| `0f772e4`, `b958d6f` | 5: the last tests of B14 and A9 |
+| `a22e2eb` | The beginner's journey test in two halves (section 14) |
+
+## 3. The gate
+
+Read from top to bottom; the first line that fits is the answer.
+
+| State | Lessons | When |
+|---|---|---|
+| `admin` | open | a teacher |
+| `done` | open | an accepted evaluation. Written to the user, remembered by the server |
+| `exempt` | open | let in by migration 23 because of earlier history |
+| `profile_incomplete` | closed | no branch or semester yet |
+| `no_content` | open | the branch and semester have no evaluation questions |
+| `beginner` (new) | open, for now | two qualifying evaluations. **Nothing** is written to the user and nothing is remembered; it is read from the attempts each time |
+| `required` | closed | everybody else. New: it says how many of the two evaluations are there |
+
+A pass always comes before beginner access, so beginner access can never take one away. After a restart or on a second server the answer is the same.
+
+## 4. When an evaluation qualifies
+
+All of these, and two such evaluations:
+
+1. It was not accepted, and it is finished.
+2. The student or the student's own timer handed it in. A teacher's "End test" never qualifies. Who ended it is saved in the same step as the result.
+3. It had at least one question.
+4. `addressed_count` is there and reaches the number of attempts an accepted evaluation of that size needs (7 of 11).
+
+`addressed_count` is written once, at the hand-in, only for an evaluation that was not accepted and holds at least one "I don't know". So blank, fragment-only and
+all older evaluations never qualify, and removing a topic later locks nobody out.
+
+| Real attempts | "I don't know" | Fragments | Result (11 questions) |
+|---|---|---|---|
+| 7 | 0 | 0 | accepted |
+| 6 | 0 | 0 | not accepted, does not qualify |
+| 6 | 1 | 0 | not accepted, qualifies |
+| 0 | 7 | 0 | not accepted, qualifies |
+| 0 | 6 | 0 | not accepted, does not qualify |
+| 3 | 3 | 5 | not accepted, does not qualify |
+| 7 | 4 | 0 | accepted |
+
+## 5. Migration and rollback
+
+`database/migrations/30_beginner_access.sql`, and `tidb_30_beginner_access.sql` for TiDB:
+
+| Table | New column |
+|---|---|
+| `assessment_answers` | `self_report VARCHAR(20) NULL` |
+| `test_live_answers` | `self_report VARCHAR(20) NULL` |
+| `assessment_attempts` | `addressed_count SMALLINT NULL` |
+
+No backfill. It can be run again. On a filled database, every old value of six tables is the same afterwards.
+
+**Deploy.** `deploy.ps1` runs it as step 3b, after the backup and before the push. It stops if it does not see all three columns added or already there.
+
+**Rollback.** Go back to `1f87f0d`; the database stays as it is. I ran the old code on the new tables: its own live check passes. A beginner is then asked for the
+evaluation again, their work is kept, and an accepted evaluation from that time counts when the new code comes back.
+
+## 6. Files
+
+| Where | Why |
+|---|---|
+| `backend/src/tasks/logic/selfReport.js` (copied to the page) | one rule for what an answer is: counted, unsure or nothing, and what may replace what |
+| `beginnerAccess.js`, `evaluationGate.js` | qualification and the gate |
+| `assessmentService.js`, `assessmentValidators.js` | stores "unsure" and `addressed_count`, the reason for a rejection, the neutral review |
+| `liveTestService.js` | "unsure" over the live connection, "End test", second device |
+| `profileRules.js`, `personaliseService.js` | rule `beginner`: the full worked example |
+| `monitorService.js`, `userService.js` | the teacher's label |
+| `EvaluationRunner`, `EvaluationNotAccepted`, `EvaluationReview`, `attemptState.js`, `useLiveTest.js`, `AssessmentPage` | the evaluation and its results |
+| `PathDashboard`, `TodayDashboard`, `gameBits`, `useDashboardData.js`, `SteveProvider`, `coachLines.js` | dashboard and Steve for a beginner |
+| `BeginnerLabel`, `AdminStudentsPage`, `StudentDetailPage`, `LiveTestsPage`, `liveEvents.js` | teacher pages |
+| `index.html`, `index.css`, `gameTheme.css`, `ThemeContext`, `AdminLayout`, `SettingsPage`, five monitor pages, `AdminVideosPage` | the two display fixes |
+| `deploy.ps1`, `smoke_live.mjs`, `smoke_live_ui.mjs`, `page_contrast.mjs` | step 3b; the live checks cover the beginner journey and unreadable text |
+
+## 7. Evidence for each test group
+
+Files: **DB** `tests/db/beginner-access`, **L** `tests/db/beginner-learning`, **API** `tests/api/beginner-access`, **E2E** `tests/e2e/beginner-access`,
+**J** `tests/e2e/beginner-journey`, **U** `tests/unit/attempt-state` and `self-report`, **P** `test_personalise.mjs`.
+
+| Ids | Where | Note |
+|---|---|---|
+| A01 to A07 | DB | one table of 11 cases, section 4 |
+| A08 to A20 | DB | sizes from 1 question up, removed questions, invented ids, a pass first |
+| B01 to B08 | E2E, DB, U | every format, in a real browser |
+| B09, B10 | API, DB | anything but "unsure" gets 400; topic and class tests are marked as before |
+| C01 to C12 | DB, E2E, U, API | includes server clock and student at once (6 rounds), student and teacher at once |
+| D01 to D11 | L, API, J, P | D07 with the ML service really switched off |
+| E01 to E05 | DB; E04 also `tests/api/assessment` and `fair-start` | no points, badge or streak for a beginner; 50 points once |
+| E06, E07 | API | the ML service is asked and knows nothing of it |
+| E08, E09 | DB, E2E | student's result, its reload and the teacher's card count alike |
+| E10, F06, F07 | DB | |
+| F01 to F05 | `tests/db/migrations` | here on MariaDB, on GitHub on TiDB |
+| F08, F09, F10 | the existing suites, unchanged | |
+| G01 to G09 | DB, L, E2E, U | |
+| G10 | DB, and measured, section 9 | |
+| G11 | J | 390 and 1366 px, and 390 px without the ML service |
+
+## 8. Before and after
+
+| | `1f87f0d` | Now |
+|---|---|---|
+| A student who honestly knows nothing yet | locked out of every lesson for good | in after two honest evaluations |
+| "End test" of a teacher | who ended it was saved in a second step | saved together with the result |
+| An evaluation whose questions were all removed | accepted, with 50 points (0 of 0) | not accepted, no points, student not stuck |
+| Teacher pages with a light computer setting | near-white text on white | readable |
+| Moon button | did nothing | switches teacher pages, remembered |
+
+**The new tests on the old code.** I ran `tests/db/beginner-access` (28 tests) with the services of `1f87f0d` on a database with the new columns: 23 fail. The 5 that pass are
+the ones that say "as before": a pass comes first and pays once, topic and class tests, "End test" of other tests, exempt accounts and branches without content, queries of
+the gate.
+
+## 9. SQL and transactions
+
+- The retry rule of `b72ff99` was not touched. An "I don't know" on an SQL question starts no SQL.
+- When SQL cannot be checked, nothing is saved: no attempt counted, no access. Every answer and every "I don't know" is kept, and the retry gives one result.
+- An error inside the hand-in's transaction leaves nothing behind.
+- The SQL audit for TiDB: 299 files, 0 errors, 0 warnings.
+
+Queries for each request, same small database:
+
+| | `1f87f0d` | Now |
+|---|---|---|
+| Gate: student who is through | 0 | 0 |
+| Gate: student who is not | 4 | 4 |
+| Gate: beginner | | 4 |
+| Open the evaluation | 16 | 16 |
+| One live answer | 17 | 18 |
+| Accepted hand-in | 40 | 40 |
+| Hand-in that is not accepted | 27 | 28 |
+| Start a lesson | 15 | 15, beginner 19 |
+| Teacher's live page | 8 | 8 |
+| Student list, whole page | 2 | 3 |
+| One student's page | 1 | 2 |
+
+## 10. Teaching a beginner
+
+- A topic with no evidence starts with the **full worked example**, not the shorter "guided" form. A topic without one uses the fallback that was there already.
+- No level or score is made up. Topics stay "Not assessed", which is not the same as a known 0.
+- A topic test on a topic ends the beginner rule for that topic only. An accepted evaluation ends it everywhere and keeps lessons, topic tests and points.
+- The student's own choice and exam-revision mode win.
+- The order is the one everybody has: weak, developing, not assessed. Only topics of the student's own semester.
+
+## 11. End-of-run check (A10)
+
+| Check | Result |
+|---|---|
+| Server trouble as a student's mistake | none found |
+| Work lost | none found; reload, second device, lost connection, lost reply, restart and 503 are tests |
+| One student hurting all | 1 MB texts, a list of a million entries and 40,000 nested levels in the new fields are refused or ignored; now a test |
+| Two numbers for one fact | counts agree on the student's result, its reload and the teacher's card; now a test |
+| Two things at once | one result each time |
+| **Can anyone get in without two honest attempts?** | No way found. But the server cannot know whether an "I don't know" is honest: two evaluations with it on 7 of 11 questions open the lessons. That is the rule of the brief |
+| **Can an honest beginner still be stuck?** | Not by the gate. If a teacher ends both evaluations, those do not count and the student takes two more |
+| **Can "I don't know" be read as wrong or right?** | Never as a wrong or right answer, in no reader of the answer tables. For the overall percentage see "Listed", 1 |
+| **Can beginner access look like a pass, or take one away?** | No |
+
+**Found and fixed:** the "Dark Mode" switch on the student's Settings page changed next to nothing before. My moon button fix gave that switch the
+teacher pages' dark colours on student pages. It is back to what it was (`1e64ec2`), with a test that failed first.
+
+## 12. Remaining
+
+**Release blockers: none known.** No wrong score, wrong eligibility, lockout, lost work, double reward, corrupted knowledge or security risk is open. The one crash that is
+known is described below; it was there before and has only been seen on this computer.
+
+**Listed, not changed**
+
+1. In an **accepted** evaluation an "I don't know" counts in the overall percentage like a question left empty: as 0 of its points. Knowledge for each topic uses only
+   answered questions, so it is not affected. Leaving it out would be a scoring rule change.
+2. The teacher's live card shows a "Final score" for an evaluation that was not accepted. The student sees none, and nothing uses it. Same at `1f87f0d`.
+3. With the ML service off and nothing saved yet, Progress says the knowledge report is unavailable. Same at `1f87f0d`. Lessons and dashboard work.
+4. Days with an evaluation that was not accepted count as active days on the teacher's page and for the learner profile, as before. The student's streak does not count them.
+5. The teacher's label could stay for a beginner whose branch later loses all its evaluation questions. Rare, and only a label.
+6. Some small teacher texts have a contrast between 3:1 and 4.5:1: "0/500" on announcements, the empty lists on the dashboard, "Not assessed" and some
+   percentages in the monitor, "On", "since ...", and "Verify and add" on videos. Readable, below the usual 4.5:1.
+7. GitHub's test database can still stop the notifications list with error 8133, and with it a whole run (section 14, run 36). Phase 1 listed about 30 such reads. Lasting ways out:
+   read each of them oldest first, as was done for `approach_choices`, or let GitHub test on the storage the live database uses. Neither is in this brief.
+8. The other open points of `PHASE1_FINAL_REPORT.md` still stand.
+
+### The rare crash of Node: what is new
+
+Phase 1 left it open. Tonight it hit this computer three times: twice in full test rounds and once in between. Twice it was the test **server** that died, once during the
+test with 30 students, so every test after it failed. It is not from Phase 1C: the SQL engine's code is unchanged, and `1f87f0d` does the same.
+
+| The same test file, again and again (Windows, Node 25.6.1) | Runs | Crashes |
+|---|---|---|
+| `1f87f0d`, coverage recorded | 167 | 4 |
+| This branch, coverage recorded | 168 | 1 |
+| `1f87f0d`, no coverage | 850 | 2 |
+| This branch, no coverage | 851 | 1 |
+
+- Recording coverage, which the test runner does, makes it about eight times more likely. It also happens without.
+- **GitHub has never had it**: 32 full rounds with coverage on Linux and Node 24.24.0, no test file and no server that died. Here it is about one crash for each full round. The live
+  site runs on Linux and Node 24 too, so I expect it to be safe there. That is a conclusion from the numbers, not a proof: the cause inside Node is still unknown.
+- For this computer, installing Node 24 would most likely end it.
+
+## 13. Not checked
+
+- **The live site and the real TiDB.** Not touched, as asked. TiDB runs only on GitHub.
+- **A real run of `deploy.ps1`.** `-DryRun` ran twice on the local database (first "3 column(s) added", then "already applied") and `-CheckOnly` once in a copy
+  that points at this computer.
+- **Real phones and a real class.** Browsers on one computer.
+
+## 14. Tests
+
+| Suite | `1f87f0d` | Now | This computer |
+|---|---|---|---|
+| unit | 264 | 277 | round 1 green. Round 2: one file died with the Node crash |
+| db | 53 | 88 | green twice (87 in round 1, before the last test was added) |
+| api | 116 | 121 | green twice |
+| live | 22 | 22 | round 1 lost its server to the Node crash. Round 2 green |
+| content | 539 | 539 | the same |
+| ml | 28 | 28 | green twice |
+| e2e | 149 | 209 | round 1 lost its server. Round 2 green with 203; the journey tests ran again after they were split |
+| gates | 7 | 7 | round 2 green: every route, page and SQL statement is used by a test; services 98.1% of lines |
+| **all** | **1,178** | **1,291** | |
+
+The numbers of `1f87f0d` are from its own GitHub run 27. The 113 new ones: 13 unit, 35 db, 5 api, 60 in the browser. Two full rounds on this computer, on `0f772e4` and
+`b958d6f`; after them only one test file changed. No round was free of the Node crash, so each red suite was green in the other round. That is a repeat, not a fix.
+
+Load with 30 students at once, slowest 5%, here: join 0.2 s, answer 0.8 s, hand-in 1.5 s (at `da116ce`: 0.2, 0.7 and 1.3 s). On GitHub the hand-in took 3.4 to 4.9 s in the three
+runs of `1f87f0d` and 3.7 to 4.7 s in the four with Phase 1C, so no slowdown can be seen.
+
+Also run by hand against the test services: `smoke_live.mjs` (29 steps) and `smoke_live_ui.mjs` (24 checks), both all passed.
+
+**Run 35 on `b958d6f` was red**, 3 of 1,285: my new journey test ran out of its 150 seconds in WebKit, the iPhone browser. I measured the evaluation page in WebKit before and
+after: 215 and 226 ms for a click, the same frames per second, so the page did not get slower. The test did the longest way of a student in one go, and drew a 1366 px screen with an iPhone's
+pixel density. It is now two halves with the same steps, checks and limit.
+
+**Run 36 on `a22e2eb`, attempt 1, was red** although all 1,284 tests before the gates passed. The gate "the API logged no unexpected server error" found error 8133 three times, on
+`GET /api/notifications`. It is the fault of GitHub's test database described in `PHASE1_GITHUB_DATABASE_ERROR.md`: reading an index newest first, it sees rows saved after the read began.
+The database's own log shows it: the three reads have the numbers 471352834778202112, 471352834865496064 and 471352834895380481, and the insert of the row they saw began later,
+at 471352835366191104. Phase 1C does not touch this query. It had never been hit before; about 50 more browser tests at the same time as class tests make it more likely. The live database
+uses other storage. I changed nothing for it and ran the same commit again.
+
+GitHub on `a22e2eb`:
+
+| Run | Result | Tests |
+|---|---|---|
+| [36, attempt 1](https://github.com/Shreyasrb655/Major-project/actions/runs/51460815526/attempts/1) | red: error 8133 in GitHub's test database, see above | 1,290 of 1,291 |
+| [36, attempt 2](https://github.com/Shreyasrb655/Major-project/actions/runs/51460815526/attempts/2) | **green** | 1,291 of 1,291 |
+| [36, attempt 3](https://github.com/Shreyasrb655/Major-project/actions/runs/51460815526/attempts/3) | **green** | 1,291 of 1,291 |
+
+Earlier on this branch: [35](https://github.com/Shreyasrb655/Major-project/actions/runs/51454997006) on `b958d6f`, red as described. Runs 28 to 34 were cancelled by the next push. Baseline: [27](https://github.com/Shreyasrb655/Major-project/actions/runs/51438148752) on `1f87f0d`, green.

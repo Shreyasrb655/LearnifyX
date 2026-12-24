@@ -19,13 +19,21 @@ Every fix has its own tests, and they failed on the old code first. The exceptio
 
 ## 1. SQL marking
 
+*Corrected on 24 December 2026: this section now describes marking after `b72ff99` (`PHASE1_SQL_RETRY_FIX.md`). The first
+version of this report was written before that commit.*
+
 **Cause.** One 2-second clock covered starting the worker, loading the engine, building the sample tables and running the query. On a
 busy server the start alone used it up, and the answer was stored as wrong.
 
 **Change.**
 - The engine has 10 seconds to start. The student's 2 seconds begin when it is ready.
-- A query that still runs out of time is checked once against the task's own reference query. If that is slow too, the server is
-  blamed, not the student.
+- When a student's query runs out of time or its worker crashes, the task's own reference query is run, with half the time (1 second).
+  If that fails too, the server is to blame and the answer counts as not checked. If it finishes, the student's query gets **one second
+  try**, and that try is what is marked. It gets 0 only when it fails twice in the same way; one timeout and one crash is "not checked".
+  Until `b72ff99` a timeout was held against the student as soon as the reference query had finished, so one slow moment could give a right
+  answer 0.
+- The SQL answers of one hand-in are checked together, not one after another, with one check for each question and one shared deadline.
+  At most four queries run at once for the whole server (`SQL_WORKERS`). The reply waits until every check has ended.
 - SQL runs before the transaction, so no row or connection is held. Inside it, a result is used only for the same question and
   the same query. A retry after a deadlock uses the results again.
 - If an answer cannot be checked: status 503, code `SQL_GRADING_UNAVAILABLE`, no score, no mastery, no points, the evaluation gate stays as
@@ -34,8 +42,8 @@ busy server the start alone used it up, and the answer was stored as wrong.
 - Automatic hand-ins (time up, last chance to leave the window) stay open and are tried again by the server every 10 seconds. "End test" tells the
   teacher that nothing is lost and can be pressed again.
 
-**Worst case for one hand-in.** All its SQL together, waiting, starting, running and the control query included, ends within 20 seconds with a result or
-the 503. The page gives up at 25. If the same hand-in is sent twice, the second one waits for the first and then has its own 20 seconds.
+**Worst case for one hand-in.** All its SQL together, waiting, starting, running, the reference query and the second try included, ends within 20 seconds
+with a result or the 503. Three answers that are too expensive, on an engine that starts 1.5 seconds late, take about 9 seconds. The page gives up at 25. If the same hand-in is sent twice, the second one waits for the first and then has its own 20 seconds.
 
 **Old scores.** `backend/scripts/list_sql_timeouts.mjs` lists saved answers that may have been hit by this. It only reads, and it was run only
 on the test database. Whether real students are on such a list is not known.
