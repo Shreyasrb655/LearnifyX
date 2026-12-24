@@ -6,10 +6,14 @@ import { ask, classTest, closeSockets, connect } from '../lib/live.mjs';
 import { admin, allRight, closeDb, db, fromJson, student } from '../lib/users.mjs';
 import { answer } from './steps.mjs';
 import { signInAs } from './lib.mjs';
+import { itemKind } from '../../backend/src/tasks/logic/selfReport.js';
 
 test.afterAll(async () => { closeSockets(); await closeDb(); });
 
 const held = async (id) => (await db().query("SELECT question_id, response FROM test_live_answers WHERE attempt_id = ? AND response IS NOT NULL AND response NOT IN ('null')", [id]))[0];
+/** How many finished answers the server holds: a robot's first click is saved too, when the second comes later. */
+const finished = async (id) => (await db().query('SELECT l.response, l.self_report, q.* FROM test_live_answers l JOIN assessment_questions q ON q.id = l.question_id WHERE l.attempt_id = ?', [id]))[0]
+  .filter((r) => itemKind({ ...r, options: fromJson(r.options), presentation: fromJson(r.presentation) }, fromJson(r.response), r.self_report) === 'counted').length;
 const outcome = async (id) => {
   const [[a]] = await db().query('SELECT status, score_pct FROM assessment_attempts WHERE id = ?', [id]);
   const [rows] = await db().query('SELECT response FROM assessment_answers WHERE attempt_id = ?', [id]);
@@ -29,7 +33,7 @@ test('evaluation: 7 answers given on one device, handed in on another with empty
   await first.getByTestId('start-test').click();
   for (let i = 0; i < 7; i += 1) { await first.locator(`[data-q-dot="${i}"]`).click(); await answer(first); await expect(first.locator(`[data-q-dot="${i}"]`)).toHaveAttribute('data-state', 'counted'); }
   const [[{ id }]] = await db().query('SELECT id FROM assessment_attempts WHERE user_id = ?', [u.id]);
-  await expect.poll(async () => (await held(id)).length).toBe(7);
+  await expect.poll(() => finished(id)).toBe(7);
   await first.context().close();
 
   const second = await freshPage(browser, u);
