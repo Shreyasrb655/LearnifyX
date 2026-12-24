@@ -13,7 +13,7 @@ concurrency:
 jobs:
   test-all:
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # the tests take about 13; installing the browsers once took 16 (run 18)
+    timeout-minutes: 60 # the tests take 27 to 36; installing the browsers once took 16 (run 18)
     services:
       tidb:
         image: pingcap/tidb:v8.5.3
