@@ -344,8 +344,11 @@ Each one has a test that failed on the patch as it was given.
 ### Tests
 
 - On the old code, 10 of the 11 tests of the patch failed, and "one device alone" passed, as it should. The new "its own draft wins" in `second-device.spec.mjs` passed on the old code too.
-- New: 5 unit, 7 on the database, 5 through the API and 19 in the browser, 17 of which run in WebKit too. In all there are now 1,350 tests, 53 more.
-- The two-device tests also run in WebKit, on this computer and on GitHub (not the two about 1C-02, which are only about words).
+- New: 5 unit, 7 on the database, 5 through the API and 19 in the browser, 5 of which run in WebKit too. In all there are now 1,338 tests, 41 more.
+- In WebKit, here and on GitHub: one test for each way an old page comes back (reconnecting, loaded again, the timer, a class test) and the one about a lost confirmation.
+- The patch's timer test had to change. It gave the old page 65 real seconds, and WebKit on GitHub needs longer for the seven answers of the other device, so the time ran out in the middle of them and the first push (`e495cda`)
+  was red there. The page's clock now runs out after the seven answers are saved. The test still fails on the old code, with 0 of 7. All other tests
+  of that run were green, except the last check of the server's log: one error 8133 of GitHub's test database, on the notifications list. 17 of these tests ran in WebKit there, and the run took 37 of its 40 minutes, so now it is 5.
 
 ### Listed, not changed
 
@@ -354,6 +357,6 @@ Each one has a test that failed on the patch as it was given.
 - From the brief: the student's own "Submit" on the old page hands in what that page shows; when both devices have changes the server never confirmed, the last real answer to arrive counts; an answer cleared on one device can
   come back when the other one is loaded again.
 
-On this computer everything is green: unit 282, db 96, api 129, live 22, content 539, ml 28, browser 247, gates 7. In the full run the setup of one database file (`sql-hand-in.test.mjs`) ended without any message, so its 17 tests did
+On this computer everything is green: unit 282, db 96, api 129, live 22, content 539, ml 28, browser 247 (235 since), gates 7. In the full run the setup of one database file (`sql-hand-in.test.mjs`) ended without any message, so its 17 tests did
 not start. That looks like the rare Node 25 crash described earlier, but I could not prove it for this one. The file then passed twice on its own, and the whole database suite passed 96 of 96. The two GitHub runs are named in the final
 message, because adding them here would need another push.
