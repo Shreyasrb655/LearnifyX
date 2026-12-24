@@ -1,4 +1,5 @@
-// Browser suite. Chromium for everything; WebKit (iPhone) for the student journey, as the nearest thing to iPhone Safari.
+// Browser suite. Chromium for everything; WebKit (iPhone) for the student journey and for two devices at once (a phone
+// that comes back), as the nearest thing to iPhone Safari.
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,6 @@ export default defineConfig({
   use: { baseURL: process.env.TEST_WEB_URL, trace: 'off', screenshot: 'only-on-failure', locale: 'en-IN', timezoneId: 'Asia/Kolkata' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'webkit-iphone', use: { ...devices['iPhone 13'] }, testMatch: /journey\.spec\.mjs$/ },
+    { name: 'webkit-iphone', use: { ...devices['iPhone 13'] }, testMatch: /(journey|stale-page)\.spec\.mjs$/, grepInvert: /1C-02/ /* only words */ },
   ],
 });

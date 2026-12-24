@@ -7,7 +7,7 @@ import { ProgressBar } from '../ui/ProgressBar';
 import QuestionRenderer from './QuestionRenderer';
 import SteveHintButton from './SteveHintButton';
 import { hasVisual } from '../scene/visual/visualKinds';
-import { isAnswered, readDraft, saveDraft, startingAnswers, clearDraft, readCachedResult, cacheResult } from './assessmentUtils';
+import { isAnswered, readDraft, saveDraft, startingAnswers, clearDraft, readCachedResult, cacheResult, savedAtStart, settledIds } from './assessmentUtils';
 import { useEndedByAdmin, useLiveTest } from '../live/useLiveTest';
 import { LiveTestNotice } from '../live/LiveTestNotice';
 import { TabWarningModal } from '../live/TabWarningModal';
@@ -27,6 +27,8 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
 
   const [index, setIndex] = useState(() => Math.min(draft?.index ?? 0, questions.length - 1));
   const [answers, setAnswers] = useState(() => startingAnswers(attempt, draft));
+  const [firstSaved] = useState(() => savedAtStart(attempt));
+  const saved = useRef(firstSaved); // what the server confirmed last (useLiveTest)
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -45,9 +47,8 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     shownAt.current = Date.now();
   }, [questions, index]);
 
-  useEffect(() => {
-    saveDraft(attemptId, { index, answers, times: times.current ?? draft?.times ?? {} });
-  }, [attemptId, index, answers, draft]);
+  const keepDraft = useCallback(() => saveDraft(attemptId, { index, answers, times: times.current ?? draft?.times ?? {}, saved: saved.current }), [attemptId, index, answers, draft]);
+  useEffect(() => { keepDraft(); }, [keepDraft]);
 
   const goTo = (next) => {
     if (next < 0 || next >= questions.length || next === index) return;
@@ -58,8 +59,10 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
 
   // final-pass B4: a ref, not only state, so a double tap in one frame sends one request.
   const sending = useRef(false);
+  const expired = useRef(false); // the timer handed in; also when that failed and the student presses the button
   const submit = useCallback(async ({ timedOut = false } = {}) => {
     if (submitting || sending.current) return;
+    if (timedOut === true) expired.current = true;
     sending.current = true;
     flushTime();
     setSubmitting(true);
@@ -72,7 +75,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
         time_taken: Math.round(times.current?.[q.question_id] ?? 0),
       }));
     try {
-      const res = await assessmentService.submit(attemptId, payload);
+      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, null, saved.current) : null);
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
       onComplete(res.data, { timedOut: timedOut === true });
@@ -96,7 +99,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   }, [submit]);
   const onExpire = useCallback(() => submitRef.current({ timedOut: true }), []);
   // Phase 13 C: a monitored test (topic visual test) is timed and watched live by admins.
-  const live = useLiveTest({ attempt, index, answers });
+  const live = useLiveTest({ attempt, index, answers, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
   useEndedByAdmin(live.ended, attemptId, onComplete);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
     startedAt: attempt.started_at,

@@ -7,7 +7,7 @@ import { ROOT } from './env.mjs';
 
 export const EXPECTED = {
   unit: {
-    total: 277,
+    total: 282,
     // Loaded through tests/unit/existing.test.mjs.
     files: {
       'backend/scripts/test_personalise.mjs': 19,

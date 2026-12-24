@@ -3,7 +3,7 @@
 // server's rule; kept as a draft) or 'counted' (a real attempt, right or wrong). The rule itself is the
 // shared file the server uses (tasks/logic/meaningful.js, copied by scripts/sync_task_logic.mjs).
 // Phase 1C: 'unsure' is "I don't know this yet". Work already done on the question stays on this page only.
-import { isAnswered } from '../assessment/assessmentUtils.js';
+import { isAnswered, nothingNew } from '../assessment/assessmentUtils.js';
 import { meaningfulAnswer, neededAnswers } from '../tasks/logic/meaningful.js';
 import { MAX_MARKS, UNSURE, itemKind, itemMark } from '../tasks/logic/selfReport.js';
 
@@ -45,7 +45,9 @@ export function startingState(attempt, draft) {
     const drafted = Object.hasOwn(draft?.answers ?? {}, id);
     const mine = draft?.answers?.[id] ?? undefined;
     const said = draft?.unsure?.[id]; // { marks } while chosen, null when taken back, undefined when never used
-    if (said) {
+    if (server && nothingNew(draft, id, Boolean(said))) { // the server knew all this device has: what it holds now is newer
+      if (server.self_report === UNSURE) { unsure[id] = true; if (drafted) answers[id] = mine; } else answers[id] = server.response;
+    } else if (said) {
       const newer = server && itemKind(q, server.response, server.self_report) === 'counted' && !(said.marks ?? []).includes(itemMark(server.response));
       if (newer) answers[id] = server.response;
       else { unsure[id] = true; if (drafted) answers[id] = mine; }

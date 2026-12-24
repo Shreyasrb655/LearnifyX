@@ -23,9 +23,10 @@ export const assessmentService = {
     api.post(`/assessments/topic/${topicId}/start`, pool === 'visual' ? { pool } : {}).then((res) => res.data),
   // { standard, visual } question counts: a topic with a visual pool opens the visual test by default.
   getTopicTestPools: (topicId) => api.get(`/assessments/topic/${topicId}/pools`).then((res) => res.data),
-  submit: (attemptId, answers) => {
+  // useSaved, only from the timer: questions where the answer the server has saved counts, not this page's.
+  submit: (attemptId, answers, useSaved = null) => {
     dropMastery();
-    return api.post(`/assessments/${attemptId}/submit`, { answers }).then((res) => res.data).finally(dropMastery);
+    return api.post(`/assessments/${attemptId}/submit`, { answers, ...(useSaved ? { use_saved: useSaved } : {}) }).then((res) => res.data).finally(dropMastery);
   },
   getResult: (attemptId) => api.get(`/assessments/${attemptId}`).then((res) => res.data),
   getMastery: sharedMastery,

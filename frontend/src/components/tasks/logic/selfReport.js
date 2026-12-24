@@ -43,11 +43,12 @@ export const MAX_MARKS = 20;
 /**
  * May an item that arrives take the place of the one the server holds? Both are { kind, mark }; `known` is the list of
  * marks the sending page has sent or was given for this question.
- * A real answer always may. "Unsure" takes the place of a real answer, and a blank that of an "unsure", only when the
- * page knew the one that is held: from a page that was offline while another device went on, it is out of date.
+ * A real answer always may. "Unsure", an emptied answer or an unfinished one takes the place of a real answer or of an
+ * "unsure" only when the page knew the one that is held: from a page that was away while another device went on, it is out
+ * of date. A page from before Phase 1C sends no list: its emptied answer still counts, as it did.
  */
 export function mayReplace(incoming, held, known) {
   if (incoming.kind === 'counted' || !held || held.kind === 'blank' || held.kind === incoming.kind) return true;
-  if (incoming.kind === 'blank' && held.kind === 'counted') return true; // a cleared answer: as before Phase 1C
-  return Array.isArray(known) && known.slice(0, MAX_MARKS).includes(held.mark);
+  if (!Array.isArray(known)) return incoming.kind === 'blank' && held.kind === 'counted';
+  return known.slice(0, MAX_MARKS).includes(held.mark);
 }

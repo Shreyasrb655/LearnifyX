@@ -57,6 +57,69 @@ test('G07: a draft from before Phase 1C still works, and only a real attempt in 
   assert.equal(utils.isAnswered(null), false);
 });
 
+// ---------- PHASE1C_STALE_PAGE_FIX.md: what the server had confirmed is nothing new ----------
+const key = (v) => JSON.stringify(v);
+
+test('savedAtStart: what the server holds, "null" for the rest, also on a new test; nothing is claimed when the server did not say', () => {
+  const questions = [1, 2, 3, 4].map((question_id) => ({ question_id }));
+  const saved_answers = [{ question_id: 1, response: X }, { question_id: 2, ...UNSURE }, { question_id: 3, response: 0 }];
+  assert.deepEqual(utils.savedAtStart({ resumed: true, questions, saved_answers }), { 1: key(X), 2: 'unsure', 3: '0', 4: 'null' });
+  assert.deepEqual(utils.savedAtStart({ resumed: true, questions, saved_answers: [] }), { 1: 'null', 2: 'null', 3: 'null', 4: 'null' });
+  assert.deepEqual(utils.savedAtStart({ resumed: false, questions }), { 1: 'null', 2: 'null', 3: 'null', 4: 'null' }, 'a new test: the server holds nothing');
+  assert.deepEqual(utils.savedAtStart({ resumed: true, questions }), {}, 'a server from before saved_answers');
+  assert.deepEqual(utils.savedKeys(undefined), {});
+});
+
+test('nothingNew: only when the draft shows exactly what was confirmed; never for a draft from before, or with a change on its way', () => {
+  const draft = (value, saved) => ({ answers: { 1: value }, saved: { 1: saved } });
+  for (const [value, unsure, saved, nothing] of [
+    [X, false, key(X), true], [Z, false, key(X), false], [null, false, 'null', true], [undefined, false, 'null', true], [null, false, key(X), false], [X, false, 'null', false],
+    [X, true, 'unsure', true], [X, true, key(X), false], [X, false, 'unsure', false], ['unsure', false, 'unsure', false], [0, false, '0', true], [0, false, 'null', false],
+    [X, false, utils.ON_ITS_WAY, false], [null, false, utils.ON_ITS_WAY, false], [null, true, utils.ON_ITS_WAY, false], [utils.ON_ITS_WAY, false, utils.ON_ITS_WAY, false], [X, false, undefined, false],
+  ]) assert.equal(utils.nothingNew(draft(value, saved), 1, unsure), nothing, key([value, unsure, saved]));
+  for (const old of [null, undefined, {}, { answers: { 1: X } }, { answers: { 1: null }, saved: null }]) assert.equal(utils.nothingNew(old, 1), false, key(old));
+  assert.equal(utils.nothingNew({ answers: {}, saved: { 1: 'null' } }, 1), true, 'never touched');
+});
+
+test('settledIds: the questions a timer\u2019s hand-in leaves to the server; a change on its way is the page\u2019s', () => {
+  const questions = [1, 2, 3, 4, 5, 6].map((question_id) => ({ question_id }));
+  const answers = { 1: X, 2: Z, 3: undefined, 4: X, 5: X }; const unsure = { 4: true, 5: false };
+  const saved = { 1: key(X), 2: key(X), 3: 'null', 4: 'unsure', 5: utils.ON_ITS_WAY };
+  assert.deepEqual(utils.settledIds(questions, answers, unsure, saved), [1, 3, 4, 6]);
+  assert.deepEqual(utils.settledIds(questions, answers, null, saved), [1, 3, 6], 'a class test has no "I do not know"');
+  assert.deepEqual(utils.settledIds(questions, {}, null, {}), [1, 2, 3, 4, 5, 6], 'nothing entered, nothing known');
+  assert.deepEqual(utils.settledIds(questions, answers, unsure, {}), [3, 6], 'never what the page alone knows');
+});
+
+test('startingAnswers: a draft the server had confirmed gives way to what it holds now; a change of its own does not', () => {
+  const start_ = (held, draft) => utils.startingAnswers({ saved_answers: held === undefined ? [] : [{ question_id: 1, response: held }] }, draft);
+  assert.deepEqual(start_(Z, { answers: { 1: X }, saved: { 1: key(X) } }), { 1: Z }, 'answered elsewhere since');
+  assert.deepEqual(start_(Z, { answers: { 1: null }, saved: { 1: 'null' } }), { 1: Z }, 'cleared here, answered elsewhere since');
+  assert.deepEqual(start_(Z, { answers: { 1: X }, saved: { 1: 'null' } }), { 1: X }, 'never confirmed: its own');
+  assert.deepEqual(start_(Z, { answers: { 1: null }, saved: { 1: key(Z) } }), { 1: undefined }, 'cleared without a connection');
+  assert.deepEqual(start_(Z, { answers: { 1: X }, saved: { 1: utils.ON_ITS_WAY } }), { 1: X }, 'on its way');
+  assert.deepEqual(start_(undefined, { answers: { 1: X }, saved: { 1: key(X) } }), { 1: X }, 'the server holds none: nothing is lost');
+  assert.deepEqual(start_(Z, { answers: { 1: X } }), { 1: X }, 'an old draft wins, as it did');
+  assert.deepEqual(start_(Z, { answers: { 1: null } }), { 1: undefined }, 'an old draft, cleared');
+});
+
+test('startingState: the same for the evaluation, with "I don\u2019t know" on either side', () => {
+  const said = { 1: { marks: [itemMark(X)] } }; const saved = (k) => ({ saved: { 1: k } });
+  assert.deepEqual(start({ response: Z }, { answers: { 1: X }, ...saved(key(X)) }), { answers: { 1: Z }, unsure: {} });
+  assert.deepEqual(start({ response: Z }, { answers: { 1: F }, ...saved(key(F)) }), { answers: { 1: Z }, unsure: {} });
+  assert.deepEqual(start({ response: Z }, { answers: { 1: X }, unsure: { 1: null }, ...saved(key(X)) }), { answers: { 1: Z }, unsure: {} });
+  assert.deepEqual(start({ response: X }, { answers: { 1: X }, unsure: said, ...saved('unsure') }), { answers: { 1: X }, unsure: {} }, 'confirmed "unsure", answered elsewhere since, even with the same answer');
+  assert.deepEqual(start(UNSURE, { answers: { 1: X }, ...saved(key(X)) }), { answers: { 1: X }, unsure: { 1: true } }, '"unsure" elsewhere since; the work stays under it');
+  assert.deepEqual(start(UNSURE, { answers: {}, unsure: { 1: null }, ...saved('null') }), { answers: {}, unsure: { 1: true } }, 'taken back here, chosen elsewhere since');
+  assert.deepEqual(start(UNSURE, { answers: { 1: F }, unsure: said, ...saved('unsure') }), { answers: { 1: F }, unsure: { 1: true } }, 'the same on both');
+  // Something of its own: as before.
+  assert.deepEqual(start({ response: X }, { answers: { 1: X }, unsure: said, ...saved(key(X)) }), { answers: { 1: X }, unsure: { 1: true } }, 'chosen without a connection');
+  assert.deepEqual(start(UNSURE, { answers: { 1: F }, unsure: { 1: null }, ...saved('unsure') }), { answers: { 1: F }, unsure: {} }, 'taken back without a connection');
+  assert.deepEqual(start({ response: X }, { answers: { 1: null }, ...saved(key(X)) }), { answers: { 1: undefined }, unsure: {} }, 'cleared without a connection');
+  assert.deepEqual(start(UNSURE, { answers: { 1: X }, unsure: { 1: null }, ...saved(utils.ON_ITS_WAY) }), { answers: { 1: X }, unsure: {} }, 'a change on its way');
+  assert.deepEqual(start(null, { answers: { 1: X }, ...saved(key(X)) }), { answers: { 1: X }, unsure: {} }, 'the server holds none');
+});
+
 test('what the server may hold: everything since the last confirmed message, never more than 20, the oldest kept', () => {
   let list = [];
   for (let n = 1; n <= 30; n += 1) list = u.addMark(list, n, `m${n}`);

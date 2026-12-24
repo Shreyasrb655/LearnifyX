@@ -15,13 +15,14 @@ export default function EvaluationNotAccepted({ result, notice, refreshGate, onR
 
   const { answered_count: attempted, unsure_count: unsure = 0, needed_count: needed, total_questions: total } = result;
   const open = gate !== 'checking' && gate !== 'unknown' && !gate.required;
+  const beginner = open && gate.reason === 'beginner'; // anyone else with open lessons had them before this
   const byTeacher = Boolean(result.ended_by_teacher);
   const missing = needed - attempted - unsure;
 
-  const title = open && result.qualifies ? "Let's start from the basics."
+  const title = beginner && result.qualifies ? "Let's start from the basics."
     : open ? 'Your lessons are open.'
       : result.qualifies ? 'Your answers are saved.' : byTeacher ? 'This test does not count.' : result.message;
-  const text = open && result.qualifies ? "You can begin learning now and take the evaluation again whenever you're ready."
+  const text = beginner && result.qualifies ? "You can begin learning now and take the evaluation again whenever you're ready."
     : open ? "This evaluation does not count, and that changes nothing: keep learning and take it again whenever you're ready."
       : byTeacher ? 'Your teacher ended it, so it does not count for or against you. You can take a new one.'
         : result.qualifies ? (gate === 'unknown' ? null : ONCE_MORE)
@@ -52,7 +53,7 @@ export default function EvaluationNotAccepted({ result, notice, refreshGate, onR
       <div className="mt-6 flex flex-wrap gap-3">
         {open && (
           <Link to="/dashboard" data-testid="start-learning" className="scene-primary inline-flex min-h-11 items-center gap-2 px-6 py-2.5">
-            Start learning <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {beginner ? 'Start learning' : 'Continue learning'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         )}
         {gate === 'unknown' && (

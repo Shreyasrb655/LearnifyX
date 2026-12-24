@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { openSocket, request } from '../../services/socket';
 import { deviceHints } from '../../services/deviceHints';
 import { assessmentService } from '../../services/assessmentService';
-import { clearDraft } from '../assessment/assessmentUtils';
+import { ON_ITS_WAY, clearDraft, savedKeys } from '../assessment/assessmentUtils';
 import { UNSURE, itemMark } from '../tasks/logic/selfReport.js';
 import { addMark, confirmMark } from '../evaluation/attemptState.js';
 
@@ -16,9 +16,12 @@ const ANSWER_DEBOUNCE_MS = 700;
  * disconnects itself. Receives only time added and "ended by admin": never anything about answers.
  * Phase 1C, evaluation only: unsure (by question id) and marks, a ref by question id with what the server may hold
  * (attemptState.addMark): every answer says what it takes the place of. onConfirmed: the server has one, marks is shorter.
+ * saved, a ref by question id: what the server confirmed last (savedAtStart when the page opens). When the page still shows exactly
+ * that, it has nothing new: sent again after a lost connection it is marked as a replay, and it never takes the place of
+ * what another device saved since. The timer's hand-in uses the same (settledIds). While a change is on its way: ON_ITS_WAY.
  * Returns { limitSeconds, addedMinutes, ended } to merge into the runner.
  */
-export function useLiveTest({ attempt, index, answers, unsure = null, marks = null, onConfirmed = null, enabled = true }) {
+export function useLiveTest({ attempt, index, answers, unsure = null, marks = null, saved = null, onConfirmed = null, enabled = true }) {
   const attemptId = attempt?.attempt_id;
   const active = Boolean(enabled && attempt?.monitored && attemptId);
   const socketRef = useRef(null);
@@ -34,31 +37,36 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
 
   // Answer changes, debounced per question (a slider drag sends once it settles).
   // What the server holds, as far as this page knows: a difference (also a cleared answer) is sent.
-  const [held] = useState(() => Object.fromEntries((attempt?.saved_answers ?? []).map((a) => [a.question_id, a.self_report ?? JSON.stringify(a.response)])));
+  const [held] = useState(() => savedKeys(attempt));
   const sent = useRef(held);
   const pending = useRef({});
   const queued = useRef({});
   const messageNo = useRef(0);
+  const latest = useRef({}); // question id: its last message. Only that one's confirmation says what the server holds
   const confirmed = useRef(onConfirmed);
   useEffect(() => { confirmed.current = onConfirmed; }, [onConfirmed]);
   const onScreen = useRef({ index, answers, unsure });
   useEffect(() => { onScreen.current = { index, answers, unsure }; }, [index, answers, unsure]);
-  const send = useCallback((qid, i, key, response) => {
+  const send = useCallback((qid, i, key, response, replay = false) => {
     clearTimeout(pending.current[qid]);
     delete queued.current[qid];
     sent.current[qid] = key;
-    const message = { attemptId, questionId: qid, index: i, response };
-    if (!marks) { socketRef.current?.emit('test:answer', message); return; }
-    const said = key === UNSURE ? UNSURE : null;
+    const message = { attemptId, questionId: qid, index: i, response, ...(replay ? { replay: true } : {}) };
     const n = messageNo.current += 1;
+    latest.current[qid] = n;
+    if (saved && !replay) saved.current[qid] = ON_ITS_WAY;
+    // An SQL check can confirm an older message after a newer one.
+    const noted = (res) => { if (!res?.ok || !socketRef.current) return false; if (saved && latest.current[qid] === n) saved.current[qid] = key; return true; };
+    if (!marks) { socketRef.current?.emit('test:answer', message, (res) => { if (noted(res)) confirmed.current?.(); }); return; }
+    const said = key === UNSURE ? UNSURE : null;
     const known = marks.current[qid] ?? [];
     marks.current[qid] = addMark(known, n, itemMark(response, said));
     socketRef.current?.emit('test:answer', { ...message, ...(said ? { selfReport: said } : {}), replaces: known.map((e) => e.mark) }, (res) => {
-      if (!res?.ok || !socketRef.current) return; // the page is gone: a new one has its own list
+      if (!noted(res)) return; // or the page is gone: a new one has its own list
       marks.current[qid] = confirmMark(marks.current[qid], n);
       confirmed.current?.();
     });
-  }, [attemptId, marks]);
+  }, [attemptId, marks, saved]);
   // After every (re)connect: what was sent while the connection was lost may never have arrived, so every answer on
   // the page goes again, also one that was cleared. The server skips what it has already.
   const sendAll = useCallback(() => {
@@ -66,10 +74,11 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       const said = Boolean(onScreen.current.unsure?.[q.question_id]);
       const value = said ? null : onScreen.current.answers?.[q.question_id] ?? null;
       if (value === null && !said && !(q.question_id in sent.current)) return; // never answered
-      send(q.question_id, i, said ? UNSURE : JSON.stringify(value), value);
+      const key = said ? UNSURE : JSON.stringify(value);
+      send(q.question_id, i, key, value, saved?.current[q.question_id] === key);
     });
     socketRef.current?.emit('test:position', { attemptId, index: onScreen.current.index });
-  }, [attempt, attemptId, send]);
+  }, [attempt, attemptId, saved, send]);
 
   // Connection, focus and idle.
   useEffect(() => {

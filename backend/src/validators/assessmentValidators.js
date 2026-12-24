@@ -28,10 +28,13 @@ const answersInBounds = (req, res, next) => {
 
 export const submitAttemptValidator = [
   listAtMost('answers', MAX_ANSWERS, `A hand-in has at most ${MAX_ANSWERS} answers.`),
+  listAtMost('use_saved', MAX_ANSWERS, `use_saved has at most ${MAX_ANSWERS} questions.`),
   answersInBounds,
   body('answers').isArray({ max: MAX_ANSWERS }).withMessage('answers must be an array'),
   body('answers.*.question_id').isInt({ min: 1 }).withMessage('question_id must be a positive integer').toInt(),
   body('answers.*.time_taken').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('time_taken must be a non-negative integer').toInt(),
+  // The timer's hand-in: questions whose saved answer counts (liveTestService.withSaved).
+  body('use_saved').custom((list) => list == null || (Array.isArray(list) && list.every((id) => Number.isInteger(id) && id > 0))).withMessage('use_saved must be a list of question ids'),
   // Phase 1C: "I don't know this yet". Exactly 'unsure' or nothing (a list holding it is refused too).
   body('answers').custom((list) => !Array.isArray(list) || list.every((a) => validSelfReport(a?.self_report))).withMessage("self_report must be 'unsure' or left out")
 ];

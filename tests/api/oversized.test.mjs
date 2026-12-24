@@ -23,7 +23,7 @@ const HOSTILE = {
 };
 const GOOD = { message: 'hi', history: [], approach: 'discovery', outcome: 'completed', misconception_id: 'x', event: 'fired', email: 'a@b.co', password: 'Test@12345', question_id: 1, attempt_id: 1, answers: [], context: 'x', topic_id: 42 };
 const FIELDS = () => ({
-  [`POST /assessments/${at.attempt_id}/submit`]: ['answers'], [`POST /quizzes/${quiz.id}/submit`]: ['answers'],
+  [`POST /assessments/${at.attempt_id}/submit`]: ['answers', 'use_saved'], [`POST /quizzes/${quiz.id}/submit`]: ['answers'],
   'POST /steve/chat': ['history', 'message'], 'POST /steve/hint': ['message'],
   'POST /personalise/topics/42/missions': ['mission_id', 'duration_ms'], 'POST /personalise/topics/42/misconceptions': ['misconception_id'], 'PUT /personalise/topics/42/approach': ['approach'],
   [`POST /students/me/videos/${video.id}/feedback`]: ['context', 'seconds'], [`POST /students/me/videos/${video.id}/check`]: ['answers'],

@@ -87,6 +87,8 @@ test('class test: the other device shows the saved answers and hands them in', a
 test('same device: its own draft wins, and an answer cleared without a connection stays cleared', async ({ browser }) => {
   const u = await student(); const ct = await classTest(await admin(), { topic_ids: [42], task_count: 3 });
   const page = await freshPage(browser, u);
+  let cut = false; // the connection is gone: nothing the page sends arrives, and it gets no answer
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => { const server = ws.connectToServer(); ws.onMessage((m) => { if (!cut) server.send(m); }); server.onMessage((m) => { if (!cut) ws.send(m); }); });
   const open = async () => { await page.goto(`/class-tests/${ct.id}`); await page.getByRole('button', { name: /Join|Resume|Continue/ }).first().click(); await expect(page.getByTestId('test-header')).toBeVisible(); };
   const go = (n) => page.getByRole('button', { name: new RegExp(`^Question ${n}\\b`) }).click();
   const sql = page.getByTestId('sql-input');
@@ -94,14 +96,12 @@ test('same device: its own draft wins, and an answer cleared without a connectio
   const [[{ id }]] = await db().query('SELECT id FROM assessment_attempts WHERE user_id = ?', [u.id]);
   for (const n of [1, 2]) { await go(n); await sql.fill(`SELECT ${n}`); }
   await expect.poll(async () => (await held(id)).length).toBe(2);
-  const before = (await held(id)).map((r) => [r.question_id, fromJson(r.response).sql]).sort((x, y) => x[1].localeCompare(y[1]));
+  cut = true;
 
   await sql.fill(''); await go(1); await sql.fill('SELECT 11');
   await expect.poll(() => page.evaluate((i) => localStorage.getItem(`learnifyx.assessment.${i}`), id)).toContain('SELECT 11');
-  await expect.poll(async () => (await held(id)).length).toBe(1); // the cleared answer has arrived, so nothing is on its way below
+  await page.waitForTimeout(1500); // both were sent, and lost
   await page.close();
-  await db().query('DELETE FROM test_live_answers WHERE attempt_id = ?', [id]); // as if the server had heard of neither change
-  for (const [i, [q]] of before.entries()) await db().query('INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score) VALUES (?, ?, ?, ?, 0, 0)', [id, q, i, JSON.stringify({ task: 'sql_query', sql: `SELECT ${i + 1}` })]);
 
   const again = await page.context().newPage();
   expect((await held(id)).map((r) => fromJson(r.response).sql).sort()).toEqual(['SELECT 1', 'SELECT 2']);

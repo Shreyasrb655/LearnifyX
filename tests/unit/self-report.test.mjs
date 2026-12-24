@@ -48,8 +48,13 @@ test('an "unsure" replaces only an answer its page knew; a real answer always wi
     [X, U, [], true], [X, Z, [], true], [X, null, undefined, true],
     [F, U, ['unsure'], true], [none, U, ['aX', 'unsure'], true], [none, U, [], false], [F, U, undefined, false],
     [none, X, undefined, true], [F, X, undefined, true],
+    // PHASE1C_STALE_PAGE_FIX.md: an emptied or unfinished answer takes the place of a real one only from a page that knew it.
+    [none, X, ['aX'], true], [F, X, ['none', 'aX'], true], [none, X, [], false], [F, X, [], false], [none, Z, ['aX', 'none'], false], [F, Z, ['aX', 'aF'], false],
+    [none, X, null, true], [F, X, 'aZ', true], [none, U, null, false], // no list: a page from before Phase 1C, as it did
+    [none, F, [], true], [F, none, [], true], [F, null, [], true], // no real answer is held: nothing to lose
   ];
-  for (const [incoming, held, known, may] of table) assert.equal(server.mayReplace(incoming, held, known), may, show([incoming.mark, held?.mark, known]));
+  for (const lib of [server, browser]) for (const [incoming, held, known, may] of table) assert.equal(lib.mayReplace(incoming, held, known), may, show([incoming.mark, held?.mark, known]));
+  assert.equal(server.mayReplace(none, X, [...Array(server.MAX_MARKS).fill('a'), 'aX']), false, 'also for an emptied one');
   assert.equal(server.mayReplace(U, X, [...Array(server.MAX_MARKS).fill('a'), 'aX']), false, 'a list longer than any page sends');
 });
 

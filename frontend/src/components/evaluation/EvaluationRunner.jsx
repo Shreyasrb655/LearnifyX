@@ -5,7 +5,7 @@ import { assessmentService } from '../../services/assessmentService';
 import { useElapsedTimer, formatSeconds } from '../../hooks/useElapsedTimer';
 import { useMediaQuery } from '../scene/engine/useMediaQuery';
 import { topicVars } from '../scene/topicTheme';
-import { readDraft, saveDraft, clearDraft, readCachedResult, cacheResult } from '../assessment/assessmentUtils';
+import { readDraft, saveDraft, clearDraft, readCachedResult, cacheResult, savedAtStart, settledIds } from '../assessment/assessmentUtils';
 import { UNSURE, itemMark } from '../tasks/logic/selfReport.js';
 import { attemptState, countsText, neededAnswers, notCountedHint, shortfallText, startingState } from './attemptState';
 import EvalQuestion from './EvalInteractive';
@@ -96,6 +96,8 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   // What the server may hold of each question (useLiveTest keeps it up to date): an "unsure" says what it takes the place of.
   const marks = useRef(null);
   if (marks.current === null) marks.current = Object.fromEntries((attempt.saved_answers ?? []).map((a) => [a.question_id, [{ n: 0, mark: itemMark(a.response, a.self_report) }]]));
+  const [firstSaved] = useState(() => savedAtStart(attempt));
+  const saved = useRef(firstSaved); // what the server confirmed last (useLiveTest)
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -114,7 +116,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
     shownAt.current = Date.now();
   }, [questions, index]);
   const keepDraft = useCallback(() => saveDraft(attemptId, {
-    index, answers, times: times.current,
+    index, answers, times: times.current, saved: saved.current,
     unsure: Object.fromEntries(Object.entries(unsure).map(([id, on]) => [id, on ? { marks: (marks.current[id] ?? []).map((e) => e.mark) } : null])),
   }), [attemptId, index, answers, unsure]);
   useEffect(() => { keepDraft(); }, [keepDraft]);
@@ -198,8 +200,10 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   // ---------- submit (same payload and fallbacks as AssessmentRunner) ----------
   // final-pass B4: a ref, not only state, so a double tap in one frame sends one request.
   const sending = useRef(false);
+  const expired = useRef(false); // the timer handed in; also when that failed and the student presses the button
   const submit = useCallback(async ({ timedOut = false } = {}) => {
     if (submitting || sending.current) return;
+    if (timedOut === true) expired.current = true;
     sending.current = true;
     flushTime();
     setSubmitting(true);
@@ -210,7 +214,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
       return st === 'counted' ? [{ question_id: q.question_id, response: answers[q.question_id], time_taken: Math.round(times.current[q.question_id] ?? 0) }] : [];
     });
     try {
-      const res = await assessmentService.submit(attemptId, payload);
+      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, unsure, saved.current) : null);
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
       onComplete(res.data, { timedOut: timedOut === true });
@@ -228,7 +232,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   }, [submitting, flushTime, questions, answers, unsure, attemptId, onComplete]);
 
   // Phase 13 C: admins watch this test live (events only; nothing about answers comes back here).
-  const live = useLiveTest({ attempt, index, answers, unsure, marks, onConfirmed: () => { if (!sending.current) keepDraft(); } });
+  const live = useLiveTest({ attempt, index, answers, unsure, marks, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
   const submitRef = useRef(submit);
   useEffect(() => { submitRef.current = submit; }, [submit]);
   // Time's up: submit what's answered, no confirmation (unanswered topics stay Not assessed).

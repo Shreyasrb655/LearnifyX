@@ -355,7 +355,7 @@ export async function reportReceipt(user, { attemptId, ids, state }) {
  * Phase 1C, evaluation only: selfReport 'unsure' says "I don't know this yet"; replaces lists the saved items this page
  * knows (itemMark), so what an offline page sends late never takes the place of what another device did since.
  */
-export async function reportAnswer(user, { attemptId, questionId, index, response, selfReport, replaces }, onSaved = () => {}) {
+export async function reportAnswer(user, { attemptId, questionId, index, response, selfReport, replaces, replay }, onSaved = () => {}) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress') return;
   const served = json(a.served_question_ids) ?? [];
@@ -372,7 +372,7 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const kind = q ? itemKind(q, response, selfReport) : null;
   const self = kind === 'unsure' ? UNSURE : null;
   if (self) response = null;
-  const { had, again } = await saveLive(a, { qid, idx, response, self, kind, q, known: replaces });
+  const { had, again } = await saveLive(a, { qid, idx, response, self, kind, q, known: replaces, replay: replay === true });
   touch(a.id, again ? {} : { index: idx });
   onSaved();
   if (again && !isUnchecked(had)) return;
@@ -397,14 +397,18 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
  * Saves one live answer. { had, again }: what was there before, and whether that stays as it is (the same answer, or one
  * this item may not replace). An "unsure" and an empty answer of an evaluation are written only over the very item they
  * were compared with (mayReplace): when another device was faster, they are compared again.
+ * replay, every kind of test: the page sends again, after a lost connection, what the server had already confirmed. It
+ * never takes the place of anything: if something else is held now, another device saved it since. Where nothing is held
+ * it is only added (INSERT IGNORE), so an answer that arrives at the same moment stays too.
  */
-async function saveLive(a, { qid, idx, response, self, kind, q, known }) {
+async function saveLive(a, { qid, idx, response, self, kind, q, known, replay }) {
   const text = JSON.stringify(response);
   const marks = response === null ? 0 : NOT_CHECKED;
   for (let round = 0; round < 10; round += 1) {
     const [[had]] = await pool.execute('SELECT response, partial_score, self_report FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [a.id, qid]);
     if (had && (had.self_report ?? null) === self && isDeepStrictEqual(json(had.response), response)) return { had, again: true };
-    if (!q || kind === 'counted') {
+    if (had && replay) return { had, again: true }; // nothing new from that page: what is held was saved after it
+    if (!replay && (!q || kind === 'counted')) {
       await pool.execute(
         `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report) VALUES (?, ?, ?, ?, 0, ?, NULL)
          ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = 0, partial_score = VALUES(partial_score), self_report = NULL`,
@@ -504,17 +508,36 @@ async function keepAnswers(a, answers) {
 }
 
 /**
+ * A hand-in by the timer, from a page that may be old (left open while the student went on elsewhere). For the questions
+ * in useSaved the page has nothing the server does not know, so the saved answer counts, like in "End test".
+ */
+async function withSaved(a, answers, useSaved) {
+  const served = new Set((json(a.served_question_ids) ?? []).map(Number));
+  const given = new Map(answers.map((x) => [x.question_id, x]));
+  if (given.size !== answers.length) return answers; // a question twice: refused below, as always
+  const saved = new Map((await savedAnswers(a.id)).map((r) => [Number(r.question_id), r]));
+  for (const qid of useSaved) {
+    const s = saved.get(qid); const g = given.get(qid);
+    if (!s || !served.has(qid)) continue; // nothing saved: what the page has stays
+    const same = g && (g.self_report ?? null) === (s.self_report ?? null) && isDeepStrictEqual(g.response ?? null, s.response);
+    if (!same) given.set(qid, { ...s, question_id: qid });
+  }
+  return [...given.values()];
+}
+
+/**
  * The student hands in. { result, ended }: ended says the server had already decided to hand this test in (the
  * chances to leave the window are used up): then the saved answers count, not what the page sends now.
  * When SQL answers cannot be checked: SQL_GRADING_UNAVAILABLE, the test keeps running and the answers are kept.
  */
-export async function handIn(userId, attemptId, answers) {
+export async function handIn(userId, attemptId, answers, useSaved = []) {
   const a = await attemptRow(Number(attemptId));
   const mine = a && a.user_id === userId && a.status === 'in_progress' && isMonitoredTest(a.kind, a.test_pool);
   if (mine && chancesUsed(a)) {
     const result = await handInLeftWindow(a);
     if (result) return { result, ended: true };
   }
+  if (mine && useSaved.length) answers = await withSaved(a, answers, useSaved);
   try {
     return { result: await assessmentService.submitAttempt(userId, Number(attemptId), answers), ended: false };
   } catch (err) {
