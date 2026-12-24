@@ -413,6 +413,7 @@ The model test found the first and the last. For the first I had to correct its 
   answers of a running test are plain text that keeps its order.
 - Tests that had to change, besides those named in the brief: two that hook into the exact database call of a saved answer, the migration test (six columns), and four expectations that now say `false` where nothing was said.
 - The timer test of section 16 now gives five of its seven answers without clicking. It was close to its limit in WebKit on GitHub. Its limit and its checks are the same.
+- One older test of the second device closed the first page as soon as seven answers were saved, although the seventh could still be half finished on a slow computer. It now waits for seven finished answers.
 - GitHub's limit for a whole run went from 40 to 60 minutes. The last runs took up to 37.
 
 **On this computer**, on the final code: unit 287, db 114, api 129, live 27, content 539, ml 28, browser 252, gates 7, all green in one run. The new, stale page and second device
@@ -443,7 +444,6 @@ the two runners and the two test pages; migration 30 and `deploy.ps1`. The migra
 - A page that was open during the deploy itself sends no name. The old rules hold for it until it is loaded again.
 - From reading the code, not reproduced: two tabs of one browser opened at the same moment can both pause. "Continue here" on either goes on, and nothing is lost.
 - A paused page that has no connection for more than 10 minutes after the time ran out stops asking. "Continue here" still hands in.
-- The paused page says "Your answers are saved". That is not true for work done there without a connection: it stays on that device until "Continue here" is pressed. Only the wording; not changed.
 - Class tests: leaving the window is counted when the student comes back to that page. If they continue on another page instead, it is not counted. From reading the code; it was so before.
 
 **Not checked:** the live site, the real TiDB, a real run of `deploy.ps1`, and real phones.
