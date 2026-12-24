@@ -48,10 +48,10 @@ test('G02: a real answer given on another device since is not hidden by an old "
 test('G07: a draft from before Phase 1C still works, and only a real attempt in it wins over an "unsure" from elsewhere', () => {
   assert.deepEqual(start({ response: X }, { index: 0, answers: { 1: Z }, times: {} }), { answers: { 1: Z }, unsure: {} });
   assert.deepEqual(start({ response: X }, { answers: { 1: null } }), { answers: { 1: undefined }, unsure: {} }, 'B07: a cleared answer stays cleared');
-  assert.deepEqual(start(UNSURE, { answers: { 1: X } }), { answers: { 1: X }, unsure: {} });
+  assert.deepEqual(start(UNSURE, { answers: { 1: X } }), { answers: { 1: X }, unsure: { 1: false } });
   assert.deepEqual(start(UNSURE, { answers: { 1: F } }), { answers: { 1: F }, unsure: { 1: true } });
   assert.deepEqual(start(UNSURE, { answers: { 1: null } }), { answers: { 1: undefined }, unsure: { 1: true } });
-  assert.deepEqual(start(UNSURE, { answers: { 1: F }, unsure: { 1: null } }), { answers: { 1: F }, unsure: {} }, 'taken back on this device');
+  assert.deepEqual(start(UNSURE, { answers: { 1: F }, unsure: { 1: null } }), { answers: { 1: F }, unsure: { 1: false } }, 'taken back on this device');
   // The older page reads the list of the new server: an "unsure" is an empty answer to it, not a crash.
   assert.deepEqual(utils.startingAnswers({ saved_answers: [{ question_id: 1, ...UNSURE }] }, null), { 1: null });
   assert.equal(utils.isAnswered(null), false);
@@ -114,9 +114,9 @@ test('startingState: the same for the evaluation, with "I don\u2019t know" on ei
   assert.deepEqual(start(UNSURE, { answers: { 1: F }, unsure: said, ...saved('unsure') }), { answers: { 1: F }, unsure: { 1: true } }, 'the same on both');
   // Something of its own: as before.
   assert.deepEqual(start({ response: X }, { answers: { 1: X }, unsure: said, ...saved(key(X)) }), { answers: { 1: X }, unsure: { 1: true } }, 'chosen without a connection');
-  assert.deepEqual(start(UNSURE, { answers: { 1: F }, unsure: { 1: null }, ...saved('unsure') }), { answers: { 1: F }, unsure: {} }, 'taken back without a connection');
+  assert.deepEqual(start(UNSURE, { answers: { 1: F }, unsure: { 1: null }, ...saved('unsure') }), { answers: { 1: F }, unsure: { 1: false } }, 'taken back without a connection');
   assert.deepEqual(start({ response: X }, { answers: { 1: null }, ...saved(key(X)) }), { answers: { 1: undefined }, unsure: {} }, 'cleared without a connection');
-  assert.deepEqual(start(UNSURE, { answers: { 1: X }, unsure: { 1: null }, ...saved(utils.ON_ITS_WAY) }), { answers: { 1: X }, unsure: {} }, 'a change on its way');
+  assert.deepEqual(start(UNSURE, { answers: { 1: X }, unsure: { 1: null }, ...saved(utils.ON_ITS_WAY) }), { answers: { 1: X }, unsure: { 1: false } }, 'a change on its way');
   assert.deepEqual(start(null, { answers: { 1: X }, ...saved(key(X)) }), { answers: { 1: X }, unsure: {} }, 'the server holds none');
 });
 
@@ -185,4 +185,16 @@ test('an opening names itself anew every time, and the drafts of this browser: a
     assert.deepEqual(a.drafts, Array.from({ length: 20 }, (_, i) => `page${24 - i}`), 'the newest tests');
     Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('blocked'); }, configurable: true }); assert.deepEqual(utils.openingOf().drafts, []);
   } finally { set(real); }
+});
+
+test('"I do not know" taken back without a connection stays taken back however often the page is loaded again, also with an unfinished answer', () => {
+  for (const mine of [F, X, null]) for (const names of [{}, { overtaken: true, written_by: { 1: 'a' } }]) {
+    const attempt = { page: 'b', questions: [robot], saved_answers: [{ question_id: 1, ...UNSURE }], ...names };
+    let draft = { page: 'a', seen: { 1: 'a' }, answers: { 1: mine }, unsure: { 1: null }, saved: { 1: 'unsure' } };
+    for (let k = 0; k < 3; k += 1) {
+      const got = u.startingState(attempt, draft); assert.deepEqual([Boolean(got.unsure[1]), got.answers[1] ?? null], [false, mine], `load ${k + 1}`);
+      // what EvaluationRunner keeps as soon as it is open
+      draft = { page: `p${k}`, seen: attempt.written_by ?? {}, answers: { 1: got.answers[1] ?? null }, saved: { 1: 'unsure' }, unsure: Object.fromEntries(Object.entries(got.unsure).map(([id, on]) => [id, on ? { marks: [] } : null])) };
+    }
+  }
 });

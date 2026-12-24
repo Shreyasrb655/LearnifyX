@@ -63,6 +63,8 @@ export function startingState(attempt, draft) {
       if (said === undefined && itemKind(q, mine) !== 'counted') unsure[id] = true;
     } else if (drafted) answers[id] = mine;
     else if (server) answers[id] = server.response;
+    // Taken back here, and the server does not know yet: the draft of this page has to say so too, for the next time it is loaded.
+    if (server?.self_report === UNSURE && !unsure[id]) unsure[id] = false;
   }
   return { answers, unsure };
 }
