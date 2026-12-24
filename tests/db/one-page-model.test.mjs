@@ -23,6 +23,9 @@ const random = (seed) => { let a = seed >>> 0; const next = () => { a = (a + 0x6
 /** The storage of one browser: its keys are listed like a real one's. */
 const storage = () => Object.defineProperties({}, { getItem: { value(k) { return this[k] ?? null; } }, setItem: { value(k, v) { this[k] = String(v); } }, removeItem: { value(k) { delete this[k]; } } });
 const key = (v) => (v === 'unsure' ? v : JSON.stringify(v ?? null));
+/** The same answer whatever the order of its field names: the answers handed in are a JSON column, and TiDB sorts those. Every value and list counts as it is. */
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+const asHandedIn = (k) => (k === 'unsure' ? k : key(sorted(JSON.parse(k))));
 
 /** What useLiveTest and the two runners do, without React: the rules are the imported ones. */
 class Page {
@@ -134,7 +137,7 @@ async function sequence(seed, kind, log) {
   } else { say('a teacher ends the test'); await s.live.endTest(teacher, id); }
   const [rows] = await db.query('SELECT question_id, response, self_report FROM assessment_answers WHERE attempt_id = ?', [id]); const got = Object.fromEntries(rows.map((x) => [x.question_id, x.self_report ?? key(fromJson(x.response))]));
   const fragment = (q) => evaluation && want[q] === key(values[q][2]); // no real attempt: an evaluation does not count it
-  assert.deepEqual(Object.fromEntries(qs.map((q) => [q, got[q] ?? 'null'])), Object.fromEntries(qs.map((q) => [q, fragment(q) ? 'null' : want[q]])), 'handed in');
+  assert.deepEqual(Object.fromEntries(qs.map((q) => [q, asHandedIn(got[q] ?? 'null')])), Object.fromEntries(qs.map((q) => [q, asHandedIn(fragment(q) ? 'null' : want[q])])), 'handed in');
   return log.length;
 }
 
