@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AlertCircle, ArrowRight, ClipboardCheck, Info, Loader2, Pause, Play, RotateCw, Sparkles, UserRound } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
+import { openingOf } from '../../components/assessment/assessmentUtils';
+import { finishedElsewhere } from '../../components/live/movedTest';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import AssessmentResults from '../../components/assessment/AssessmentResults';
 import EvaluationRunner, { EVAL_THEME_TOPIC } from '../../components/evaluation/EvaluationRunner';
@@ -53,33 +55,23 @@ export default function AssessmentPage({ kind }) {
   const resultTopic = kind === 'topic' && phase === 'results' && result?.topics?.[0];
   useSteveTopic(resultTopic ? { id: resultTopic.topic_id, name: resultTopic.name } : null);
 
+  /** Opens the test on this page; from then on another page that has it open is paused. attemptId: that one again. */
+  const open = async (attemptId = null) => {
+    const res = kind === 'evaluation'
+      ? await assessmentService.startEvaluation(openingOf(attemptId))
+      : await assessmentService.startTopicTest(topicId, 'visual', openingOf(attemptId));
+    setAttempt(res.data);
+  };
+
   const start = async () => {
     setPhase('starting');
     setError('');
     try {
-      const res = kind === 'evaluation'
-        ? await assessmentService.startEvaluation()
-        : await assessmentService.startTopicTest(topicId, 'visual');
-      setAttempt(res.data);
+      await open();
       setPhase('running');
     } catch (err) {
       setError(err.response?.data?.message ?? 'Could not start the test. Please try again.');
       setPhase('intro');
-    }
-  };
-
-  // eval-gate: resuming a paused evaluation asks the server again (same attempt, resumed = true),
-  // so the timer and questions come from the server and the draft restores the answers.
-  const resume = async () => {
-    setPhase('resuming');
-    setError('');
-    try {
-      const res = await assessmentService.startEvaluation();
-      setAttempt(res.data);
-      setPhase('running');
-    } catch (err) {
-      setError(err.response?.data?.message ?? 'Could not resume the test. Please try again.');
-      setPhase('paused');
     }
   };
 
@@ -117,6 +109,21 @@ export default function AssessmentPage({ kind }) {
     if (kind === 'evaluation') refreshGate();
     setPhase('results');
   }, [addToast, kind, refreshGate]);
+
+  // eval-gate: resuming a paused evaluation asks the server again (same attempt, resumed = true),
+  // so the timer and questions come from the server and the draft restores the answers.
+  const resume = async () => {
+    setPhase('resuming');
+    setError('');
+    try {
+      await open(attempt.attempt_id);
+      setPhase('running');
+    } catch (err) {
+      if (err.response?.data?.code === 'TEST_FINISHED') { await finishedElsewhere(attempt.attempt_id, handleComplete); return; }
+      setError(err.response?.data?.message ?? 'Could not resume the test. Please try again.');
+      setPhase('paused');
+    }
+  };
 
   const copy = COPY[visual ? 'visual' : kind];
   // Phase 8: a vibrant topic's visual test sits wholly on the scene canvas (header, progress, question, nav).
@@ -224,8 +231,8 @@ export default function AssessmentPage({ kind }) {
             <p className="text-sm font-semibold text-accent-ink">Welcome back - your test is resumed where you left it.</p>
           )}
           {evaluation
-            ? <EvaluationRunner attempt={attempt} onComplete={handleComplete} onPause={() => setPhase('paused')} />
-            : <AssessmentRunner attempt={attempt} onComplete={handleComplete} vibrant={vibrant} />}
+            ? <EvaluationRunner key={attempt.page} attempt={attempt} onComplete={handleComplete} onPause={() => setPhase('paused')} onContinue={() => open(attempt.attempt_id)} />
+            : <AssessmentRunner key={attempt.page} attempt={attempt} onComplete={handleComplete} onContinue={() => open(attempt.attempt_id)} vibrant={vibrant} />}
         </>
       )}
 

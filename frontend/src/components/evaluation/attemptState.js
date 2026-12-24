@@ -3,7 +3,7 @@
 // server's rule; kept as a draft) or 'counted' (a real attempt, right or wrong). The rule itself is the
 // shared file the server uses (tasks/logic/meaningful.js, copied by scripts/sync_task_logic.mjs).
 // Phase 1C: 'unsure' is "I don't know this yet". Work already done on the question stays on this page only.
-import { isAnswered, nothingNew } from '../assessment/assessmentUtils.js';
+import { draftStillCounts, isAnswered, isOvertaken, itemKey, nothingNew } from '../assessment/assessmentUtils.js';
 import { meaningfulAnswer, neededAnswers } from '../tasks/logic/meaningful.js';
 import { MAX_MARKS, UNSURE, itemKind, itemMark } from '../tasks/logic/selfReport.js';
 
@@ -35,17 +35,24 @@ export const notCountedHint = (question) => HINTS[question?.presentation?.task ?
  * "unsure" of the draft keeps the marks of the answers it takes the place of: when the server holds another real answer,
  * a second device gave it since, and that one stays. A draft that knows nothing of an "unsure" the server holds (another
  * device, or a page from before Phase 1C) wins over it only with a real attempt.
+ * When the test went on somewhere else since, what the server holds counts, unless draftStillCounts.
  */
 export function startingState(attempt, draft) {
   const answers = {}; const unsure = {};
   const saved = new Map((attempt.saved_answers ?? []).map((a) => [a.question_id, a]));
+  const overtaken = isOvertaken(attempt, draft);
   for (const q of attempt.questions) {
     const id = q.question_id;
     const server = saved.get(id);
     const drafted = Object.hasOwn(draft?.answers ?? {}, id);
     const mine = draft?.answers?.[id] ?? undefined;
     const said = draft?.unsure?.[id]; // { marks } while chosen, null when taken back, undefined when never used
-    if (server && nothingNew(draft, id, Boolean(said))) { // the server knew all this device has: what it holds now is newer
+    if (overtaken) {
+      const held = server ? server.self_report ?? itemKey(server.response) : 'null';
+      const mineCounts = draftStillCounts(attempt, draft, id, Boolean(said), held);
+      if (mineCounts ? said : server?.self_report === UNSURE) { unsure[id] = true; if (drafted) answers[id] = mine; }
+      else answers[id] = mineCounts ? mine : server?.response;
+    } else if (server && nothingNew(draft, id, Boolean(said))) { // the server knew all this device has: what it holds now is newer
       if (server.self_report === UNSURE) { unsure[id] = true; if (drafted) answers[id] = mine; } else answers[id] = server.response;
     } else if (said) {
       const newer = server && itemKind(q, server.response, server.self_report) === 'counted' && !(said.marks ?? []).includes(itemMark(server.response));

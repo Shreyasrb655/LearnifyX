@@ -39,9 +39,13 @@ for (const [name, first] of Object.entries(cases)) test(`stale: ${name}`, { tag:
 test('stale: the timer hands in from the old page', { tag: '@phone' }, async ({ browser }) => {
   const u = await student({ cleared: false }); const at = await ok('POST', '/assessments/evaluation/start', { token: u.token });
   const A = await open(browser, u); const B = await open(browser, u); // A stays open and online, B does the work
-  for (let i = 0, n = 0; i < 11 && n < 7; i += 1) { await B.go(i); await answer(B.page); n += 1; } await B.page.waitForTimeout(1500);
+  for (const i of [0, 1]) { await B.go(i); await B.answer(); }
+  // Five more in B's name over a connection of its own: clicking through them took three minutes in WebKit on GitHub.
+  const [[{ page }]] = await db().query('SELECT active_page page FROM assessment_attempts WHERE id = ?', [at.attempt_id]); const line = await connect(u.token); const right = await allRight(at.questions);
+  for (let i = 2; i < 7; i += 1) expect((await ask(line, 'test:answer', { attemptId: at.attempt_id, page, questionId: right[i].question_id, index: i, response: right[i].response })).ok).toBe(true);
+  line.close();
   const saved = (await db().query("SELECT COUNT(*) n FROM test_live_answers WHERE attempt_id = ? AND response <> 'null'", [at.attempt_id]))[0][0].n; await B.ctx.close(); // the phone is put away
-  expect(Number(saved)).toBe(7); await timeIsUp(A); // only now: seven answers take longer than any fixed time in a slow browser
+  expect(Number(saved)).toBe(7); await db().query('UPDATE assessment_attempts SET started_at = TIMESTAMPADD(SECOND, -time_limit_seconds - 2, NOW()) WHERE id = ?', [at.attempt_id]); await timeIsUp(A); // only now: seven answers take longer than any fixed time in a slow browser
   await expect.poll(async () => (await db().query('SELECT status FROM assessment_attempts WHERE id = ?', [at.attempt_id]))[0][0].status, { timeout: 90000 }).not.toBe('in_progress');
   const [[r]] = await db().query('SELECT status, ended_reason, score_pct, (SELECT COUNT(*) FROM assessment_answers x WHERE x.attempt_id = a.id AND x.response IS NOT NULL) n FROM assessment_attempts a WHERE id = ?', [at.attempt_id]);
   await A.ctx.close(); expect(Number(r.n)).toBe(Number(saved));
@@ -109,7 +113,9 @@ test('stale: an answer entered and emptied at once on a new test is nothing: aft
 });
 test('stale: a confirmation that arrives late, for an older message, does not count', async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
-  await A.go(5); A.held = []; await atOnce(A, 'step', 'step'); await A.page.waitForTimeout(1500); const first = await row(id, 5); expect(first).toContain('Forward'); expect(A.held.length).toBe(1);
+  // Only once the page has joined: the confirmation of that is not one of an answer.
+  await A.go(5); await expect.poll(async () => (await db().query("SELECT COUNT(*) n FROM test_events WHERE attempt_id = ? AND type = 'connected'", [id]))[0][0].n).toBeGreaterThan(0); await A.page.waitForTimeout(500);
+  A.held = []; await atOnce(A, 'step', 'step'); await A.page.waitForTimeout(1500); const first = await row(id, 5); expect(first).toContain('Forward'); expect(A.held.length).toBe(1);
   const older = A.held; A.held = null; await A.answer(); expect(await row(id, 5)).not.toBe(first); // the newer one, confirmed at once
   A.held = older; A.release(); await A.page.waitForTimeout(300); A.dead = true;
   const B = await open(browser, u); await B.go(5); await B.answer(); const now = await row(id, 5);
@@ -151,7 +157,7 @@ test('stale: the student\'s own hand-in names no saved answers: what the page sh
   const u = await student({ cleared: false }); const A = await open(browser, u); let body = null;
   A.page.on('request', (r) => { if (/\/submit$/.test(r.url())) body = r.postDataJSON(); });
   await A.go(5); await A.answer(); await A.page.getByTestId('finish-now').click(); await A.page.getByTestId('submit-anyway').click();
-  await expect(A.page.getByTestId('eval-not-accepted')).toBeVisible(); expect(Object.keys(body)).toEqual(['answers']); await A.ctx.close();
+  await expect(A.page.getByTestId('eval-not-accepted')).toBeVisible(); expect(Object.keys(body)).toEqual(['answers', 'page']); await A.ctx.close();
 });
 
 const BASICS = ["Let's start from the basics.", 'Start learning']; const OPEN = ['Your lessons are open.', 'Continue learning'];

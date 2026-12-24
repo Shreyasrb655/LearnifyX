@@ -29,7 +29,7 @@ export const classTestAdmin = {
 export const classTestStudent = {
   mine: () => api.get('/class-tests/mine').then((res) => res.data),
   get: (id) => api.get(`/class-tests/${id}`).then((res) => res.data),
-  join: (id) => api.post(`/class-tests/${id}/join`).then((res) => res.data),
+  join: (id, opening) => api.post(`/class-tests/${id}/join`, opening).then((res) => res.data),
   result: (id) => api.get(`/class-tests/${id}/result`).then((res) => res.data),
 };
 

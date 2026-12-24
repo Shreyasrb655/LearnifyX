@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { openSocket, request } from '../../services/socket';
 import { deviceHints } from '../../services/deviceHints';
 import { assessmentService } from '../../services/assessmentService';
-import { ON_ITS_WAY, clearDraft, savedKeys } from '../assessment/assessmentUtils';
+import { clearDraft, onItsWay, savedKeys, watchDraft } from '../assessment/assessmentUtils';
 import { UNSURE, itemMark } from '../tasks/logic/selfReport.js';
 import { addMark, confirmMark } from '../evaluation/attemptState.js';
 
@@ -19,12 +19,16 @@ const ANSWER_DEBOUNCE_MS = 700;
  * saved, a ref by question id: what the server confirmed last (savedAtStart when the page opens). When the page still shows exactly
  * that, it has nothing new: sent again after a lost connection it is marked as a replay, and it never takes the place of
  * what another device saved since. The timer's hand-in uses the same (settledIds). While a change is on its way: ON_ITS_WAY.
- * Returns { limitSeconds, addedMinutes, ended } to merge into the runner.
+ * One page at a time: every message carries the page's name, and moved is true once the test was opened somewhere else. From
+ * then on nothing is sent (the server would refuse it); stop() is for the runner, when its hand-in is refused.
+ * Returns { limitSeconds, addedMinutes, ended, moved, stop } to merge into the runner.
  */
 export function useLiveTest({ attempt, index, answers, unsure = null, marks = null, saved = null, onConfirmed = null, enabled = true }) {
   const attemptId = attempt?.attempt_id;
   const active = Boolean(enabled && attempt?.monitored && attemptId);
   const socketRef = useRef(null);
+  const page = attempt?.page ?? null;
+  const self = useMemo(() => ({ attemptId, ...(page ? { page } : {}) }), [attemptId, page]);
   const [limitSeconds, setLimitSeconds] = useState(attempt?.time_limit_seconds ?? null);
   const [addedMinutes, setAddedMinutes] = useState(null);
   const [ended, setEnded] = useState(false);
@@ -42,6 +46,17 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
   const pending = useRef({});
   const queued = useRef({});
   const messageNo = useRef(0);
+  const [moved, setMoved] = useState(false);
+  const stopped = useRef(false); // the same as moved, at once
+  const stop = useCallback(() => {
+    stopped.current = true;
+    Object.values(pending.current).forEach(clearTimeout);
+    queued.current = {};
+    sessionStorage.removeItem(`lx_away_${attemptId}`); // not in use: leaving this page is not leaving the test
+    setWarning(null);
+    setMoved(true);
+  }, [attemptId]);
+  useEffect(() => (active && page ? watchDraft(attemptId, page, stop) : undefined), [active, attemptId, page, stop]);
   const latest = useRef({}); // question id: its last message. Only that one's confirmation says what the server holds
   const confirmed = useRef(onConfirmed);
   useEffect(() => { confirmed.current = onConfirmed; }, [onConfirmed]);
@@ -50,13 +65,14 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
   const send = useCallback((qid, i, key, response, replay = false) => {
     clearTimeout(pending.current[qid]);
     delete queued.current[qid];
+    if (stopped.current) return;
     sent.current[qid] = key;
-    const message = { attemptId, questionId: qid, index: i, response, ...(replay ? { replay: true } : {}) };
+    const message = { ...self, questionId: qid, index: i, response, ...(replay ? { replay: true } : {}) };
     const n = messageNo.current += 1;
     latest.current[qid] = n;
-    if (saved && !replay) saved.current[qid] = ON_ITS_WAY;
+    if (saved && !replay) saved.current[qid] = onItsWay(saved.current[qid]);
     // An SQL check can confirm an older message after a newer one.
-    const noted = (res) => { if (!res?.ok || !socketRef.current) return false; if (saved && latest.current[qid] === n) saved.current[qid] = key; return true; };
+    const noted = (res) => { if (res?.code === 'TEST_MOVED') stop(); if (!res?.ok || !socketRef.current) return false; if (saved && latest.current[qid] === n) saved.current[qid] = key; return true; };
     if (!marks) { socketRef.current?.emit('test:answer', message, (res) => { if (noted(res)) confirmed.current?.(); }); return; }
     const said = key === UNSURE ? UNSURE : null;
     const known = marks.current[qid] ?? [];
@@ -66,7 +82,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       marks.current[qid] = confirmMark(marks.current[qid], n);
       confirmed.current?.();
     });
-  }, [attemptId, marks, saved]);
+  }, [self, marks, saved, stop]);
   // After every (re)connect: what was sent while the connection was lost may never have arrived, so every answer on
   // the page goes again, also one that was cleared. The server skips what it has already.
   const sendAll = useCallback(() => {
@@ -77,8 +93,8 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       const key = said ? UNSURE : JSON.stringify(value);
       send(q.question_id, i, key, value, saved?.current[q.question_id] === key);
     });
-    socketRef.current?.emit('test:position', { attemptId, index: onScreen.current.index });
-  }, [attempt, attemptId, saved, send]);
+    socketRef.current?.emit('test:position', { ...self, index: onScreen.current.index });
+  }, [attempt, self, saved, send]);
 
   // Connection, focus and idle.
   useEffect(() => {
@@ -98,11 +114,16 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     // Runs on every (re)connect, so a dropped connection re-joins the room and catches up on messages.
     const join = async () => {
       const device = await deviceHints();
-      const res = await request(socket, 'test:join', { attemptId, device });
+      const res = await request(socket, 'test:join', { ...self, device });
+      if (res?.ok && res.time_limit_seconds != null) setLimitSeconds(res.time_limit_seconds); // time added while the connection was lost
+      if (res?.moved) { stop(); return; }
       if (res?.ok) receive(res.messages);
       sendAll();
     };
+    /** Only the page in use reports anything. */
+    const report = (event, payload) => { if (!stopped.current) socket.emit(event, { ...self, ...payload }); };
     socket.on('connect', join);
+    socket.on('test:moved', (m) => { if (Number(m.attempt_id) === Number(attemptId)) stop(); });
     socket.on('test:message', (m) => {
       if (Number(m.attempt_id) === Number(attemptId)) receive([m.message]);
     });
@@ -113,7 +134,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     });
     socket.on('test:ended', (m) => {
       if (Number(m.attempt_id) !== Number(attemptId)) return;
-      setEnded(m.reason === 'left_window' ? { reason: 'left_window', count: m.count, max: m.max } : true);
+      setEnded(m.reason === 'left_window' ? { reason: 'left_window', count: m.count, max: m.max } : m.reason === 'submitted' ? { reason: 'submitted' } : true);
     });
     socket.on('test:warning', (m) => {
       if (Number(m.attempt_id) !== Number(attemptId)) return;
@@ -133,10 +154,10 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     const reportAway = async () => {
       const since = Number(sessionStorage.getItem(awayKey));
       sessionStorage.removeItem(awayKey);
-      if (!since) return;
+      if (!since || stopped.current) return;
       const ms = Date.now() - since;
       if (ms <= 2000) return; // short switches are ignored (the server checks again)
-      const res = await request(socket, 'test:away', { attemptId, ms }, 15000);
+      const res = await request(socket, 'test:away', { ...self, ms }, 15000);
       if (!res?.ok || !res.counted) return;
       setPolicy((p) => ({ ...(p ?? {}), count: res.count, max: res.max }));
       if (res.auto_submitted) setEnded({ reason: 'left_window', count: res.count, max: res.max });
@@ -145,7 +166,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     // Unloading fires pagehide and then visibilitychange(hidden): remember it so a reload is not a switch.
     let unloading = false;
     const onAwayVisibility = () => {
-      if (document.hidden) { if (!unloading && !sessionStorage.getItem(awayKey)) sessionStorage.setItem(awayKey, String(Date.now())); }
+      if (document.hidden) { if (!stopped.current && !unloading && !sessionStorage.getItem(awayKey)) sessionStorage.setItem(awayKey, String(Date.now())); }
       else { unloading = false; reportAway(); }
     };
     const onPageHide = () => { unloading = true; sessionStorage.removeItem(awayKey); };
@@ -155,7 +176,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     const onAwayBlur = () => {
       clearTimeout(awayBlur);
       awayBlur = setTimeout(() => {
-        if (!unloading && !document.hasFocus() && !sessionStorage.getItem(awayKey)) sessionStorage.setItem(awayKey, String(Date.now()));
+        if (!stopped.current && !unloading && !document.hasFocus() && !sessionStorage.getItem(awayKey)) sessionStorage.setItem(awayKey, String(Date.now()));
       }, 100);
     };
     const onAwayFocus = () => { clearTimeout(awayBlur); if (!document.hidden) reportAway(); };
@@ -173,7 +194,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       const now = state === 'regained';
       if (now === focused) return;
       focused = now;
-      socket.emit('test:focus', { attemptId, state, via });
+      report('test:focus', { state, via });
     };
     const onVisibility = () => focus(document.hidden ? 'lost' : 'regained', 'visibility');
     // A tab switch fires blur just before visibilitychange: wait a moment so it is reported as one.
@@ -185,12 +206,12 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     let lastInput = Date.now();
     const onInput = () => {
       lastInput = Date.now();
-      if (idle) { idle = false; socket.emit('test:idle', { attemptId, state: 'active' }); }
+      if (idle) { idle = false; report('test:idle', { state: 'active' }); }
     };
     const timer = setInterval(() => {
       if (!idle && Date.now() - lastInput >= IDLE_AFTER_MS) {
         idle = true;
-        socket.emit('test:idle', { attemptId, state: 'idle', seconds: Math.round((Date.now() - lastInput) / 1000) });
+        report('test:idle', { state: 'idle', seconds: Math.round((Date.now() - lastInput) / 1000) });
       }
     }, 5000);
     const inputs = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'];
@@ -217,18 +238,18 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [active, attemptId, isClassTest, sendAll]);
+  }, [active, attemptId, self, isClassTest, sendAll, stop]);
 
   // The question on screen. A debounced answer still waiting is sent first: sent after the move, its
   // index (the question answered) would put the teacher's "task x of n" back on the previous task.
   useEffect(() => {
-    if (!active || !socketRef.current) return;
+    if (!active || !socketRef.current || stopped.current) return;
     for (const now of Object.values(queued.current)) now();
-    socketRef.current.emit('test:position', { attemptId, index });
-  }, [active, attemptId, index]);
+    socketRef.current.emit('test:position', { ...self, index });
+  }, [active, self, index]);
 
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active || moved) return undefined;
     const ids = (attempt.questions ?? []).map((q) => q.question_id);
     for (const [i, qid] of ids.entries()) {
       const said = Boolean(unsure?.[qid]);
@@ -241,7 +262,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       pending.current[qid] = setTimeout(queued.current[qid], ANSWER_DEBOUNCE_MS);
     }
     return undefined;
-  }, [active, attempt, answers, unsure, send]);
+  }, [active, moved, attempt, answers, unsure, send]);
 
   const markSeen = (ids) => {
     if (!ids.length) return;
@@ -252,6 +273,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
   return {
     messages: active ? messages : [], markSeen,
     limitSeconds: active ? limitSeconds : (attempt?.time_limit_seconds ?? null), addedMinutes, ended,
+    moved, stop,
     warning: active ? warning : null, dismissWarning: () => setWarning(null), policy: active && isClassTest ? policy : null,
   };
 }
@@ -264,7 +286,8 @@ export function useEndedByAdmin(ended, attemptId, onComplete) {
     done.current = true;
     clearDraft(attemptId);
     // class-fix Part 4: ended by the tab-switch policy rather than by a teacher.
-    const opts = ended?.reason === 'left_window' ? { leftWindow: ended } : { endedByAdmin: true };
+    // 'submitted': the student handed it in on the page that is in use, this one was paused.
+    const opts = ended?.reason === 'left_window' ? { leftWindow: ended } : ended?.reason === 'submitted' ? { alreadySubmitted: true } : { endedByAdmin: true };
     assessmentService.getResult(attemptId)
       .then((r) => onComplete(r.data, opts))
       .catch(() => onComplete(null, { alreadySubmitted: true, ...opts }));

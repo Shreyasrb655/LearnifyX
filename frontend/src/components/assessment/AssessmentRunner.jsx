@@ -7,8 +7,10 @@ import { ProgressBar } from '../ui/ProgressBar';
 import QuestionRenderer from './QuestionRenderer';
 import SteveHintButton from './SteveHintButton';
 import { hasVisual } from '../scene/visual/visualKinds';
-import { isAnswered, readDraft, saveDraft, startingAnswers, clearDraft, readCachedResult, cacheResult, savedAtStart, settledIds } from './assessmentUtils';
+import { isAnswered, readDraft, saveDraft, startingAnswers, clearDraft, cacheResult, savedAtStart, settledIds } from './assessmentUtils';
 import { useEndedByAdmin, useLiveTest } from '../live/useLiveTest';
+import { finishedElsewhere, useMovedHandIn } from '../live/movedTest';
+import TestMoved from '../live/TestMoved';
 import { LiveTestNotice } from '../live/LiveTestNotice';
 import { TabWarningModal } from '../live/TabWarningModal';
 
@@ -20,8 +22,9 @@ import { TabWarningModal } from '../live/TabWarningModal';
  * falling back to the locally cached one: onComplete(resultOrNull, { alreadySubmitted: true }).
  * vibrant: the page sits on a vibrant topic canvas (.scene-vibrant), so the header, progress, chips and
  * navigation use the chunky scene styles instead of the dark app cards.
+ * onContinue opens the test here again after it was opened somewhere else (TestMoved).
  */
-export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds = null, vibrant = false }) {
+export default function AssessmentRunner({ attempt, onComplete, onContinue, timeLimitSeconds = null, vibrant = false }) {
   const { attempt_id: attemptId, questions } = attempt;
   const [draft] = useState(() => readDraft(attemptId));
 
@@ -47,7 +50,11 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     shownAt.current = Date.now();
   }, [questions, index]);
 
-  const keepDraft = useCallback(() => saveDraft(attemptId, { index, answers, times: times.current ?? draft?.times ?? {}, saved: saved.current }), [attemptId, index, answers, draft]);
+  const opening = useRef(true); // the first save of this page takes the place of the draft it started from
+  const keepDraft = useCallback(() => {
+    saveDraft(attemptId, { index, answers, times: times.current ?? draft?.times ?? {}, saved: saved.current, page: attempt.page, seen: attempt.written_by ?? {} }, { opening: opening.current });
+    opening.current = false;
+  }, [attemptId, attempt.page, attempt.written_by, index, answers, draft]);
   useEffect(() => { keepDraft(); }, [keepDraft]);
 
   const goTo = (next) => {
@@ -59,9 +66,15 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
 
   // final-pass B4: a ref, not only state, so a double tap in one frame sends one request.
   const sending = useRef(false);
+  // Phase 13 C: a monitored test (topic visual test) is timed and watched live by admins.
+  const live = useLiveTest({ attempt, index, answers, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
+  const { stop, moved } = live;
+  // Handed in here, ended by a teacher, handed in somewhere else: whichever is first, once.
+  const over = useRef(false);
+  const complete = useCallback((...args) => { if (!over.current) { over.current = true; onComplete(...args); } }, [onComplete]);
   const expired = useRef(false); // the timer handed in; also when that failed and the student presses the button
   const submit = useCallback(async ({ timedOut = false } = {}) => {
-    if (submitting || sending.current) return;
+    if (submitting || sending.current || moved) return; // paused: useMovedHandIn asks for what is saved
     if (timedOut === true) expired.current = true;
     sending.current = true;
     flushTime();
@@ -75,22 +88,19 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
         time_taken: Math.round(times.current?.[q.question_id] ?? 0),
       }));
     try {
-      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, null, saved.current) : null);
+      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, null, saved.current) : null, { page: attempt.page });
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
-      onComplete(res.data, { timedOut: timedOut === true });
+      complete(res.data, { timedOut: timedOut === true });
     } catch (err) {
-      if (err.response?.status === 409) {
-        clearDraft(attemptId);
-        const stored = await assessmentService.getResult(attemptId).then((r) => r.data).catch(() => null);
-        onComplete(stored ?? readCachedResult(attemptId), { alreadySubmitted: true });
-        return;
-      }
-      setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
+      const refused = err.response?.data?.code === 'TEST_MOVED'; // open somewhere else since: nothing from here was handed in
+      if (err.response?.status === 409 && !refused) { await finishedElsewhere(attemptId, complete); return; }
+      if (refused) stop();
+      else setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
       sending.current = false;
       setSubmitting(false);
     }
-  }, [submitting, flushTime, questions, answers, attemptId, onComplete]);
+  }, [submitting, moved, flushTime, questions, answers, attemptId, attempt.page, complete, stop]);
 
   // Latest submit for the timer's expiry callback without restarting the timer.
   const submitRef = useRef(submit);
@@ -98,9 +108,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     submitRef.current = submit;
   }, [submit]);
   const onExpire = useCallback(() => submitRef.current({ timedOut: true }), []);
-  // Phase 13 C: a monitored test (topic visual test) is timed and watched live by admins.
-  const live = useLiveTest({ attempt, index, answers, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
-  useEndedByAdmin(live.ended, attemptId, onComplete);
+  useEndedByAdmin(live.ended, attemptId, complete);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
     startedAt: attempt.started_at,
     serverTime: attempt.server_time,
@@ -108,6 +116,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
     onExpire,
     running: !submitting,
   });
+  useMovedHandIn({ moved: live.moved, timeIsUp: remainingSeconds === 0, attempt, onComplete: complete });
 
   const question = questions[index];
   const answeredCount = questions.filter((q) => isAnswered(answers[q.question_id])).length;
@@ -120,6 +129,7 @@ export default function AssessmentRunner({ attempt, onComplete, timeLimitSeconds
   // logic-fixes 1.2: no hints in any monitored test (class tests, visual topic tests, evaluation).
   const hintsAllowed = attempt.kind === 'topic' && attempt.test_pool !== 'visual';
 
+  if (live.moved) return <TestMoved attemptId={attemptId} remainingSeconds={remainingSeconds} vibrant={vibrant} onContinue={onContinue} onComplete={complete} />;
   return (
     // data-steve-avoid: the wandering Steve never sits on the running test.
     <div className="space-y-6" data-steve-avoid>

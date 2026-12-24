@@ -5,13 +5,15 @@ import { assessmentService } from '../../services/assessmentService';
 import { useElapsedTimer, formatSeconds } from '../../hooks/useElapsedTimer';
 import { useMediaQuery } from '../scene/engine/useMediaQuery';
 import { topicVars } from '../scene/topicTheme';
-import { readDraft, saveDraft, clearDraft, readCachedResult, cacheResult, savedAtStart, settledIds } from '../assessment/assessmentUtils';
+import { readDraft, saveDraft, clearDraft, cacheResult, savedAtStart, settledIds } from '../assessment/assessmentUtils';
 import { UNSURE, itemMark } from '../tasks/logic/selfReport.js';
 import { attemptState, countsText, neededAnswers, notCountedHint, shortfallText, startingState } from './attemptState';
 import EvalQuestion from './EvalInteractive';
 import EvalCoach from './EvalCoach';
 import { coachLine, IDLE_STEPS } from './coachLines';
 import { useEndedByAdmin, useLiveTest } from '../live/useLiveTest';
+import { finishedElsewhere, useMovedHandIn } from '../live/movedTest';
+import TestMoved from '../live/TestMoved';
 import { LiveTestNotice } from '../live/LiveTestNotice';
 
 /**
@@ -23,6 +25,7 @@ import { LiveTestNotice } from '../live/LiveTestNotice';
  * started one shows as in progress and stays in this device's draft.
  * Phase 1C: "I don't know this yet" is a fourth state. The work already done stays here and comes back when it is pressed
  * again; while it is chosen, only the choice is sent, never that work.
+ * onContinue opens the test here again after it was opened somewhere else (TestMoved).
  */
 
 /** The dots tell the four states apart by a sign too, not only by colour. */
@@ -86,7 +89,7 @@ export const EVAL_THEME_TOPIC = 42;
 const unansweredText = (n) => (n === 1 ? '1 question is unanswered.' : `${n} questions are unanswered.`);
 const unsureText = (n) => `${n === 1 ? '1 question is' : `${n} questions are`} marked "I don't know this yet".`;
 
-export default function EvaluationRunner({ attempt, onComplete, onPause }) {
+export default function EvaluationRunner({ attempt, onComplete, onPause, onContinue }) {
   const { attempt_id: attemptId, questions } = attempt;
   const [draft] = useState(() => readDraft(attemptId));
   const [index, setIndex] = useState(() => Math.min(draft?.index ?? 0, questions.length - 1));
@@ -115,10 +118,14 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
     times.current[id] = (times.current[id] ?? 0) + (Date.now() - shownAt.current) / 1000;
     shownAt.current = Date.now();
   }, [questions, index]);
-  const keepDraft = useCallback(() => saveDraft(attemptId, {
-    index, answers, times: times.current, saved: saved.current,
-    unsure: Object.fromEntries(Object.entries(unsure).map(([id, on]) => [id, on ? { marks: (marks.current[id] ?? []).map((e) => e.mark) } : null])),
-  }), [attemptId, index, answers, unsure]);
+  const opening = useRef(true); // the first save of this page takes the place of the draft it started from
+  const keepDraft = useCallback(() => {
+    saveDraft(attemptId, {
+      index, answers, times: times.current, saved: saved.current, page: attempt.page, seen: attempt.written_by ?? {},
+      unsure: Object.fromEntries(Object.entries(unsure).map(([id, on]) => [id, on ? { marks: (marks.current[id] ?? []).map((e) => e.mark) } : null])),
+    }, { opening: opening.current });
+    opening.current = false;
+  }, [attemptId, attempt.page, attempt.written_by, index, answers, unsure]);
   useEffect(() => { keepDraft(); }, [keepDraft]);
 
   // ---------- Steve: progress, time and effort only ----------
@@ -200,9 +207,15 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   // ---------- submit (same payload and fallbacks as AssessmentRunner) ----------
   // final-pass B4: a ref, not only state, so a double tap in one frame sends one request.
   const sending = useRef(false);
+  // Phase 13 C: admins watch this test live (events only; nothing about answers comes back here).
+  const live = useLiveTest({ attempt, index, answers, unsure, marks, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
+  const { stop, moved } = live;
+  // Handed in here, ended by a teacher, handed in somewhere else: whichever is first, once.
+  const over = useRef(false);
+  const complete = useCallback((...args) => { if (!over.current) { over.current = true; onComplete(...args); } }, [onComplete]);
   const expired = useRef(false); // the timer handed in; also when that failed and the student presses the button
   const submit = useCallback(async ({ timedOut = false } = {}) => {
-    if (submitting || sending.current) return;
+    if (submitting || sending.current || moved) return; // paused: useMovedHandIn asks for what is saved
     if (timedOut === true) expired.current = true;
     sending.current = true;
     flushTime();
@@ -214,25 +227,20 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
       return st === 'counted' ? [{ question_id: q.question_id, response: answers[q.question_id], time_taken: Math.round(times.current[q.question_id] ?? 0) }] : [];
     });
     try {
-      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, unsure, saved.current) : null);
+      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, unsure, saved.current) : null, { page: attempt.page });
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
-      onComplete(res.data, { timedOut: timedOut === true });
+      complete(res.data, { timedOut: timedOut === true });
     } catch (err) {
-      if (err.response?.status === 409) {
-        clearDraft(attemptId);
-        const stored = await assessmentService.getResult(attemptId).then((r) => r.data).catch(() => null);
-        onComplete(stored ?? readCachedResult(attemptId), { alreadySubmitted: true });
-        return;
-      }
-      setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
+      const refused = err.response?.data?.code === 'TEST_MOVED'; // open somewhere else since: nothing from here was handed in
+      if (err.response?.status === 409 && !refused) { await finishedElsewhere(attemptId, complete); return; }
+      if (refused) stop();
+      else setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
       sending.current = false;
       setSubmitting(false);
     }
-  }, [submitting, flushTime, questions, answers, unsure, attemptId, onComplete]);
+  }, [submitting, moved, flushTime, questions, answers, unsure, attemptId, attempt.page, complete, stop]);
 
-  // Phase 13 C: admins watch this test live (events only; nothing about answers comes back here).
-  const live = useLiveTest({ attempt, index, answers, unsure, marks, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
   const submitRef = useRef(submit);
   useEffect(() => { submitRef.current = submit; }, [submit]);
   // Time's up: submit what's answered, no confirmation (unanswered topics stay Not assessed).
@@ -240,7 +248,8 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
     startedAt: attempt.started_at, serverTime: attempt.server_time, limitSeconds: live.limitSeconds, onExpire, running: !submitting,
   });
-  useEndedByAdmin(live.ended, attemptId, onComplete);
+  useEndedByAdmin(live.ended, attemptId, complete);
+  useMovedHandIn({ moved: live.moved, timeIsUp: remainingSeconds === 0, attempt, onComplete: complete });
   const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
   const unanswered = questions.length - answeredCount;
   const short = answeredCount < needed;
@@ -259,6 +268,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause }) {
 
   const coachEl = <EvalCoach line={coach} layout={wide ? 'side' : 'strip'} />;
 
+  if (live.moved) return <TestMoved attemptId={attemptId} remainingSeconds={remainingSeconds} vibrant onContinue={onContinue} onComplete={complete} />;
   return (
     <div className="scene-surface scene-vibrant space-y-5" style={topicVars(EVAL_THEME_TOPIC)} data-steve-avoid data-testid="eval-runner"
       data-index={index} data-topic={question.topic_id}>

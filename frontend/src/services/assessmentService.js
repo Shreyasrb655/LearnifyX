@@ -17,16 +17,18 @@ const dropMastery = () => { mastery = null; };
 export const assessmentService = {
   // eval-gate: { required, reason, message?, notice?, in_progress? } (admins: never required).
   getEvaluationStatus: () => api.get('/assessments/evaluation/status').then((res) => res.data),
-  startEvaluation: () => api.post('/assessments/evaluation/start').then((res) => res.data),
+  // opening: assessmentUtils.openingOf(), what this page says about itself.
+  startEvaluation: (opening) => api.post('/assessments/evaluation/start', opening).then((res) => res.data),
   // pool: 'standard' (the text test) or 'visual' (the topic's scene questions); same grading either way.
-  startTopicTest: (topicId, pool = 'standard') =>
-    api.post(`/assessments/topic/${topicId}/start`, pool === 'visual' ? { pool } : {}).then((res) => res.data),
+  startTopicTest: (topicId, pool = 'standard', opening = {}) =>
+    api.post(`/assessments/topic/${topicId}/start`, { ...(pool === 'visual' ? { pool } : {}), ...opening }).then((res) => res.data),
   // { standard, visual } question counts: a topic with a visual pool opens the visual test by default.
   getTopicTestPools: (topicId) => api.get(`/assessments/topic/${topicId}/pools`).then((res) => res.data),
   // useSaved, only from the timer: questions where the answer the server has saved counts, not this page's.
-  submit: (attemptId, answers, useSaved = null) => {
+  // page: the one that hands in (a page that is not in use any more is refused). savedOnly: hand in what is saved, once the time is up.
+  submit: (attemptId, answers, useSaved = null, { page = null, savedOnly = false } = {}) => {
     dropMastery();
-    return api.post(`/assessments/${attemptId}/submit`, { answers, ...(useSaved ? { use_saved: useSaved } : {}) }).then((res) => res.data).finally(dropMastery);
+    return api.post(`/assessments/${attemptId}/submit`, { answers, ...(useSaved ? { use_saved: useSaved } : {}), ...(page ? { page } : {}), ...(savedOnly ? { saved_only: true } : {}) }).then((res) => res.data).finally(dropMastery);
   },
   getResult: (attemptId) => api.get(`/assessments/${attemptId}`).then((res) => res.data),
   getMastery: sharedMastery,

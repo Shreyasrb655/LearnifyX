@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AlertCircle, ArrowLeft, CalendarClock, CheckCircle2, Clock, EyeOff, Loader2, Radio, Trophy } from 'lucide-react';
 import { classTestStudent, fmtCountdown, fmtTime, fmtWhen } from '../../services/classTestService';
+import { openingOf } from '../../components/assessment/assessmentUtils';
 import AssessmentRunner from '../../components/assessment/AssessmentRunner';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import { useSteveChatLock } from '../../components/steve/steveContext';
@@ -42,12 +43,13 @@ export default function ClassTestPage() {
     return () => { clearInterval(t); window.removeEventListener(CLASS_TESTS_CHANGED, loadResult); };
   }, [done, result?.ready, loadResult]);
 
+  /** Opens the test on this page; from then on another page that has it open is paused. */
+  const open = async (attemptId = null) => { const r = await classTestStudent.join(id, openingOf(attemptId)); setAttempt(r.data); };
   const join = async () => {
     setPhase('joining');
     setError('');
     try {
-      const r = await classTestStudent.join(id);
-      setAttempt(r.data);
+      await open();
       setPhase('running');
     } catch (e) {
       setError(e.response?.data?.message ?? 'Could not join. Try again.');
@@ -93,7 +95,7 @@ export default function ClassTestPage() {
       {phase === 'running' && attempt ? (
         <>
           {attempt.resumed && <p className="text-sm font-semibold text-accent-ink">Welcome back: your test is resumed where you left it.</p>}
-          <AssessmentRunner attempt={attempt} onComplete={onComplete} />
+          <AssessmentRunner key={attempt.page} attempt={attempt} onComplete={onComplete} onContinue={() => open(attempt.attempt_id)} />
         </>
       ) : done ? (
         <ResultView notice={notice || (mine?.ended_reason === 'left_window' ? 'Your test was submitted automatically because you left the test window too many times.' : '')} result={result} test={test} />

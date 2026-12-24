@@ -136,3 +136,53 @@ test('the counts and the way on are said without right, wrong or "failed"', () =
   assert.match(honest, /3 of 11 questions attempted, 4 marked .* One answer is still in progress\. You can also hand it in like this\. .* counts toward starting from the basics\.$/);
   assert.doesNotMatch(honest, /wrong|fail|weak|unlocked|open/i);
 });
+
+// ---------- PHASE1C_ONE_PAGE.md: one page at a time, and whose draft counts ----------
+test('onItsWay keeps what was confirmed before behind the sign, however many changes follow; it is never "nothing new"', () => {
+  assert.deepEqual([utils.onItsWay(key(X)), utils.onItsWay(utils.onItsWay(key(X))), utils.onItsWay('null'), utils.onItsWay(undefined), utils.onItsWay('?')], [`?${key(X)}`, `?${key(X)}`, '?null', '?', '?']);
+  for (const v of [X, null]) assert.equal(utils.nothingNew({ answers: { 1: v }, saved: { 1: utils.onItsWay(key(v)) } }, 1), false);
+  assert.deepEqual(utils.settledIds([{ question_id: 1 }], { 1: X }, null, { 1: utils.onItsWay(key(X)) }), []);
+});
+
+test('a draft that was overtaken: what the server holds counts, unless this question was changed here and nobody touched it since', () => {
+  // [draft shows, "unsure", confirmed to this page, server holds, what the page starts with]
+  const say = (v) => (v === UNSURE ? UNSURE : v === undefined ? null : { response: v }); const no = Symbol('no row');
+  for (const [shows, said, from, held, want, why] of [
+    [null, false, key(X), Z, Z, 'GPT 1C-04: emptied without a connection, answered elsewhere since'],
+    [F, false, key(X), Z, Z, 'an old fragment'], [X, true, key(X), Z, Z, 'an old "unsure"'], [Z, false, key(X), F, F, 'its own real answer: the other device came later'],
+    [X, false, key(X), no, undefined, 'B08: emptied elsewhere since'], [X, false, key(X), UNSURE, 'unsure', 'B09'],
+    [null, false, key(X), X, undefined, 'B07: emptied here, nobody touched it'], [Z, false, key(X), X, Z, 'changed here'], [X, true, key(X), X, 'unsure', 'unsure chosen here'], [X, false, 'unsure', UNSURE, X, 'taken back here'],
+    [X, false, 'null', no, X, 'answered here only'], [null, true, 'null', no, 'unsure', 'the same with "unsure"'], [Z, false, `?${key(X)}`, X, Z, 'on its way, never arrived'], [Z, false, `?${key(X)}`, F, F, 'on its way, but another device was there'],
+    [X, false, undefined, no, X, 'a draft that does not know: only where nobody has answered'], [null, false, undefined, Z, Z, 'the same, emptied'], [X, false, '?', Z, Z, 'nor from "?"'],
+  ]) {
+    const attempt = { page: 'b', overtaken: true, draft_page: null, questions: [robot], saved_answers: held === no ? [] : [{ question_id: 1, ...say(held) }] };
+    const draft = { page: 'a', answers: { 1: shows }, unsure: { 1: said ? { marks: [itemMark(X)] } : null }, ...(from === undefined ? {} : { saved: { 1: from } }) };
+    const got = u.startingState(attempt, draft); assert.deepEqual(got.unsure[1] ? 'unsure' : got.answers[1] ?? undefined, want, why);
+    if (!said && held !== UNSURE && from !== 'unsure') assert.deepEqual(utils.startingAnswers(attempt, draft)[1] ?? undefined, want, `${why} (class and topic tests)`);
+    // Not overtaken (nobody else saved anything): all of the draft, whatever was confirmed.
+    if (from !== undefined && held === X && from.endsWith(key(X))) assert.deepEqual(u.startingState({ ...attempt, overtaken: false, draft_page: 'a' }, draft).answers[1] ?? null, shows, `${why}, current`);
+  }
+  assert.deepEqual([{ overtaken: true }, { overtaken: false, draft_page: 'x' }, { overtaken: false, draft_page: 'a' }, { overtaken: false, draft_page: null }, {}].map((a) => utils.isOvertaken(a, { page: 'a' })), [true, true, false, false, false]);
+  assert.deepEqual(utils.startingAnswers({ overtaken: true, questions: [robot], saved_answers: [{ question_id: 1, response: Z }] }, null), { 1: Z }, 'no draft');
+});
+
+test('the draft of a page that opened the test later is never written over, except by the next opening', () => {
+  const id = 77; const draft = (page, v) => ({ index: 0, answers: { 1: v }, page });
+  utils.saveDraft(id, draft('a', X), { opening: true }); utils.saveDraft(id, draft('a', Z)); assert.deepEqual(utils.readDraft(id).answers, { 1: Z });
+  utils.saveDraft(id, draft('b', X), { opening: true }); utils.saveDraft(id, draft('a', F)); assert.deepEqual([utils.readDraft(id).page, utils.readDraft(id).answers], ['b', { 1: X }]);
+  utils.saveDraft(id, draft('c', Z), { opening: true }); assert.equal(utils.readDraft(id).page, 'c');
+  utils.clearDraft(id); utils.saveDraft(id, draft('a', X)); assert.equal(utils.readDraft(id).page, 'a'); utils.clearDraft(id);
+});
+
+test('an opening names itself anew every time, and the drafts of this browser: at most 20, and none without storage', () => {
+  const real = globalThis.localStorage; const store = {}; const set = (value) => Object.defineProperty(globalThis, 'localStorage', { value, configurable: true, writable: true });
+  Object.defineProperties(store, { getItem: { value: (k) => store[k] ?? null } });
+  for (let i = 0; i < 25; i += 1) store[`learnifyx.assessment.${i}`] = JSON.stringify({ page: `page${i}`, answers: {} });
+  Object.assign(store, { 'learnifyx.assessment.90': '{"answers":{}}', 'learnifyx.assessment.91': 'broken', 'learnifyx.assessment-result.1': '{"page":"no"}', token: 'x' });
+  try {
+    set(store); const a = utils.openingOf(); const b = utils.openingOf(5);
+    assert.match(a.page, /^[a-z0-9]{8,20}$/); assert.notEqual(a.page, b.page); assert.deepEqual([a.attempt_id, b.attempt_id], [undefined, 5]);
+    assert.deepEqual(a.drafts, Array.from({ length: 20 }, (_, i) => `page${24 - i}`), 'the newest tests');
+    Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('blocked'); }, configurable: true }); assert.deepEqual(utils.openingOf().drafts, []);
+  } finally { set(real); }
+});
