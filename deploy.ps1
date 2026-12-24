@@ -39,7 +39,7 @@ $Branch = $null                 # the checked-out branch, read in step 0
 $ExpectedRollback = '1f87f0d'   # what origin/master (= live on Render) was when this script was last updated
 $Workflow = 'tests.yml'         # .github/workflows/tests.yml, name: tests
 $Migration = Join-Path $Root 'database\migrations\tidb_29_logic_fixes.sql'
-$BeginnerMigration = Join-Path $Root 'database\migrations\tidb_30_beginner_access.sql'   # Phase 1C: three nullable columns
+$BeginnerMigration = Join-Path $Root 'database\migrations\tidb_30_beginner_access.sql'   # Phase 1C: six nullable columns
 $LocalConfig = Join-Path $Root 'deploy.local.json'
 $TidbSqlMode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
 $SecretVars = @('DB_PASSWORD', 'SMOKE_ADMIN_EMAIL', 'SMOKE_ADMIN_PASSWORD')
@@ -357,7 +357,7 @@ try {
   if ($m30.Code -ne 0) { Stop-Deploy "tidb_30 stopped at a statement that failed (see ERROR above). Nothing is pushed; the live site is unchanged and works with or without these columns. Running the deploy again is safe. The backup is in $backupDir." }
   $added = @($m30.Text -split "`n" | Where-Object { $_ -cmatch '^OK\s+\[.*\bADD COLUMN\b' }).Count
   $already = @($m30.Text -split "`n" | Where-Object { $_ -cmatch '^ALREADY\s+\[.*\bADD COLUMN\b' }).Count
-  if ($added + $already -ne 3) { Stop-Deploy "tidb_30 should add 3 columns or find them there, but reported $added added and $already already applied. Stopping before any push; the backup is in $backupDir." }
+  if ($added + $already -ne 6) { Stop-Deploy "tidb_30 should add 6 columns or find them there, but reported $added added and $already already applied. Stopping before any push; the backup is in $backupDir." }
   $m30Ok = $(if ($added -eq 0) { 'already applied' } else { "$added column(s) added" + $(if ($already) { ", $already already there" } else { '' }) })
   Write-Log "  ok   tidb_30: $m30Ok"
   Set-State 'migration' "tidb_29: $mOk; tidb_30: $m30Ok"

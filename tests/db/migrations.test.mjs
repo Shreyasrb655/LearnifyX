@@ -76,8 +76,8 @@ test('every migration since 07 (and 02) can run again and loses no data', async 
   }
 });
 
-test('Phase 1C on a database with students, answers and results: three empty columns, nothing else changes, also when run again', async () => { // on the rows seeded above
-  const added = [['assessment_answers', 'self_report'], ['test_live_answers', 'self_report'], ['assessment_attempts', 'addressed_count']];
+test('Phase 1C on a database with students, answers and results: six empty columns, nothing else changes, also when run again', async () => { // on the rows seeded above
+  const added = [['assessment_answers', 'self_report'], ['test_live_answers', 'self_report'], ['assessment_attempts', 'addressed_count'], ['assessment_attempts', 'active_page'], ['assessment_attempts', 'current_pages'], ['test_live_answers', 'page']];
   for (const [t, c] of added) await conn.query(`ALTER TABLE ${t} DROP COLUMN ${c}`); // the database as it was before
   const [[u]] = await conn.query("SELECT id FROM users WHERE role = 'STUDENT' LIMIT 1");
   const [[q]] = await conn.query('SELECT id, topic_id FROM assessment_questions LIMIT 1');

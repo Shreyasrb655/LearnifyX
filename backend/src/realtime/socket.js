@@ -61,7 +61,7 @@ export function initSocket(httpServer) {
       if (!err?.statusCode || err.statusCode >= 500) {
         console.error('[socket] handler failed:', err?.code ?? '', err?.message, err?.sqlTemplate ? `SQL: ${err.sqlTemplate.replace(/\s+/g, ' ')}` : '');
       }
-      if (typeof ack === 'function') ack({ ok: false, message: err?.statusCode && err.statusCode < 500 ? err.message : 'That did not work. Please try again.' });
+      if (typeof ack === 'function') ack({ ok: false, message: err?.statusCode && err.statusCode < 500 ? err.message : 'That did not work. Please try again.', ...(err?.code === 'TEST_MOVED' ? { code: err.code } : {}) });
     }
   };
 
@@ -76,15 +76,18 @@ export function initSocket(httpServer) {
       return { cards: await live.liveCards() };
     }));
 
-    socket.on('test:join', handle(socket, async ({ attemptId, device }) => {
+    socket.on('test:join', handle(socket, async ({ attemptId, device, page }) => {
       if (user.role !== 'STUDENT') throw ApiError.forbidden('Students only');
       const id = Number(attemptId);
       // Validate first (theirs, monitored), then join: the room carries "time added" / "ended".
       const status = await live.canJoin(user, id);
       socket.join(live.attemptRoom(id));
       socket.data.attemptId = id;
-      const { messages } = await live.joinTest(user, id, { device, userAgent: socket.handshake.headers['user-agent'] });
-      return { status, messages };
+      socket.data.page = typeof page === 'string' ? page : null;
+      // Asked after joining the room: a page the test moved away from at this moment is told here or by test:moved.
+      const { messages, limit, moved } = await live.joinTest(user, id, { device, page: socket.data.page, userAgent: socket.handshake.headers['user-agent'] });
+      if (moved) live.becomeOlder(socket, id);
+      return { status, messages, ...(limit === undefined ? {} : { time_limit_seconds: limit }), ...(moved ? { moved: true } : {}) };
     }));
 
     // logic-fixes 3.4: delivered / seen receipts for teacher messages (students never send text).
@@ -105,7 +108,7 @@ export function initSocket(httpServer) {
 
     socket.on('test:leave', handle(socket, async () => {
       const id = socket.data.attemptId;
-      if (!id) return;
+      if (!id) return; // also an older page: closing its socket is all there is to do
       socket.leave(live.attemptRoom(id));
       socket.data.attemptId = null;
     }));

@@ -16,6 +16,15 @@ export const topicTestPoolValidator = [
   body('pool').optional({ values: 'null' }).isIn(['standard', 'visual']).withMessage('pool must be standard or visual')
 ];
 
+/** The name a page gives to one opening of a test (assessmentService.takeOver). A client from before this sends none. */
+const pageName = (v) => typeof v === 'string' && /^[a-z0-9]{8,20}$/.test(v);
+const pageValidator = body('page').optional({ values: 'null' }).custom(pageName).withMessage('page is not valid');
+export const openTestValidator = [
+  pageValidator,
+  body('drafts').custom((v) => v == null || (Array.isArray(v) && v.length <= 20 && v.every(pageName))).withMessage('drafts must be a short list of page names'),
+  body('attempt_id').optional({ values: 'null' }).custom((v) => Number.isInteger(v) && v > 0).withMessage('attempt_id must be a positive integer'),
+];
+
 const MAX_ANSWERS = 100;
 /** The size and shape of the answers, before anything looks at each of them. The student's page shows this message. */
 const answersInBounds = (req, res, next) => {
@@ -35,6 +44,9 @@ export const submitAttemptValidator = [
   body('answers.*.time_taken').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('time_taken must be a non-negative integer').toInt(),
   // The timer's hand-in: questions whose saved answer counts (liveTestService.withSaved).
   body('use_saved').custom((list) => list == null || (Array.isArray(list) && list.every((id) => Number.isInteger(id) && id > 0))).withMessage('use_saved must be a list of question ids'),
+  // The page of a test that is open somewhere else now, when the time is up: hand in what is saved, nothing from here.
+  body('saved_only').optional({ values: 'null' }).custom((v) => typeof v === 'boolean').withMessage('saved_only must be true or false'),
+  pageValidator,
   // Phase 1C: "I don't know this yet". Exactly 'unsure' or nothing (a list holding it is refused too).
   body('answers').custom((list) => !Array.isArray(list) || list.every((a) => validSelfReport(a?.self_report))).withMessage("self_report must be 'unsure' or left out")
 ];

@@ -194,16 +194,40 @@ const timeLimitFor = (kind, testPool) => (kind === 'evaluation' ? TEST_TIME_LIMI
 /**
  * A test that is opened again: the student's own answers the server holds (question id and response, nothing about
  * right or wrong). The page fills in what this device has no draft of: another phone, or emptied storage.
+ * written_by, for every question anything was saved of, also one that was emptied: the name of the page that did it last (takeOver).
  */
 async function resumedPayload(conn, attempt) {
   const questions = await servedQuestions(conn, attempt);
   const served = new Set(questions.map((q) => q.id));
-  const [rows] = await conn.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ? ORDER BY question_index, question_id', [attempt.id]);
+  const [rows] = await conn.execute('SELECT question_id, response, self_report, page FROM test_live_answers WHERE attempt_id = ? ORDER BY question_index, question_id', [attempt.id]);
   const saved = rows.map((r) => (r.self_report === UNSURE ? { question_id: Number(r.question_id), response: null, self_report: UNSURE }
     : { question_id: Number(r.question_id), response: parseJson(r.response) }))
     .filter((r) => served.has(r.question_id) && (r.self_report || (isAnswered(r.response) && !responseProblem(r.response))));
-  return { ...attemptPayload(attempt, questions, true), saved_answers: saved };
+  return { ...attemptPayload(attempt, questions, true), saved_answers: saved, written_by: Object.fromEntries(rows.map((r) => [r.question_id, r.page ?? null])) };
 }
+
+/** A 409 with a name the page can act on. */
+export const testMoved = () => Object.assign(ApiError.conflict('This test is open in another window or on another device.'), { code: 'TEST_MOVED' });
+const testFinished = () => Object.assign(ApiError.conflict('This test has already been handed in.'), { code: 'TEST_FINISHED' });
+
+/**
+ * One page at a time works on a running test: the last one that opened it. Every opening has its own name (`page`), and
+ * what an older one sends is refused (liveTestService), so a page that was left open can never undo newer work.
+ * current_pages: whose answers, as that browser keeps them, are not out of date: the page that saved something last, and
+ * every opening since. drafts are the names on what this browser keeps. When one of them is current, nobody else saved
+ * anything since: the page is told so (draft_page) and keeps all of its draft. Otherwise the test went on somewhere else
+ * (overtaken): what is saved here counts, and its draft only adds to it where nobody else saved that question since (written_by). When this reply is lost, the next opening is
+ * told the same.
+ * A client that gives no name (before this): both are empty, and the test takes answers from everybody, as it did.
+ */
+async function takeOver(conn, attempt, { page = null, drafts = [] } = {}) {
+  const current = page && attempt.current_pages ? attempt.current_pages.split(',') : [];
+  const draft = (drafts ?? []).find((d) => current.includes(d)) ?? null;
+  const next = page ? [...current.slice(0, 1), ...current.slice(1).slice(2 - MAX_CURRENT), page].join(',') : null;
+  await conn.execute('UPDATE assessment_attempts SET active_page = ?, current_pages = ? WHERE id = ?', [page, next, attempt.id]);
+  return page ? { page, draft_page: draft, overtaken: current.length > 0 && !draft } : {};
+}
+const MAX_CURRENT = 12; // names of at most 20 characters, in a column of 255
 
 function attemptPayload(attempt, questions, resumed) {
   const limit = attempt.time_limit_seconds == null ? null : Number(attempt.time_limit_seconds) + Number(attempt.extra_seconds ?? 0);
@@ -295,7 +319,7 @@ export async function buildTopicTestBlueprint(topicId, seed, conn = pool, testPo
  * Start (or resume) an attempt. An in-progress attempt of the same kind/topic is returned as-is,
  * so a refresh doesn't reshuffle. New attempts are inserted first so the attempt id seeds selection.
  */
-async function startAttempt(userId, kind, topicId = null, testPool = 'standard') {
+async function startAttempt(userId, kind, topicId = null, testPool = 'standard', opening = {}) {
   // A topic test is always the interactive ('visual') one; the evaluation is always stored as 'standard'.
   const poolName = kind === 'topic' ? 'visual' : 'standard';
   return withTransaction(async (conn) => {
@@ -308,8 +332,10 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
        ORDER BY id DESC LIMIT 1 FOR UPDATE`,
       [userId, kind, topicId, poolName]
     );
+    // "Continue here" and "Resume": that test, never a new one because it was handed in somewhere else since.
+    if (opening.attemptId && Number(existing?.id) !== Number(opening.attemptId)) throw testFinished();
     if (existing) {
-      const resumed = await resumedPayload(conn, existing);
+      const resumed = { ...await resumedPayload(conn, existing), ...await takeOver(conn, existing, opening) };
       if (kind !== 'evaluation' || resumed.questions.length) return resumed;
       // Every question of this evaluation was removed since: it can never be done, so it ends here and a new one starts.
       await conn.execute(
@@ -338,11 +364,12 @@ async function startAttempt(userId, kind, topicId = null, testPool = 'standard')
       [questions.length, JSON.stringify(questions.map((q) => q.id)), attemptId]
     );
     const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [attemptId]);
-    return attemptPayload(attempt, questions, false);
+    return { ...attemptPayload(attempt, questions, false), ...await takeOver(conn, attempt, opening) };
   });
 }
 
-export const startEvaluation = (userId) => startAttempt(userId, 'evaluation');
+/** opening: { page, drafts, attemptId }, see takeOver. */
+export const startEvaluation = (userId, opening) => startAttempt(userId, 'evaluation', null, 'standard', opening);
 
 /**
  * class-tests: join a class test. One attempt per student per class test (unique index): an
@@ -373,13 +400,13 @@ async function drawClassTestTasks(conn, classTest, userId) {
   return shuffled(picked, rand);
 }
 
-export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
+export async function startClassTestAttempt(userId, classTest, windowEndsAt, opening = {}) {
   return withTransaction(async (conn) => {
     const [[existing]] = await conn.execute(
       'SELECT * FROM assessment_attempts WHERE class_test_id = ? AND user_id = ? FOR UPDATE', [classTest.id, userId]);
     if (existing) {
       if (existing.status !== 'in_progress') throw ApiError.conflict('You have already taken this class test');
-      return resumedPayload(conn, existing);
+      return { ...await resumedPayload(conn, existing), ...await takeOver(conn, existing, opening) };
     }
     // logic-fixes 1.6: a new class test names topics + a number of tasks; each student gets their own
     // draw from the verified task bank, in their own order. (A class test made before that still lists its questions.)
@@ -401,10 +428,10 @@ export async function startClassTestAttempt(userId, classTest, windowEndsAt) {
       [userId, classTest.id, limit, served.length, JSON.stringify(served)]);
     const [[attempt]] = await conn.execute('SELECT * FROM assessment_attempts WHERE id = ?', [ins.insertId]);
     const questions = await servedQuestions(conn, attempt);
-    return attemptPayload(attempt, questions, false);
+    return { ...attemptPayload(attempt, questions, false), ...await takeOver(conn, attempt, opening) };
   }, { alsoRetry: ['ER_DUP_ENTRY'] });
 }
-export const startTopicTest = (userId, topicId, testPool = 'standard') => startAttempt(userId, 'topic', topicId, testPool);
+export const startTopicTest = (userId, topicId, testPool = 'standard', opening = {}) => startAttempt(userId, 'topic', topicId, testPool, opening);
 
 /**
  * How many active questions each topic-test pool holds, so the test page can open the visual test by
@@ -717,9 +744,9 @@ export function lateBySeconds(attempt) {
  * Nothing is written outside the transaction here; notifications about hand-ins are sent by the
  * callers after it commits (liveTestService strike hooks).
  */
-export async function submitAttempt(userId, attemptId, answers, { endedBy = null } = {}) {
+export async function submitAttempt(userId, attemptId, answers, { endedBy = null, mayHandIn = null } = {}) {
   const received = Date.now();
-  return inTurn(`${userId}:${attemptId}`, () => handInNow(userId, attemptId, answers, received, endedBy));
+  return inTurn(`${userId}:${attemptId}`, () => handInNow(userId, attemptId, answers, received, endedBy, mayHandIn));
 }
 
 /**
@@ -735,13 +762,14 @@ async function inTurn(key, handIn) {
   try { return await mine; } finally { if (turns.get(key) === last) turns.delete(key); }
 }
 
-function handInNow(userId, attemptId, answers, received, endedBy) {
+function handInNow(userId, attemptId, answers, received, endedBy, mayHandIn) {
   const withSqlResults = (then) => async () => then(await gradeSqlAnswers(userId, attemptId, answers)); // before the transaction; a retry uses them again
   return duringHandIn(userId, withSqlResults((sqlResults) => withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
       'SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed_s FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
     if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
     if (attempt.status !== 'in_progress') throw ApiError.conflict(`This attempt is already ${attempt.status}`);
+    mayHandIn?.(attempt); // throws when the test was opened somewhere else while its SQL answers were checked
     // Late is when the hand-in arrived: the time the server took to run its SQL is not the student's.
     if (attempt.elapsed_s != null) attempt.elapsed_s = Number(attempt.elapsed_s) - Math.floor((Date.now() - received) / 1000);
     const lateBy = lateBySeconds(attempt);

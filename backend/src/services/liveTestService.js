@@ -7,7 +7,8 @@ import { SQL_HAND_IN_MS, isSqlUnavailable } from '../tasks/sqlRunner.js';
 import { responseProblem } from '../tasks/logic/limits.js';
 import { meaningfulAnswer } from '../tasks/logic/meaningful.js';
 import { UNSURE, itemKind, itemMark, mayReplace, validSelfReport } from '../tasks/logic/selfReport.js';
-import { assessmentService, isMonitoredTest } from './assessmentService.js';
+import { assessmentService, isMonitoredTest, testMoved } from './assessmentService.js';
+import { withTransaction } from '../utils/transaction.js';
 import { addMessage, cleanMessage, clearAttemptMessages, markReceipts, messagesFor } from './testMessageService.js';
 import { deviceLabel } from '../utils/userAgent.js';
 import { slots } from '../utils/slots.js';
@@ -23,6 +24,15 @@ import { env } from '../config/environment.js';
 
 export const ADMIN_ROOM = 'admins';
 export const attemptRoom = (id) => `attempt:${id}`;
+/** Pages the same test was open on before (one page at a time: assessmentService.takeOver). They only hear about time and the end. */
+export const olderPagesRoom = (id) => `attempt:${id}:older`;
+function tellPages(id, event, payload) {
+  io?.to(attemptRoom(id)).emit(event, payload);
+  tellOlder(id, event, payload);
+}
+function tellOlder(id, event, payload) {
+  if (io?.sockets.adapter.rooms.get(olderPagesRoom(id))?.size) io.to(olderPagesRoom(id)).emit(event, payload);
+}
 export const IDLE_AFTER_SECONDS = 120;
 /** Finished tests stay on the live page this long, so the admin sees the outcome. */
 const KEEP_FINISHED_MINUTES = 30;
@@ -109,6 +119,31 @@ async function ownRunningAttempt(userId, attemptId) {
   if (!a || a.user_id !== userId) throw ApiError.notFound('Attempt not found');
   if (!isMonitoredTest(a.kind, a.test_pool)) throw ApiError.badRequest('This test is not monitored');
   return a;
+}
+
+/** May this page write to the test? A test that was opened without a page name takes everything, as before. */
+const isActive = (a, page) => !a.active_page || a.active_page === page;
+
+/** The same as ownRunningAttempt, for what only the page that is in use may say. */
+async function ownActiveAttempt(userId, { attemptId, page }) {
+  const a = await ownRunningAttempt(userId, attemptId);
+  if (a.status === 'in_progress' && !isActive(a, page)) throw testMoved();
+  return a;
+}
+
+/** The test was opened (again): every other page it is open on is told, and hears only about time and the end from now on. */
+async function tellOlderPages(attemptId) {
+  const ids = io?.sockets.adapter.rooms.get(attemptRoom(attemptId));
+  if (!ids?.size) return;
+  const [[a]] = await pool.execute('SELECT active_page FROM assessment_attempts WHERE id = ?', [attemptId]);
+  if (!a?.active_page) return;
+  for (const s of [...ids].map((id) => io.sockets.sockets.get(id))) if (s && s.data.page !== a.active_page) becomeOlder(s, attemptId);
+}
+export function becomeOlder(socket, attemptId) {
+  socket.leave(attemptRoom(attemptId));
+  socket.data.attemptId = null; // when it closes, that is not the student leaving the test
+  socket.join(olderPagesRoom(attemptId));
+  socket.emit('test:moved', { attempt_id: Number(attemptId) });
 }
 
 export async function recordEvent(attempt, type, payload = null, actorId = null) {
@@ -300,14 +335,17 @@ export async function canJoin(user, attemptId) {
   return (await ownRunningAttempt(user.id, attemptId)).status;
 }
 
-export async function joinTest(user, attemptId, { device = null, userAgent = '' } = {}) {
+/** moved: the test is open on another page now; time_limit_seconds: with the time a teacher added while this page was away. */
+export async function joinTest(user, attemptId, { device = null, userAgent = '', page = null } = {}) {
   const a = await ownRunningAttempt(user.id, attemptId);
   if (a.status !== 'in_progress') return { attempt: a, status: a.status, messages: [] };
+  const limit = a.time_limit_seconds == null ? null : Number(a.time_limit_seconds) + Number(a.extra_seconds ?? 0);
+  if (!isActive(a, page)) return { attempt: a, status: a.status, messages: [], limit, moved: true };
   touch(a.id, { device: deviceLabel(device, userAgent) });
   const [[seen]] = await pool.execute(
     "SELECT COUNT(*) AS n FROM test_events WHERE attempt_id = ? AND type IN ('connected', 'reconnected')", [a.id]);
   await track(a, seen.n ? 'reconnected' : 'connected');
-  return { attempt: a, status: a.status, messages: await messagesFor(a) };
+  return { attempt: a, status: a.status, messages: await messagesFor(a), limit };
 }
 
 // ---------- logic-fixes 3.4: teacher messages ----------
@@ -355,8 +393,8 @@ export async function reportReceipt(user, { attemptId, ids, state }) {
  * Phase 1C, evaluation only: selfReport 'unsure' says "I don't know this yet"; replaces lists the saved items this page
  * knows (itemMark), so what an offline page sends late never takes the place of what another device did since.
  */
-export async function reportAnswer(user, { attemptId, questionId, index, response, selfReport, replaces, replay }, onSaved = () => {}) {
-  const a = await ownRunningAttempt(user.id, attemptId);
+export async function reportAnswer(user, { attemptId, questionId, index, response, selfReport, replaces, replay, page }, onSaved = () => {}) {
+  const a = await ownActiveAttempt(user.id, { attemptId, page });
   if (a.status !== 'in_progress') return;
   const served = json(a.served_question_ids) ?? [];
   const qid = Number(questionId);
@@ -372,7 +410,9 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const kind = q ? itemKind(q, response, selfReport) : null;
   const self = kind === 'unsure' ? UNSURE : null;
   if (self) response = null;
-  const { had, again } = await saveLive(a, { qid, idx, response, self, kind, q, known: replaces, replay: replay === true });
+  const save = (db, by) => saveLive(db, a, { by, qid, idx, response, self, kind, q, known: replaces, replay: replay === true });
+  const { had, again, over } = await fromActivePage(a, page, save);
+  if (over) return; // handed in at this moment
   touch(a.id, again ? {} : { index: idx });
   onSaved();
   if (again && !isUnchecked(had)) return;
@@ -394,6 +434,22 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
 }
 
 /**
+ * Saves something of the page that is in use. Opening the test somewhere else waits for this and the other way round (the
+ * attempt's row), so whoever opens it sees everything that was saved before, and nothing of an older page comes after it.
+ * Also for a page without a name: it may be looking at the test while a page with a name opens it.
+ * save(conn, by): by is the name kept with each answer (test_live_answers.page), so an old draft can tell who saved it.
+ */
+const fromActivePage = (a, page, save) => withTransaction(async (conn) => {
+  const [[now]] = await conn.execute('SELECT status, active_page, current_pages FROM assessment_attempts WHERE id = ? FOR UPDATE', [a.id]);
+  if (now?.status !== 'in_progress') return { over: true };
+  if (!isActive(now, page)) throw testMoved();
+  const done = await save(conn, now.active_page);
+  // Whatever another browser keeps of this test is out of date from now on.
+  if (!done.again && now.active_page && now.current_pages !== page) await conn.execute('UPDATE assessment_attempts SET current_pages = ? WHERE id = ?', [page, a.id]);
+  return done;
+});
+
+/**
  * Saves one live answer. { had, again }: what was there before, and whether that stays as it is (the same answer, or one
  * this item may not replace). An "unsure" and an empty answer of an evaluation are written only over the very item they
  * were compared with (mayReplace): when another device was faster, they are compared again.
@@ -401,18 +457,18 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
  * never takes the place of anything: if something else is held now, another device saved it since. Where nothing is held
  * it is only added (INSERT IGNORE), so an answer that arrives at the same moment stays too.
  */
-async function saveLive(a, { qid, idx, response, self, kind, q, known, replay }) {
+async function saveLive(db, a, { by, qid, idx, response, self, kind, q, known, replay }) {
   const text = JSON.stringify(response);
   const marks = response === null ? 0 : NOT_CHECKED;
   for (let round = 0; round < 10; round += 1) {
-    const [[had]] = await pool.execute('SELECT response, partial_score, self_report FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [a.id, qid]);
+    const [[had]] = await db.execute('SELECT response, partial_score, self_report FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [a.id, qid]);
     if (had && (had.self_report ?? null) === self && isDeepStrictEqual(json(had.response), response)) return { had, again: true };
     if (had && replay) return { had, again: true }; // nothing new from that page: what is held was saved after it
     if (!replay && (!q || kind === 'counted')) {
-      await pool.execute(
-        `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report) VALUES (?, ?, ?, ?, 0, ?, NULL)
-         ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = 0, partial_score = VALUES(partial_score), self_report = NULL`,
-        [a.id, qid, idx, text, marks]);
+      await db.execute(
+        `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report, page) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)
+         ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = 0, partial_score = VALUES(partial_score), self_report = NULL, page = VALUES(page)`,
+        [a.id, qid, idx, text, marks, by]);
       return { had, again: false };
     }
     if (had) {
@@ -420,13 +476,13 @@ async function saveLive(a, { qid, idx, response, self, kind, q, known, replay })
       if (!mayReplace({ kind, mark: itemMark(response, self) }, held, known)) return { had, again: true };
     }
     const [done] = had
-      ? await pool.execute(
-        `UPDATE test_live_answers SET question_index = ?, response = ?, is_correct = 0, partial_score = ?, self_report = ?
+      ? await db.execute(
+        `UPDATE test_live_answers SET question_index = ?, response = ?, is_correct = 0, partial_score = ?, self_report = ?, page = ?
           WHERE attempt_id = ? AND question_id = ? AND response <=> ? AND self_report <=> ?`,
-        [idx, text, marks, self, a.id, qid, had.response, had.self_report])
-      : await pool.execute(
-        'INSERT IGNORE INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report) VALUES (?, ?, ?, ?, 0, ?, ?)',
-        [a.id, qid, idx, text, marks, self]);
+        [idx, text, marks, self, by, a.id, qid, had.response, had.self_report])
+      : await db.execute(
+        'INSERT IGNORE INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report, page) VALUES (?, ?, ?, ?, 0, ?, ?, ?)',
+        [a.id, qid, idx, text, marks, self, by]);
     if (done.affectedRows) return { had, again: false };
   }
   throw ApiError.conflict('This answer is being changed somewhere else');
@@ -487,38 +543,47 @@ async function gradeLive(a, qid, q, response) {
  * emptied; an unfinished one (Phase 1A: the page leaves those out) stays. The same for "I don't know this yet" (Phase 1C):
  * one handed in is saved, one taken back is emptied. True only when everything is saved.
  */
-async function keepAnswers(a, answers) {
+async function keepAnswers(a, answers, page) {
   const served = json(a.served_question_ids) ?? [];
   const questions = a.kind === 'evaluation' ? await questionsOf(served) : new Map();
+  const counts = await liveCounter(a);
+  const keep = (db, by) => keepOn(db, a, answers, { by, served, questions, counts });
+  return !(await fromActivePage(a, page, keep)).over;
+}
+async function keepOn(db, a, answers, { by, served, questions, counts }) {
   const unsure = new Set(answers.filter((x) => questions.has(x.question_id) && itemKind(questions.get(x.question_id), x.response, x.self_report) === 'unsure').map((x) => x.question_id));
   const given = new Map(answers.filter((x) => isAnswered(x.response) && !unsure.has(x.question_id)).map((x) => [x.question_id, x.response]));
-  const [rows] = await pool.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ?', [a.id]);
-  const counts = await liveCounter(a);
+  const [rows] = await db.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ?', [a.id]);
   const takenBack = new Set(rows.filter((r) => !given.has(Number(r.question_id)) && (r.self_report || counts(r))).map((r) => Number(r.question_id)));
   for (const [i, qid] of served.entries()) {
     if (!given.has(qid) && !unsure.has(qid) && !takenBack.has(qid)) continue;
     // An answer that was already there keeps the marks it has (they are set before `response` changes).
-    await pool.execute(
-      `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report) VALUES (?, ?, ?, ?, 0, ?, ?)
-       ON DUPLICATE KEY UPDATE is_correct = IF(response <=> VALUES(response), is_correct, 0),
+    await db.execute(
+      `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report, page) VALUES (?, ?, ?, ?, 0, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE page = IF(response <=> VALUES(response) AND self_report <=> VALUES(self_report), page, VALUES(page)),
+         is_correct = IF(response <=> VALUES(response), is_correct, 0),
          partial_score = IF(response <=> VALUES(response), partial_score, VALUES(partial_score)), response = VALUES(response), self_report = VALUES(self_report)`,
-      [a.id, qid, i, JSON.stringify(given.get(qid) ?? null), given.has(qid) ? NOT_CHECKED : 0, unsure.has(qid) ? UNSURE : null]);
+      [a.id, qid, i, JSON.stringify(given.get(qid) ?? null), given.has(qid) ? NOT_CHECKED : 0, unsure.has(qid) ? UNSURE : null, by]);
   }
   return true;
 }
 
 /**
- * A hand-in by the timer, from a page that may be old (left open while the student went on elsewhere). For the questions
- * in useSaved the page has nothing the server does not know, so the saved answer counts, like in "End test".
+ * A hand-in by the timer. For the questions in useSaved the page has nothing the server does not know, so what is saved
+ * counts, like in "End test": also that it was emptied. Only where nothing was ever saved, what the page has stays.
  */
 async function withSaved(a, answers, useSaved) {
   const served = new Set((json(a.served_question_ids) ?? []).map(Number));
   const given = new Map(answers.map((x) => [x.question_id, x]));
   if (given.size !== answers.length) return answers; // a question twice: refused below, as always
-  const saved = new Map((await savedAnswers(a.id)).map((r) => [Number(r.question_id), r]));
+  const [rows] = await pool.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ?', [a.id]);
+  const saved = new Map(asHandIn(rows).map((r) => [Number(r.question_id), r]));
+  const emptied = new Set(rows.filter((r) => !r.self_report && !isAnswered(json(r.response))).map((r) => Number(r.question_id)));
   for (const qid of useSaved) {
     const s = saved.get(qid); const g = given.get(qid);
-    if (!s || !served.has(qid)) continue; // nothing saved: what the page has stays
+    if (!served.has(qid)) continue;
+    if (emptied.has(qid)) given.delete(qid);
+    if (!s) continue;
     const same = g && (g.self_report ?? null) === (s.self_report ?? null) && isDeepStrictEqual(g.response ?? null, s.response);
     if (!same) given.set(qid, { ...s, question_id: qid });
   }
@@ -529,43 +594,55 @@ async function withSaved(a, answers, useSaved) {
  * The student hands in. { result, ended }: ended says the server had already decided to hand this test in (the
  * chances to leave the window are used up): then the saved answers count, not what the page sends now.
  * When SQL answers cannot be checked: SQL_GRADING_UNAVAILABLE, the test keeps running and the answers are kept.
+ * page: only the page in use hands in what it shows (TEST_MOVED). savedOnly: any page the test is still open on, once the
+ * time is up; what is saved counts, nothing from that page. The device in use may be switched off by then.
  */
-export async function handIn(userId, attemptId, answers, useSaved = []) {
+export async function handIn(userId, attemptId, answers, useSaved = [], { page = null, savedOnly = false } = {}) {
   const a = await attemptRow(Number(attemptId));
   const mine = a && a.user_id === userId && a.status === 'in_progress' && isMonitoredTest(a.kind, a.test_pool);
   if (mine && chancesUsed(a)) {
     const result = await handInLeftWindow(a);
     if (result) return { result, ended: true };
   }
-  if (mine && useSaved.length) answers = await withSaved(a, answers, useSaved);
+  const mayHandIn = (now) => {
+    if (savedOnly ? !timeIsUp(now) : !isActive(now, page)) throw savedOnly ? stillRunning() : testMoved();
+  };
+  if (mine) mayHandIn(a);
+  if (mine && savedOnly) answers = await savedAnswers(a.id);
+  else if (mine && useSaved.length) answers = await withSaved(a, answers, useSaved);
   try {
-    return { result: await assessmentService.submitAttempt(userId, Number(attemptId), answers), ended: false };
+    return { result: await assessmentService.submitAttempt(userId, Number(attemptId), answers, mine ? { mayHandIn } : {}), ended: false };
   } catch (err) {
-    if (isSqlUnavailable(err) && mine && await keepAnswers(a, answers).catch(() => false)) {
+    if (isSqlUnavailable(err) && mine && (savedOnly || await keepAnswers(a, answers, page).catch((e) => { if (e.code === 'TEST_MOVED') throw e; return false; }))) {
       err.message = "We couldn't finish checking your answer. Your answers are saved. Please try again.";
     }
     throw err;
   }
 }
 
+const stillRunning = () => Object.assign(ApiError.conflict('This test is still running.'), { code: 'TEST_RUNNING' });
+/** The time of this test, with what a teacher added, has run out (the server's clock). */
+const timeIsUp = (a) => a.time_limit_seconds != null
+  && new Date(a.started_at).getTime() + (Number(a.time_limit_seconds) + Number(a.extra_seconds ?? 0)) * 1000 <= Date.now();
+
 /** Moving to a question (no answer change) only updates "question x of n". */
-export async function reportPosition(user, { attemptId, index }) {
-  const a = await ownRunningAttempt(user.id, attemptId);
+export async function reportPosition(user, { attemptId, index, page }) {
+  const a = await ownActiveAttempt(user.id, { attemptId, page });
   if (a.status !== 'in_progress' || !Number.isInteger(index)) return;
   touch(a.id, { index });
   await track(a, 'viewing', { index });
 }
 
 const FOCUS = { lost: 'focus_lost', regained: 'focus_regained' };
-export async function reportFocus(user, { attemptId, state, via }) {
-  const a = await ownRunningAttempt(user.id, attemptId);
+export async function reportFocus(user, { attemptId, state, via, page }) {
+  const a = await ownActiveAttempt(user.id, { attemptId, page });
   if (a.status !== 'in_progress' || !FOCUS[state]) return;
   touch(a.id);
   await track(a, FOCUS[state], { via: ['visibility', 'blur'].includes(via) ? via : 'blur' });
 }
 
-export async function reportIdle(user, { attemptId, state, seconds }) {
-  const a = await ownRunningAttempt(user.id, attemptId);
+export async function reportIdle(user, { attemptId, state, seconds, page }) {
+  const a = await ownActiveAttempt(user.id, { attemptId, page });
   if (a.status !== 'in_progress' || !['idle', 'active'].includes(state)) return;
   if (state === 'active') touch(a.id);
   await track(a, state, state === 'idle' ? { seconds: Math.max(IDLE_AFTER_SECONDS, Math.round(Number(seconds) || IDLE_AFTER_SECONDS)) } : null);
@@ -609,8 +686,8 @@ async function lastAwaySince(attemptId) {
  * strikes 1..max are warnings, the next one auto-submits through the normal grader.
  * Returns { counted, count, max, auto_submitted }.
  */
-export async function reportAway(user, { attemptId, ms }) {
-  const a = await ownRunningAttempt(user.id, attemptId);
+export async function reportAway(user, { attemptId, ms, page }) {
+  const a = await ownActiveAttempt(user.id, { attemptId, page });
   if (a.kind !== 'class_test' || a.status !== 'in_progress') return { counted: false };
   let away = Math.round(Number(ms));
   if (!Number.isFinite(away) || away < 0) return { counted: false };
@@ -654,7 +731,7 @@ async function handInLeftWindow(a) {
   }
   await pool.execute("UPDATE assessment_attempts SET ended_reason = 'left_window' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
   await track(a, 'auto_submitted', { reason: 'left_window', count, of: max, answered: result?.answered_count ?? answers.length, score_pct: result?.overall_pct ?? null });
-  io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'left_window', count, max });
+  tellPages(a.id, 'test:ended', { attempt_id: a.id, reason: 'left_window', count, max });
   const name = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim() || a.email;
   await strikeHooks.autoSubmitted({ attempt: a, name, count, max, title: a.class_test_title }).catch((err) => console.error('[live] strike notify failed:', err.message));
   await clearPresence(a.id);
@@ -664,6 +741,9 @@ async function handInLeftWindow(a) {
 /** What the server holds of a running test, as a hand-in. An answer no page could have sent (saved by an older version) counts as none. */
 async function savedAnswers(attemptId) {
   const [rows] = await pool.execute('SELECT question_id, response, self_report FROM test_live_answers WHERE attempt_id = ?', [attemptId]);
+  return asHandIn(rows);
+}
+function asHandIn(rows) {
   return rows.map((r) => (r.self_report === UNSURE ? { question_id: r.question_id, response: null, self_report: UNSURE }
     : { question_id: r.question_id, response: json(r.response) }))
     .filter((r) => r.self_report || (isAnswered(r.response) && !responseProblem(r.response)));
@@ -685,12 +765,14 @@ export async function resetWarnings(admin, attemptId) {
 // ---------- REST hooks ----------
 
 export async function onStarted(attemptId, resumed) {
+  await tellOlderPages(Number(attemptId)).catch((err) => console.error('[live] older pages not told:', err.message)); // their next message is refused anyway
   await track(Number(attemptId), resumed ? 'resumed' : 'started');
 }
 
 export async function onSubmitted(attemptId, result) {
   await track(Number(attemptId), 'submitted', { score_pct: result?.overall_pct ?? null, ...(result?.late ? { late: true, late_by_seconds: result.late_by_seconds } : {}) });
   await clearPresence(attemptId);
+  tellOlder(Number(attemptId), 'test:ended', { attempt_id: Number(attemptId), reason: 'submitted' });
 }
 
 // ---------- admin actions (both logged as events with the admin as actor) ----------
@@ -705,7 +787,7 @@ export async function addTime(admin, attemptId, minutes) {
   await pool.execute('UPDATE assessment_attempts SET extra_seconds = extra_seconds + ? WHERE id = ?', [m * 60, a.id]);
   await track(a, 'time_added', { minutes: m, by: admin.email }, admin.id);
   const card = await buildCard(a.id);
-  io?.to(attemptRoom(a.id)).emit('test:time', { attempt_id: a.id, time_limit_seconds: card.time_limit_seconds, added_minutes: m });
+  tellPages(a.id, 'test:time', { attempt_id: a.id, time_limit_seconds: card.time_limit_seconds, added_minutes: m });
   return card;
 }
 
@@ -729,7 +811,7 @@ export async function submitExpired(attemptId) {
   }
   await pool.execute("UPDATE assessment_attempts SET ended_reason = 'time_up' WHERE id = ? AND COALESCE(ended_reason, '') <> 'not_accepted'", [a.id]);
   await track(a, 'time_up', { answered: result.answered_count ?? answers.length, score_pct: result.overall_pct });
-  io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id, reason: 'time_up' });
+  tellPages(a.id, 'test:ended', { attempt_id: a.id, reason: 'time_up' });
   await clearPresence(a.id);
   return result;
 }
@@ -746,7 +828,7 @@ export async function endTest(admin, attemptId) {
     throw err;
   });
   await track(a, 'ended_by_admin', { by: admin.email, answered: result.answered_count ?? answers.length, score_pct: result.overall_pct }, admin.id);
-  io?.to(attemptRoom(a.id)).emit('test:ended', { attempt_id: a.id });
+  tellPages(a.id, 'test:ended', { attempt_id: a.id });
   await clearPresence(a.id);
   return buildCard(a.id);
 }

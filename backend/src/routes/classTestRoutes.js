@@ -4,6 +4,9 @@ import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { catchAsync } from '../utils/catchAsync.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
+import { validate } from '../middleware/validate.js';
+import { openTestValidator } from '../validators/assessmentValidators.js';
+import { openingOf } from '../controllers/assessmentController.js';
 import * as ct from '../services/classTestService.js';
 
 // class-tests: teacher-hosted live tests.
@@ -31,8 +34,8 @@ export const studentClassTestRoutes = numericIds(Router());
 studentClassTestRoutes.use(authenticate, authorize('STUDENT'));
 studentClassTestRoutes.get('/mine', catchAsync(async (req, res) => ApiResponse.success(res, await ct.myClassTests(req.user.id), 'Class tests fetched')));
 studentClassTestRoutes.get('/:id', catchAsync(async (req, res) => ApiResponse.success(res, await ct.myClassTest(req.user.id, req.params.id), 'Class test fetched')));
-studentClassTestRoutes.post('/:id/join', catchAsync(async (req, res) => {
-  const data = await ct.joinClassTest(req.user, req.params.id);
+studentClassTestRoutes.post('/:id/join', openTestValidator, validate, catchAsync(async (req, res) => {
+  const data = await ct.joinClassTest(req.user, req.params.id, openingOf(req.body));
   (data.resumed ? ApiResponse.success : ApiResponse.created)(res, data, data.resumed ? 'Class test resumed' : 'Class test started');
 }));
 studentClassTestRoutes.get('/:id/result', catchAsync(async (req, res) => ApiResponse.success(res, await ct.myClassTestResult(req.user.id, req.params.id), 'Result fetched')));

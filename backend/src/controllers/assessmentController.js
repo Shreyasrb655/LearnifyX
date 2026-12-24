@@ -14,8 +14,11 @@ export const getEvaluationStatus = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Evaluation status fetched successfully');
 });
 
+/** What a page says about itself when it opens a test (assessmentService.takeOver). */
+export const openingOf = (body) => ({ page: body?.page ?? null, drafts: body?.drafts ?? [], attemptId: body?.attempt_id ?? null });
+
 export const startEvaluation = catchAsync(async (req, res) => {
-  const data = await assessmentService.startEvaluation(req.user.id);
+  const data = await assessmentService.startEvaluation(req.user.id, openingOf(req.body));
   await onStarted(data.attempt_id, data.resumed); // Phase 13 C: live monitoring
   const send = data.resumed ? ApiResponse.success : ApiResponse.created;
   send(res, data, data.resumed ? 'Evaluation test resumed' : 'Evaluation test started');
@@ -24,7 +27,7 @@ export const startEvaluation = catchAsync(async (req, res) => {
 export const startTopicTest = catchAsync(async (req, res) => {
   // logic-fixes: a topic test is always the interactive one, whatever the client asks for.
   const pool = 'visual';
-  const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId, pool);
+  const data = await assessmentService.startTopicTest(req.user.id, req.params.topicId, pool, openingOf(req.body));
   // Phase 11 E: the visual test keeps its pool and grader; only the order follows the student's
   // approach (worked examples easy to hard, problem first hard to easy). Answers are keyed by
   // question_id, so the order never affects grading. Any lookup failure keeps the served order.
@@ -44,7 +47,8 @@ export const getTopicTestPools = catchAsync(async (req, res) => {
 });
 
 export const submitAttempt = catchAsync(async (req, res) => {
-  const { result: data, ended } = await handIn(req.user.id, req.params.attemptId, req.body.answers, req.body.use_saved ?? []);
+  const { result: data, ended } = await handIn(req.user.id, req.params.attemptId, req.body.answers, req.body.use_saved ?? [],
+    { page: req.body.page ?? null, savedOnly: req.body.saved_only === true });
   // personalise-fixes 5: the ML service often slept through the evaluation; wake it before the dashboard asks.
   if (data.kind === 'evaluation') wakeMl();
   if (!ended) await onSubmitted(req.params.attemptId, data); // Phase 13 C: no-op for unmonitored tests

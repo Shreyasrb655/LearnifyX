@@ -69,14 +69,18 @@ for (const kind of Object.keys(seated)) {
       await clear(at); await Promise.all([report(u, at, q, X, REPLAY), report(u, at, q, F, REPLAY)]);
       const [r] = await seen(at, q); assert.ok([X, F].some((v) => itemMark(v) === itemMark(r)), `round ${k}`);
     }
-    // The other device's answer is saved after the replay looked and before it writes.
+    // The other device's answer comes after the replay looked and before it writes: it waits for the replay and stays.
     await clear(at);
-    const real = s.pool.execute.bind(s.pool); let between = 0;
-    mock.method(s.pool, 'execute', async (sql, args) => {
-      if (/^\s*INSERT (IGNORE )?INTO test_live_answers/.test(sql) && !between) { between += 1; await report(u, at, q, Z); }
-      return real(sql, args);
+    const real = s.pool.getConnection.bind(s.pool); let between = 0; let theirs;
+    mock.method(s.pool, 'getConnection', async () => {
+      const conn = await real(); const execute = conn.execute.bind(conn);
+      mock.method(conn, 'execute', async (sql, args) => {
+        if (/^\s*INSERT (IGNORE )?INTO test_live_answers/.test(sql) && !between) { between += 1; theirs = report(u, at, q, Z); await new Promise((r) => setTimeout(r, 150)); }
+        return execute(sql, args);
+      });
+      return conn;
     });
-    await report(u, at, q, X, REPLAY);
+    await report(u, at, q, X, REPLAY); await theirs;
     mock.restoreAll();
     assert.equal(between, 1); assert.deepEqual(await seen(at, q), [Z, null], 'saved between the look and the write');
   });

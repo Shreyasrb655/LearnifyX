@@ -55,6 +55,7 @@ test('hand-in: a broken grader is logged, its score is kept and the hand-in goes
 test('live monitor: the same, and the answer is still saved', async () => {
   live.clear();
   mock.method(pool, 'execute', answer); mock.method(pool, 'query', answer);
+  const nothing = async () => {}; mock.method(pool, 'getConnection', async () => ({ execute: answer, query: answer, beginTransaction: nothing, commit: nothing, rollback: nothing, release() {} })); // an answer is saved in a transaction
   const { lines } = await logged(async () => {
     await reportAnswer({ id: 3 }, { attemptId: 7, questionId: 11, index: 0, response: 'BROKEN' });
     await reportAnswer({ id: 3 }, { attemptId: 7, questionId: 12, index: 1, response: { task: 'agent_run', actions: ['Suck'], broken: true } });

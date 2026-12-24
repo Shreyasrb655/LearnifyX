@@ -374,14 +374,14 @@ export async function myClassTest(userId, id) {
   return { ...publicTest(ct, { my_attempt: mine, result_ready: Boolean(mine && mine.status === 'completed' && resultsOpen(ct)) }), server_time: new Date() };
 }
 
-export async function joinClassTest(user, id) {
+export async function joinClassTest(user, id, opening = {}) {
   const ct = await forStudent(user.id, id);
   const state = stateOf(ct);
   if (state === 'cancelled') throw ApiError.conflict('This class test was cancelled');
   if (state === 'scheduled') throw ApiError.conflict('This class test has not started yet');
   const mine = await myAttempt(user.id, ct.id);
   if (state === 'finished' && !(mine && mine.status === 'in_progress')) throw ApiError.conflict('This class test has finished');
-  const data = await assessmentService.startClassTestAttempt(user.id, ct, endsAt(ct));
+  const data = await assessmentService.startClassTestAttempt(user.id, ct, endsAt(ct), opening);
   await onStarted(data.attempt_id, data.resumed); // live monitoring, like the evaluation
   return { ...data, class_test: publicTest(ct), tab_policy: await tabPolicy(data.attempt_id) };
 }
