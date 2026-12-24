@@ -408,6 +408,9 @@ The model test found the first and the last. For the first I had to correct its 
 
 - New in the patch: 41. Added by me: 4 (1 unit, 2 on the database, 1 in the browser). In all there are now 1,383, 45 more than before.
 - **Model test:** 1,000 random sequences of two tabs and a second device, with lost connections, confirmations and replies. It passes with the seeds 20261224, 1, 500000 and 7000000.
+- **The first push was red on GitHub** (`c6be593`, run 41): 1,382 of 1,383 passed, the model test did not. It was the test, not the app. The answers handed in are a JSON column, and TiDB sorts the field names in it
+  (`tables` before `task`), while the test compared text. It now ignores the order of field names and nothing else: with one wrong value it still fails. The app never compares those answers as text, and the
+  answers of a running test are plain text that keeps its order.
 - Tests that had to change, besides those named in the brief: two that hook into the exact database call of a saved answer, the migration test (six columns), and four expectations that now say `false` where nothing was said.
 - The timer test of section 16 now gives five of its seven answers without clicking. It was close to its limit in WebKit on GitHub. Its limit and its checks are the same.
 - GitHub's limit for a whole run went from 40 to 60 minutes. The last runs took up to 37.
