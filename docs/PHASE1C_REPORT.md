@@ -611,7 +611,10 @@ Two older tests changed with the patch: the exact list of fields of a hand-in in
 
 Before the push, on my computer (MariaDB), all passed: the new database tests 65 of 65, with 300 random pages instead of 40; `under-the-lock` 34, `two-at-once` 12, `one-page` 17 and `one-page-model` 1; the live `one-page` file 5; the browser files `hand-in-editing`, `one-page`, `stale-page` and `time-added` 52 of 52, in Chromium and iPhone WebKit; the frontend build and `git diff --check`.
 
-The full run on my computer and both GitHub rounds go on at the same time after the push, as asked. Their results are in my final answer.
+After the push, on `d91a1b8`:
+
+- **GitHub run 49, on TiDB: both rounds green, 1,495 of 1,495 each.**
+- **My computer (MariaDB):** every suite passed except the unit tests, where the file `sql-grading.test.mjs` stopped after half a second without a message from any test. Repeated alone three times it passed, and all unit tests passed on a second run, 289 of 289. It looks like the known rare crash of Node 25 on this computer, but I did not catch its exit code this time, so that is not proven. GitHub uses Node 24.
 
 ### What is left
 
