@@ -308,7 +308,7 @@ export async function getProfile(userId, topicId) {
 export async function nextStep(userId, topicId) {
   const [[t]] = await pool.execute(
     `SELECT t.id, t.name, l.scene, l.approaches,
-       (SELECT COUNT(*) FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 0 AND q.qtype = 'task' AND q.task_verified = 1) AS tasks
+       (SELECT GROUP_CONCAT(q.task_key) FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 0 AND q.qtype = 'task' AND q.task_verified = 1) AS tasks
      FROM topics t LEFT JOIN lessons l ON l.topic_id = t.id AND l.is_published = 1 WHERE t.id = ?`,
     [topicId],
   );
@@ -324,9 +324,10 @@ export async function nextStep(userId, topicId) {
     `SELECT mission_id, wrong_moves, created_at AS done_at FROM mission_events WHERE user_id = ? AND topic_id = ? AND outcome = 'completed' ORDER BY id`,
     [userId, topicId],
   );
+  const tasks = String(t.tasks ?? '').split(',').filter(Boolean);
   const dated = (rows) => rows.map(({ done_at: at, ...r }) => ({ ...r, at }));
   const ideas = ideasOf({ scene: json(t.scene), approaches: json(t.approaches)?.approaches, answers: dated(answers), missions: dated(missions) });
-  return { topic_id: t.id, topic: t.name, has_test: Number(t.tasks) > 0, ideas: ideas.map(({ id, title, state }) => ({ id, title, state })), next: nextIdea(ideas) };
+  return { topic_id: t.id, topic: t.name, has_test: tasks.length > 0, ideas: ideas.map(({ id, title, state }) => ({ id, title, state })), next: nextIdea(ideas, tasks) };
 }
 
 /** Admin: every profiled topic for a student, with the choice log (switch history). */

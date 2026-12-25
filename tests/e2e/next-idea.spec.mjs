@@ -90,8 +90,12 @@ test('a link to one idea in a topic the student is recapping shows that idea, an
   const u = await student(); await ok('PUT', '/personalise/topics/42/approach', { token: u.token, body: { approach: 'recap_drill' } });
   const { ctx, page, w } = await open(browser, u); await page.goto('/topics/42?chapter=ch-join');
   await expect(lesson(page)).toHaveAttribute('data-approach', 'worked_example'); await expect(page.getByTestId('chapter-menu')).toContainText('Ch 3/6');
-  await page.getByTestId('approach-switch').click(); await page.getByTestId('approach-item-recap_drill').click();
-  await expect(lesson(page)).toHaveAttribute('data-approach', 'recap_drill'); await expect(page).toHaveURL(/\/topics\/42$/); w.check(); await ctx.close();
+  await page.getByTestId('approach-switch').click(); const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/personalise/topics/42/approach')); await page.getByTestId('approach-item-recap_drill').click(); await saved;
+  await expect(lesson(page)).toHaveAttribute('data-approach', 'recap_drill'); await expect(page).toHaveURL(/\/topics\/42$/);
+  // Exam-revision mode is a recap too: turned on in a lesson that was opened at one idea, it must not stay there.
+  await ok('PUT', '/personalise/topics/42/approach', { token: u.token, body: { approach: 'discovery' } }); await page.goto('/topics/42?chapter=ch-join'); await expect(lesson(page)).toHaveAttribute('data-approach', 'discovery');
+  await page.getByTestId('approach-switch').click(); await page.getByTestId('revision-toggle').click();
+  await expect(lesson(page)).toHaveAttribute('data-approach', 'recap_drill'); w.check(); await ctx.close();
 });
 
 test('no page offers a topic test for a topic that has none', async ({ browser }) => {

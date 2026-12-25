@@ -60,10 +60,10 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
     setPlaying(false);
   }, [setHighlight]);
 
-  const run = useCallback(async (from) => {
+  const run = useCallback(async (from, { intro = true } = {}) => {
     const t = ++token.current;
     // personalise-fixes 1: the guided variant opens with why Steve only starts the example.
-    if (from === 0 && step.intro) {
+    if (from === 0 && step.intro && intro) {
       await say(step.intro, { pose: 'talk' });
       if (t !== token.current) return;
     }
@@ -126,7 +126,7 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
     showBeat(at.current);
     if (i >= step.script.length) { end(); return; } // on the last beat: "Your turn", never a dead end
     setPlaying(true);
-    run(i);
+    run(i, { intro: false }); // "Next step" during the intro goes to the first step, not to the intro again
   };
 
   return (

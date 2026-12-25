@@ -102,7 +102,14 @@ test('all practised -> check; all shown -> done', () => {
   const lesson = TXN.scene.chapters.flatMap((c) => c.missions).map((m) => did(day(1), m.id));
   const x = ask(TXN, { missions: lesson }); assert.ok(x.ideas.every((i) => i.state === 'practised')); assert.deepEqual([x.next.kind, x.next.idea], ['check', TXN.scene.chapters[0].id]);
   const checks = [...steps].filter(([, s]) => s.check && s.idea).map(([id]) => did(day(2), id));
+  assert.equal(x.next.in_test, false);
   const y = ask(TXN, { missions: [...lesson, ...checks] }); assert.ok(y.ideas.every((i) => i.state === 'shown')); assert.equal(y.next.kind, 'done');
+  // A topic test checks some ideas only. Full marks there, and the rest needs "Check yourself", not the same test again.
+  const tasks = ['sql-1', 'sql-2', 'sql-3']; const sql = SQL.scene.chapters.flatMap((c) => c.missions).map((m) => did(day(1), m.id));
+  const before = nextIdea(ask(SQL, { missions: sql }).ideas, tasks); assert.deepEqual([before.kind, before.idea, before.in_test], ['check', 'ch-filter', true]);
+  const after = nextIdea(ask(SQL, { missions: sql, answers: took(day(2), { 'sql-1': 1, 'sql-2': 1, 'sql-3': 1 }) }).ideas, tasks);
+  assert.deepEqual([after.kind, after.idea, after.in_test], ['check', 'ch-tables', false]);
+  assert.equal(stepLink({ topic_id: 42, has_test: true, next: after }).to, '/topics/42?check=1');
 });
 
 test('a lesson without scenes, unknown steps and unknown tasks change nothing', () => {

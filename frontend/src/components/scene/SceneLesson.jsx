@@ -237,6 +237,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       const again = chapters.slice(i).flatMap((c) => c.missions.map((m) => m.id));
       for (const k of Object.keys(chapterSnaps.current)) if (Number(k) >= i) delete chapterSnaps.current[k];
       for (const id of again) delete drillMisses.current[id];
+      // Problem first: its theory can be opened again too.
+      for (const k of Object.keys(theoryCtx.current)) if (Number(k) >= i) delete theoryCtx.current[k];
+      setTheoryUi({ ...theoryCtx.current });
       setDrillSaved((d) => Object.fromEntries(Object.entries(d).filter(([id]) => !again.includes(id))));
     }
     clock.current = null;

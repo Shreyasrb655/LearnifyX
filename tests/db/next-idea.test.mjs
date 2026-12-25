@@ -60,6 +60,8 @@ test('an unfinished test says nothing yet; after it, practice counts; a better t
   await db.query('UPDATE mission_events SET created_at = created_at - INTERVAL 30 MINUTE WHERE user_id = ?', [u.id]);
   await topicTest(u, { right: ['sql-1', 'sql-2', 'sql-3'] }); const r = await next(u);
   assert.deepEqual([r.state['ch-filter'], r.state['ch-join'], r.state['ch-agg']], ['shown', 'shown', 'shown']);
+  for (const m of ['tables-1', 'sets-1', 'order-1']) await step(u, SQL, m); // the ideas the topic test has no task on
+  const rest = await next(u); assert.deepEqual([rest.next.kind, rest.next.idea, rest.next.in_test], ['check', 'ch-tables', false]);
 });
 
 test('a topic without a topic test: the lesson, then "Check yourself", with and without a miss', async () => {

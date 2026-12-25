@@ -52,6 +52,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   }, [topic.id, applyData, setParams]);
 
   const onRevision = useCallback(async (on) => {
+    if (on) setParams({}, { replace: true }); // like a switch to the recap: a link to one idea would keep showing that idea
     setRevision(on);
     try { localStorage.setItem(revisionKey(userId), on ? '1' : '0'); } catch { /* not remembered */ }
     setBusy(true);
@@ -60,7 +61,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
       applyData(await personaliseService.start(topic.id, { revision: on }));
     } catch { /* keep the current approach */ }
     setBusy(false);
-  }, [userId, topic.id, applyData]);
+  }, [userId, topic.id, applyData, setParams]);
 
   const data = state.data;
   const approach = data?.approach ?? 'discovery';
@@ -75,7 +76,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   const oneIdea = Boolean(idea) && lessonPlan.approach === 'recap_drill' && (lesson.scene?.chapters ?? []).some((c) => c.id === idea);
   const plan = useMemo(() => (checking ? check : oneIdea ? buildPlan(lesson, 'worked_example', SCENES) : lessonPlan), [checking, check, oneIdea, lesson, lessonPlan]);
   const startAt = idea ? chapterOf(lesson, plan, idea) : -1;
-  // "What to do next" asks the server after the last step has been saved.
+  // "What to do next" asks the server after every step has been saved (an earlier one can be the slower one).
   const lastStep = useRef(null);
   const saved = useCallback(() => lastStep.current, []);
 
@@ -89,7 +90,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     onRevision,
     canCheck: Boolean(check),
     saved,
-    onMission: (evt) => { lastStep.current = personaliseService.mission(topic.id, evt).catch(() => null); return lastStep.current; },
+    onMission: (evt) => { const sent = personaliseService.mission(topic.id, evt).catch(() => null); lastStep.current = Promise.all([lastStep.current, sent]); return sent; },
     onMissionUnload: (evt) => personaliseService.missionOnUnload(topic.id, evt),
     onMisconception: (evt) => personaliseService.misconception(topic.id, evt),
   }), [data, canRun, revision, busy, onSwitch, onRevision, topic.id, check, saved, oneIdea, plan.approach]);

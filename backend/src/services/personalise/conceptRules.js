@@ -12,6 +12,8 @@
 //
 // Next (first match wins, in the order of the lesson):  needs_work -> practise it  ·  new -> learn it  ·
 // practised -> check it  ·  all shown -> done.  A topic without any evidence has no next idea: start the lesson.
+// A topic test has tasks on some of the ideas only. Practised ideas it can check come first; the others need "Check yourself"
+// (in_test: false), or a student with full marks would be sent to the same test for ever.
 // Read only: scores, mastery and the knowledge estimate are not touched, and one topic says nothing about another.
 
 /** The idea each task checks: task_key (tasks/bank.js) -> chapter id (scripts/content/ise4_*_scene.json). */
@@ -88,8 +90,11 @@ function whyWork({ title, check }) {
   return `In ${TEST_NAME[check.from] ?? 'your last test'}, the task on "${title}" was ${check.partly ? 'only partly right' : 'not right yet'}.`;
 }
 
-/** The next idea: { kind: 'practise' | 'learn' | 'check' | 'done' | 'start', idea, title, reason }. */
-export function nextIdea(ideas) {
+/**
+ * The next idea: { kind: 'practise' | 'learn' | 'check' | 'done' | 'start', idea, title, reason }; a check also has in_test.
+ * testTasks: the task keys the topic's own test can serve.
+ */
+export function nextIdea(ideas, testTasks = []) {
   const first = (state) => ideas.find((x) => x.state === state);
   if (!ideas.length || ideas.every((x) => x.state === 'new')) return { kind: 'start', idea: null, title: null, reason: null };
   const say = (kind, x, reason) => ({ kind, idea: x.id, title: x.title, reason });
@@ -97,7 +102,8 @@ export function nextIdea(ideas) {
   if (work) return say('practise', work, whyWork(work));
   const fresh = first('new');
   if (fresh) return say('learn', fresh, `You have not worked on "${fresh.title}" yet.`);
-  const check = first('practised');
-  if (check) return say('check', check, `You practised "${check.title}". Now show it without help.`);
+  const tested = new Set(testTasks.map((k) => TASK_IDEA[k]));
+  const check = ideas.find((x) => x.state === 'practised' && tested.has(x.id)) ?? first('practised');
+  if (check) return { ...say('check', check, `You practised "${check.title}". Now show it without help.`), in_test: tested.has(check.id) };
   return { kind: 'done', idea: null, title: null, reason: 'You have shown every idea of this topic on your own.' };
 }
