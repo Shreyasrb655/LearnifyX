@@ -699,7 +699,11 @@ async function evaluationReview(conn, attemptId) {
 const evaluationExtras = async (conn, attempt) => {
   if (attempt.kind !== 'evaluation') return {};
   const review = await evaluationReview(conn, attempt.id);
-  return { review, unsure_count: review.filter((r) => r.unsure).length };
+  // Not every topic has a topic test: the results page links only to those that do.
+  const [tests] = await conn.execute(
+    `SELECT DISTINCT q.topic_id FROM assessment_answers a JOIN assessment_questions q ON q.topic_id = a.topic_id
+     WHERE a.attempt_id = ? AND q.is_active = 1 AND q.is_evaluation = 0 AND q.qtype = 'task' AND q.task_verified = 1 ORDER BY q.topic_id`, [attempt.id]);
+  return { review, unsure_count: review.filter((r) => r.unsure).length, topics_with_test: tests.map((t) => t.topic_id) };
 };
 
 /**

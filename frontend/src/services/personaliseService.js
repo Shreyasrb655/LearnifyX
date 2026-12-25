@@ -9,6 +9,7 @@ export const personaliseService = {
   switchApproach: (topicId, approach) => api.put(`${base(topicId)}/approach`, { approach }).then((r) => r.data.data),
   mission: (topicId, event) => api.post(`${base(topicId)}/missions`, event).then((r) => r.data.data),
   misconception: (topicId, event) => api.post(`${base(topicId)}/misconceptions`, event).then((r) => r.data.data),
+  next: (topicId) => api.get(`${base(topicId)}/next`).then((r) => r.data.data),
   profile: (topicId) => api.get(`${base(topicId)}/profile`).then((r) => r.data.data),
   adminStudent: (studentId) => api.get(`/personalise/admin/students/${studentId}`).then((r) => r.data.data),
   /** For leaving the page: a keepalive request that survives the unload. */

@@ -35,7 +35,7 @@ import * as agentWorld from '../scenes/AgentWorldScene.logic.js';
 import * as logicWorld from '../scenes/LogicWorldScene.logic.js';
 import { SOLUTIONS as DISC_SOLUTIONS, WRONG_MOVES as DISC_WRONG, EXPLORE_ONLY as DISC_EXPLORE } from '../scene.solutions.mjs';
 import {
-  APPROACH_ORDER, GUIDED_INTRO, guidedBeats, applyActions, availableApproaches, buildPlan, chipMisconception, nextMissionIndex, openTheory, specOf, stepKind, trackMisconception, clearMisconception,
+  APPROACH_ORDER, buildCheck, GUIDED_INTRO, guidedBeats, applyActions, availableApproaches, buildPlan, chipMisconception, nextMissionIndex, openTheory, specOf, stepKind, trackMisconception, clearMisconception,
 } from './approachPlan.js';
 
 const SCENES = {
@@ -409,6 +409,15 @@ for (const topic of TOPICS) {
         });
       }
     }
+  }
+
+  // "Check yourself": the drill of each idea on its own, from a fresh scene (in the recap it comes after the other ideas).
+  for (const ch of buildCheck(lesson, SCENES).chapters) {
+    test(`${topic.name} check ${ch.id}: every question is right for the scene it is asked on`, () => {
+      assert.deepEqual(walk(ch), [ch.missions[0].id]);
+      const mod = SCENES[ch.scene.kind];
+      for (const q of ch.missions[0].questions) runPlayer(mod, { ...ch.missions[0], questions: [q] }, mod.init(ch.scene.config ?? {}), ch.scene.config ?? {});
+    });
   }
 
   for (const [id, mc] of Object.entries(buildPlan(lesson, 'story', SCENES).misconceptions)) {

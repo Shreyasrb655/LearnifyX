@@ -157,9 +157,9 @@ export function BadgeStrip({ rewards }) {
 export function EvaluationHero() {
   return (
     <section className="game-surface game-hero p-5 sm:p-8" aria-labelledby="eval-hero">
-      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+      <div className="relative flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center">
         <SteveCharacter mood="happy" size={88} className="shrink-0 self-center sm:self-auto" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 sm:flex-1 sm:basis-72">
           <p className="text-xs font-extrabold uppercase tracking-widest text-white">Step 1</p>
           <h2 id="eval-hero" className="mt-1 text-2xl sm:text-3xl font-black">Take your evaluation to unlock your path</h2>
           <p className="mt-2 text-white">A short mixed test across your semester's topics. It finds your weak and strong topics so Steve knows where to start.</p>

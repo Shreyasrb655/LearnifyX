@@ -127,7 +127,7 @@ export default function TopicLearnPage() {
             )}
           </div>
         </div>
-        {test.question_count + (test.visual_question_count ?? 0) > 0 && (
+        {(test.visual_question_count ?? 0) > 0 && (
           <Link to={`/assessments/topic/${topic.id}`}
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-sage-accent text-btn-primary-text font-semibold hover:bg-sage-accent/90 shrink-0">
             <ListChecks className="h-5 w-5" /> Take the topic test <ArrowRight className="h-4 w-4" />
@@ -199,11 +199,11 @@ export default function TopicLearnPage() {
 
           <VideosForYou topicId={topic.id} steve />
 
-          {test.question_count + (test.visual_question_count ?? 0) > 0 && (
+          {(test.visual_question_count ?? 0) > 0 && (
             <div className="bg-card-bg border border-card-border rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="font-semibold text-text-main">Ready to check your understanding?</p>
-                <p className="text-sm text-text-muted">A 5-question test updates your mastery for this topic.</p>
+                <p className="text-sm text-text-muted">The topic test updates your mastery for this topic.</p>
               </div>
               <Link to={`/assessments/topic/${topic.id}`}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-sage-accent text-btn-primary-text font-medium hover:bg-sage-accent/90">

@@ -14,6 +14,7 @@ import { revealsFromResult } from '../../components/steve/steveReveals';
 import { useSteve, useSteveChatLock, useSteveTopic } from '../../components/steve/steveContext';
 import { isVibrant, topicVars } from '../../components/scene/topicTheme';
 import SteveSuggests from '../../components/videos/SteveSuggests';
+import NextSteps from '../../components/scene/approach/NextSteps';
 import { useEvaluationGate } from '../../components/evaluation/evaluationGateContext';
 import EvaluationNotAccepted from '../../components/evaluation/EvaluationNotAccepted';
 import { GATE_MESSAGE, ONCE_MORE } from '../../components/evaluation/evaluationGatePaths';
@@ -259,6 +260,7 @@ export default function AssessmentPage({ kind }) {
             </div>
           )}
           {/* Phase 12: a Weak or Developing visual test score gets 1-2 videos from Steve. */}
+          {visual && <NextSteps topicId={topicId} />}
           {visual && suggestState && <SteveSuggests topicId={topicId} state={suggestState} />}
           <div className="flex flex-wrap items-center justify-center gap-6">
             {kind === 'evaluation' && (
@@ -274,7 +276,7 @@ export default function AssessmentPage({ kind }) {
             )}
             <button type="button" onClick={() => { setAttempt(null); setResult(null); setPhase('intro'); }}
               className="inline-flex items-center gap-2 text-sm text-text-muted hover:text-text-main">
-              <RotateCw className="h-4 w-4" /> Take another {kind === 'evaluation' ? 'evaluation' : visual ? 'visual test' : 'topic test'}
+              <RotateCw className="h-4 w-4" /> Take another {kind === 'evaluation' ? 'evaluation' : 'topic test'}
             </button>
           </div>
         </>

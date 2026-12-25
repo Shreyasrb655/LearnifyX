@@ -9,6 +9,7 @@ import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
   approachLabel, bandOf, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
 } from './profileRules.js';
+import { ideasOf, nextIdea } from './conceptRules.js';
 
 // Phase 11 personalisation: gathers a student's signals for one topic, builds the learner profile
 // (profileRules.js, pure), saves it to learner_profiles, picks the approach and logs every choice in
@@ -301,6 +302,31 @@ export async function recordMisconception(userId, topicId, { misconception_id: i
 export async function getProfile(userId, topicId) {
   const { profile, topic } = await computeProfile(userId, topicId);
   return { profile, recommended: selectApproach(profile, { beginner: await onBeginnerAccess(userId, profile), available: topic.available }) };
+}
+
+/** The ideas (chapters) of a topic with what this student has shown of each, and the one to do next (conceptRules.js). */
+export async function nextStep(userId, topicId) {
+  const [[t]] = await pool.execute(
+    `SELECT t.id, t.name, l.scene, l.approaches,
+       (SELECT COUNT(*) FROM assessment_questions q WHERE q.topic_id = t.id AND q.is_active = 1 AND q.is_evaluation = 0 AND q.qtype = 'task' AND q.task_verified = 1) AS tasks
+     FROM topics t LEFT JOIN lessons l ON l.topic_id = t.id AND l.is_published = 1 WHERE t.id = ?`,
+    [topicId],
+  );
+  if (!t) throw new ApiError(404, 'Topic not found');
+  const [answers] = await pool.execute(
+    `SELECT q.task_key, x.is_correct, x.partial_score, a.kind, a.completed_at AS done_at
+     FROM assessment_answers x JOIN assessment_attempts a ON a.id = x.attempt_id JOIN assessment_questions q ON q.id = x.question_id
+     WHERE a.user_id = ? AND a.status = 'completed' AND q.topic_id = ? AND q.task_key IS NOT NULL AND x.response IS NOT NULL AND x.self_report IS NULL
+     ORDER BY a.completed_at, a.id, x.position`,
+    [userId, topicId],
+  );
+  const [missions] = await pool.execute(
+    `SELECT mission_id, wrong_moves, created_at AS done_at FROM mission_events WHERE user_id = ? AND topic_id = ? AND outcome = 'completed' ORDER BY id`,
+    [userId, topicId],
+  );
+  const dated = (rows) => rows.map(({ done_at: at, ...r }) => ({ ...r, at }));
+  const ideas = ideasOf({ scene: json(t.scene), approaches: json(t.approaches)?.approaches, answers: dated(answers), missions: dated(missions) });
+  return { topic_id: t.id, topic: t.name, has_test: Number(t.tasks) > 0, ideas: ideas.map(({ id, title, state }) => ({ id, title, state })), next: nextIdea(ideas) };
 }
 
 /** Admin: every profiled topic for a student, with the choice log (switch history). */

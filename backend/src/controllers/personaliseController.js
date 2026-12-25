@@ -40,6 +40,11 @@ export const profile = catchAsync(async (req, res) => {
   ApiResponse.success(res, await personalise.getProfile(req.user.id, topicId(req)), 'Learner profile');
 });
 
+// GET /api/personalise/topics/:topicId/next
+export const next = catchAsync(async (req, res) => {
+  ApiResponse.success(res, await personalise.nextStep(req.user.id, topicId(req)), 'Next step');
+});
+
 // GET /api/personalise/admin/students/:studentId  (ADMIN)
 export const adminStudent = catchAsync(async (req, res) => {
   const id = Number(req.params.studentId);

@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { ChevronDown, Crown, Flame, Info, Medal, Play, Users } from 'lucide-react';
+import { ChevronDown, Crown, Flame, Info, Medal, Play, Target, Users } from 'lucide-react';
 import { topicVars } from '../scene/topicTheme';
+import { useNextStep } from '../scene/approach/NextSteps';
+import { stepLink } from '../scene/approach/nextStep';
 import SteveCharacter from '../steve/SteveCharacter';
 import { BeginnerNotice, EvaluationHero, LevelPill, NextVideo, XpRing } from './gameBits';
 import SubjectPath, { SubjectSwitch, shortSubject, subjectPlan, useActiveSubject } from './SubjectPath';
@@ -67,6 +69,7 @@ export default function PathDashboard({ greeting, d, liveCard = null }) {
 }
 
 function TodayLesson({ d, subject }) {
+  const step = useNextStep(d.next?.topic_id); // arrives later, and the card does not wait for it
   if (d.loading) {
     return (
       <section className="game-card p-6" aria-busy="true">
@@ -77,6 +80,7 @@ function TodayLesson({ d, subject }) {
     );
   }
   const t = d.next;
+  const go = step && /^(practise|learn)$/.test(step.next.kind) ? stepLink(step) : null;
   if (!t) {
     return (
       <section className="game-surface game-hero p-6">
@@ -103,12 +107,19 @@ function TodayLesson({ d, subject }) {
         <SteveCharacter mood="happy" size={64} className="hidden shrink-0 min-[420px]:block" />
       </div>
       <div className="relative mt-3 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        {t.short && (
-          <p className="flex items-start gap-2 text-sm text-white" title={t.reason}>
-            <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> <span>{t.short}</span>
-          </p>
-        )}
-        <Link to={`/topics/${t.topic_id}`} className="game-btn game-btn-light w-full shrink-0 xl:ml-auto xl:w-auto">
+        <div className="min-w-0 space-y-2">
+          {t.short && (
+            <p className="flex items-start gap-2 text-sm text-white" title={t.reason}>
+              <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> <span>{t.short}</span>
+            </p>
+          )}
+          {go && (
+            <p className="flex items-start gap-2 text-sm font-semibold text-white" data-testid="today-next" data-idea={step.next.idea}>
+              <Target className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> <span>Next in this topic: {step.next.title}</span>
+            </p>
+          )}
+        </div>
+        <Link to={go?.to ?? `/topics/${t.topic_id}`} className="game-btn game-btn-light w-full shrink-0 xl:ml-auto xl:w-auto">
           <Play className="h-5 w-5" fill="currentColor" aria-hidden="true" /> Start lesson
         </Link>
       </div>

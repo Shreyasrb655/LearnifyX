@@ -7,7 +7,7 @@ import { ROOT } from './env.mjs';
 
 export const EXPECTED = {
   unit: {
-    total: 289,
+    total: 302,
     // Loaded through tests/unit/existing.test.mjs.
     files: {
       'backend/scripts/test_personalise.mjs': 19,
@@ -17,7 +17,7 @@ export const EXPECTED = {
       'frontend/src/components/evaluation/coachLines.test.mjs': 5,
     },
   },
-  content: { total: 539, files: {} }, // lessons.test.mjs loads two scene test files the same way
+  content: { total: 575, files: {} }, // lessons.test.mjs loads two scene test files the same way
 };
 
 /** The names of the tests written at the top level of a file: test('name', ... A test.skip( is not one. */

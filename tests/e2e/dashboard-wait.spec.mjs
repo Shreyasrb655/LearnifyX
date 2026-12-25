@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { answersFor, closeDb, student } from '../lib/users.mjs';
 import { ok } from '../lib/client.mjs';
-import { signInAs } from './lib.mjs';
+import { signInAs, todaysTopic } from './lib.mjs';
 
 test.afterAll(closeDb);
 
@@ -50,11 +50,11 @@ test('saved knowledge shows the lesson at once; the late answer adds reasons and
   await page.goto('/dashboard');
   await expect(link(page), 'the lesson waits for the recommendations').toBeVisible({ timeout: 8000 });
   await expect(page.getByTestId('knowledge-updating')).toBeVisible();
-  const href = await link(page).getAttribute('href'); first = Number(href.split('/').at(-1));
+  const href = await todaysTopic(page); first = Number(href.split('/').at(-1));
   expect([42, 43]).toContain(first);
   await expect(lesson(page)).not.toContainText('similar learners');
   const seen = await page.evaluateHandle(() => { // every lesson that is ever on screen from now on
-    const all = new Set(); const look = () => { const a = document.querySelector('section[aria-labelledby="today-a"] a[href^="/topics/"]'); all.add(a ? a.getAttribute('href') : 'none'); };
+    const all = new Set(); const look = () => { const a = document.querySelector('section[aria-labelledby="today-a"] a[href^="/topics/"]'); all.add(a ? a.getAttribute('href').split('?')[0] : 'none'); };
     look(); new MutationObserver(look).observe(document.body, { childList: true, subtree: true, attributes: true }); return all;
   });
   late.open();
@@ -63,5 +63,5 @@ test('saved knowledge shows the lesson at once; the late answer adds reasons and
   await expect(page.locator('#up-next-list > li').first()).toContainText('7 of 12 similar learners');
   stale = false; // the next load follows the model
   await page.reload();
-  await expect(link(page)).toHaveAttribute('href', `/topics/${first === 42 ? 43 : 42}`);
+  await expect(link(page)).toBeVisible(); await expect.poll(() => todaysTopic(page)).toBe(`/topics/${first === 42 ? 43 : 42}`);
 });

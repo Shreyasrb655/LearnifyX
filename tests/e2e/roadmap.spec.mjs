@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { admin, answersFor, closeDb, db, student } from '../lib/users.mjs';
 import { ok } from '../lib/client.mjs';
-import { signInAs } from './lib.mjs';
+import { signInAs, todaysTopic } from './lib.mjs';
 
 test.afterAll(closeDb);
 
@@ -24,7 +24,7 @@ for (const mode of ['online', 'offline']) {
     await page.goto('/dashboard');
     const today = page.locator('section[aria-labelledby="today-a"]');
     await expect(today).toContainText('Weak');
-    const first = await today.getByRole('link', { name: 'Start lesson' }).getAttribute('href');
+    const first = await todaysTopic(page);
     expect(['/topics/42', '/topics/43']).toContain(first);
     const more = page.getByRole('button', { name: /See full roadmap/ });
     if (await more.isVisible()) await more.click();
@@ -34,7 +34,7 @@ for (const mode of ['online', 'offline']) {
     expect(levels.map((l) => RANK[l]), levels.join(', ')).toEqual(levels.map((l) => RANK[l]).sort());
     if (mode === 'offline') expect(rows.join(' ')).not.toMatch(/similar learners/i);
     await page.reload();
-    await expect(today.getByRole('link', { name: 'Start lesson' })).toHaveAttribute('href', first);
+    await expect.poll(() => todaysTopic(page)).toBe(first);
   });
 }
 
@@ -54,7 +54,7 @@ for (const mode of ['online', 'offline']) {
     await page.goto('/dashboard');
     const start = page.locator('section[aria-labelledby="today-a"]').getByRole('link', { name: 'Start lesson' });
     await expect(start).toBeVisible();
-    expect(now).toContain(await start.getAttribute('href'));
+    expect(now).toContain(await todaysTopic(page));
     const more = page.getByRole('button', { name: /See full roadmap/ });
     if (await more.isVisible()) await more.click();
     const tabs = page.getByRole('tab');

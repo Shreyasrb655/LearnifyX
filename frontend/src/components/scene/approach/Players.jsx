@@ -45,6 +45,20 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
   const [done, setDone] = useState(false);
   const token = useRef(0);
   const at = useRef(-1);
+  const shown = useRef(-1); // the last beat whose action the scene has had
+  const starting = useRef(null);
+  const stop = () => { clearTimeout(starting.current); token.current += 1; };
+
+  const showBeat = useCallback((i) => {
+    if (i < 0 || shown.current >= i) return;
+    shown.current = i;
+    if (step.script[i].action) apply(step.script[i].action);
+  }, [step, apply]);
+  const end = useCallback(() => {
+    setHighlight([]);
+    setDone(true);
+    setPlaying(false);
+  }, [setHighlight]);
 
   const run = useCallback(async (from) => {
     const t = ++token.current;
@@ -62,30 +76,28 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
       setHighlight(b.target ? [b.target] : []);
       await sleep(450);
       if (t !== token.current) return;
-      if (b.action) apply(b.action);
+      showBeat(i);
       await say(b.line, { pose: b.target ? 'point' : 'talk' });
       if (t !== token.current) return;
       await sleep(350);
     }
-    if (t !== token.current) return;
-    setHighlight([]);
-    setDone(true);
-    setPlaying(false);
-  }, [step, apply, say, setHighlight, onBeat]);
+    if (t === token.current) end();
+  }, [step, say, setHighlight, onBeat, showBeat, end]);
 
   const restart = useCallback(() => {
-    token.current += 1;
+    stop();
     if (step.setup) apply(step.setup);
     setDone(false);
     setPlaying(true);
     at.current = -1;
+    shown.current = -1;
     setBeat(-1);
-    setTimeout(() => run(0), 300);
+    starting.current = setTimeout(() => run(0), 300);
   }, [apply, run, step.setup]);
 
   useEffect(() => {
     restart();
-    return () => { token.current += 1; };
+    return stop;
     // Start once per step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.id]);
@@ -105,13 +117,14 @@ export function WorkedPlayer({ step, apply, say, setHighlight, onDone, onBeat })
     if (step.rest?.length) apply(step.rest);
     onDone();
   };
-  const pause = () => { token.current += 1; setPlaying(false); };
-  const resume = () => { setPlaying(true); run(Math.max(0, at.current + 1)); };
+  const pause = () => { stop(); setPlaying(false); };
+  const resume = () => { showBeat(at.current); setPlaying(true); run(Math.max(0, at.current + 1)); };
   const next = () => {
-    token.current += 1;
+    stop();
     const i = at.current + 1;
-    if (i >= step.script.length) return;
     // Skipping ahead still applies the beats' actions, so the scene stays in step with the script.
+    showBeat(at.current);
+    if (i >= step.script.length) { end(); return; } // on the last beat: "Your turn", never a dead end
     setPlaying(true);
     run(i);
   };

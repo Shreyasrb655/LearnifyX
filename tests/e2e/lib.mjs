@@ -79,3 +79,6 @@ export function visited(pattern, role, width) {
   fs.mkdirSync(RUN_DIR, { recursive: true });
   fs.appendFileSync(path.join(RUN_DIR, 'visits.jsonl'), `${JSON.stringify({ page: pattern, role, width })}\n`);
 }
+
+/** The topic "Start lesson" on the dashboard opens: /topics/42, without the chapter it opens at ("What to do next"). */
+export const todaysTopic = async (page) => (await page.locator('section[aria-labelledby="today-a"]').getByRole('link', { name: 'Start lesson' }).getAttribute('href')).split('?')[0];

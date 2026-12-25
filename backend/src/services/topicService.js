@@ -157,6 +157,7 @@ class TopicService {
             last_topic_test_score: num(mastery.last_topic_test_score),
           }
         : { state: 'unassessed', mastery_score: null, attempts_count: 0 },
+      // question_count: the older text questions, which no test serves any more. Only the visual ones are a topic test.
       test: { question_count: Number(questions), visual_question_count: Number(visual) },
     };
   }

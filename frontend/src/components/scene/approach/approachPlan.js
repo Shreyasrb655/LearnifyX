@@ -129,6 +129,33 @@ export function buildPlan(lesson, approach, kinds, { variant = null } = {}) {
   };
 }
 
+/**
+ * "Check yourself": the drill questions of the recap, one step for each idea (chapter) of the lesson, on its live scene and
+ * without a recap before it. Steve explains a miss and it comes back, but it counts. null when a topic has no drill for each
+ * idea. The server knows the steps by their ids (backend conceptRules.js: stepIdeas, drillPart).
+ */
+export function buildCheck(lesson, kinds) {
+  const plan = buildPlan(lesson, 'recap_drill', kinds);
+  const ideas = lesson?.scene?.chapters ?? [];
+  const drills = plan.approach === 'recap_drill' ? plan.chapters.flatMap((c) => c.missions.filter((m) => m.kind === 'drill').map((m) => ({ ...m, scene: specOf({ scene: c.scene, missions: [m] }, 0) }))) : [];
+  let steps = drills;
+  if (drills.length === 1 && ideas.length > 1 && drills[0].questions.length % ideas.length === 0) { // one drill over all ideas, in their order
+    const n = drills[0].questions.length / ideas.length;
+    steps = ideas.map((_, i) => ({ ...drills[0], id: `${drills[0].id}#${i + 1}`, questions: drills[0].questions.slice(i * n, (i + 1) * n) }));
+  }
+  if (!ideas.length || steps.length !== ideas.length) return null;
+  return {
+    ...plan, check: true, progressKey: '.check', misconceptions: {}, // no mini-lesson in the middle of it; the next lesson has it
+    chapters: steps.map((m, i) => ({ id: `check:${ideas[i].id}`, title: ideas[i].title, scene: m.scene, missions: [{ ...m, title: ideas[i].title }], concepts: [] })),
+  };
+}
+
+/** Where a chapter of the lesson (the server's "idea") is in this plan; -1 in a recap, which has other chapters. */
+export const chapterOf = (lesson, plan, idea) => {
+  const all = lesson?.scene?.chapters ?? [];
+  return plan.chapters.length === all.length ? all.findIndex((c) => c.id === idea) : -1;
+};
+
 /** The misconception a predict chip fires: the chip's own mc, else a discovery trigger. */
 export function chipMisconception(plan, mission, chip) {
   if (!chip || chip.id === mission?.predict?.answer) return null;

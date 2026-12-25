@@ -15,6 +15,7 @@ import { CheckpointStep, ConceptStep, UnavailableStep, WidgetStep } from './step
 import PredictStep from './PredictStep';
 import TokenAssemblyStep from './TokenAssemblyStep';
 import { parseSkeleton } from './gradeCheckpoint';
+import { useAuth } from '../../hooks/useAuth';
 import { loadProgress, saveProgress } from './flowProgress';
 
 const END_LINE = "That's the lesson. The topic test is where your mastery is measured, whenever you're ready.";
@@ -77,7 +78,7 @@ function EndScreen({ topic, lesson, test, steps, review, onJump }) {
       )}
 
       <div className="flex flex-col sm:flex-row gap-3">
-        {test.question_count + (test.visual_question_count ?? 0) > 0 && (
+        {(test.visual_question_count ?? 0) > 0 && (
           <Link to={`/assessments/topic/${topic.id}`} data-testid="flow-take-test"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-sage-accent text-btn-primary-text font-semibold hover:bg-sage-accent/90">
             <ListChecks className="h-5 w-5" /> Take the topic test <ArrowRight className="h-4 w-4" />
@@ -118,14 +119,16 @@ export default function LessonFlow({ topic, lesson, mastery, test }) {
   const steps = useMemo(() => lesson.steps ?? [], [lesson.steps]);
   const total = steps.length;
   const reduceMotion = useReducedMotion();
-  const [progress, setProgress] = useState(() => loadProgress(topic.id, total));
+  const { user } = useAuth();
+  const progressId = `u${user?.id ?? 'anon'}.${topic.id}`; // two students on one computer each have their own place
+  const [progress, setProgress] = useState(() => loadProgress(progressId, total));
   const [index, setIndex] = useState(() => progress.furthest_index);
   const [direction, setDirection] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const barRef = useRef(null);
   const [barHeight, setBarHeight] = useState(88);
 
-  useEffect(() => saveProgress(topic.id, progress), [topic.id, progress]);
+  useEffect(() => saveProgress(progressId, progress), [progressId, progress]);
 
   // Tell the floating Steve to use the lesson layout (right margin on wide screens, docked in the
   // bar on narrow ones). See steve/lessonFlowLayout.js.

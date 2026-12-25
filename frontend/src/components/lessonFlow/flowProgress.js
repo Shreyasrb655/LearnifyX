@@ -1,4 +1,4 @@
-// Lesson-flow progress, kept per topic in localStorage under learnifyx.lessonflow.<topicId>:
+// Lesson-flow progress, kept per student and topic in localStorage under learnifyx.lessonflow.u<userId>.<topicId>:
 // furthest_index runs 0..stepCount, where stepCount means the end screen was reached.
 //   { furthest_index, completed_step_ids: [], checkpoints: { [stepId]: { status: 'correct'|'needs_review', value } },
 //     predictions: { [stepId]: { value, correct } } }
@@ -6,7 +6,7 @@
 // Storage can be blocked (private mode, previews), so every access is guarded and the flow still
 // works in memory without it.
 
-export const storageKey = (topicId) => `learnifyx.lessonflow.${topicId}`;
+export const storageKey = (id) => `learnifyx.lessonflow.${id}`;
 
 export const emptyProgress = () => ({ furthest_index: 0, completed_step_ids: [], checkpoints: {}, predictions: {} });
 
@@ -31,18 +31,18 @@ export function sanitizeProgress(raw, stepCount) {
   return p;
 }
 
-export function loadProgress(topicId, stepCount) {
+export function loadProgress(id, stepCount) {
   try {
-    const raw = window.localStorage.getItem(storageKey(topicId));
+    const raw = window.localStorage.getItem(storageKey(id));
     return sanitizeProgress(raw ? JSON.parse(raw) : null, stepCount);
   } catch {
     return emptyProgress();
   }
 }
 
-export function saveProgress(topicId, progress) {
+export function saveProgress(id, progress) {
   try {
-    window.localStorage.setItem(storageKey(topicId), JSON.stringify(progress));
+    window.localStorage.setItem(storageKey(id), JSON.stringify(progress));
   } catch {
     // Storage blocked or full: progress lives for this visit only.
   }

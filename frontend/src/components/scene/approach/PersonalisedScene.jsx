@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router';
 import { personaliseService } from '../../../services/personaliseService';
 import { useAuth } from '../../../hooks/useAuth';
 import SceneLesson from '../SceneLesson';
 import { SCENES } from '../scenes/registry';
-import { APPROACH_META, availableApproaches, buildPlan } from './approachPlan';
+import { APPROACH_META, availableApproaches, buildCheck, buildPlan, chapterOf } from './approachPlan';
 
 // Phase 11: the scene lesson, personalised. Asks the server which approach fits this student for this
 // topic (rules over the learner profile, with the reason), builds that approach's plan and runs the
 // scene engine on it. The student can switch approach or turn on exam-revision mode from the header.
 // If the server can't be reached the lesson still opens, as discovery.
+// ?chapter=<id> opens the lesson at one idea, ?check=1 opens "Check yourself" (links from "What to do next").
 
 const revisionKey = (userId) => `learnifyx.revision.${userId ?? 'anon'}`;
 const readRevision = (userId) => {
@@ -21,6 +23,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   const [revision, setRevision] = useState(() => readRevision(userId));
   const [state, setState] = useState({ status: 'loading', data: null });
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
 
   const applyData = useCallback((data) => {
     const approach = canRun.includes(data?.choice?.approach) ? data.choice.approach : 'discovery';
@@ -37,6 +40,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   useEffect(() => { start(readRevision(userId)); }, [start, userId]);
 
   const onSwitch = useCallback(async (approach) => {
+    if (approach === 'recap_drill') setParams({}, { replace: true });
     setBusy(true);
     try {
       applyData(await personaliseService.switchApproach(topic.id, approach));
@@ -45,7 +49,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     } finally {
       setBusy(false);
     }
-  }, [topic.id, applyData]);
+  }, [topic.id, applyData, setParams]);
 
   const onRevision = useCallback(async (on) => {
     setRevision(on);
@@ -62,20 +66,33 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   const approach = data?.approach ?? 'discovery';
   // personalise-fixes 1: the server's variant (guided worked examples for weak 45-61).
   const variant = approach === 'worked_example' ? data?.choice?.variant ?? null : null;
-  const plan = useMemo(() => buildPlan(lesson, approach, SCENES, { variant }), [lesson, approach, variant]);
+  const check = useMemo(() => buildCheck(lesson, SCENES), [lesson]);
+  const at = useLocation().key; // the same link pressed again opens it again
+  const checking = Boolean(check) && params.get('check') === '1';
+  const lessonPlan = useMemo(() => buildPlan(lesson, approach, SCENES, { variant }), [lesson, approach, variant]);
+  const idea = checking ? null : params.get('chapter');
+  // A recap has no chapter for one idea: a link to an idea shows it as a worked example then, for this visit only.
+  const oneIdea = Boolean(idea) && lessonPlan.approach === 'recap_drill' && (lesson.scene?.chapters ?? []).some((c) => c.id === idea);
+  const plan = useMemo(() => (checking ? check : oneIdea ? buildPlan(lesson, 'worked_example', SCENES) : lessonPlan), [checking, check, oneIdea, lesson, lessonPlan]);
+  const startAt = idea ? chapterOf(lesson, plan, idea) : -1;
+  // "What to do next" asks the server after the last step has been saved.
+  const lastStep = useRef(null);
+  const saved = useCallback(() => lastStep.current, []);
 
   const personal = useMemo(() => data && ({
-    choice: data.choice,
+    choice: oneIdea ? { ...data.choice, approach: plan.approach, variant: null, reason: 'Steve shows you this idea first, then you try it' } : data.choice,
     recommended: data.recommended,
     available: (data.available ?? []).filter((a) => canRun.includes(a.approach)),
     revision,
     busy,
     onSwitch,
     onRevision,
-    onMission: (evt) => personaliseService.mission(topic.id, evt).catch(() => null),
+    canCheck: Boolean(check),
+    saved,
+    onMission: (evt) => { lastStep.current = personaliseService.mission(topic.id, evt).catch(() => null); return lastStep.current; },
     onMissionUnload: (evt) => personaliseService.missionOnUnload(topic.id, evt),
     onMisconception: (evt) => personaliseService.misconception(topic.id, evt),
-  }), [data, canRun, revision, busy, onSwitch, onRevision, topic.id]);
+  }), [data, canRun, revision, busy, onSwitch, onRevision, topic.id, check, saved, oneIdea, plan.approach]);
 
   if (state.status === 'loading') {
     return (
@@ -85,5 +102,6 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
       </div>
     );
   }
-  return <SceneLesson key={`${topic.id}:${approach}:${variant ?? ''}`} topic={topic} lesson={lesson} mastery={mastery} test={test} plan={plan} personal={personal} />;
+  const key = checking || startAt >= 0 ? `${topic.id}:${checking ? 'check' : approach}:${at}` : `${topic.id}:${approach}:${variant ?? ''}`;
+  return <SceneLesson key={key} topic={topic} lesson={lesson} mastery={mastery} test={test} plan={plan} personal={personal} startAt={startAt >= 0 ? startAt : null} />;
 }

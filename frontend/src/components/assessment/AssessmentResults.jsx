@@ -162,7 +162,7 @@ export default function AssessmentResults({ result, questions }) {
           <h3 className="flex items-center gap-2 text-lg font-semibold text-text-main mb-1">
             <Target className="h-5 w-5 text-accent-ink" /> Start with your weak topics
           </h3>
-          <p className="text-sm text-text-muted mb-4">Steve will teach these first. Learn the lesson, then take the topic test.</p>
+          <p className="text-sm text-text-muted mb-4">Steve will teach these first. Learn the lesson, then check yourself.</p>
           <div className="space-y-3">
             {weakest.map((t) => (
               <div key={t.topic_id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-card-border">
@@ -175,10 +175,12 @@ export default function AssessmentResults({ result, questions }) {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sage-accent text-btn-primary-text text-sm font-medium hover:bg-sage-accent/90">
                     <BookOpen className="h-4 w-4" /> Learn
                   </Link>
-                  <Link to={`/assessments/topic/${t.topic_id}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-card-border text-sm font-medium text-text-main hover:border-sage-accent/50">
-                    <ListChecks className="h-4 w-4" /> Topic test
-                  </Link>
+                  {result.topics_with_test?.includes(t.topic_id) && (
+                    <Link to={`/assessments/topic/${t.topic_id}`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-card-border text-sm font-medium text-text-main hover:border-sage-accent/50">
+                      <ListChecks className="h-4 w-4" /> Topic test
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}
