@@ -9,7 +9,8 @@ Not merged, not deployed. No migration, no new dependency, no scoring change.
 |---|---|
 | `ed94489` | The patch as it was given, and the expected numbers of tests (unit 302, content 575) |
 | `1a8657b` | `deploy.ps1`: an unchanged service does not stop the deploy |
-| `6e0ed3d` | What I corrected after reading every line: **the final app commit** |
+| `6e0ed3d` | What I corrected after reading every line |
+| `73b2a73` | A class test says nothing before its results are open: **the final app commit** |
 
 ## What I corrected
 
@@ -23,6 +24,21 @@ Not merged, not deployed. No migration, no new dependency, no scoring change.
 
 1 is tested in unit and db, 2 in e2e (the test fails without the correction). 3 and 5 I checked in a browser with a script that is not in the branch: with the old line of 3
 back in, the advice was wrong; with the correction it was right. **4 I only read; no test plays it.**
+
+## A class test that is still running (`73b2a73`)
+
+"What to do next" read the answers of every finished attempt, also of a class test that others were still taking. A student who handed in
+early could see which idea was wrong. In the first version of this report I listed that as a limit; it was a fault.
+
+- Answers of a class test count only once its results are open: `starts_at` + `duration_minutes` is over, and it was not cancelled. This is the
+  rule of the result page itself. It moved to `classTestTimes.js`, which imports nothing, so there is no circular import.
+- Two new database tests, first run on the old code, where they failed. A wrong join in a running class test changes neither the next idea nor
+  any state, also 20 seconds before the end; after the end it does. It holds for a student with nothing yet and for one who had shown joins
+  before. An evaluation and a topic test taken meanwhile count at once.
+- I looked at every line of the patch that reads answers. The dashboard, the end of a lesson and the page after a topic test all show this one
+  answer of the server. The only other query (topics with a topic test) runs for an evaluation only.
+- **Older than Phase 2, not changed:** the server's reply to the hand-in of a class test, and `GET /api/assessments/:id`, already hold the
+  number of right answers and the marks for each topic. No page shows them early, but a student who opens the browser's tools can read them.
 
 ## `deploy.ps1`
 
@@ -48,7 +64,7 @@ services new (passes), and five that must fail (all fail). **Not run:** the scri
 | Browser | 274 of 274 | 274 of 274 |
 | Gates | 7 of 7 | 7 of 7 |
 
-Both on `6e0ed3d`. No test was loosened, skipped or retried on GitHub.
+Both on `6e0ed3d`, before `73b2a73`. No test was loosened, skipped or retried on GitHub.
 
 **The database suite on this computer never passed as a whole.** Both times a setup script died without a message (`load_tasks.mjs` and
 `verify_task_keys.mjs`, then `verify_task_keys.mjs`), and every test of that file failed with it: 24 and 28 tests, in different files. No test
@@ -56,12 +72,17 @@ failed for another reason, and each test passed in one of the two runs. I ran `v
 crash. With coverage, as the suite runs it: 1 of 200, exit code `0xC0000005`, a memory fault in Node itself, like the Node 25 crash of
 Phase 1. The script loads none of the files this branch changes. For `load_tasks.mjs` I did not catch the exit code.
 
+After `73b2a73`, on this computer: `next-idea` in unit 13 of 13, db 8 of 8, e2e 9 of 9; class tests in live 9 of 9; the teacher's pages in e2e
+(with a whole class test) 6 of 6. The full run of the final version is the GitHub run of the commit with this report; the database suite has
+231 tests there.
+
 ## What is left
 
 - Section 6 of the plan: topic tests for 7 topics, evaluation tasks for 4, the ideas in the teacher's view, Rive.
 - Lesson places saved in a browser before this version are not taken over, as the plan says.
-- A class test counts as a check too. The next idea can therefore tell a student which of its tasks went wrong; the result page of a class test
-  shows only the marks for each topic.
+- Once its results are open, a class test counts as a check. The next idea can then name an idea that went wrong; the result page shows only the
+  marks for each topic.
+- The early marks in the server's replies, as described above.
 - Node 24 on this computer would show whether the local crash is only Node 25. It needs a download, so I left it.
 - **Not checked:** the live site, real phones, Render.
 
