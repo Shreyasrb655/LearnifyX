@@ -10,6 +10,7 @@ import {
   approachLabel, bandOf, knowledgeFrom, paceFrom, misconceptionsFrom, engagementFrom, effectivenessFrom, episodesFrom, selectApproach, approachSummary,
 } from './profileRules.js';
 import { ideasOf, nextIdea } from './conceptRules.js';
+import { resultsOpen } from '../classTestTimes.js';
 
 // Phase 11 personalisation: gathers a student's signals for one topic, builds the learner profile
 // (profileRules.js, pure), saves it to learner_profiles, picks the approach and logs every choice in
@@ -313,13 +314,16 @@ export async function nextStep(userId, topicId) {
     [topicId],
   );
   if (!t) throw new ApiError(404, 'Topic not found');
-  const [answers] = await pool.execute(
-    `SELECT q.task_key, x.is_correct, x.partial_score, a.kind, a.completed_at AS done_at
+  const [found] = await pool.execute(
+    `SELECT q.task_key, x.is_correct, x.partial_score, a.kind, a.completed_at AS done_at, ct.status, ct.starts_at, ct.duration_minutes
      FROM assessment_answers x JOIN assessment_attempts a ON a.id = x.attempt_id JOIN assessment_questions q ON q.id = x.question_id
+       LEFT JOIN class_tests ct ON ct.id = a.class_test_id
      WHERE a.user_id = ? AND a.status = 'completed' AND q.topic_id = ? AND q.task_key IS NOT NULL AND x.response IS NOT NULL AND x.self_report IS NULL
      ORDER BY a.completed_at, a.id, x.position`,
     [userId, topicId],
   );
+  // A class test counts once its results are open for everybody: before that, the advice would tell who handed in early what was wrong.
+  const answers = found.filter((x) => x.kind !== 'class_test' || (x.starts_at && resultsOpen(x)));
   const [missions] = await pool.execute(
     `SELECT mission_id, wrong_moves, created_at AS done_at FROM mission_events WHERE user_id = ? AND topic_id = ? AND outcome = 'completed' ORDER BY id`,
     [userId, topicId],

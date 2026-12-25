@@ -64,6 +64,41 @@ test('an unfinished test says nothing yet; after it, practice counts; a better t
   const rest = await next(u); assert.deepEqual([rest.next.kind, rest.next.idea, rest.next.in_test], ['check', 'ch-tables', false]);
 });
 
+/** A class test on SQL (its three tasks) that this student has handed in, with one task wrong; it is still running for the others. */
+const classTest = async (u, wrong) => {
+  const teacher = await person(db, { role: 'ADMIN' });
+  const ct = await s.classTests.createClassTest(teacher, { title: 'Joins', subject_id: 410, topic_ids: [SQL], task_count: 3, duration_minutes: 10, starts_at: new Date().toISOString(), branch: 'ISE', semester: 4, max_warnings: 2 });
+  const at = await s.classTests.joinClassTest(u, ct.id); const key = await keys(at.questions);
+  await s.assessment.submitAttempt(u.id, at.attempt_id, await answersFor(at.questions, (i) => key.get(at.questions[i].question_id) !== wrong));
+  /** The test began so long ago that it has this many seconds left. */
+  const left = (seconds) => db.query('UPDATE class_tests SET starts_at = ? WHERE id = ?', [new Date(Date.now() - 600000 + seconds * 1000), ct.id]);
+  return { id: ct.id, left, result: () => s.classTests.myClassTestResult(u.id, ct.id) };
+};
+
+test('a class test says nothing until its results are open: handed in early, the next idea and every state stay as they were', async () => {
+  const fresh = await person(db); const known = await person(db);
+  await topicTest(known, { right: ['sql-1', 'sql-2', 'sql-3'] }); await later(known); await step(known, TXN, 'acid-1');
+  for (const [u, was] of [[fresh, 'new'], [known, 'shown']]) {
+    const before_ = await next(u); assert.equal(before_.state['ch-join'], was);
+    const ct = await classTest(u, 'sql-2');
+    assert.deepEqual(await next(u), before_, 'handed in, still running');
+    await ct.left(20); assert.equal((await ct.result()).ready, false); assert.deepEqual(await next(u), before_, 'just before the end');
+    await ct.left(-1); assert.equal((await ct.result()).ready, true); const r = await next(u);
+    assert.deepEqual([r.next.kind, r.next.idea, r.state['ch-filter'], r.state['ch-join'], r.state['ch-agg']], ['practise', 'ch-join', 'shown', 'needs_work', 'shown']);
+    assert.match(r.next.reason, /In your class test/);
+    await db.query("UPDATE class_tests SET status = 'cancelled' WHERE id = ?", [ct.id]); assert.deepEqual(await next(u), before_, 'the results of a cancelled test never open');
+  }
+});
+
+test('while a class test is running, an evaluation and a topic test count at once, as always', async () => {
+  const u = await person(db); const ct = await classTest(u, 'sql-2');
+  const at = await s.assessment.startEvaluation(u.id); await s.assessment.submitAttempt(u.id, at.attempt_id, await answersFor(at.questions, () => false));
+  let r = await next(u); assert.deepEqual([r.state['ch-filter'], r.state['ch-join'], r.state['ch-agg'], r.next.idea], ['needs_work', 'new', 'needs_work', 'ch-filter']); assert.match(r.next.reason, /In your evaluation/);
+  await later(u); await topicTest(u, { right: ['sql-1', 'sql-2'] });
+  r = await next(u); assert.deepEqual([r.state['ch-filter'], r.state['ch-join'], r.state['ch-agg'], r.next.idea], ['shown', 'shown', 'needs_work', 'ch-agg']); assert.match(r.next.reason, /In your topic test/);
+  await ct.left(-1); assert.deepEqual(await next(u), r, 'the topic test is newer than the hand-in of the class test');
+});
+
 test('a topic without a topic test: the lesson, then "Check yourself", with and without a miss', async () => {
   const u = await person(db); const scene = (await db.query('SELECT scene FROM lessons WHERE topic_id = ?', [TXN]))[0][0].scene; const chapters = (typeof scene === 'string' ? JSON.parse(scene) : scene).chapters;
   await step(u, TXN, chapters[0].missions[0].id); let r = await next(u, TXN);

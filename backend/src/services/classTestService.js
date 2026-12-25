@@ -6,6 +6,7 @@ import { averageOf } from '../utils/average.js';
 import { BRANCHES } from '../validators/authValidators.js';
 import { assessmentService } from './assessmentService.js';
 import { onStarted, submitExpired, tabPolicy } from './liveTestService.js';
+import { endsAt, resultsOpen, stateOf } from './classTestTimes.js';
 
 /**
  * class-tests: teacher-hosted live tests.
@@ -30,14 +31,6 @@ const SHOW_UPCOMING_DAYS = 7;
 const EXPIRE_GRACE_SECONDS = 30;
 
 const json = (v) => (v == null ? null : typeof v === 'string' ? JSON.parse(v) : v);
-const endsAt = (ct) => new Date(new Date(ct.starts_at).getTime() + Number(ct.duration_minutes) * 60000);
-
-export function stateOf(ct, now = Date.now()) {
-  if (ct.status === 'cancelled') return 'cancelled';
-  if (now < new Date(ct.starts_at).getTime()) return 'scheduled';
-  if (now < endsAt(ct).getTime()) return 'live';
-  return 'finished';
-}
 
 const studentName = (r) => `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() || r.name || r.email;
 
@@ -341,9 +334,6 @@ async function myAttempt(userId, classTestId) {
     'SELECT id, status, score_pct, completed_at, ended_reason FROM assessment_attempts WHERE class_test_id = ? AND user_id = ?', [classTestId, userId]);
   return a ? { attempt_id: a.id, status: a.status, completed_at: a.completed_at, ended_reason: a.ended_reason } : null;
 }
-
-/** Results are shown once the window has closed (so nobody shares right/wrong mid-test). */
-const resultsOpen = (ct) => stateOf(ct) === 'finished';
 
 /** The student's class tests: upcoming (7 days), live, and finished in the last 24 h. */
 export async function myClassTests(userId) {
