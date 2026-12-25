@@ -531,9 +531,11 @@ The close button of pop-up notifications is 44 px instead of 40.
 
 Full run on my computer at `7191604`: **1,420 of 1,420**. Before it was 1,383.
 
-The TiDB correction adds 4 tests, so a full run is now **1,424**: unit 288, database 148, API 129, live 27, content 539, ML 28, browser 258, gates 7. With it, the unit tests and the file with the new database tests passed here. The full run on my computer and two rounds on GitHub were still going when this was pushed, as asked. Their results are in my final answer.
+The TiDB correction adds 4 tests, so a full run is now **1,425**: unit 289 (one more for the ports, see below), database 148, API 129, live 27, content 539, ML 28, browser 258, gates 7. With it, the unit tests and the file with the new database tests passed here. The full run on my computer and two rounds on GitHub were still going when this was pushed, as asked. Their results are in my final answer.
 
-New in all: 34 database tests, 6 browser tests and 1 unit test, of which 5, 1 and 1 are mine. From now on one push runs both GitHub rounds side by side.
+New in all: 34 database tests, 6 browser tests and 2 unit tests, of which 5, 1 and 2 are mine. From now on one push runs both GitHub rounds side by side.
+
+**Run 47 (`64b3189`), round 2, stopped before any test ran.** The test runner picks a free port for each of its servers before any of them starts. GitHub's computer offered the port 44597 twice, so the API and the web server got the same one and the web server could not start. This is a fault of the test runner, not of the app. It now never gives out a port twice, with a unit test that failed first. I stopped round 1 with the next push. The app's code is the same as in `64b3189`.
 
 Before that, the new database tests, the two related database files, the live tests and four browser files ran three times under load, and the random sequences with three different seeds. The new tests passed every time.
 
