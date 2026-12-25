@@ -726,6 +726,16 @@ Earlier runs: 50 on `1a44468` was red (two tests, see above). 51 on `b655d49`, 5
 
 The difference is within what the rounds differ by themselves. Each hand-in makes one more small query. All new queries look up one attempt by its key.
 
+On GitHub, with TiDB, the load test (30 students at once, slowest 5% begin here) was slower than before:
+
+| | Run 49, both rounds | Run 54, both rounds |
+|---|---|---|
+| Joining | 836 and 783 ms | 1,238 and 1,264 ms |
+| Saving an answer | 2,419 and 1,864 ms | 2,700 and 2,882 ms |
+| Handing in | 3,971 and 3,511 ms | 4,507 and 4,650 ms |
+
+Joining rose the most, and this change adds nothing to a first join, so at least a part is GitHub's computer. Two runs on different days cannot say how much is the change. The limit of the test is 10 seconds.
+
 ### What is left
 
 - **Going back to `1f87f0d` during a running test:** that version does not write numbers, so the order does not count until the student opens the test again.
