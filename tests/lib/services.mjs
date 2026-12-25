@@ -10,11 +10,13 @@ import { BACKEND, FRONTEND, ML, ROOT, RUN_DIR, apiEnv, baseEnv, mlEnv, pythonExe
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MOCKS = pathToFileURL(path.join(ROOT, 'tests/lib/mock-external.mjs')).href;
 
-export function freePort() {
-  return new Promise((res, rej) => {
-    const s = net.createServer(); s.once('error', rej);
-    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); });
-  });
+const offeredPort = () => new Promise((res, rej) => {
+  const s = net.createServer(); s.once('error', rej);
+  s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); });
+});
+const given = new Set(); // nobody listens yet when the next one is picked, and the system may offer the same port again
+export async function freePort(offer = offeredPort) {
+  for (;;) { const port = await offer(); if (!given.has(port)) { given.add(port); return port; } }
 }
 
 async function until(url, child, name, ms = 60000) {
