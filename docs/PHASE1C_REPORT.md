@@ -623,3 +623,133 @@ After the push, on `d91a1b8`:
 - The numbers are kept in the server's memory. That is right as long as Render runs one server.
 
 **Not checked:** the live site, the real TiDB, and real phones.
+
+## 20. Afterwards: the order survives a restart
+
+Brief: `PHASE1C_LAST.md` and `PHASE1C_DEFINITIVE.md` (GPT's findings 1C-10, 1C-11 and 1C-12). On top of `1a44468`. Not deployed, not merged.
+
+### The three findings, reproduced on `1a44468`
+
+I put the server and page of `1a44468` back and ran the new tests on them. All three findings are real.
+
+| | Steps | On `1a44468` | Now |
+|---|---|---|---|
+| 1C-10, A | Hand-in 15 is kept because SQL cannot be checked. The server process is killed and started again. Answer 13, sent before, arrives. The teacher ends the test | The older answer replaces the kept one and is graded | It is refused as `superseded`; the kept one is graded |
+| 1C-10, B | The same with an older hand-in, 14, while SQL works again | The older hand-in is graded | What hand-in 15 kept is graded |
+| 1C-11 | Answer 2 waits for the database, answer 3 arrives. 2 gets its turn, then 3 fails for good | Neither is saved: 2 gave way to an answer that never was | 2 is saved |
+| 1C-12 | A question never answered is marked "I don't know this yet" and handed in without a live connection. The hand-in is kept, and the mark is taken back within 0.7 s | The server keeps "I don't know this yet" after the connection is back | The server has it cleared |
+
+Restart tests on `1a44468`: 23 of 32 fail. Now: 32 of 32 pass, in the evaluation and in class tests.
+
+### Causes
+
+- **1C-10:** the numbers were kept in the server's memory. After a restart it knew none.
+- **1C-11:** a number counted from the moment its message arrived, not from the moment it was saved.
+- **1C-12:** the page did not know that a hand-in may have saved something for a question it had never sent by itself, so it had nothing to clear.
+
+### The rule now
+
+The numbers are kept in the database, next to what they belong to:
+
+- `test_live_answers.answer_no`: the number of the message this row holds, also for an emptied answer.
+- `assessment_attempts.hand_in_no`: the number of the last hand-in that was kept. It counts for every question, also one without a row.
+
+An answer is older when its number is not higher than either of the two. Both are read and written in the same transaction as the answer, while the attempt is locked.
+
+- **A failed save cannot stand in the way of a good one:** the database undoes the number together with the answer.
+- **A restart cannot bring old work back:** nothing the order depends on is in memory.
+- **The same answer again with a higher number** keeps the higher number, so a different one in between still counts as older.
+- **The same number with another answer** is refused, and the page is not told that it is saved.
+- **Another page takes over:** both numbers are emptied in the same transaction, so the new page begins from 1. The old page is refused by name, whatever its number is. The answers stay.
+- **The same page connects again:** the numbers stay.
+
+On the page: after a hand-in, every question counts as "the server may hold something", so a mark that is taken back is sent as a clear. Nothing is queued in a lost connection; when it is back, the page first says that it is there and then sends what it shows.
+
+### Pages from before
+
+| Page | What happens |
+|---|---|
+| Sends no page name and no numbers (the live version `1f87f0d`) | Served as before, without an order |
+| Numbers its answers but not its hand-in | The hand-in comes after everything that had arrived or was saved when it came in |
+| Sends an answer without a number where a numbered one is saved | Changes nothing |
+| A test that runs while the columns are added | Both are empty: nothing is refused, and the order counts from the next message |
+
+### Migration 31
+
+`31_answer_order.sql` and `tidb_31_answer_order.sql`: the two columns above, `BIGINT NULL`, no default, nothing filled in, safe to run again. **Migrations 30 and 31 are both not on the live database yet.** `deploy.ps1` runs 31 in a new step 3c, after 30 and before anything is pushed, and stops unless exactly two columns were added or are already there.
+
+### What else I found
+
+- **A fault of my own, taken back.** `9f2eda5` also refused every message without a number once a hand-in had been kept. The full run showed that this broke how older pages are served: one existing database test failed. `dc0efc3` takes the rule out, so the server is that of `a1671cb` again. I had run only the new tests of that file before the push, not the whole file.
+- **GitHub run 50** (on `1a44468`, a commit with only the report) was red because of two tests, not the app. One sent three answers at once and expected them in order; it stopped the same way on my computer. The other measured the dashboard while it still said "Loading". Both now wait for the exact moment. No check was loosened.
+
+### Tests
+
+New tests are in `tests/live/restart.test.mjs` (32, with a real server process that is killed), `tests/db/hand-in-order.test.mjs`, `tests/db/migrations.test.mjs` and `tests/e2e/hand-in-editing.spec.mjs`.
+
+| Group of the brief | Where it is tested |
+|---|---|
+| A, restart | `restart.test.mjs`: A01 to A14, also killed during the SQL and just after a hand-in was kept |
+| B, failed and waiting saves | `hand-in-order`: 1C-11, "several messages wait", "the database undoes", "different questions", "two connections", "a number that is none" |
+| C, kept hand-ins | `hand-in-order`: 1C-08, 1C-09, older, newer, three times, twice at once, "not kept", ended or taken over meanwhile |
+| D, "I don't know" and offline | `hand-in-editing` (1C-12 and lost connection), `one-page` (1C-03 to 1C-05), `beginner-access` (G01, G02), `stale-page` |
+| E, pages | `one-page` (database, live and browser), `one-page-model`, `restart` (new page), "undoes a takeover" |
+| F, results | Every `hand-in-order` test ends in one of six ways in turn and compares the saved answer, the graded answer, the marks, the status, the knowledge and double rows |
+| Section 15, beginner access | `beginner-access` A01 to A20 and G05, G06; `beginner-learning` for the worked example |
+
+**Random tests.** A new one plays two questions, three pages in turn, failed and repeated saves, repeated messages and servers that are replaced. It works out the expected answers from what was confirmed, not with the server's rule, and prints the seed and every step when it fails. I put four faults into the server on purpose: the random test found two, and the exact tests found the other two.
+
+**Results on `dc0efc3`, the final app commit.** 44 tests more than in section 19: 10 database, 32 live, 2 browser.
+
+| Suite | GitHub run 54 on TiDB, round 1 | Round 2 | My computer (MariaDB) |
+|---|---|---|---|
+| Unit | 289 | 289 | 289 |
+| Database | 223 | 223 | 223 |
+| API | 129 | 129 | 129 |
+| Live | 59 | 59 | 59 |
+| Content | 539 | 539 | 539 |
+| ML | 28 | 28 | 28 |
+| Browser | 265 | 265 | 265 |
+| Gates | 7 | 7 | 7 |
+| **Total** | **1,539 of 1,539** | **1,539 of 1,539** | **1,539 of 1,539** |
+
+Earlier runs: 50 on `1a44468` was red (two tests, see above). 51 on `b655d49`, 52 on `a1671cb` and 53 on `9f2eda5` were stopped by the next push, so they prove nothing. The full run on my computer on `9f2eda5` was red with one database test, for the fault of my own above.
+
+### Speed
+
+30 students at once, 540 answers a round, three rounds each on my computer, middle value in each round:
+
+| | `1a44468` | Now |
+|---|---|---|
+| Saving an answer | 130 to 135 ms | 112 to 127 ms |
+| Handing in | 229 to 289 ms | 244 to 305 ms |
+
+The difference is within what the rounds differ by themselves. Each hand-in makes one more small query. All new queries look up one attempt by its key.
+
+### What is left
+
+- **Going back to `1f87f0d` during a running test:** that version does not write numbers, so the order does not count until the student opens the test again.
+- **A hand-in without a number** uses the highest number that this server process has seen. After a restart only what was saved counts. Only pages from before section 19 send one, and those were never live.
+- **An answer without a number to a question that has no saved answer** is accepted, also after a hand-in that was kept. No version of the page mixes messages with and without numbers in this way.
+- A change made without a connection is lost if the page is closed and its draft is gone too, as before.
+- The four small ones of section 18.
+- Two limits of section 19 are gone: the short moment after a failed commit, and the need for a single server.
+
+**Not checked:** the live site, the real TiDB, real phones, and `deploy.ps1` as a whole. I tested only its new step, on a throwaway database.
+
+**A mistake of mine:** the first time I tested that step, the file's own `USE learnifyx_db` line sent it to the local development database. It added the two empty columns there and changed no row. They are still there.
+
+### Deploy and going back
+
+1. Deploy with `deploy.ps1` as usual. It makes a backup, runs 29 (already there), 30 and 31, and only then pushes. The old version keeps working in between: I ran the load test with the server code of `1f87f0d` on a database with 30 and 31, and it passed.
+2. Pages that are open during the deploy are served as in the table above.
+3. To go back, use Render's rollback to `1f87f0d`. No database change is needed; leave the columns.
+
+### Commits
+
+| Commit | What |
+|---|---|
+| `0b138ee` | The tested first step: only a saved answer is in the way of an older one (1C-11), 1C-12, and nothing waits in a lost connection |
+| `a1671cb` | The order in the database, migration 31, step 3c, restart tests (1C-10) |
+| `9f2eda5` | The rest of the tests, and a rule that was wrong |
+| `dc0efc3` | Takes that rule out: **the final app commit** |
