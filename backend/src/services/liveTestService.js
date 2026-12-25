@@ -393,7 +393,8 @@ export async function reportReceipt(user, { attemptId, ids, state }) {
  * connection: one that is saved already changes nothing.
  * Phase 1C, evaluation only: selfReport 'unsure' says "I don't know this yet"; replaces lists the saved items this page
  * knows (itemMark), so what an offline page sends late never takes the place of what another device did since.
- * no: the page's own number of this message (numbered).
+ * no: the page's own number of this message (numbered). superseded: the page sent or handed in something newer for this
+ * question before, so nothing was saved, and the page must not take this answer for the one the server holds.
  */
 export async function reportAnswer(user, { attemptId, questionId, index, response, selfReport, replaces, replay, page, no }, onSaved = () => {}) {
   const a = await ownActiveAttempt(user.id, { attemptId, page });
@@ -412,12 +413,13 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
   const kind = q ? itemKind(q, response, selfReport) : null;
   const self = kind === 'unsure' ? UNSURE : null;
   if (self) response = null;
-  const overtaken = numbered(a.id, page, qid, no);
-  const save = (db, by) => saveLive(db, a, { by, qid, idx, response, self, kind, q, known: replaces, replay: replay === true, overtaken });
-  const { had, again, over } = await fromActivePage(a, page, save);
+  const number = numbered(a.id, page, qid, no);
+  const save = (db, by) => saveLive(db, a, { by, qid, idx, response, self, kind, q, known: replaces, replay: replay === true, number });
+  const { had, again, older, over } = await fromActivePage(a, page, save, number.undo).catch((e) => { number.gone(); throw e; });
   if (over) throw handedIn(); // at this moment: the answer is not in it, so it is not confirmed
   touch(a.id, again ? {} : { index: idx });
   onSaved();
+  if (older) { number.gone(); return { superseded: true }; }
   if (again && !(had && isUnchecked(had))) return;
   await checkSaved(a);
   let [[c]] = await pool.execute(
@@ -437,25 +439,55 @@ export async function reportAnswer(user, { attemptId, questionId, index, respons
 }
 
 /**
- * A page numbers its messages. When it loses its connection and gets a new one, a message of the old connection may still be
- * waiting for the database while the new one saves what the student did since: the older message must not come after it.
- * On one connection they are handled in order anyway (socket.js). Kept in memory like presence: a message that waits does
- * not outlive this process either. Returns whether a newer message for this question has arrived, asked under the lock.
+ * A page numbers everything it sends about its answers, also its hand-in, and for each question the highest number counts:
+ * - an older message that arrives late (a lost connection, a slow request) changes nothing, also when it was sent before a
+ *   hand-in that could not be graded and was kept (upTo);
+ * - a hand-in never takes the place of an answer that was sent after it and confirmed while its SQL ran (saved).
+ * On one connection messages are handled in order anyway (socket.js). Kept in memory like presence: a message that waits
+ * does not outlive this process either. Read and changed while the attempt's row is locked, before the commit; undone at once
+ * when the transaction fails, before it is tried again (withTransaction). Only the page's own name is touched: opened again, it has a new name and starts from nothing.
  */
-const numbers = new Map(); // attempt id -> Map(page -> { last: Map(question id -> number), upTo })
-function numbered(attemptId, page, qid, no) {
-  if (!Number.isSafeInteger(no) || no < 1) return () => false; // a client that does not number them
+const numbers = new Map(); // attempt id -> Map(page -> { arrived: Map(question id -> Set of numbers), saved: Map(question id -> number), upTo })
+const isNumber = (no) => Number.isSafeInteger(no) && no > 0;
+function countOf(attemptId, page) {
   if (!numbers.has(attemptId)) numbers.set(attemptId, new Map());
   const pages = numbers.get(attemptId);
-  if (!pages.has(page)) pages.set(page, { last: new Map(), upTo: 0 });
-  const of = pages.get(page);
-  of.last.set(qid, Math.max(no, of.last.get(qid) ?? 0));
-  return () => no < of.last.get(qid) || no <= of.upTo;
+  if (!pages.has(page)) pages.set(page, { arrived: new Map(), saved: new Map(), upTo: 0 });
+  return pages.get(page);
 }
-/** The page handed in, and that was kept (keepAnswers): it is newer than every message that arrived before. */
-function overtakeAll(attemptId, page) {
-  const of = numbers.get(attemptId)?.get(page);
-  if (of) of.upTo = Math.max(of.upTo, ...of.last.values());
+/**
+ * One answer: older() a newer one of this page is known · saved() this one is what the server holds now · undo() it is not ·
+ * gone() it was not saved and never will be, so it is not in the way of one before it either.
+ */
+function numbered(attemptId, page, qid, no) {
+  if (!isNumber(no)) return { older: () => false, saved: () => {}, undo: () => {}, gone: () => {} }; // a client that does not number them
+  const of = countOf(attemptId, page);
+  if (!of.arrived.has(qid)) of.arrived.set(qid, new Set());
+  const arrived = of.arrived.get(qid).add(no);
+  let was = null;
+  const undo = () => { if (was !== null && of.saved.get(qid) === no) of.saved.set(qid, was); was = null; };
+  return {
+    undo,
+    gone: () => arrived.delete(no),
+    older: () => no < Math.max(...arrived) || no <= of.upTo,
+    saved: () => { was = of.saved.get(qid) ?? 0; of.saved.set(qid, Math.max(no, was)); },
+  };
+}
+/**
+ * A hand-in. Asked when it arrives, before anything is waited for: one without a number comes after every message that
+ * arrived until then. late() a hand-in that was sent after it was kept already: what is saved counts, nothing from this one ·
+ * newer() the questions answered after it, as saved · kept() it was kept · undo() it was not.
+ */
+function numberedHandIn(attemptId, page, no) {
+  const known = () => numbers.get(attemptId)?.get(page);
+  const upTo = isNumber(no) ? no : Math.max(0, ...[...(known()?.arrived.values() ?? [])].flatMap((of) => [...of]));
+  let was = null;
+  return {
+    late: () => (known()?.upTo ?? 0) > upTo,
+    newer: () => [...(known()?.saved ?? [])].filter(([, n]) => n > upTo).map(([qid]) => qid),
+    kept: () => { const of = countOf(attemptId, page); was = of.upTo; of.upTo = Math.max(upTo, was); },
+    undo: () => { const of = known(); if (was !== null && of?.upTo === upTo) of.upTo = was; was = null; },
+  };
 }
 
 /**
@@ -463,8 +495,9 @@ function overtakeAll(attemptId, page) {
  * attempt's row), so whoever opens it sees everything that was saved before, and nothing of an older page comes after it.
  * Also for a page without a name: it may be looking at the test while a page with a name opens it.
  * save(conn, by): by is the name kept with each answer (test_live_answers.page), so an old draft can tell who saved it.
+ * undone(): the database undid it; it may be tried again.
  */
-const fromActivePage = (a, page, save) => withTransaction(async (conn) => {
+const fromActivePage = (a, page, save, undone) => withTransaction(async (conn) => {
   const [[now]] = await conn.execute('SELECT status, active_page, current_pages FROM assessment_attempts WHERE id = ? FOR UPDATE', [a.id]);
   if (now?.status !== 'in_progress') return { over: true };
   if (!isActive(now, page)) throw testMoved();
@@ -472,7 +505,7 @@ const fromActivePage = (a, page, save) => withTransaction(async (conn) => {
   // Whatever another browser keeps of this test is out of date from now on.
   if (!done.again && now.active_page && now.current_pages !== page) await conn.execute('UPDATE assessment_attempts SET current_pages = ? WHERE id = ?', [page, a.id]);
   return done;
-});
+}, { undone });
 
 /**
  * Saves one live answer. { had, again }: what was there before, and whether that stays as it is (the same answer, or one
@@ -481,20 +514,22 @@ const fromActivePage = (a, page, save) => withTransaction(async (conn) => {
  * replay, every kind of test: the page sends again, after a lost connection, what the server had already confirmed. It
  * never takes the place of anything: if something else is held now, another device saved it since. Where nothing is held
  * it is only added (INSERT IGNORE), so an answer that arrives at the same moment stays too.
+ * older: this page sent something newer for this question before (numbered).
  */
-async function saveLive(db, a, { by, qid, idx, response, self, kind, q, known, replay, overtaken }) {
+async function saveLive(db, a, { by, qid, idx, response, self, kind, q, known, replay, number }) {
   const text = JSON.stringify(response);
   const marks = response === null ? 0 : NOT_CHECKED;
   for (let round = 0; round < 10; round += 1) {
     const [[had]] = await db.execute('SELECT response, partial_score, self_report FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [a.id, qid]);
-    if (had && (had.self_report ?? null) === self && isDeepStrictEqual(json(had.response), response)) return { had, again: true };
-    if (overtaken()) return { had, again: true }; // an older message of the same page
+    if (had && (had.self_report ?? null) === self && isDeepStrictEqual(json(had.response), response)) { number.saved(); return { had, again: true }; }
+    if (number.older()) return { had, again: true, older: true };
     if (had && replay) return { had, again: true }; // nothing new from that page: what is held was saved after it
     if (!replay && (!q || kind === 'counted')) {
       await db.execute(
         `INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report, page) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)
          ON DUPLICATE KEY UPDATE question_index = VALUES(question_index), response = VALUES(response), is_correct = 0, partial_score = VALUES(partial_score), self_report = NULL, page = VALUES(page)`,
         [a.id, qid, idx, text, marks, by]);
+      number.saved();
       return { had, again: false };
     }
     if (had) {
@@ -509,7 +544,7 @@ async function saveLive(db, a, { by, qid, idx, response, self, kind, q, known, r
       : await db.execute(
         'INSERT IGNORE INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report, page) VALUES (?, ?, ?, ?, 0, ?, ?, ?)',
         [a.id, qid, idx, text, marks, self, by]);
-    if (done.affectedRows) return { had, again: false };
+    if (done.affectedRows) { number.saved(); return { had, again: false }; }
   }
   throw ApiError.conflict('This answer is being changed somewhere else');
 }
@@ -568,14 +603,14 @@ async function gradeLive(a, qid, q, response) {
  * lost if the page closes, the teacher ends the test or its time runs out. A saved answer they took back since is
  * emptied; an unfinished one (Phase 1A: the page leaves those out) stays. The same for "I don't know this yet" (Phase 1C):
  * one handed in is saved, one taken back is emptied. True only when everything is saved.
- * answers: a list, or (db) => list, read under the lock like in the hand-in: an answer confirmed meanwhile is not put back.
+ * answers: (db) => list, read under the lock like in the hand-in: an answer confirmed meanwhile is not put back.
  */
-async function keepAnswers(a, answers, page) {
+async function keepAnswers(a, answers, page, number) {
   const served = json(a.served_question_ids) ?? [];
   const questions = a.kind === 'evaluation' ? await questionsOf(served) : new Map();
   const counts = await liveCounter(a);
-  const keep = async (db, by) => { overtakeAll(a.id, page); return keepOn(db, a, typeof answers === 'function' ? await answers(db) : answers, { by, served, questions, counts }); };
-  return !(await fromActivePage(a, page, keep)).over;
+  const keep = async (db, by) => { await keepOn(db, a, await answers(db), { by, served, questions, counts }); number.kept(); return true; };
+  return !(await fromActivePage(a, page, keep, number.undo)).over;
 }
 async function keepOn(db, a, answers, { by, served, questions, counts }) {
   const unsure = new Set(answers.filter((x) => questions.has(x.question_id) && itemKind(questions.get(x.question_id), x.response, x.self_report) === 'unsure').map((x) => x.question_id));
@@ -592,14 +627,15 @@ async function keepOn(db, a, answers, { by, served, questions, counts }) {
          partial_score = IF(response <=> VALUES(response), partial_score, VALUES(partial_score)), response = VALUES(response), self_report = VALUES(self_report)`,
       [a.id, qid, i, JSON.stringify(given.get(qid) ?? null), given.has(qid) ? NOT_CHECKED : 0, unsure.has(qid) ? UNSURE : null, by]);
   }
-  return true;
 }
 
 /**
- * A hand-in by the timer. For the questions in useSaved the page has nothing the server does not know, so what is saved
- * counts, like in "End test": also that it was emptied. Only where nothing was ever saved, what the page has stays.
+ * For the questions in useSaved what is saved counts, like in "End test": also that it was emptied. Only where nothing was
+ * ever saved, what the page has stays. In a hand-in by the timer: where the page has nothing the server does not know. In
+ * every hand-in: what the student changed after it, and what was confirmed (numberedHandIn).
  */
 async function withSaved(db, a, answers, useSaved) {
+  if (!useSaved.length) return answers;
   const served = new Set((json(a.served_question_ids) ?? []).map(Number));
   const given = new Map(answers.map((x) => [x.question_id, x]));
   if (given.size !== answers.length) return answers; // a question twice: refused below, as always
@@ -624,8 +660,10 @@ async function withSaved(db, a, answers, useSaved) {
  * page: only the page in use hands in what it shows (TEST_MOVED). savedOnly: any page the test is still open on, once the
  * time is up; what is saved counts, nothing from that page. The device in use may be switched off by then.
  * timeLimit: the time (in seconds) after which the page's timer handed in. A teacher may have added time since: TEST_RUNNING.
+ * no: the page's number of this hand-in, from the same count as its answers (numbered).
  */
-export async function handIn(userId, attemptId, answers, useSaved = [], { page = null, savedOnly = false, timeLimit = null } = {}) {
+export async function handIn(userId, attemptId, answers, useSaved = [], { page = null, savedOnly = false, timeLimit = null, no = null } = {}) {
+  const number = numberedHandIn(Number(attemptId), page, no);
   const a = await attemptRow(Number(attemptId));
   const mine = a && a.user_id === userId && a.status === 'in_progress' && isMonitoredTest(a.kind, a.test_pool);
   if (mine && chancesUsed(a)) {
@@ -638,11 +676,11 @@ export async function handIn(userId, attemptId, answers, useSaved = [], { page =
   };
   if (mine) mayHandIn(a);
   // What is saved is read again when the attempt is locked (assessmentService.handInNow).
-  const list = !mine ? answers : savedOnly ? (db) => savedAnswers(db, a.id) : useSaved.length ? (db) => withSaved(db, a, answers, useSaved) : answers;
+  const list = !mine ? answers : (db) => (savedOnly || number.late() ? savedAnswers(db, a.id) : withSaved(db, a, answers, [...useSaved, ...number.newer()]));
   try {
     return { result: await assessmentService.submitAttempt(userId, Number(attemptId), list, mine ? { mayHandIn } : {}), ended: false };
   } catch (err) {
-    if (isSqlUnavailable(err) && mine && (savedOnly || await keepAnswers(a, list, page).catch((e) => { if (e.code === 'TEST_MOVED') throw e; return false; }))) {
+    if (isSqlUnavailable(err) && mine && (savedOnly || await keepAnswers(a, list, page, number).catch((e) => { if (e.code === 'TEST_MOVED') throw e; return false; }))) {
       err.message = "We couldn't finish checking your answer. Your answers are saved. Please try again.";
     }
     throw err;

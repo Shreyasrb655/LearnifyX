@@ -48,7 +48,7 @@ export const getTopicTestPools = catchAsync(async (req, res) => {
 
 export const submitAttempt = catchAsync(async (req, res) => {
   const { result: data, ended } = await handIn(req.user.id, req.params.attemptId, req.body.answers, req.body.use_saved ?? [],
-    { page: req.body.page ?? null, savedOnly: req.body.saved_only === true, timeLimit: req.body.time_limit ?? null });
+    { page: req.body.page ?? null, savedOnly: req.body.saved_only === true, timeLimit: req.body.time_limit ?? null, no: req.body.no ?? null });
   // personalise-fixes 5: the ML service often slept through the evaluation; wake it before the dashboard asks.
   if (data.kind === 'evaluation') wakeMl();
   if (!ended) await onSubmitted(req.params.attemptId, data); // Phase 13 C: no-op for unmonitored tests

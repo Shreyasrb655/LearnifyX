@@ -23,8 +23,11 @@ let messageNo = 0;
  * what another device saved since. The timer's hand-in uses the same (settledIds). While a change is on its way: ON_ITS_WAY.
  * One page at a time: every message carries the page's name, and moved is true once the test was opened somewhere else. From
  * then on nothing is sent (the server would refuse it); stop() is for the runner, when its hand-in is refused.
- * Returns { limitSeconds, extend, addedMinutes, ended, moved, stop } to merge into the runner. extend(seconds): the server
- * says the test has this much time now.
+ * Returns { limitSeconds, extend, addedMinutes, ended, moved, stop, handsIn, resend } to merge into the runner. extend(seconds): the server
+ * says the test has this much time now. handsIn(): the number of a hand-in, called as it is sent. It counts like a message with
+ * every answer on the page: what was sent before it is older, what is sent after it is newer, and until the next confirmation
+ * the page does not know which of them the server holds (it keeps a hand-in that could not be checked). resend(): it failed, so
+ * every answer goes again, now or as soon as the connection is back (join).
  */
 export function useLiveTest({ attempt, index, answers, unsure = null, marks = null, saved = null, onConfirmed = null, enabled = true }) {
   const attemptId = attempt?.attempt_id;
@@ -75,7 +78,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     latest.current[qid] = n;
     if (saved && !replay) saved.current[qid] = onItsWay(saved.current[qid]);
     // An SQL check can confirm an older message after a newer one.
-    const noted = (res) => { if (res?.code === 'TEST_MOVED') stop(); if (!res?.ok || !socketRef.current) return false; if (saved && latest.current[qid] === n) saved.current[qid] = key; return true; };
+    const noted = (res) => { if (res?.code === 'TEST_MOVED') stop(); if (!res?.ok || res.superseded || !socketRef.current) return false; if (saved && latest.current[qid] === n) saved.current[qid] = key; return true; };
     if (!marks) { socketRef.current?.emit('test:answer', message, (res) => { if (noted(res)) confirmed.current?.(); }); return; }
     const said = key === UNSURE ? UNSURE : null;
     const known = marks.current[qid] ?? [];
@@ -86,18 +89,36 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       confirmed.current?.();
     });
   }, [self, marks, saved, stop]);
+  /** What the page shows for a question, as it is sent. */
+  const shown = useCallback((qid) => {
+    const said = Boolean(onScreen.current.unsure?.[qid]);
+    const value = said ? null : onScreen.current.answers?.[qid] ?? null;
+    return { said, value, key: said ? UNSURE : JSON.stringify(value) };
+  }, []);
   // After every (re)connect: what was sent while the connection was lost may never have arrived, so every answer on
   // the page goes again, also one that was cleared. The server skips what it has already.
   const sendAll = useCallback(() => {
     (attempt?.questions ?? []).forEach((q, i) => {
-      const said = Boolean(onScreen.current.unsure?.[q.question_id]);
-      const value = said ? null : onScreen.current.answers?.[q.question_id] ?? null;
+      const { said, value, key } = shown(q.question_id);
       if (value === null && !said && !(q.question_id in sent.current)) return; // never answered
-      const key = said ? UNSURE : JSON.stringify(value);
       send(q.question_id, i, key, value, saved?.current[q.question_id] === key);
     });
     socketRef.current?.emit('test:position', { ...self, index: onScreen.current.index });
-  }, [attempt, self, saved, send]);
+  }, [attempt, self, saved, send, shown]);
+
+  const handsIn = useCallback(() => {
+    if (!active) return null;
+    const n = messageNo += 1;
+    for (const { question_id: qid } of attempt.questions ?? []) {
+      const { said, value, key } = shown(qid);
+      if (!saved || (saved.current[qid] ?? 'null') === key) continue; // the server has just that
+      latest.current[qid] = n;
+      saved.current[qid] = onItsWay(saved.current[qid]);
+      if (marks) marks.current[qid] = addMark(marks.current[qid] ?? [], n, itemMark(value, said ? UNSURE : null));
+    }
+    return n;
+  }, [active, attempt, saved, marks, shown]);
+  const resend = useCallback(() => { if (active && socketRef.current?.connected && !stopped.current) sendAll(); }, [active, sendAll]);
 
   // Connection, focus and idle.
   useEffect(() => {
@@ -276,7 +297,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
   return {
     messages: active ? messages : [], markSeen,
     limitSeconds: active ? limitSeconds : (attempt?.time_limit_seconds ?? null), extend: setLimitSeconds, addedMinutes, ended,
-    moved, stop,
+    moved, stop, handsIn, resend,
     warning: active ? warning : null, dismissWarning: () => setWarning(null), policy: active && isClassTest ? policy : null,
   };
 }

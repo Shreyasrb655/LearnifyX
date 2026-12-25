@@ -68,7 +68,7 @@ export default function AssessmentRunner({ attempt, onComplete, onContinue, time
   const sending = useRef(false);
   // Phase 13 C: a monitored test (topic visual test) is timed and watched live by admins.
   const live = useLiveTest({ attempt, index, answers, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
-  const { stop, moved, extend } = live;
+  const { stop, moved, extend, handsIn, resend } = live;
   const limitSeconds = live.limitSeconds ?? timeLimitSeconds;
   // Handed in here, ended by a teacher, handed in somewhere else: whichever is first, once.
   const over = useRef(false);
@@ -89,7 +89,7 @@ export default function AssessmentRunner({ attempt, onComplete, onContinue, time
         time_taken: Math.round(times.current?.[q.question_id] ?? 0),
       }));
     try {
-      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, null, saved.current) : null, { page: attempt.page, timeLimit: expired.current ? limitSeconds : null });
+      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, null, saved.current) : null, { page: attempt.page, timeLimit: expired.current ? limitSeconds : null, no: handsIn() });
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
       complete(res.data, { timedOut: timedOut === true });
@@ -102,8 +102,9 @@ export default function AssessmentRunner({ attempt, onComplete, onContinue, time
       else setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
       sending.current = false;
       setSubmitting(false);
+      if (!refused) resend();
     }
-  }, [submitting, moved, flushTime, questions, answers, attemptId, attempt.page, limitSeconds, extend, complete, stop]);
+  }, [submitting, moved, flushTime, questions, answers, attemptId, attempt.page, limitSeconds, extend, complete, stop, handsIn, resend]);
 
   // Latest submit for the timer's expiry callback without restarting the timer.
   const submitRef = useRef(submit);
@@ -125,7 +126,8 @@ export default function AssessmentRunner({ attempt, onComplete, onContinue, time
   const answeredCount = questions.filter((q) => isAnswered(answers[q.question_id])).length;
   const unanswered = questions.length - answeredCount;
   const isLast = index === questions.length - 1;
-  const setAnswer = (value) => setAnswers((prev) => ({ ...prev, [question.question_id]: value }));
+  // While the test is being handed in nothing changes: the question is inert, and this is for a change in the same moment.
+  const setAnswer = (value) => { if (!sending.current) setAnswers((prev) => ({ ...prev, [question.question_id]: value })); };
   const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
   // The evaluation is a diagnostic and a class test is an exam, so they run without help; topic
   // tests keep Steve's hints.
@@ -186,7 +188,7 @@ export default function AssessmentRunner({ attempt, onComplete, onContinue, time
       </div>
 
       {/* Question */}
-      <div className={vibrant
+      <div inert={submitting} data-testid="question-card" className={vibrant
         ? 'scene-card p-5 sm:p-8'
         : hasVisual(question)
         ? 'scene-surface bg-scene-canvas rounded-scene shadow-scene p-5 sm:p-8'

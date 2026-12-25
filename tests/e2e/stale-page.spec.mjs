@@ -161,7 +161,7 @@ test('stale: the student\'s own hand-in names no saved answers: what the page sh
   const u = await student({ cleared: false }); const A = await open(browser, u); let body = null;
   A.page.on('request', (r) => { if (/\/submit$/.test(r.url())) body = r.postDataJSON(); });
   await A.go(5); await A.answer(); await A.page.getByTestId('finish-now').click(); await A.page.getByTestId('submit-anyway').click();
-  await expect(A.page.getByTestId('eval-not-accepted')).toBeVisible(); expect(Object.keys(body)).toEqual(['answers', 'page']); await A.ctx.close();
+  await expect(A.page.getByTestId('eval-not-accepted')).toBeVisible(); expect(Object.keys(body)).toEqual(['answers', 'page', 'no']); await A.ctx.close();
 });
 
 const BASICS = ["Let's start from the basics.", 'Start learning']; const OPEN = ['Your lessons are open.', 'Continue learning'];

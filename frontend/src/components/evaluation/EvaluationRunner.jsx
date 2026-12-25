@@ -168,7 +168,10 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
     if (l) setCoach(l);
   };
 
+  // While the test is being handed in nothing changes: the question is inert, and this is for a change in the same moment.
+  const sending = useRef(false); // final-pass B4: a ref, not only state, so a double tap in one frame sends one request
   const setAnswer = (value) => {
+    if (sending.current) return;
     const was = states[index] === 'counted';
     const now = attemptState(question, value) === 'counted';
     setAnswers((prev) => ({ ...prev, [question.question_id]: value }));
@@ -182,6 +185,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
   // A second press on the same question within a moment is a shaky finger, not a change of mind.
   const toggled = useRef({ id: null, at: 0 });
   const toggleUnsure = () => {
+    if (sending.current) return;
     const now = Date.now();
     if (toggled.current.id === question.question_id && now - toggled.current.at < 400) return;
     toggled.current = { id: question.question_id, at: now };
@@ -205,11 +209,9 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
   }, [index, questions.length, answeredCount]);
 
   // ---------- submit (same payload and fallbacks as AssessmentRunner) ----------
-  // final-pass B4: a ref, not only state, so a double tap in one frame sends one request.
-  const sending = useRef(false);
   // Phase 13 C: admins watch this test live (events only; nothing about answers comes back here).
   const live = useLiveTest({ attempt, index, answers, unsure, marks, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
-  const { stop, moved, extend } = live;
+  const { stop, moved, extend, handsIn, resend } = live;
   const limitSeconds = live.limitSeconds;
   // Handed in here, ended by a teacher, handed in somewhere else: whichever is first, once.
   const over = useRef(false);
@@ -228,7 +230,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
       return st === 'counted' ? [{ question_id: q.question_id, response: answers[q.question_id], time_taken: Math.round(times.current[q.question_id] ?? 0) }] : [];
     });
     try {
-      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, unsure, saved.current) : null, { page: attempt.page, timeLimit: expired.current ? limitSeconds : null });
+      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, unsure, saved.current) : null, { page: attempt.page, timeLimit: expired.current ? limitSeconds : null, no: handsIn() });
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
       complete(res.data, { timedOut: timedOut === true });
@@ -241,8 +243,9 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
       else setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
       sending.current = false;
       setSubmitting(false);
+      if (!refused) resend();
     }
-  }, [submitting, moved, flushTime, questions, answers, unsure, attemptId, attempt.page, limitSeconds, extend, complete, stop]);
+  }, [submitting, moved, flushTime, questions, answers, unsure, attemptId, attempt.page, limitSeconds, extend, complete, stop, handsIn, resend]);
 
   const submitRef = useRef(submit);
   useEffect(() => { submitRef.current = submit; }, [submit]);
@@ -296,7 +299,7 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
 
       <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_15rem] gap-5' : ''}>
         <div className="space-y-5 min-w-0">
-          <div className="scene-card edge-result p-5 sm:p-8">
+          <div inert={submitting} data-testid="question-card" className="scene-card edge-result p-5 sm:p-8">
             <div className={isUnsure ? 'opacity-60' : ''}>
               <EvalQuestion key={question.question_id} question={question} value={answers[question.question_id]} onChange={setAnswer} />
             </div>
