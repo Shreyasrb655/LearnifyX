@@ -21,7 +21,7 @@ First time on a computer: `npm install` (root, `backend/`, `frontend/`), the ML 
 | Command | What it checks | Time (this PC) |
 |---|---|---|
 | `npm run test:unit` | Business rules with no server: grading of every task kind and old question types, evidence and evaluation starts, KT bands, approach for every learner type, XP, levels, late submits, paging | ~10 s |
-| `npm run test:db` | Every migration from empty, twice; re-running is harmless; tidb_audit over all SQL; one page at a time on a running test, also as 1,000 random sequences (`MODEL_SEED`, `MODEL_RUNS`) | ~4 min |
+| `npm run test:db` | Every migration from empty, twice; re-running is harmless; tidb_audit over all SQL; one page at a time on a running test, also as 1,000 random sequences (`MODEL_SEED`, `MODEL_RUNS`); two actions at the same moment on a running test | ~4 min |
 | `npm run test:api` | Every API route: happy path, bad input, 401/403/EVALUATION_REQUIRED, other users' ids, paging edges, auth and device lock, rate limits, security probes, ML proxy | ~4 min |
 | `npm run test:live-tests` | Class tests and the live monitor over Socket.IO: schedule in IST, join late, messages, warnings, +time, end, refresh, two tabs, double submit, 30 students at once (p95 printed) | ~2 min |
 | `npm run test:content` | Every lesson x approach and misconception mini-lesson plays, every task key, evaluation items, prompts, videos, hidden topics | ~1 min |

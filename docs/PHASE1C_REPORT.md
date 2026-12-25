@@ -1,7 +1,7 @@
 # Phase 1C: "I don't know this yet" and beginner access
 
 24 December 2026 (IST). Branch `phase1c-beginner-access`, on top of `1f87f0d` (`master`, checked before the branch was made).
-Final code commit: `a22e2eb`, and after it the video fix of section 15 the old page of section 16 and the one page rule of section 17. Sections 1 to 14 are as they were written for `a22e2eb`, except the migration in section 5.
+Final code commit: `a22e2eb`, and after it the video fix of section 15, the old page of section 16, the one page rule of section 17 and the hand-in of section 18. Sections 1 to 14 are as they were written for `a22e2eb`, except the migration in section 5.
 
 Nothing was deployed or merged. `master`, TiDB and the live site were not touched. No scoring rule was changed, there is one migration, no new
 dependency, and no existing test was removed, skipped or loosened. No test retries by itself.
@@ -449,3 +449,85 @@ the two runners and the two test pages; migration 30 and `deploy.ps1`. The migra
 - Class tests: leaving the window is counted when the student comes back to that page. If they continue on another page instead, it is not counted. From reading the code; it was so before.
 
 **Not checked:** the live site, the real TiDB, a real run of `deploy.ps1`, and real phones.
+
+## 18. Afterwards: two things at the same moment
+
+Brief: `PHASE1C_HAND_IN.md` (GPT's findings 1C-06 and 1C-07, and seven more faults of the same kind). On top of `31be399`.
+
+### Cause, and why the tests missed it
+
+The server read something first, locked the attempt later, and used what it had read. In between, a student could save an answer, or a teacher could add time. Checking SQL makes that gap up to 20 seconds long.
+
+The earlier tests did one thing after the other. The one that did two things at once accepted an answer as "counted or ignored" and did not look whether the student had been told it was saved.
+
+### Before and after
+
+On `31be399` all 29 new database tests of the patch failed, each on its own check. All pass now.
+
+| At the same moment | Before | Now |
+|---|---|---|
+| "End test", and the 7th right answer is saved and confirmed | 6 of 11, 54.55%, not accepted | 7 of 11, 63.64%, accepted |
+| The time runs out, or the last warning is used, and an answer is confirmed | The answer is missing | It counts |
+| An answer arrives just after the hand-in | Confirmed, not counted | Refused |
+| A teacher adds time or sets warnings back while the test is handed in for that reason | "Done", but the test is over | The test goes on |
+| The same, just after the hand-in | "Done", though nothing happened | "This test has already finished" |
+| The page's time runs out and it has not heard of the added time | The test ends | The page takes the new time and goes on |
+| 1C-07: page A reports that it was left, page B takes over first | A third warning, handed in | Still 2 warnings, the test goes on |
+| 1C-06: an older answer of a page reaches the database after a newer one | The older one stays | The newer one stays |
+
+### The rule
+
+Whatever ends or extends a running test decides from what is true while the attempt is locked. A page numbers its answers, so an older one never replaces a newer one. There is no migration.
+
+### What I corrected in the patch
+
+Each one has a test that failed on the patch as given.
+
+| Fault | Now |
+|---|---|
+| When SQL could not be checked at the timer's hand-in, the answers to keep were still read before the lock. An answer confirmed in between was put back to the older one. I placed it there by hand; the student's page itself sends nothing at that moment, as far as I can see from the code | Read under the lock |
+| When the device's clock had jumped past the time a teacher added, the page stood at 0:00 and never handed in by itself. An evaluation has no clock on the server, so it stayed open | The timer runs out once for each time limit |
+
+### Pairs I checked
+
+"Test" means a test holds the two at the same moment. "Tried" means I placed them there once with a script that is not kept. "Read" means from the code.
+
+| Pair | Result | How |
+|---|---|---|
+| Saving an answer, and each way to end a test | Counted when confirmed, else refused | Test |
+| Adding time or setting warnings back, and each way to end a test for that reason | In order | Test |
+| Leaving the window, and taking over or handing in | In order | Test |
+| Two answers of one page over two connections | The newer one stays | Test |
+| "End test" twice, the student's hand-in and the server's clock, all at once | Handed in once | Tried |
+| Opening the test on another page, and handing in | Whichever is first; the other is refused | Tried |
+| Opening the test, and adding time | The page has the new time | Tried |
+| The last warning, and the student's own hand-in that had already begun | The student's hand-in counts | Tried |
+| Starting two tests at once; checking an answer while it changes | Locked, or compared again before writing | Read |
+| A teacher's message, and handing in | "Sent to 1", but the student does not see it any more | Tried, **open** |
+| Setting warnings back just after one was counted | The student can see "warning 0" for that one. The count is right | Tried, **open** |
+| Two reports of leaving the window at once | Both say 2 instead of 1 and 2. The count is right | Tried, **open** |
+| Moving to a question, and handing in | A leftover line in the log of the test. No effect on the result | Tried, **open** |
+
+The four open ones change no answer, score, time or warning count, so I left them. Planning of class tests was not touched, as asked.
+
+I also checked that a hand-in takes at most two rounds and cannot run twice, that nothing waits for a second database connection while it holds the lock, and that the seed scripts do not use `submitAttempt`.
+
+### Also changed
+
+The close button of pop-up notifications is 44 px instead of 40.
+
+### Tests
+
+Full run on my computer: **1,420 of 1,420** (unit 287, database 145, API 129, live 27, content 539, ML 28, browser 258, gates 7). Before it was 1,383. New: 31 database tests and 6 browser tests, of which 2 and 1 are mine.
+
+Before that, the new database tests, the two related database files, the live tests and four browser files ran three times under load, and the random sequences with three different seeds. The new tests passed every time.
+
+**Five older browser tests of section 16 failed in two of those three rounds.** They clicked, waited a fixed 1.5 seconds, and then looked in the database. On the busy computer the click was not saved yet. To prove it I held back every message of the page by 0.9 seconds: exactly these five fail, on the same checks. They now wait until the server has answered everything the page sent. With the same delay all five pass, and the file passed with 6 tests at a time. What they check is unchanged, and the app was not changed for it.
+
+### What is left
+
+- The four small ones in the table.
+- If the last SQL answer changes twice while the test is handed in, it is checked under the lock. That student's other actions wait for it, at most 20 seconds. Other students do not.
+- The numbers of the messages are kept in the server's memory. That is right as long as Render runs one server.
+
+**Not checked:** the live site, the real TiDB, and real phones.
