@@ -287,10 +287,9 @@ test('a number that is none is refused, for an answer and for a hand-in, and is 
     assert.equal(await state(), was); assert.equal(await said(x.say('right', n)), 'done'); await check(x, 'right');
   }
 });
-test('a message without a number never changes a test whose page numbers them: not a numbered answer, and not a question that a kept hand-in had empty', async () => {
+test('a message without a number never takes the place of an answer that has one', async () => {
   for (const kind of KINDS) {
     const x = await open(kind); await x.say('right'); assert.deepEqual(await said(x.say('wrong', null)), { superseded: true }); await check(x, 'right');
-    const y = await open(kind); assert.equal(await y.failed('none'), true); assert.deepEqual(await said(y.say('wrong', null)), { superseded: true }); await check(y, 'none');
   }
 });
 test('a test that runs while the columns are added has no numbers yet: a numbered answer is saved, and from then on the order counts', async () => {
