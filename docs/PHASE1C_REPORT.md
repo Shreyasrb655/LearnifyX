@@ -548,3 +548,75 @@ Before that, the new database tests, the two related database files, the live te
 - The numbers of the messages are kept in the server's memory. That is right as long as Render runs one server.
 
 **Not checked:** the live site, the real TiDB, and real phones.
+
+## 19. Afterwards: the order of answers and hand-ins
+
+Brief: `PHASE1C_ORDER.md` (GPT's findings 1C-08 and 1C-09, and three more faults of the same kind). On top of `970d982`.
+
+### Reproduction
+
+I ran the new database test file alone on `970d982`, before the patch: **60 of its 63 tests failed**, as the brief says. The other three describe what was right before and must stay so.
+
+### Before and after
+
+All of it is about a hand-in whose SQL takes a moment or cannot be checked. In the second case the server keeps the answers of the hand-in.
+
+| | What happens | Before | Now |
+|---|---|---|---|
+| 1C-08 | An answer sent before the hand-in arrives after the hand-in was kept | The older answer replaces the newer one | The newer one stays. The page is told `superseded` and does not take the older one for saved |
+| 1C-09 | An answer is changed and confirmed while the SQL of the hand-in runs | Keeping the hand-in puts the older answer back | The confirmed one stays |
+| 3 | The same, but the hand-in works | The confirmed answer is missing in the result | It counts |
+| 4 | The live connection is lost at the hand-in that is kept, and the student goes back to the answer before, or marks "I don't know this yet" | The server can hold something else than the page shows | The server gets what the page shows |
+| 5 | An older hand-in arrives after a newer one was kept | Its older answers replace the newer ones | What the newer one kept counts |
+
+### Cause
+
+A page numbered its answers, but not its hand-in. The server guessed the hand-in's place from what had arrived until it was kept. An older message that had not arrived yet looked newer, and a newer one that had arrived looked older.
+
+### The rule
+
+A page numbers everything it sends about its answers, also its hand-in, from one count. For each question the highest number counts. The server reads and changes the numbers while the attempt is locked, before the commit, and takes them back when the transaction fails.
+
+While the hand-in is on its way the question cannot be changed. After a failure everything can be used again, and the page sends every answer once more. The rule on the server does not depend on this.
+
+### What I corrected in the patch
+
+Each one has a test that failed on the patch as given.
+
+| Fault | Now |
+|---|---|
+| **When the database undid the saving of an answer to try it again, the answer still looked saved during the pause.** A hand-in at that moment used the older saved answer instead of the one the student handed in. TiDB undoes a transaction like this more often than MariaDB: write conflicts, a changed schema, a lock tried too often | The number is taken back at once, before the lock is given up and before the pause (`undone` in `backend/src/utils/transaction.js`). The same for a hand-in that is being kept |
+| **Several answers to one question wait, and some fail.** The server remembered only the highest number and the one before it. An answer that had failed could keep out a good older one, and an older one could replace a newer one that was saved | The server remembers every number that arrived, and forgets one that was not saved |
+
+### Reviewed without a finding
+
+- **TiDB.** What is saved is read after the attempt is locked, in a transaction at "READ COMMITTED", so it is the state of that moment (the rule from run 46). The patch adds no SQL statement of a new kind. The hand-in reads the saved answers under the lock only if there is a newer one or the timer handed in.
+- **A valid answer taken for an older one.** Every opening of a test has a new random name, also "Continue here" and a second tab, and its numbers begin from nothing. After a restart the server knows no numbers, so nothing is refused.
+- **The timer's hand-in.** The list of settled questions is made before the hand-in gets its number, so it is still the right one.
+- **All callers** of the two functions: the answer message, the hand-in, and the page that was paused. The last one sends no number and uses only what is saved.
+
+### Files
+
+Server: `liveTestService.js`, `transaction.js`, `assessmentController.js`, `assessmentValidators.js`. Page: `useLiveTest.js`, `AssessmentRunner.jsx`, `EvaluationRunner.jsx`, `assessmentService.js`.
+
+**Migration:** none. No new column and no new dependency. **Going back:** the version before. A page from before this version sends no number with its hand-in and is still served.
+
+Not changed: scoring, the 60% rule, SQL grading and its retry.
+
+### Tests
+
+New: 65 database tests in `tests/db/hand-in-order.test.mjs` (2 are mine) and 5 browser tests in `tests/e2e/hand-in-editing.spec.mjs`. A full run is now **1,495**: unit 289, database 213, API 129, live 27, content 539, ML 28, browser 263, gates 7.
+
+Two older tests changed with the patch: the exact list of fields of a hand-in in `stale-page.spec.mjs` has `no` in it, and `tests/live/one-page.test.mjs` tries wrong values for `no` too. Nothing was loosened, skipped or retried.
+
+Before the push, on my computer (MariaDB), all passed: the new database tests 65 of 65, with 300 random pages instead of 40; `under-the-lock` 34, `two-at-once` 12, `one-page` 17 and `one-page-model` 1; the live `one-page` file 5; the browser files `hand-in-editing`, `one-page`, `stale-page` and `time-added` 52 of 52, in Chromium and iPhone WebKit; the frontend build and `git diff --check`.
+
+The full run on my computer and both GitHub rounds go on at the same time after the push, as asked. Their results are in my final answer.
+
+### What is left
+
+- The four small ones of section 18.
+- If the commit of an answer itself fails while a hand-in waits for the lock, there is a very short moment, until the server hears of the failure, in which that hand-in can use the answer saved before. The student was not told that the new one is saved.
+- The numbers are kept in the server's memory. That is right as long as Render runs one server.
+
+**Not checked:** the live site, the real TiDB, and real phones.
