@@ -28,8 +28,11 @@ export async function withTransaction(fn, { tries = 5, alsoRetry = [], foreignKe
     try {
       // READ COMMITTED: looking for a row that is not there yet must not lock the gap around it. Under the
       // default level a class joining a test together locked each other's gaps and some got an error page.
-      await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      // It must be the last statement before the start: on TiDB it holds for the next statement only, whatever that is. With
+      // the foreign key checks after it, a hand-in ran at the default level there, and after waiting for the attempt's lock it
+      // still read the answers as they were when it began (GitHub run 46).
       if (!foreignKeyChecks) await conn.query('SET SESSION foreign_key_checks = 0');
+      await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       await conn.beginTransaction();
       const result = await fn(conn);
       await conn.commit();

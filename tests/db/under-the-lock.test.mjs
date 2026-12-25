@@ -55,6 +55,16 @@ for (const [who, end] of Object.entries(ENDS)) for (const sql of [false, true]) 
   });
 }
 
+for (const [who, end] of Object.entries(ENDS)) test(`saved while it ends, ${who}: the hand-in has begun and waits for the lock while the seventh answer is saved: 7 of 11, 63.64%, completed`, async () => {
+  const x = await six(); const q = x.seventh.question_id; let saved;
+  between(async () => {
+    const conn = await s.pool.getConnection(); await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED'); await conn.beginTransaction(); await conn.execute('SELECT id FROM assessment_attempts WHERE id = ? FOR UPDATE', [x.at.attempt_id]);
+    await conn.execute('INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, page) VALUES (?, ?, ?, ?, 0, 0, ?)', [x.at.attempt_id, q, x.at.questions.findIndex((z) => z.question_id === q), JSON.stringify(x.seventh.response), x.at.page]);
+    saved = new Promise((r) => setTimeout(r, 700)).then(() => conn.commit()).finally(() => conn.release()); // the hand-in's transaction starts before this
+  });
+  await end(x); await saved; const a = await now(x.at); assert.deepEqual([a.status, a.correct_count, a.score_pct], ['completed', 7, 63.64]); assert.deepEqual((await handedIn(x.at))[q], x.seventh.response);
+});
+
 test('saved while it ends: an answer or an "I do not know" taken back while a teacher ends the test stays taken back', async () => {
   for (const unsure of [false, true]) {
     const x = await six(); const id = x.seventh.question_id; await report(x.u, x.at, unsure ? { question_id: id, response: null, self_report: UNSURE } : x.seventh);

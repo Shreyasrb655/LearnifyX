@@ -84,6 +84,15 @@ test('foreign key checks: off only inside the transaction, back on before releas
   assert.ok(!plain.log.some((l) => l.includes('foreign_key_checks')), 'left alone by default');
 });
 
+test('READ COMMITTED is set right before the transaction starts: on TiDB any statement in between uses it up', async () => {
+  for (const foreignKeyChecks of [true, false]) {
+    const db = fakePool(); let runs = 0;
+    await withTransaction(async () => { runs += 1; if (runs < 3) throw dbError(1213, 'Deadlock'); }, { db, foreignKeyChecks });
+    const s = db.log.map((l) => l.replace(/^\d+:/, '')); const starts = s.flatMap((l, i) => (l === 'BEGIN' ? [s[i - 1]] : []));
+    assert.deepEqual(starts, Array(3).fill('SET TRANSACTION ISOLATION LEVEL READ COMMITTED'));
+  }
+});
+
 test('a connection whose checks cannot be turned back on is destroyed, never reused', async () => {
   const db = fakePool({ failRestore: true });
   await withTransaction(async () => 1, { db, foreignKeyChecks: false });
