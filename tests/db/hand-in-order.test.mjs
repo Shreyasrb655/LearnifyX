@@ -229,6 +229,12 @@ test('several messages wait for the database and some of them fail: one that fai
     all.fail(1); await b; all.fail(2); await c; all.go(0); assert.equal(await a, 'done'); calm(); await check(y, 'right');
   }
 });
+test('1C-11: an answer gets its turn while a newer one waits, and then the newer one fails: the answer is saved', async () => {
+  for (const kind of KINDS) for (const v of ['right', 'none']) {
+    const x = await open(kind); await x.say('wrong'); const all = queue(); const second = said(x.say(v)); await all.at(0); const third = said(x.say(v)); await all.at(1);
+    all.go(0); const told = await second; all.fail(1); assert.equal(await third, 'ER_SOMETHING_ELSE'); calm(); await check(x, v); assert.equal(told, 'done');
+  }
+});
 test('an answer sent after the hand-in whose transaction the database undid, and that waits to run again: it is not saved, so the hand-in has the newest one', async () => {
   for (const kind of KINDS) for (const works of [true, false]) {
     const x = await open(kind); await x.say('wrong'); const n = x.next(); let later; let wait;

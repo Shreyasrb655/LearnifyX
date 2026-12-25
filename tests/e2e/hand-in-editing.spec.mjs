@@ -50,7 +50,7 @@ test('class test: changed, handed in and kept by the server, then changed back: 
 
 /** The live connection of this page: cut() ends it and refuses every new one until back(). */
 async function connection(page) {
-  const d = { dead: false, n: 0 }; await page.routeWebSocket(/\/socket\.io\//, (ws) => { if (d.dead) { ws.close(); return; } const s = ws.connectToServer(); ws.onMessage((m) => s.send(m)); s.onMessage((m) => ws.send(m)); d.last = ws; d.n += 1; });
+  const d = { dead: false, n: 0, said: [] }; await page.routeWebSocket(/\/socket\.io\//, (ws) => { if (d.dead) { ws.close(); return; } const s = ws.connectToServer(); ws.onMessage((m) => { d.said.push(...(String(m).match(/test:(answer|join)/g) ?? [])); s.send(m); }); s.onMessage((m) => ws.send(m)); d.last = ws; d.n += 1; });
   d.cut = async () => { d.dead = true; await d.last.close(); }; d.back = async () => { const k = d.n; d.dead = false; await expect.poll(() => d.n, { timeout: 30000 }).toBeGreaterThan(k); }; return d;
 }
 const keeps = (u, i, sql) => () => db().query('UPDATE test_live_answers l JOIN assessment_attempts a ON a.id = l.attempt_id SET l.response = ? WHERE a.user_id = ? AND l.question_index = ?', [JSON.stringify({ task: 'sql_query', sql }), u.id, i]);
@@ -84,4 +84,22 @@ test('evaluation, the connection is lost at the hand-in that is kept: "I don\'t 
   d.fail(() => db().query('UPDATE test_live_answers l JOIN assessment_attempts a ON a.id = l.attempt_id SET l.response = ? WHERE a.user_id = ? AND l.question_index = ?', [JSON.stringify(kept), u.id, last]));
   await expect(card(page)).not.toHaveAttribute('inert'); await page.getByTestId('unsure-toggle').click(); await page.waitForTimeout(1500); expect(await saved(u, last)).toEqual(kept);
   await c.back(); await expect.poll(() => saved(u, last), { timeout: 20000 }).toBe('unsure'); await ctx.close();
+});
+
+test('1C-12: evaluation, a question never answered before: marked "I don\'t know this yet", handed in and kept without a live connection, and taken back at once: the server has it cleared', async ({ browser }) => {
+  const u = await student({ cleared: false }); const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage(); const d = await stopHandIns(page); const c = await connection(page); await signInAs(page, u);
+  await page.goto('/assessments/evaluation'); await page.getByTestId('start-test').click(); await expect(page.getByTestId('eval-runner')).toBeVisible(); const last = 10;
+  for (let i = 0; i <= last; i += 1) { await page.locator(`[data-q-dot="${i}"]`).click(); if (i < last) await answer(page); } await expect.poll(async () => (await rowsOf(u)).length, { timeout: 15000 }).toBe(10); await page.waitForTimeout(500);
+  await c.cut(); const toggle = page.getByTestId('unsure-toggle'); await toggle.evaluate((b) => { window.at = performance.now(); b.click(); }); for (const id of ['submit-test', 'submit-anyway']) await page.getByTestId(id).evaluate((b) => b.click()); await d.arrived.p;
+  const id = d.sent.answers.find((a) => a.self_report === 'unsure').question_id;
+  d.fail(() => db().query("INSERT INTO test_live_answers (attempt_id, question_id, question_index, response, is_correct, partial_score, self_report, page) SELECT id, ?, ?, 'null', 0, 0, 'unsure', active_page FROM assessment_attempts WHERE user_id = ?", [id, last, u.id]));
+  await expect(card(page)).not.toHaveAttribute('inert'); const after = await toggle.evaluate(async (b) => { while (performance.now() - window.at < 430) await new Promise(requestAnimationFrame); b.click(); return performance.now() - window.at; }); expect(after).toBeLessThan(690); await page.waitForTimeout(1500); expect(await saved(u, last)).toBe('unsure');
+  await c.back(); await expect.poll(() => saved(u, last), { timeout: 20000 }).toBe(null); await ctx.close();
+});
+
+test('1C-10: nothing from before a lost connection is sent when it is back: the page says first that it is there, and then what it shows', async ({ browser }) => {
+  const t = await admin(); const u = await student(); const ct = await classTest(t, { topic_ids: [42], task_count: 3 }); const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage(); const c = await connection(page); await signInAs(page, u);
+  await page.goto(`/class-tests/${ct.id}`); await page.getByTestId('class-test-join').click(); await expect(page.getByTestId('test-header')).toBeVisible(); await page.getByRole('button', { name: 'Question 3', exact: true }).click(); const sql = page.getByTestId('sql-input'); const now = async () => (await saved(u, 2))?.sql;
+  await sql.fill('SELECT 1'); await expect.poll(now).toBe('SELECT 1'); await c.cut(); await expect(sql).toBeVisible(); await sql.fill('SELECT 2'); await page.waitForTimeout(1200); await sql.fill('SELECT 3'); await page.waitForTimeout(1200); c.said.length = 0;
+  await c.back(); await expect.poll(now, { timeout: 20000 }).toBe('SELECT 3'); expect(c.said).toEqual(['test:join', 'test:answer']); await ctx.close();
 });

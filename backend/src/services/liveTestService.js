@@ -456,7 +456,7 @@ function countOf(attemptId, page) {
   return pages.get(page);
 }
 /**
- * One answer: older() a newer one of this page is known · saved() this one is what the server holds now · undo() it is not ·
+ * One answer: older() a newer one of this page is saved (one that only arrived can still fail) · saved() this one is what the server holds now · undo() it is not ·
  * gone() it was not saved and never will be, so it is not in the way of one before it either.
  */
 function numbered(attemptId, page, qid, no) {
@@ -469,7 +469,7 @@ function numbered(attemptId, page, qid, no) {
   return {
     undo,
     gone: () => arrived.delete(no),
-    older: () => no < Math.max(...arrived) || no <= of.upTo,
+    older: () => no < (of.saved.get(qid) ?? 0) || no <= of.upTo,
     saved: () => { was = of.saved.get(qid) ?? 0; of.saved.set(qid, Math.max(no, was)); },
   };
 }

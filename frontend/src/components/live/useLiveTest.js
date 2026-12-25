@@ -76,14 +76,17 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     // no: an older message that is still on its way on a lost connection never comes after a newer one (the server's `numbered`).
     const message = { ...self, no: n, questionId: qid, index: i, response, ...(replay ? { replay: true } : {}) };
     latest.current[qid] = n;
+    // Without a connection nothing is kept for later: the socket would send it first when it is back, perhaps to a server that
+    // was restarted and knows no numbers. join() sends what the page shows then.
+    const emit = (m, heard) => { if (socketRef.current?.connected) socketRef.current.emit('test:answer', m, heard); };
     if (saved && !replay) saved.current[qid] = onItsWay(saved.current[qid]);
     // An SQL check can confirm an older message after a newer one.
     const noted = (res) => { if (res?.code === 'TEST_MOVED') stop(); if (!res?.ok || res.superseded || !socketRef.current) return false; if (saved && latest.current[qid] === n) saved.current[qid] = key; return true; };
-    if (!marks) { socketRef.current?.emit('test:answer', message, (res) => { if (noted(res)) confirmed.current?.(); }); return; }
+    if (!marks) { emit(message, (res) => { if (noted(res)) confirmed.current?.(); }); return; }
     const said = key === UNSURE ? UNSURE : null;
     const known = marks.current[qid] ?? [];
     marks.current[qid] = addMark(known, n, itemMark(response, said));
-    socketRef.current?.emit('test:answer', { ...message, ...(said ? { selfReport: said } : {}), replaces: known.map((e) => e.mark) }, (res) => {
+    emit({ ...message, ...(said ? { selfReport: said } : {}), replaces: known.map((e) => e.mark) }, (res) => {
       if (!noted(res)) return; // or the page is gone: a new one has its own list
       marks.current[qid] = confirmMark(marks.current[qid], n);
       confirmed.current?.();
@@ -113,6 +116,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
       const { said, value, key } = shown(qid);
       if (!saved || (saved.current[qid] ?? 'null') === key) continue; // the server has just that
       latest.current[qid] = n;
+      sent.current[qid] = 'handed in'; // never what is on screen: also taken back at once it is sent (sendAll)
       saved.current[qid] = onItsWay(saved.current[qid]);
       if (marks) marks.current[qid] = addMark(marks.current[qid] ?? [], n, itemMark(value, said ? UNSURE : null));
     }
