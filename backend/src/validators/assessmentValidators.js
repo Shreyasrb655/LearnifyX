@@ -46,6 +46,8 @@ export const submitAttemptValidator = [
   body('use_saved').custom((list) => list == null || (Array.isArray(list) && list.every((id) => Number.isInteger(id) && id > 0))).withMessage('use_saved must be a list of question ids'),
   // The page of a test that is open somewhere else now, when the time is up: hand in what is saved, nothing from here.
   body('saved_only').optional({ values: 'null' }).custom((v) => typeof v === 'boolean').withMessage('saved_only must be true or false'),
+  // The timer's hand-in: the time limit that page knows of. A teacher may have added time since.
+  body('time_limit').optional({ values: 'null' }).custom((v) => Number.isInteger(v) && v >= 0).withMessage('time_limit must be a number of seconds'),
   pageValidator,
   // Phase 1C: "I don't know this yet". Exactly 'unsure' or nothing (a list holding it is refused too).
   body('answers').custom((list) => !Array.isArray(list) || list.every((a) => validSelfReport(a?.self_report))).withMessage("self_report must be 'unsure' or left out")

@@ -62,6 +62,7 @@ export const errorHandler = (err, req, res, next) => {
       success: false,
       message: err.message,
       ...(err.code && { code: err.code }), // a stable name the page can act on, e.g. SQL_GRADING_UNAVAILABLE
+      ...(err.time_limit_seconds != null && { time_limit_seconds: err.time_limit_seconds }), // with TEST_RUNNING
       ...(err.errors.length > 0 && { errors: err.errors }),
     });
   }

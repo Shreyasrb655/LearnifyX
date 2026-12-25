@@ -513,18 +513,19 @@ const runsSql = (attempt, q, response) => q.qtype === 'task' && response?.task =
  * All of them are checked together (SQL_WORKERS limits the whole server): one after another, three expensive queries
  * could pass the deadline every time. Throws SQL_GRADING_UNAVAILABLE when an answer cannot be checked within
  * SQL_HAND_IN_MS: then nothing was saved. Either way it ends only when no worker of this hand-in is running.
+ * before: results from an earlier round of the same hand-in; the same query is not run again.
  */
-async function gradeSqlAnswers(userId, attemptId, answers) {
-  const checked = new Map();
+async function gradeSqlAnswers(userId, attemptId, answers, { db = pool, before = new Map() } = {}) {
+  const checked = new Map(before);
   if (!answers.some((a) => a?.response?.task === 'sql_query')) return checked;
   const deadline = Date.now() + SQL_HAND_IN_MS;
-  const [[attempt]] = await pool.execute('SELECT id, user_id, kind, status, served_question_ids FROM assessment_attempts WHERE id = ?', [attemptId]);
+  const [[attempt]] = await db.execute('SELECT id, user_id, kind, status, served_question_ids FROM assessment_attempts WHERE id = ?', [attemptId]);
   if (!attempt || attempt.user_id !== userId || attempt.status !== 'in_progress') return checked;
-  const served = new Map((await servedQuestions(pool, attempt)).map((q) => [q.id, q]));
+  const served = new Map((await servedQuestions(db, attempt)).map((q) => [q.id, q]));
   const checks = new Map(); // question id -> its one check
   for (const { question_id: id, response } of answers) {
     const q = served.get(id);
-    if (!q || checks.has(id) || !runsSql(attempt, q, response)) continue;
+    if (!q || checks.has(id) || checked.get(id)?.sql === response?.sql || !runsSql(attempt, q, response)) continue;
     checks.set(id, gradeTask(parseJson(q.presentation), parseJson(q.correct), response, { deadline })
       .then((graded) => checked.set(id, { sql: response.sql, graded })));
   }
@@ -762,14 +763,45 @@ async function inTurn(key, handIn) {
   try { return await mine; } finally { if (turns.get(key) === last) turns.delete(key); }
 }
 
-function handInNow(userId, attemptId, answers, received, endedBy, mayHandIn) {
-  const withSqlResults = (then) => async () => then(await gradeSqlAnswers(userId, attemptId, answers)); // before the transaction; a retry uses them again
-  return duringHandIn(userId, withSqlResults((sqlResults) => withTransaction(async (conn) => {
+/** Is there an SQL answer in `now` that was not in `before`? */
+function sqlChanged(before, now) {
+  const seen = new Map(before.map((a) => [a.question_id, a.response]));
+  return now.some((a) => a.response?.task === 'sql_query' && seen.get(a.question_id)?.sql !== a.response.sql);
+}
+const ROUNDS_BEFORE_LOCK = 2;
+
+/**
+ * answers: a list, or (db) => list for a hand-in of what the server has saved. That is read again when the attempt's row
+ * is locked: every answer is saved under the same lock (liveTestService.fromActivePage), so an answer that was confirmed
+ * to the student is always in it, also one that arrived while the SQL ran. Only a new SQL answer has to be run first:
+ * once more outside the lock, and if the student goes on changing it, the last time inside it.
+ */
+async function handInNow(userId, attemptId, answers, received, endedBy, mayHandIn) {
+  const read = typeof answers === 'function' ? answers : async () => answers;
+  return duringHandIn(userId, async () => {
+    let sqlResults;
+    for (let round = 1; ; round += 1) {
+      const list = await read(pool);
+      sqlResults = await gradeSqlAnswers(userId, attemptId, list, { before: sqlResults }); // before the transaction; a retry uses them again
+      const result = await handInLocked({ userId, attemptId, list, read, sqlResults, received, endedBy, mayHandIn, last: round >= ROUNDS_BEFORE_LOCK });
+      if (result) return result;
+    }
+  });
+}
+
+/** null: a new SQL answer was saved meanwhile, nothing was changed, and it has to be run first. */
+function handInLocked({ userId, attemptId, list, read, sqlResults, received, endedBy, mayHandIn, last }) {
+  return withTransaction(async (conn) => {
     const [[attempt]] = await conn.execute(
       'SELECT *, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed_s FROM assessment_attempts WHERE id = ? FOR UPDATE', [attemptId]);
     if (!attempt || attempt.user_id !== userId) throw ApiError.notFound('Attempt not found');
     if (attempt.status !== 'in_progress') throw ApiError.conflict(`This attempt is already ${attempt.status}`);
-    mayHandIn?.(attempt); // throws when the test was opened somewhere else while its SQL answers were checked
+    mayHandIn?.(attempt); // throws when what the hand-in was decided on is no longer true: the page in use, the time, the warnings
+    const answers = await read(conn);
+    if (sqlChanged(list, answers)) {
+      if (!last) return null;
+      sqlResults = await gradeSqlAnswers(userId, attemptId, answers, { db: conn, before: sqlResults });
+    }
     // Late is when the hand-in arrived: the time the server took to run its SQL is not the student's.
     if (attempt.elapsed_s != null) attempt.elapsed_s = Number(attempt.elapsed_s) - Math.floor((Date.now() - received) / 1000);
     const lateBy = lateBySeconds(attempt);
@@ -840,7 +872,7 @@ function handInNow(userId, attemptId, answers, received, endedBy, mayHandIn) {
       ...(lateBy ? { late: true, late_by_seconds: lateBy } : {}),
       answered_count: answeredCount,
     };
-  }, { foreignKeyChecks: false })));
+  }, { foreignKeyChecks: false });
 }
 
 /**

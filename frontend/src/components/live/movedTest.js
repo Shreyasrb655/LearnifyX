@@ -17,7 +17,7 @@ const MAX_TRIES = 30;
  * The time is up on a page that is paused because the test is open somewhere else: that device may be switched off, so
  * after a moment this page asks the server to hand in what is saved. It sends no answers of its own.
  */
-export function useMovedHandIn({ moved, timeIsUp, attempt, onComplete }) {
+export function useMovedHandIn({ moved, timeIsUp, attempt, extend, onComplete }) {
   const { attempt_id: attemptId, page } = attempt;
   const [tries, setTries] = useState(0);
   const waiting = moved && timeIsUp && tries < MAX_TRIES;
@@ -31,9 +31,12 @@ export function useMovedHandIn({ moved, timeIsUp, attempt, onComplete }) {
         onComplete(res.data, { timedOut: true });
       } catch (err) {
         if (err.response?.status === 409 && err.response.data?.code !== 'TEST_RUNNING') await finishedElsewhere(attemptId, onComplete);
-        else setTries((n) => n + 1); // no connection, SQL cannot be checked now, or a teacher added time
+        else {
+          if (err.response?.data?.time_limit_seconds) extend(err.response.data.time_limit_seconds); // a teacher added time: the timer goes on
+          setTries((n) => n + 1); // the same, no connection, or SQL cannot be checked now
+        }
       }
     }, HAND_IN_AFTER_MS);
     return () => clearTimeout(t);
-  }, [waiting, tries, attemptId, page, onComplete]);
+  }, [waiting, tries, attemptId, page, extend, onComplete]);
 }

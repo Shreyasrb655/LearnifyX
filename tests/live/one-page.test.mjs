@@ -64,8 +64,8 @@ test('what a page says about itself is checked: names, the list of drafts, the t
     { page: ok_, attempt_id: 'x' }, { page: ok_, attempt_id: -1 }, { page: ok_, attempt_id: 1.5 }, { page: ok_, attempt_id: [1] },
   ]) assert.equal((await post(who, url, body)).status, 400, `${url} ${JSON.stringify(body).slice(0, 60)}`);
   assert.equal((await db().query('SELECT COUNT(*) AS n FROM assessment_attempts WHERE user_id = ?', [v.id]))[0][0].n, 0, 'nothing was started');
-  for (const body of [{ saved_only: 'true' }, { saved_only: 1 }, { page: long }, { page: 7 }]) assert.equal((await post(u, `/assessments/${at.attempt_id}/submit`, { answers: [], ...body })).status, 400, JSON.stringify(body));
-  assert.equal((await post(u, `/assessments/${at.attempt_id}/submit`, { answers: [], saved_only: true })).json.code, 'TEST_RUNNING');
+  for (const body of [{ saved_only: 'true' }, { saved_only: 1 }, { page: long }, { page: 7 }, { time_limit: '600' }, { time_limit: -1 }, { time_limit: 1.5 }, { time_limit: [600] }]) assert.equal((await post(u, `/assessments/${at.attempt_id}/submit`, { answers: [], ...body })).status, 400, JSON.stringify(body));
+  const early = await post(u, `/assessments/${at.attempt_id}/submit`, { answers: [], saved_only: true }); assert.deepEqual([early.status, early.json.code, early.json.time_limit_seconds], [409, 'TEST_RUNNING', at.time_limit_seconds]);
   // Another student's test cannot be named, and other students are not told anything.
   const w = await student({ cleared: false }); const r = await post(w, EVAL, { page: ok_, attempt_id: at.attempt_id }); assert.deepEqual([r.status, r.json.code], [409, 'TEST_FINISHED']);
   assert.equal((await db().query("SELECT COUNT(*) AS n FROM assessment_attempts WHERE user_id = ? AND status = 'in_progress'", [w.id]))[0][0].n, 0);

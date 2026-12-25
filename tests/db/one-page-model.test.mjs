@@ -51,7 +51,7 @@ class Page {
     this.sent[id] = k; const said = k === 'unsure'; const response = said ? null : JSON.parse(k); const n = this.n += 1; this.latest[id] = n;
     if (!replay) this.saved[id] = utils.onItsWay(this.saved[id]);
     const known = this.marks[id] ?? []; if (this.evaluation) this.marks[id] = state.addMark(known, n, itemMark(response, said ? k : null));
-    const message = { attemptId: this.at.attempt_id, page: this.at.page, questionId: id, index: 0, response, ...(replay ? { replay } : {}), ...(this.evaluation ? { ...(said ? { selfReport: k } : {}), replaces: known.map((e) => e.mark) } : {}) };
+    const message = { attemptId: this.at.attempt_id, page: this.at.page, no: n, questionId: id, index: 0, response, ...(replay ? { replay } : {}), ...(this.evaluation ? { ...(said ? { selfReport: k } : {}), replaces: known.map((e) => e.mark) } : {}) };
     const deliver = async (hears) => {
       try { await s.live.reportAnswer(this.u, message); } catch (err) { if (err.code !== 'TEST_MOVED') throw err; if (hears) this.stop(); return; }
       if (!hears) return;

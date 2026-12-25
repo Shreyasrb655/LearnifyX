@@ -99,7 +99,7 @@ const atOnce = (d, ...presses) => d.page.evaluate(async (list) => {
 test('stale: one device: a change the server saved but never confirmed, taken back without a connection, is taken back on the server too', { tag: '@phone' }, async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
   await A.go(5); await A.answer(); const X = await row(id, 5); expect(X).toContain('Forward');
-  A.deaf = true; await A.unsure(); expect(await row(id, 5)).toBe('unsure'); // saved, but the page does not hear it
+  A.deaf = true; await A.unsure(); await expect.poll(() => row(id, 5)).toBe('unsure'); // saved, but the page does not hear it
   A.dead = true; await A.unsure(); expect(await A.state(5)).toBe('counted'); // back to X on the page; this one is lost
   await A.back(); expect(await row(id, 5)).toBe(X); expect(await A.state(5)).toBe('counted'); await A.ctx.close();
 });

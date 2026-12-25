@@ -62,7 +62,7 @@ test('use_saved: never saved keeps what the page has; emptied removes it; zero, 
   const [gone, kept, other, zero] = at.questions.filter((q) => !isSql(q)); const of = (q) => all.find((a) => a.question_id === q.question_id); const wrong = await answersFor([other], () => false);
   await report(u, at, gone, of(gone).response); await report(u, at, gone, null); await report(u, at, other, wrong[0].response);
   await db.query('INSERT INTO test_live_answers (attempt_id, question_id, question_index, response) VALUES (?, ?, 3, ?)', [at.attempt_id, zero.question_id, '0']);
-  let sent = null; const real = s.assessment.submitAttempt; mock.method(s.assessment.assessmentService ?? s.assessment, 'submitAttempt', (a, b, answers, o) => { sent = answers; return real(a, b, answers, o); });
+  let sent = null; const real = s.assessment.submitAttempt; mock.method(s.assessment.assessmentService ?? s.assessment, 'submitAttempt', async (a, b, answers, o) => { sent = await answers(s.pool); return real(a, b, answers, o); });
   await s.live.handIn(u.id, at.attempt_id, [of(gone), of(kept), of(other)], [...ids, 99999999]).catch(() => {}); // 0 is no answer to that question: only what is handed in matters here
   const by = Object.fromEntries(sent.map((a) => [a.question_id, a.response]));
   assert.deepEqual(by, { [kept.question_id]: of(kept).response, [other.question_id]: wrong[0].response, [zero.question_id]: 0 });

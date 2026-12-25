@@ -12,7 +12,7 @@ function resolveStart(startedAt, nowMs) {
  * whenever answers changed). One interval for the component's lifetime.
  *
  * startedAt: ISO string / ms timestamp the attempt began (server value, so a resume keeps counting).
- * limitSeconds: optional countdown; onExpire fires once when it runs out.
+ * limitSeconds: optional countdown; onExpire fires once when it runs out, and again when time was added since.
  * serverTime: the server's clock when the attempt was loaded; the timer then runs on the server's
  *   clock (offset from this device's), so a wrong phone clock cannot add or remove time.
  */
@@ -40,6 +40,7 @@ export function useElapsedTimer({ startedAt, limitSeconds = null, onExpire, runn
   const remainingSeconds = limitSeconds == null ? null : Math.max(0, limitSeconds - elapsedSeconds);
 
   useEffect(() => {
+    if (remainingSeconds > 0) expired.current = false;
     if (running && remainingSeconds === 0 && !expired.current) {
       expired.current = true;
       onExpireRef.current?.();

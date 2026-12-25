@@ -26,9 +26,9 @@ export const assessmentService = {
   getTopicTestPools: (topicId) => api.get(`/assessments/topic/${topicId}/pools`).then((res) => res.data),
   // useSaved, only from the timer: questions where the answer the server has saved counts, not this page's.
   // page: the one that hands in (a page that is not in use any more is refused). savedOnly: hand in what is saved, once the time is up.
-  submit: (attemptId, answers, useSaved = null, { page = null, savedOnly = false } = {}) => {
+  submit: (attemptId, answers, useSaved = null, { page = null, savedOnly = false, timeLimit = null } = {}) => {
     dropMastery();
-    return api.post(`/assessments/${attemptId}/submit`, { answers, ...(useSaved ? { use_saved: useSaved } : {}), ...(page ? { page } : {}), ...(savedOnly ? { saved_only: true } : {}) }).then((res) => res.data).finally(dropMastery);
+    return api.post(`/assessments/${attemptId}/submit`, { answers, ...(useSaved ? { use_saved: useSaved } : {}), ...(page ? { page } : {}), ...(savedOnly ? { saved_only: true } : {}), ...(timeLimit != null ? { time_limit: timeLimit } : {}) }).then((res) => res.data).finally(dropMastery);
   },
   getResult: (attemptId) => api.get(`/assessments/${attemptId}`).then((res) => res.data),
   getMastery: sharedMastery,

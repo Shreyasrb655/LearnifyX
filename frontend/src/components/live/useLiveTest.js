@@ -8,6 +8,8 @@ import { addMark, confirmMark } from '../evaluation/attemptState.js';
 
 export const IDLE_AFTER_MS = 2 * 60 * 1000;
 const ANSWER_DEBOUNCE_MS = 700;
+// One count for the whole tab: it must never start again while the server knows this page's name.
+let messageNo = 0;
 
 /**
  * Phase 13 C: reports a monitored test's live events to the server (admins watch them).
@@ -21,7 +23,8 @@ const ANSWER_DEBOUNCE_MS = 700;
  * what another device saved since. The timer's hand-in uses the same (settledIds). While a change is on its way: ON_ITS_WAY.
  * One page at a time: every message carries the page's name, and moved is true once the test was opened somewhere else. From
  * then on nothing is sent (the server would refuse it); stop() is for the runner, when its hand-in is refused.
- * Returns { limitSeconds, addedMinutes, ended, moved, stop } to merge into the runner.
+ * Returns { limitSeconds, extend, addedMinutes, ended, moved, stop } to merge into the runner. extend(seconds): the server
+ * says the test has this much time now.
  */
 export function useLiveTest({ attempt, index, answers, unsure = null, marks = null, saved = null, onConfirmed = null, enabled = true }) {
   const attemptId = attempt?.attempt_id;
@@ -45,7 +48,6 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
   const sent = useRef(held);
   const pending = useRef({});
   const queued = useRef({});
-  const messageNo = useRef(0);
   const [moved, setMoved] = useState(false);
   const stopped = useRef(false); // the same as moved, at once
   const stop = useCallback(() => {
@@ -67,8 +69,9 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     delete queued.current[qid];
     if (stopped.current) return;
     sent.current[qid] = key;
-    const message = { ...self, questionId: qid, index: i, response, ...(replay ? { replay: true } : {}) };
-    const n = messageNo.current += 1;
+    const n = messageNo += 1;
+    // no: an older message that is still on its way on a lost connection never comes after a newer one (the server's `numbered`).
+    const message = { ...self, no: n, questionId: qid, index: i, response, ...(replay ? { replay: true } : {}) };
     latest.current[qid] = n;
     if (saved && !replay) saved.current[qid] = onItsWay(saved.current[qid]);
     // An SQL check can confirm an older message after a newer one.
@@ -272,7 +275,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
 
   return {
     messages: active ? messages : [], markSeen,
-    limitSeconds: active ? limitSeconds : (attempt?.time_limit_seconds ?? null), addedMinutes, ended,
+    limitSeconds: active ? limitSeconds : (attempt?.time_limit_seconds ?? null), extend: setLimitSeconds, addedMinutes, ended,
     moved, stop,
     warning: active ? warning : null, dismissWarning: () => setWarning(null), policy: active && isClassTest ? policy : null,
   };

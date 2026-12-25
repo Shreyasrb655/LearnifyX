@@ -147,7 +147,7 @@ const ToastItem = ({ toast, onRemove }) => {
         {toast.message && <p className="line-clamp-2 text-sm leading-snug text-slate-600 dark:text-slate-300">{toast.message}</p>}
       </div>
       <button type="button" onClick={dismiss} aria-label="Dismiss notification" data-testid="toast-close"
-        className="-my-1 grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white">
+        className="-my-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white">
         <X className="h-4 w-4" />
       </button>
     </div>

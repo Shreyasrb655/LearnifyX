@@ -209,7 +209,8 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
   const sending = useRef(false);
   // Phase 13 C: admins watch this test live (events only; nothing about answers comes back here).
   const live = useLiveTest({ attempt, index, answers, unsure, marks, saved, onConfirmed: () => { if (!sending.current) keepDraft(); } });
-  const { stop, moved } = live;
+  const { stop, moved, extend } = live;
+  const limitSeconds = live.limitSeconds;
   // Handed in here, ended by a teacher, handed in somewhere else: whichever is first, once.
   const over = useRef(false);
   const complete = useCallback((...args) => { if (!over.current) { over.current = true; onComplete(...args); } }, [onComplete]);
@@ -227,29 +228,31 @@ export default function EvaluationRunner({ attempt, onComplete, onPause, onConti
       return st === 'counted' ? [{ question_id: q.question_id, response: answers[q.question_id], time_taken: Math.round(times.current[q.question_id] ?? 0) }] : [];
     });
     try {
-      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, unsure, saved.current) : null, { page: attempt.page });
+      const res = await assessmentService.submit(attemptId, payload, expired.current ? settledIds(questions, answers, unsure, saved.current) : null, { page: attempt.page, timeLimit: expired.current ? limitSeconds : null });
       clearDraft(attemptId);
       cacheResult(attemptId, res.data);
       complete(res.data, { timedOut: timedOut === true });
     } catch (err) {
       const refused = err.response?.data?.code === 'TEST_MOVED'; // open somewhere else since: nothing from here was handed in
-      if (err.response?.status === 409 && !refused) { await finishedElsewhere(attemptId, complete); return; }
+      const goesOn = err.response?.data?.code === 'TEST_RUNNING'; // a teacher added time at the moment it ran out
+      if (err.response?.status === 409 && !refused && !goesOn) { await finishedElsewhere(attemptId, complete); return; }
       if (refused) stop();
+      else if (goesOn) { expired.current = false; extend(err.response.data.time_limit_seconds); }
       else setError(err.response?.data?.message ?? 'Could not submit. Check your connection and try again.');
       sending.current = false;
       setSubmitting(false);
     }
-  }, [submitting, moved, flushTime, questions, answers, unsure, attemptId, attempt.page, complete, stop]);
+  }, [submitting, moved, flushTime, questions, answers, unsure, attemptId, attempt.page, limitSeconds, extend, complete, stop]);
 
   const submitRef = useRef(submit);
   useEffect(() => { submitRef.current = submit; }, [submit]);
   // Time's up: submit what's answered, no confirmation (unanswered topics stay Not assessed).
   const onExpire = useCallback(() => submitRef.current({ timedOut: true }), []);
   const { elapsedSeconds, remainingSeconds } = useElapsedTimer({
-    startedAt: attempt.started_at, serverTime: attempt.server_time, limitSeconds: live.limitSeconds, onExpire, running: !submitting,
+    startedAt: attempt.started_at, serverTime: attempt.server_time, limitSeconds, onExpire, running: !submitting,
   });
   useEndedByAdmin(live.ended, attemptId, complete);
-  useMovedHandIn({ moved: live.moved, timeIsUp: remainingSeconds === 0, attempt, onComplete: complete });
+  useMovedHandIn({ moved: live.moved, timeIsUp: remainingSeconds === 0, attempt, extend, onComplete: complete });
   const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
   const unanswered = questions.length - answeredCount;
   const short = answeredCount < needed;

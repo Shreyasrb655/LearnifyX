@@ -133,18 +133,18 @@ test('class test: the last chance to leave the window is used at the moment the 
   }
 });
 
-test('an answer that arrives while the test is being ended is either counted or ignored, and never opens it again', async () => {
+test('an answer that arrives while the test is being ended is counted when it was confirmed, else refused, and never opens it again', async () => {
   for (let i = 0; i < ROUNDS; i += 1) {
     const x = await seated('class_test');
     const wrong = { task: x.right[0].response.task, actions: ['Suck'], expand: ['ZZ'], path: [] };
     const [answer, end] = await settle(() => s.live.reportAnswer(x.u, { attemptId: x.id, questionId: x.right[0].question_id, index: 0, response: wrong }), () => s.live.endTest(teacher, x.id));
-    assert.equal(answer.err, undefined); assert.equal(end.err, undefined);
+    assert.equal(end.err, undefined); if (answer.err) assert.equal(answer.err.statusCode, 409);
     const a = await one('SELECT status, score_pct FROM assessment_attempts WHERE id = ?', [x.id]);
     const stored = fromJson((await one('SELECT response FROM assessment_answers WHERE attempt_id = ? AND question_id = ?', [x.id, x.right[0].question_id])).response);
     assert.equal(a.status, 'completed');
     // The saved score belongs to the saved answer, whichever of the two it is. (TiDB gives the keys of an answer back in its own order.)
-    if (isDeepStrictEqual(stored, x.right[0].response)) assert.equal(Number(a.score_pct), 100); else { assert.deepEqual(stored, wrong); assert.ok(Number(a.score_pct) < 100); }
-    await s.live.reportAnswer(x.u, { attemptId: x.id, questionId: x.right[0].question_id, index: 0, response: x.right[0].response }); // the page sends it again: ignored
+    if (answer.err) { assert.ok(isDeepStrictEqual(stored, x.right[0].response)); assert.equal(Number(a.score_pct), 100); } else { assert.deepEqual(stored, wrong); assert.ok(Number(a.score_pct) < 100); }
+    await assert.rejects(s.live.reportAnswer(x.u, { attemptId: x.id, questionId: x.right[0].question_id, index: 0, response: x.right[0].response }), (e) => e.statusCode === 409); // the page sends it again: refused
     assert.equal(Number((await one('SELECT score_pct FROM assessment_attempts WHERE id = ?', [x.id])).score_pct), Number(a.score_pct));
   }
 });
