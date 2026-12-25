@@ -73,7 +73,7 @@ export function useLiveTest({ attempt, index, answers, unsure = null, marks = nu
     if (stopped.current) return;
     sent.current[qid] = key;
     const n = messageNo += 1;
-    // no: an older message that is still on its way on a lost connection never comes after a newer one (the server's `numbered`).
+    // no: an older message that is still on its way on a lost connection never comes after a newer one (the server's messageNo).
     const message = { ...self, no: n, questionId: qid, index: i, response, ...(replay ? { replay: true } : {}) };
     latest.current[qid] = n;
     // Without a connection nothing is kept for later: the socket would send it first when it is back, perhaps to a server that

@@ -3,6 +3,7 @@ import { listAtMost } from '../middleware/bodyLimits.js';
 import { responseProblem } from '../tasks/logic/limits.js';
 import { validSelfReport } from '../tasks/logic/selfReport.js';
 import { ApiError } from '../utils/ApiError.js';
+import { validMessageNo } from '../utils/messageNo.js';
 
 export const attemptIdParamValidator = [
   param('attemptId').isInt({ min: 1 }).withMessage('attemptId must be a positive integer').toInt()
@@ -26,7 +27,6 @@ export const openTestValidator = [
 ];
 
 const MAX_ANSWERS = 100;
-const MAX_NUMBER = 1e9; // more than one page can ever send
 /** The size and shape of the answers, before anything looks at each of them. The student's page shows this message. */
 const answersInBounds = (req, res, next) => {
   const answers = req.body?.answers;
@@ -49,8 +49,8 @@ export const submitAttemptValidator = [
   body('saved_only').optional({ values: 'null' }).custom((v) => typeof v === 'boolean').withMessage('saved_only must be true or false'),
   // The timer's hand-in: the time limit that page knows of. A teacher may have added time since.
   body('time_limit').optional({ values: 'null' }).custom((v) => Number.isInteger(v) && v >= 0).withMessage('time_limit must be a number of seconds'),
-  // The page's number of this hand-in, from the same count as its answers (liveTestService.numbered).
-  body('no').optional({ values: 'null' }).custom((v) => Number.isInteger(v) && v >= 1 && v <= MAX_NUMBER).withMessage('no must be a positive integer'),
+  // The page's number of this hand-in, from the same count as its answers (liveTestService.messageNo).
+  body('no').optional({ values: 'null' }).custom(validMessageNo).withMessage('no must be a positive integer'),
   pageValidator,
   // Phase 1C: "I don't know this yet". Exactly 'unsure' or nothing (a list holding it is refused too).
   body('answers').custom((list) => !Array.isArray(list) || list.every((a) => validSelfReport(a?.self_report))).withMessage("self_report must be 'unsure' or left out")

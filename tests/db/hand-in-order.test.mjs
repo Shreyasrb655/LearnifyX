@@ -225,7 +225,7 @@ test('several messages wait for the database and some of them fail: one that fai
     const first = said(x.say('wrong', n1)); await all.at(0); const third = said(x.say('none', n3)); await all.at(1); const second = said(x.say('right', n2)); await all.at(2);
     all.fail(1); assert.equal(await third, 'ER_SOMETHING_ELSE'); all.go(2); assert.equal(await second, 'done'); all.go(0); const told = await first; calm(); await check(x, 'right'); assert.deepEqual(told, { superseded: true });
     // They arrive as 1, 2, 3. The second and the third fail: the first is the newest one there is.
-    const y = await open(kind); all = queue(); const [a, b, c] = ['right', 'wrong', 'none'].map((v) => said(y.say(v))); await all.at(2);
+    const y = await open(kind); all = queue(); const [a, b, c] = [said(y.say('right')), await all.at(0), said(y.say('wrong')), await all.at(1), said(y.say('none')), await all.at(2)].filter(Boolean); // each arrives before the next is sent
     all.fail(1); await b; all.fail(2); await c; all.go(0); assert.equal(await a, 'done'); calm(); await check(y, 'right');
   }
 });

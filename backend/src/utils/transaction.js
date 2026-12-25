@@ -13,7 +13,6 @@ export const isRetryable = (err) => RETRY_ERRNO.has(err?.errno) || (err?.errno =
  * start, `tries` times in all, with a growing random pause; fn must do nothing outside `conn` that
  * cannot be repeated (then a retry can never give a second reward or a second attempt).
  * alsoRetry: further error codes worth another run, e.g. ER_DUP_ENTRY when the second run finds the row.
- * undone: called each time a run failed, at its last moment under the locks and before the pause: for what fn noted in memory.
  *
  * foreignKeyChecks: false turns the session's foreign key checks off for this transaction only (back on
  * before the connection returns to the pool). Only for a transaction whose every parent id it writes was
@@ -22,7 +21,7 @@ export const isRetryable = (err) => RETRY_ERRNO.has(err?.errno) || (err?.errno =
  * same topics/questions rows (CI run 1: deadlocks; run 2, with those rows locked in order: "pessimistic
  * lock retry limit reached"). With the checks off a hand-in locks only the student's own rows.
  */
-export async function withTransaction(fn, { tries = 5, alsoRetry = [], foreignKeyChecks = true, db = pool, undone = () => {} } = {}) {
+export async function withTransaction(fn, { tries = 5, alsoRetry = [], foreignKeyChecks = true, db = pool } = {}) {
   for (let i = 1; ; i++) {
     const conn = await db.getConnection();
     let healthy = true;
@@ -39,7 +38,6 @@ export async function withTransaction(fn, { tries = 5, alsoRetry = [], foreignKe
       await conn.commit();
       return result;
     } catch (err) {
-      undone();
       await conn.rollback().catch(() => {}); // a lost connection: keep the first error
       if (i >= tries || !(isRetryable(err) || alsoRetry.includes(err?.code))) throw err;
     } finally {

@@ -219,12 +219,16 @@ const testFinished = () => Object.assign(ApiError.conflict('This test has alread
  * (overtaken): what is saved here counts, and its draft only adds to it where nobody else saved that question since (written_by). When this reply is lost, the next opening is
  * told the same.
  * A client that gives no name (before this): both are empty, and the test takes answers from everybody, as it did.
+ * The numbers of its messages are the page's own (liveTestService.messageNo): a new page begins from nothing. The same page
+ * again keeps them.
  */
 async function takeOver(conn, attempt, { page = null, drafts = [] } = {}) {
   const current = page && attempt.current_pages ? attempt.current_pages.split(',') : [];
   const draft = (drafts ?? []).find((d) => current.includes(d)) ?? null;
   const next = page ? [...current.slice(0, 1), ...current.slice(1).slice(2 - MAX_CURRENT), page].join(',') : null;
-  await conn.execute('UPDATE assessment_attempts SET active_page = ?, current_pages = ? WHERE id = ?', [page, next, attempt.id]);
+  const samePage = (attempt.active_page ?? null) === page;
+  await conn.execute(`UPDATE assessment_attempts SET active_page = ?, current_pages = ?${samePage ? '' : ', hand_in_no = NULL'} WHERE id = ?`, [page, next, attempt.id]);
+  if (attempt.active_page && !samePage) await conn.execute('UPDATE test_live_answers SET answer_no = NULL, updated_at = updated_at WHERE attempt_id = ? AND answer_no IS NOT NULL', [attempt.id]);
   return page ? { page, draft_page: draft, overtaken: current.length > 0 && !draft } : {};
 }
 const MAX_CURRENT = 12; // names of at most 20 characters, in a column of 255

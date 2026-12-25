@@ -6,7 +6,7 @@
 
 .DESCRIPTION
   .\deploy.ps1           real deploy to TiDB + Render (asks the TiDB password; one "Continue? (y/n)" before the push)
-  .\deploy.ps1 -DryRun   the same steps (both migrations too) against the LOCAL database with TiDB's sql_mode; no tags, no push,
+  .\deploy.ps1 -DryRun   the same steps (all migrations too) against the LOCAL database with TiDB's sql_mode; no tags, no push,
                          no GitHub Actions wait, no Render wait, no live checks (each is said clearly)
 
   Deploys whatever branch is checked out (e.g. test-suite); refuses master and a detached HEAD.
@@ -17,7 +17,7 @@
   If anything fails after master is pushed, Render's rollback steps are printed with the commit that was
   live before this deploy (origin/master at the start).
   .\deploy.ps1 -CheckOnly  step 0 exactly as the real run does it (deploy.local.json prompts/save, TiDB
-                         connection check, both migration files there, git fetch origin), then stops: changes
+                         connection check, all migration files there, git fetch origin), then stops: changes
                          nothing, pushes nothing. It does not run the migrations and does not say what they would do
 
   Stops at the first failure and says what failed and what state things are in.
@@ -40,6 +40,7 @@ $ExpectedRollback = '1f87f0d'   # what origin/master (= live on Render) was when
 $Workflow = 'tests.yml'         # .github/workflows/tests.yml, name: tests
 $Migration = Join-Path $Root 'database\migrations\tidb_29_logic_fixes.sql'
 $BeginnerMigration = Join-Path $Root 'database\migrations\tidb_30_beginner_access.sql'   # Phase 1C: six nullable columns
+$OrderMigration = Join-Path $Root 'database\migrations\tidb_31_answer_order.sql'   # Phase 1C: two nullable columns
 $LocalConfig = Join-Path $Root 'deploy.local.json'
 $TidbSqlMode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
 $SecretVars = @('DB_PASSWORD', 'SMOKE_ADMIN_EMAIL', 'SMOKE_ADMIN_PASSWORD')
@@ -181,8 +182,8 @@ try {
   if ($dirty) { Stop-Deploy "the working tree has uncommitted changes:`n$dirty`nCommit or stash them first." }
   $untracked = @((Get-Git @('ls-files', '--others', '--exclude-standard')).Out -split "`n" | Where-Object { $_ })
   Write-Log ("  ok   working tree clean (untracked files ignored: {0})" -f $untracked.Count)
-  foreach ($file in @($Migration, $BeginnerMigration)) { if (-not (Test-Path $file)) { Stop-Deploy "migration file missing: $file" } }
-  Write-Log "  ok   migrations to run: $(Split-Path -Leaf $Migration), $(Split-Path -Leaf $BeginnerMigration)"
+  foreach ($file in @($Migration, $BeginnerMigration, $OrderMigration)) { if (-not (Test-Path $file)) { Stop-Deploy "migration file missing: $file" } }
+  Write-Log "  ok   migrations to run: $(Split-Path -Leaf $Migration), $(Split-Path -Leaf $BeginnerMigration), $(Split-Path -Leaf $OrderMigration)"
   if ((Get-Git @('merge-base', '--is-ancestor', 'master', $Branch)).Code -ne 0) { Stop-Deploy "master is not an ancestor of $Branch, so master cannot fast-forward to it" }
   Write-Log "  ok   master is an ancestor of $Branch (fast-forward possible)"
   if ($DryRun -or [Console]::IsInputRedirected) { $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never' }   # never wait for a sign-in nobody can answer
@@ -361,6 +362,18 @@ try {
   $m30Ok = $(if ($added -eq 0) { 'already applied' } else { "$added column(s) added" + $(if ($already) { ", $already already there" } else { '' }) })
   Write-Log "  ok   tidb_30: $m30Ok"
   Set-State 'migration' "tidb_29: $mOk; tidb_30: $m30Ok"
+
+  # ---------------- 3c. migration 31 ----------------
+  # New with Phase 1C, after 30: the order of a page's answers. Nullable and never read by the live version either.
+  Start-Step '3c' 'Migration tidb_31_answer_order.sql'
+  $m31 = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'migrate', $OrderMigration) $Backend
+  if ($m31.Code -ne 0) { Stop-Deploy "tidb_31 stopped at a statement that failed (see ERROR above). Nothing is pushed; the live site is unchanged and works with or without these columns. Running the deploy again is safe. The backup is in $backupDir." }
+  $added = @($m31.Text -split "`n" | Where-Object { $_ -cmatch '^OK\s+\[.*\bADD COLUMN\b' }).Count
+  $already = @($m31.Text -split "`n" | Where-Object { $_ -cmatch '^ALREADY\s+\[.*\bADD COLUMN\b' }).Count
+  if ($added + $already -ne 2) { Stop-Deploy "tidb_31 should add 2 columns or find them there, but reported $added added and $already already applied. Stopping before any push; the backup is in $backupDir." }
+  $m31Ok = $(if ($added -eq 0) { 'already applied' } else { "$added column(s) added" + $(if ($already) { ", $already already there" } else { '' }) })
+  Write-Log "  ok   tidb_31: $m31Ok"
+  Set-State 'migration' "tidb_29: $mOk; tidb_30: $m30Ok; tidb_31: $m31Ok"
 
   # ---------------- 4. tasks ----------------
   Start-Step '4' 'Tasks and TiDB audit'
