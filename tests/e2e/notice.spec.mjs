@@ -73,6 +73,7 @@ for (const width of [360, 390]) {
       await page.goto(url);
       await live;
       await page.waitForLoadState('networkidle');
+      await expect(page.locator(LAST).filter({ visible: true }).first()).toBeVisible(); // the page itself, not "Loading": the network can be quiet before it is there
       await toEnd(page);
       const shot = async (name) => {
         const body = await page.screenshot(process.env.E2E_SHOTS ? { path: path.join(process.env.E2E_SHOTS, `${url.slice(1).replace('/', '-')}-${width}-${name}.png`) } : {});

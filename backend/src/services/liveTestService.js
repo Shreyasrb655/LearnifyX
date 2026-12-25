@@ -457,8 +457,8 @@ function messageNo(no) {
   if (!validMessageNo(no)) throw ApiError.badRequest('no must be a positive integer');
   return no;
 }
-/** One without a number comes from a client that has no order: it never takes the place of an answer that has one. */
-const isOlder = (no, had, handInNo) => (no === null ? had?.answer_no != null : no <= Math.max(Number(had?.answer_no ?? 0), handInNo));
+/** One without a number comes from a client that has no order: it never changes a test in which something has one. */
+const isOlder = (no, had, handInNo) => (no === null ? had?.answer_no != null || handInNo > 0 : no <= Math.max(Number(had?.answer_no ?? 0), handInNo));
 
 /**
  * Saves something of the page that is in use. Opening the test somewhere else waits for this and the other way round (the

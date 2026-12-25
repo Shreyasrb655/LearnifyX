@@ -261,6 +261,49 @@ test('a page that numbers nothing (from before this version) is served as before
   }
 });
 
+// ---------- D: transactions that run again, the same number twice, numbers that are none ----------
+
+const rowsFor = async (x, i) => (await db.query('SELECT response, self_report, answer_no FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [x.at.attempt_id, x.at.questions[i].question_id]))[0];
+const otherOf = (x) => x.at.questions.findIndex((q) => q.question_id === x.screen('none')[0].question_id);
+test('the database undoes the older, the newer, or both of two answers once, and they run again: the newer one is what stays', async () => {
+  for (const kind of KINDS) for (const times of [1, 2]) for (const newerFirst of [true, false]) {
+    const x = await open(kind); const [n1, n2] = [x.next(), x.next()]; const jobs = [() => x.say('wrong', n1), () => x.say('right', n2)]; if (newerFirst) jobs.reverse(); breaks('commit', deadlock, times);
+    const told = await Promise.all(jobs.map((j) => said(j()))); calm(); if (newerFirst) told.reverse(); assert.equal(told[1], 'done'); assert.ok(told[0] === 'done' || told[0].superseded); await check(x, 'right');
+  }
+});
+test('answers to different questions at the same moment, both undone once by the database: both are saved', async () => {
+  for (const kind of KINDS) { const x = await open(kind); const o = otherOf(x); breaks('commit', deadlock, 2); assert.deepEqual(await Promise.all([said(x.say('right')), said(x.say('wrong', x.next(), o))]), ['done', 'done']); calm(); assert.deepEqual(await x.saved(), x.value.right); assert.deepEqual(fromJson((await rowsFor(x, o))[0].response), x.item('wrong', o).response); }
+});
+test('the same message on two connections at once is saved once, and both are confirmed; with the same number and another answer only one of them is', async () => {
+  for (const kind of KINDS) {
+    const x = await open(kind); const n = x.next(); assert.deepEqual(await Promise.all([said(x.say('right', n)), said(x.say('right', n))]), ['done', 'done']); assert.equal((await rowsFor(x, x.at.questions.findIndex((q) => q.question_id === x.id))).length, 1); await check(x, 'right');
+    const y = await open(kind); const m = y.next(); const told = await Promise.all(['right', 'wrong'].map((v) => said(y.say(v, m)))); assert.equal(told.filter((t) => t === 'done').length, 1); assert.equal(told.filter((t) => t.superseded).length, 1); await check(y, told[0] === 'done' ? 'right' : 'wrong');
+  }
+});
+test('a number that is none is refused, for an answer and for a hand-in, and is never in the way of a valid one', async () => {
+  for (const kind of KINDS) {
+    const x = await open(kind); await x.say('wrong'); const n = x.next(); const state = async () => JSON.stringify([await one('SELECT status, hand_in_no, active_page FROM assessment_attempts WHERE id = ?', [x.at.attempt_id]), (await db.query('SELECT * FROM test_live_answers WHERE attempt_id = ? ORDER BY question_id', [x.at.attempt_id]))[0]]); const was = await state();
+    for (const no of [0, -1, 1.5, NaN, Infinity, -Infinity, 2 ** 53, 1e9 + 1, '9', '', {}, [9], true]) { assert.equal(await said(x.say('none', no)), 400, String(no)); assert.equal(await said(x.handIn('none', no)), 400, String(no)); }
+    assert.equal(await state(), was); assert.equal(await said(x.say('right', n)), 'done'); await check(x, 'right');
+  }
+});
+test('a message without a number never changes a test whose page numbers them: not a numbered answer, and not a question that a kept hand-in had empty', async () => {
+  for (const kind of KINDS) {
+    const x = await open(kind); await x.say('right'); assert.deepEqual(await said(x.say('wrong', null)), { superseded: true }); await check(x, 'right');
+    const y = await open(kind); assert.equal(await y.failed('none'), true); assert.deepEqual(await said(y.say('wrong', null)), { superseded: true }); await check(y, 'none');
+  }
+});
+test('a test that runs while the columns are added has no numbers yet: a numbered answer is saved, and from then on the order counts', async () => {
+  for (const kind of KINDS) {
+    const x = await open(kind); await x.say('wrong'); const n = x.next(); await db.query('UPDATE test_live_answers SET answer_no = NULL WHERE attempt_id = ?', [x.at.attempt_id]); await db.query('UPDATE assessment_attempts SET hand_in_no = NULL WHERE id = ?', [x.at.attempt_id]);
+    assert.equal(await said(x.say('right')), 'done'); assert.deepEqual(await said(x.say('wrong', n)), { superseded: true }); await check(x, 'right');
+  }
+});
+const takeOver = async (x) => { const page = name(); await (x.kind === 'evaluation' ? s.assessment.startEvaluation(x.u.id, { page }) : s.classTests.joinClassTest(x.u, x.at.class_test.id, { page })); x.at.page = page; x.no = 0; };
+test('the database undoes a takeover for good: the page that was in use goes on, and its order still counts', async () => {
+  for (const kind of KINDS) { const x = await open(kind); const n = x.next(); await x.say('right'); const { page } = x.at; breaks('commit', lost); assert.equal(await said(takeOver(x)), 'ER_SOMETHING_ELSE'); calm(); assert.equal(x.at.page, page); assert.deepEqual(await said(x.say('wrong', n)), { superseded: true }); assert.equal(await said(x.say('right')), 'done'); await check(x, 'right'); }
+});
+
 // ---------- everything at once ----------
 
 const SEEDS = Number(process.env.ORDER_RUNS ?? 40); const FROM = Number(process.env.ORDER_SEED ?? 1);
@@ -279,4 +322,51 @@ test(`${SEEDS} random pages: answers, hand-ins that cannot be checked, messages 
     for (const m of waiting) if (dice(3)) running.push(arrives(m)); // the rest is lost
     await settled();
   }
+});
+
+/**
+ * The same with everything around it: two questions, hand-ins that are kept or not, answers whose transaction fails for good
+ * or runs again, a message that comes twice or with a number that was used, other pages that take over, and servers that are
+ * replaced (a fresh copy of the service with nothing in memory; the old one still finishes what it was doing, as in a deploy).
+ * What must be there is counted here, from what was confirmed: for each question the highest number of the page in use.
+ */
+const servers = async (i) => { const live = await import(`../../backend/src/services/liveTestService.js?server=${i}`); live.attachIo({ sockets: { adapter: { rooms: new Map() } }, to: () => ({ emit: () => {} }) }); return live; };
+test(`${SEEDS} random tests with three pages and servers that are replaced: for each question the highest number that was confirmed counts, at every moment and at the end`, async () => {
+  const first = s.live; const seen = {};
+  try {
+    for (let seed = FROM; seed < FROM + SEEDS; seed += 1) {
+      let r = (seed * 2654435761 + 7) % 4294967296; const dice = (n) => { r = (r * 1664525 + 1013904223) % 4294967296; return Math.floor((r / 4294967296) * n); };
+      const kind = KINDS[seed % 2]; const x = await open(kind); const o = otherOf(x); const story = []; let running = []; const waiting = []; const past = []; let pages = 1; const base = x.screen.bind(x);
+      const screen = { q: 'none', o: 'right' }; const must = { q: { no: 0, v: 'none' }, o: { no: 0, v: 'right' } }; const values = { q: ['right', 'wrong', 'none', ...(kind === 'evaluation' ? ['unsure'] : [])], o: ['right', 'wrong'] };
+      x.handIn = (v, no = x.next(), over = {}) => { const m = x.sends ?? { o: 'right', page: x.at.page }; return s.live.handIn(x.u.id, x.at.attempt_id, [x.item(m.o, o), ...base(v).slice(1)], [], { page: m.page, no, ...over }); };
+      const count = (m, what) => { if (m.no > must[what].no) must[what] = { no: m.no, v: m[what] }; };
+      const say = (m) => { const { page } = x.at; x.at.page = m.page; try { return said(x.say(m[m.about], m.no, ...(m.about === 'o' ? [o] : []))); } finally { x.at.page = page; } };
+      /** Delivers m now. Counted as confirmed here, before the answer is there: what is checked waits for all of them. */
+      const send = async (m, how = '') => {
+        const mine = m.page === x.at.page; story.push(`page ${m.pageNo}, ${m.about ? `question ${m.about}, number ${m.no}: ${m[m.about]}` : `hand-in, number ${m.no}: ${m.q}, ${m.o}`}${how}`); past.push(m); seen[`${m.about ? 'answer' : 'hand-in'}${how || (mine ? '' : ' of a paused page')}`] = true;
+        const good = mine && how !== ', fails'; if (good) for (const what of m.about ? [m.about] : ['q', 'o']) count(m, what);
+        if (m.about) { const told = await say(m); assert.ok(!mine ? told === 'TEST_MOVED' : good ? told === 'done' || told.superseded : told === 'ER_SOMETHING_ELSE' || told.superseded, `${JSON.stringify(told)} seed ${seed}: ${story.join('; ')}`); return; }
+        x.sends = m; const job = mine ? x.failed(m.q, m.no) : said(x.handIn(m.q, m.no)); x.sends = null; const told = await job; assert.equal(told, mine ? good : 'TEST_MOVED', `seed ${seed}: ${story.join('; ')}`);
+      };
+      const settled = async () => {
+        await Promise.all(running); running = []; const [row] = await rowsFor(x, o);
+        assert.deepEqual({ q: await x.saved(), o: row && fromJson(row.response) }, { q: shown(x, must.q.v), o: x.item(must.o.v, o).response }, `seed ${seed}, ${kind}, page ${pages}, expected ${JSON.stringify(must)}: ${story.join('; ')}`);
+      };
+      for (let i = 0; i < 14; i += 1) {
+        const what = dice(12);
+        if (what === 0 && pages < 3) { await settled(); await takeOver(x); pages += 1; must.q.no = 0; must.o.no = 0; story.push(`page ${pages} takes over`); seen.takeover = true; continue; }
+        if (what === 1) { s.live = await servers(`${seed}-${i}`); story.push('another server'); seen.server = true; continue; }
+        if (what === 2 && past.length) { const old = past[dice(past.length)]; const m = old.about === 'q' && dice(2) ? { ...old, q: values.q[dice(values.q.length)] } : old; await settled(); await send(m, ', again'); continue; }
+        const about = [null, 'q', 'q', 'o'][dice(4)]; for (const k of about ? [about] : []) screen[k] = values[k][dice(values[k].length)]; const m = { about, no: x.next(), page: x.at.page, pageNo: pages, ...screen };
+        const how = dice(8);
+        if (how < 2) waiting.push(m);
+        else if (how === 2) { await settled(); breaks('commit', lost); await send(m, ', fails'); calm(); } else if (how === 3) { await settled(); breaks('commit', deadlock); await send(m, ', runs again'); calm(); } else if (how < 6 && about) running.push(send(m)); else await send(m);
+        if (waiting.length && dice(3) === 0) await send(waiting.splice(dice(waiting.length), 1)[0]);
+        if (dice(3) === 0) await settled();
+      }
+      for (const m of waiting) if (dice(3)) await send(m); // the rest is lost
+      await settled(); assert.equal(await said(x.say('right', x.next(), o)), 'done'); await check(x, must.q.v);
+    }
+  } finally { s.live = first; }
+  if (SEEDS >= 40) assert.deepEqual(['answer', 'answer of a paused page', 'answer, again', 'answer, fails', 'answer, runs again', 'hand-in', 'hand-in of a paused page', 'hand-in, fails', 'hand-in, runs again', 'server', 'takeover'].filter((k) => !seen[k]), [], 'every one of these happened');
 });
