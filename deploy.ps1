@@ -36,7 +36,7 @@ $Root = $PSScriptRoot
 $Backend = Join-Path $Root 'backend'
 $Stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $Branch = $null                 # the checked-out branch, read in step 0
-$ExpectedRollback = '1f87f0d'   # what origin/master (= live on Render) was when this script was last updated
+$ExpectedRollback = '8df1c4f'   # what origin/master (= live on Render) was when this script was last updated
 $Workflow = 'tests.yml'         # .github/workflows/tests.yml, name: tests
 $Migration = Join-Path $Root 'database\migrations\tidb_29_logic_fixes.sql'
 $BeginnerMigration = Join-Path $Root 'database\migrations\tidb_30_beginner_access.sql'   # Phase 1C: six nullable columns
@@ -56,6 +56,7 @@ $PrevOutputEncoding = [Console]::OutputEncoding
 # What has happened so far, for the failure message.
 $State = [ordered]@{}
 $RollbackTo = $null
+$NotRebuilt = @()                # services Render had no reason to rebuild (step 6)
 $backupDir = $null
 $script:CurrentStep = 'start'
 
@@ -94,6 +95,24 @@ function Get-Git([string[]]$Arguments) {
   $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
   try { $out = & git -C $Root @Arguments 2>$null; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $old }
   return @{ Code = $code; Out = (($out | ForEach-Object { "$_" }) -join "`n").Trim() }
+}
+# Render rebuilds a service only when something in its folder (rootDir in render.yaml) changed. A service that still
+# reports an older commit is up to date when that folder is the same in both commits: git gives a folder with the same
+# content the same tree id. An unknown commit or folder, or any git error, is "not up to date", so the wait goes on.
+function Get-ServiceFolder([string]$Name) {
+  $in = $false
+  foreach ($l in (Get-Content -Path (Join-Path $Root 'render.yaml'))) {
+    if ($l -match '^\s*-\s*type:') { $in = $false }
+    if ($l -match '^\s*name:\s*(\S+)') { $in = ($Matches[1] -eq $Name) }
+    if ($in -and $l -match '^\s*rootDir:\s*(\S+)') { return $Matches[1].Trim('/') }
+  }
+  return ''
+}
+function Test-FolderUnchanged([string]$Old, [string]$New, [string]$Folder) {
+  if (-not $Folder -or $Old -notmatch '^[0-9a-f]{7,40}$') { return $false }
+  $a = Get-Git @('rev-parse', '-q', '--verify', "${Old}:$Folder")
+  $b = Get-Git @('rev-parse', '-q', '--verify', "${New}:$Folder")
+  return ($a.Code -eq 0 -and $b.Code -eq 0 -and $a.Out -ne '' -and $a.Out -eq $b.Out)
 }
 # Prompts read the console; when input is piped (automation), they read the next line of it instead.
 function Read-Answer([string]$Prompt) {
@@ -432,6 +451,11 @@ try {
       ml  = ($settings.ml_url.TrimEnd('/') + '/health/live')
       web = ($settings.web_url.TrimEnd('/') + '/version.json')
     }
+    $folder = @{}
+    foreach ($k in $svc.Keys) {
+      $folder[$k] = Get-ServiceFolder "learnifyx-$k"
+      if (-not $folder[$k]) { Write-Log "  warn no rootDir for learnifyx-$k in render.yaml: it must report the new commit" 'Yellow' }
+    }
     $done = @{}
     $deadline = (Get-Date).AddMinutes(20)
     while ($done.Count -lt $svc.Count) {
@@ -441,7 +465,7 @@ try {
       }
       $line = @()
       foreach ($k in $svc.Keys) {
-        if ($done.ContainsKey($k)) { $line += "${k}: new"; continue }
+        if ($done.ContainsKey($k)) { $line += "${k}: ok"; continue }
         $r = Get-Json ($svc[$k] + '?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
         if ($null -eq $r) { $line += "${k}: waking/building"; continue }
         $hasField = Test-Prop $r 'commit'
@@ -453,13 +477,19 @@ try {
           Write-Log "  ${k}: confirmed by you in Render"
           $done[$k] = $true; $line += "${k}: new (confirmed)"; continue
         }
+        if ($hasField -and (Test-FolderUnchanged $commit $head $folder[$k])) {
+          $short = $commit.Substring(0, 7)
+          Write-Log ("  {0}: runs {1}; nothing in {2}/ changed between {1} and {3}, so Render does not rebuild it. Up to date." -f $k, $short, $folder[$k], $head.Substring(0, 7))
+          $NotRebuilt += "learnifyx-$k ($short)"
+          $done[$k] = $true; $line += "${k}: up to date ($short)"; continue
+        }
         $was = if ($hasField) { $commit.Substring(0, [Math]::Min(7, $commit.Length)) } else { 'old build' }
         $line += "${k}: $was"
       }
       Write-Log ("  {0:mm\:ss} elapsed - {1}" -f ((Get-Date) - $deadline.AddMinutes(-20)), ($line -join ' | '))
       if ($done.Count -lt $svc.Count) { Start-Sleep -Seconds 20 }
     }
-    Set-State 'render' "api, ml and web run $($head.Substring(0, 7))"
+    Set-State 'render' $("api, ml and web run the code of $($head.Substring(0, 7))" + $(if ($NotRebuilt.Count) { "; not rebuilt, folder unchanged: $($NotRebuilt -join ', ')" } else { '' }))
     # Runtime versions: API and the web build on Node 24 (render.yaml NODE_VERSION 24, engines 24.x);
     # the ML service is Python (PYTHON_VERSION in render.yaml), so it reports python, not node.
     $apiLive = Get-Json ($svc['api'] + '?t=v' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
@@ -541,6 +571,7 @@ try {
       Write-Log ("ROLLBACK on Render to commit {0} (the version that was live before this deploy):" -f $rb) 'Yellow'
       Write-Log '  For each service, learnifyx-api, learnifyx-ml and learnifyx-web, in the Render Dashboard:' 'Yellow'
       Write-Log ("    open the service -> Events -> the successful deploy of commit {0} -> Rollback -> confirm." -f $rb) 'Yellow'
+      if ($NotRebuilt.Count) { Write-Log ("  Leave {0} alone: this deploy did not change it, so there is nothing to roll back." -f ($NotRebuilt -join ', ')) 'Yellow' }
       Write-Log '  Wait until each shows that deploy as Live (the API health check is /api/health/live).' 'Yellow'
       Write-Log '  A Dashboard rollback turns OFF auto-deploy for that service; turn it back on in Settings once a fix is pushed.' 'Yellow'
       if ($backupDir) { Write-Log "  TiDB backup taken before the migration: $backupDir" 'Yellow' }
