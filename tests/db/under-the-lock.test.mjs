@@ -147,6 +147,17 @@ test('1C-06: SQL cannot be checked at the hand-in, so what the page showed is ke
   assert.deepEqual(await saved(), x.sixth.response); await say(bad.response, 2); assert.deepEqual(await saved(), bad.response);
 });
 
+test('saved while it ends: SQL cannot be checked at the timer\u2019s hand-in, and an answer is confirmed just before the answers are kept: it is not put back to the older one', async () => {
+  const x = await six({ sql: true }); await report(x.u, x.at, x.seventh); const q = x.at.questions.find((z) => z.question_id === x.sixth.question_id); const [bad] = await answersFor([q], () => false); let told;
+  fault({ crash: 'start' }); between(async () => { told = await said(report(x.u, x.at, bad)); });
+  await assert.rejects(s.live.handIn(x.u.id, x.at.attempt_id, [], x.at.questions.map((z) => z.question_id), { page: x.at.page }), (e) => e.code === 'SQL_GRADING_UNAVAILABLE'); mock.restoreAll(); fault(); assert.equal(told, 'done');
+  assert.deepEqual(fromJson((await one('SELECT response FROM test_live_answers WHERE attempt_id = ? AND question_id = ?', [x.at.attempt_id, q.question_id])).response), bad.response);
+});
+
+test('decided under the lock: setting back warnings that are already 0 is not "already finished"', async () => {
+  const x = await two(); assert.equal(await said(s.live.resetWarnings(teacher, x.at.attempt_id).then(() => {})), 'done'); assert.equal((await now(x.at)).status, 'in_progress');
+});
+
 test('1C-07 as reviewed: 2 of 2 warnings, page A reports 5 s away, B takes over first: TEST_MOVED, still 2, nobody is told, not handed in; the other way round it counts', async () => {
   const told = []; const hooks = s.live.strikeHooks; const real = { ...hooks }; hooks.warned = async (x) => { told.push(['warned', x.count]); }; hooks.autoSubmitted = async (x) => { told.push(['handed in', x.count]); };
   try {

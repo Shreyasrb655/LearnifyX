@@ -27,6 +27,16 @@ for (const kind of ['evaluation', 'class test']) for (const paused of [false, tr
   if (paused && ct && sent.length === 1) expect((await db().query('SELECT ended_reason FROM assessment_attempts WHERE id = ?', [id]))[0][0].ended_reason).toBe('time_up'); else expect(sent).toEqual([409, 200]); await ctx.close();
 });
 
+test('evaluation: the clock of the device jumps past the time a teacher added: the page hands in by itself all the same', async ({ browser }) => {
+  const t = await admin(); const u = await student({ cleared: false }); const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage(); let dead = false;
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { if (!dead) s.send(m); }); s.onMessage((m) => { if (!dead) ws.send(m); }); });
+  const sent = []; page.on('response', (r) => { if (/\/assessments\/\d+\/submit$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST') sent.push(r.status()); });
+  await signInAs(page, u); await page.goto('/assessments/evaluation'); await page.getByTestId('start-test').click(); await expect(page.getByTestId('test-header')).toBeVisible(); await page.waitForTimeout(1200); dead = true;
+  const [[{ id, time_limit_seconds: limit }]] = await db().query('SELECT id, time_limit_seconds FROM assessment_attempts WHERE user_id = ?', [u.id]); await ok('POST', `/admin/live-tests/${id}/add-time`, { token: t.token, body: { minutes: 1 } });
+  await page.clock.setSystemTime(Date.now() + (limit + 120) * 1000); // for the page both times are over, for the server neither
+  await expect.poll(() => sent, { timeout: 20000 }).toEqual([409, 200]); await page.waitForTimeout(1500); expect(sent).toEqual([409, 200]); await ctx.close();
+});
+
 test('the close button of a pop-up notification is big enough for a finger', { tag: '@phone' }, async ({ browser }) => {
   const u = await student(); const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } }); const page = await ctx.newPage(); await signInAs(page, u); await page.goto('/dashboard'); await page.waitForTimeout(1500);
   await classTest(await admin()); const close = page.getByTestId('toast-close').first(); await expect(close).toBeVisible({ timeout: 20000 }); await page.waitForTimeout(500); const box = await close.boundingBox(); expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44); await ctx.close();

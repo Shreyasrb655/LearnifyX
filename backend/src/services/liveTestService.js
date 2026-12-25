@@ -568,12 +568,13 @@ async function gradeLive(a, qid, q, response) {
  * lost if the page closes, the teacher ends the test or its time runs out. A saved answer they took back since is
  * emptied; an unfinished one (Phase 1A: the page leaves those out) stays. The same for "I don't know this yet" (Phase 1C):
  * one handed in is saved, one taken back is emptied. True only when everything is saved.
+ * answers: a list, or (db) => list, read under the lock like in the hand-in: an answer confirmed meanwhile is not put back.
  */
 async function keepAnswers(a, answers, page) {
   const served = json(a.served_question_ids) ?? [];
   const questions = a.kind === 'evaluation' ? await questionsOf(served) : new Map();
   const counts = await liveCounter(a);
-  const keep = (db, by) => { overtakeAll(a.id, page); return keepOn(db, a, answers, { by, served, questions, counts }); };
+  const keep = async (db, by) => { overtakeAll(a.id, page); return keepOn(db, a, typeof answers === 'function' ? await answers(db) : answers, { by, served, questions, counts }); };
   return !(await fromActivePage(a, page, keep)).over;
 }
 async function keepOn(db, a, answers, { by, served, questions, counts }) {
@@ -638,11 +639,10 @@ export async function handIn(userId, attemptId, answers, useSaved = [], { page =
   if (mine) mayHandIn(a);
   // What is saved is read again when the attempt is locked (assessmentService.handInNow).
   const list = !mine ? answers : savedOnly ? (db) => savedAnswers(db, a.id) : useSaved.length ? (db) => withSaved(db, a, answers, useSaved) : answers;
-  const keep = async () => keepAnswers(a, typeof list === 'function' ? await list(pool) : answers, page);
   try {
     return { result: await assessmentService.submitAttempt(userId, Number(attemptId), list, mine ? { mayHandIn } : {}), ended: false };
   } catch (err) {
-    if (isSqlUnavailable(err) && mine && (savedOnly || await keep().catch((e) => { if (e.code === 'TEST_MOVED') throw e; return false; }))) {
+    if (isSqlUnavailable(err) && mine && (savedOnly || await keepAnswers(a, list, page).catch((e) => { if (e.code === 'TEST_MOVED') throw e; return false; }))) {
       err.message = "We couldn't finish checking your answer. Your answers are saved. Please try again.";
     }
     throw err;
