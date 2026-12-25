@@ -9,15 +9,18 @@ import { signInAs } from './lib.mjs';
 import { ask, classTest, closeSockets, connect } from '../lib/live.mjs';
 test.afterAll(async () => { closeSockets(); await closeDb(); }); test.setTimeout(200000);
 const row = async (id, i) => { const [[r]] = await db().query('SELECT response, self_report FROM test_live_answers WHERE attempt_id = ? AND question_index = ?', [id, i]); return r ? (r.self_report ?? (fromJson(r.response) === null ? 'blank' : JSON.stringify(fromJson(r.response)))) : 'no row'; };
+/** What the page asked the server and has no answer to yet. rest(ms): the page has had time to send, and all of it was answered: no fixed time is long enough on a busy computer. */
+const watchMessages = (d, page) => { d.asked = new Set(); d.out = (m) => { const id = /^42(\d+)/.exec(m)?.[1]; if (id) d.asked.add(id); }; d.in = (m) => { const id = /^43(\d+)/.exec(m)?.[1]; if (id) d.asked.delete(id); };
+  d.rest = async (ms) => { await page.waitForTimeout(ms); await expect.poll(() => d.asked.size, { timeout: 20000 }).toBe(0); }; };
 const open = async (browser, u) => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage();
   // dead: nothing gets through. deaf: the server hears the page, the page hears nothing. held: confirmations kept back, for `release`.
   const d = { page, ctx, dead: false, deaf: false, held: null, last: null, n: 0, acks: 0 };
-  await page.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { if (!d.dead) s.send(m); });
-    s.onMessage((m) => { if (d.dead || d.deaf) return; if (d.held && /^43\d/.test(m)) d.held.push(m); else { ws.send(m); if (/^43\d/.test(m)) d.acks += 1; } }); d.last = ws; d.n += 1; });
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); watchMessages(d, page); ws.onMessage((m) => { if (!d.dead) { d.out(m); s.send(m); } });
+    s.onMessage((m) => { d.in(m); if (d.dead || d.deaf) return; if (d.held && /^43\d/.test(m)) d.held.push(m); else { ws.send(m); if (/^43\d/.test(m)) d.acks += 1; } }); d.last = ws; d.n += 1; });
   d.release = () => { const all = d.held; d.held = null; all.forEach((m) => d.last.send(m)); };
   await signInAs(page, u); await page.goto('/assessments/evaluation'); await page.getByTestId('start-test').click(); await expect(page.getByTestId('eval-runner')).toBeVisible();
-  d.go = (i) => page.locator(`[data-q-dot="${i}"]`).click(); d.unsure = async () => { await page.getByTestId('unsure-toggle').click(); await page.waitForTimeout(1300); };
-  d.answer = async (o) => { await answer(page, o); await page.waitForTimeout(1500); }; d.back = async () => { const k = d.n; d.dead = false; d.deaf = false; await d.last.close(); await expect.poll(() => d.n).toBeGreaterThan(k); await page.waitForTimeout(3000); };
+  d.go = (i) => page.locator(`[data-q-dot="${i}"]`).click(); d.unsure = async () => { await page.getByTestId('unsure-toggle').click(); await d.rest(1300); };
+  d.answer = async (o) => { await answer(page, o); await d.rest(1500); }; d.back = async () => { const k = d.n; d.dead = false; d.deaf = false; await d.last.close(); await expect.poll(() => d.n).toBeGreaterThan(k); await d.rest(3000); };
   d.state = (i) => page.locator(`[data-q-dot="${i}"]`).getAttribute('data-state'); return d; };
 const idOf = async (u) => (await db().query("SELECT id FROM assessment_attempts WHERE user_id = ? AND status = 'in_progress'", [u.id]))[0][0].id;
 const cases = {
@@ -31,7 +34,7 @@ for (const [name, first] of Object.entries(cases)) test(`stale: ${name}`, { tag:
   let q = 0; for (; q < 11; q += 1) { await A.go(q); if ((await A.page.getByTestId('eval-runner').getAttribute('data-topic')) === '45') break; } // robot steps
   await first(A); const was = await row(id, q); A.dead = true;
   const B = await open(browser, u); await B.go(q); if (/I do not know/.test(name)) await B.unsure(); else await B.answer({ right: false, other: true }).catch(async () => B.answer());
-  if (/old real answer, then a newer real/.test(name)) { const [[r]] = await db().query('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ? AND question_index = ?', [id, q]); const v = fromJson(r.response); if (JSON.stringify(v) === was) { const btn = B.page.getByRole('button', { name: /Suck|Clean|Move|Forward|Right|Turn/i }).first(); await btn.click(); await B.page.waitForTimeout(1500); } }
+  if (/old real answer, then a newer real/.test(name)) { const [[r]] = await db().query('SELECT question_id, response FROM test_live_answers WHERE attempt_id = ? AND question_index = ?', [id, q]); const v = fromJson(r.response); if (JSON.stringify(v) === was) { const btn = B.page.getByRole('button', { name: /Suck|Clean|Move|Forward|Right|Turn/i }).first(); await btn.click(); await B.rest(1500); } }
   const now = await row(id, q); expect(now).not.toBe(was);
   await A.back(); const after = await row(id, q);
   await ok('POST', `/admin/live-tests/${id}/end`, { token: t.token }); await A.ctx.close(); await B.ctx.close(); expect(after).toBe(now);
@@ -53,37 +56,37 @@ test('stale: the timer hands in from the old page', { tag: '@phone' }, async ({ 
 
 test('stale: the old page is loaded again', { tag: '@phone' }, async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
-  await A.go(5); await A.answer({ fragment: true }); await A.go(6); await A.unsure(); await A.unsure(); await A.go(7); await A.unsure(); await A.go(0); await A.page.waitForTimeout(800); A.dead = true;
+  await A.go(5); await A.answer({ fragment: true }); await A.go(6); await A.unsure(); await A.unsure(); await A.go(7); await A.unsure(); await A.go(0); await A.rest(800); A.dead = true;
   const B = await open(browser, u); for (const i of [5, 6, 7]) { await B.go(i); await B.answer(); } const now = [await row(id, 5), await row(id, 6), await row(id, 7)];
-  A.dead = false; await A.page.reload(); await A.page.getByTestId('start-test').click(); await expect(A.page.getByTestId('eval-runner')).toBeVisible(); await A.page.waitForTimeout(3000);
+  A.dead = false; await A.page.reload(); await A.page.getByTestId('start-test').click(); await expect(A.page.getByTestId('eval-runner')).toBeVisible(); await A.rest(3000);
   const after = [await row(id, 5), await row(id, 6), await row(id, 7)]; const shown = [await A.state(5), await A.state(6), await A.state(7)];
   expect(after).toEqual(now); expect(shown).toEqual(['counted', 'counted', 'counted']); await A.ctx.close(); await B.ctx.close();
 });
 test('stale: an answer that was cleared here, the page loaded twice, and answered on the other device in between', async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
-  const again = async () => { await A.page.reload(); await A.page.getByTestId('start-test').click(); await expect(A.page.getByTestId('eval-runner')).toBeVisible(); await A.page.waitForTimeout(2500); };
-  await A.go(5); await A.answer(); await A.page.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.page.waitForTimeout(1500); expect(await row(id, 5)).toBe('blank');
+  const again = async () => { await A.page.reload(); await A.page.getByTestId('start-test').click(); await expect(A.page.getByTestId('eval-runner')).toBeVisible(); await A.rest(2500); };
+  await A.go(5); await A.answer(); await A.page.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.rest(1500); expect(await row(id, 5)).toBe('blank');
   await again(); const B = await open(browser, u); await B.go(5); await B.answer(); const now = await row(id, 5); expect(now).toContain('Forward');
   await again(); expect(await row(id, 5)).toBe(now); expect(await A.state(5)).toBe('counted'); await A.ctx.close(); await B.ctx.close();
 });
 test('stale: one device alone may still clear, change and take back', async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
   await A.go(5); await A.answer(); expect(await row(id, 5)).toContain('Forward');
-  await A.page.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.page.waitForTimeout(1500); expect(await row(id, 5)).toBe('blank');
-  await A.answer(); expect(await row(id, 5)).toContain('Forward'); A.dead = true; await A.page.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.page.waitForTimeout(1200); expect(await row(id, 5)).toContain('Forward');
+  await A.page.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.rest(1500); expect(await row(id, 5)).toBe('blank');
+  await A.answer(); expect(await row(id, 5)).toContain('Forward'); A.dead = true; await A.page.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.rest(1200); expect(await row(id, 5)).toContain('Forward');
   await A.back(); expect(await row(id, 5)).toBe('blank'); await A.back(); await A.back(); expect(await row(id, 5)).toBe('blank'); await A.ctx.close();
 });
 for (const how of ['timer', 'comes back']) test(`stale: class test, ${how}`, { tag: how === 'comes back' ? '@phone' : [] }, async ({ browser }) => {
   const t = await admin(); const u = await student(); const ct = await classTest(t, { subject_id: 411, topic_ids: [45], task_count: 3 });
   const page = async () => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const p = await ctx.newPage(); const d = { p, ctx, dead: false, n: 0 };
-    await p.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); ws.onMessage((m) => { if (!d.dead) s.send(m); }); s.onMessage((m) => { if (!d.dead) ws.send(m); }); d.last = ws; d.n += 1; });
+    await p.routeWebSocket(/\/socket\.io\//, (ws) => { const s = ws.connectToServer(); watchMessages(d, p); ws.onMessage((m) => { if (!d.dead) { d.out(m); s.send(m); } }); s.onMessage((m) => { d.in(m); if (!d.dead) ws.send(m); }); d.last = ws; d.n += 1; });
     await signInAs(p, u); await p.goto(`/class-tests/${ct.id}`); await p.getByTestId('class-test-join').click(); await expect(p.getByTestId('test-header')).toBeVisible({ timeout: 20000 }); return d; };
   const A = await page(); const [[at]] = await db().query('SELECT id, time_limit_seconds l FROM assessment_attempts WHERE user_id = ? AND class_test_id = ?', [u.id, ct.id]);
-  const work = async (d) => { const f = d.p.getByRole('button', { name: /^Forward/ }).first(); await f.click(); await f.click(); await d.p.waitForTimeout(1500); };
-  if (how === 'comes back') { await work(A); await A.p.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.p.waitForTimeout(1500); A.dead = true; }
+  const work = async (d) => { const f = d.p.getByRole('button', { name: /^Forward/ }).first(); await f.click(); await f.click(); await d.rest(1500); };
+  if (how === 'comes back') { await work(A); await A.p.getByRole('button', { name: /Reset|Clear/i }).first().click(); await A.rest(1500); A.dead = true; }
   else { await db().query('UPDATE assessment_attempts SET started_at = TIMESTAMPADD(SECOND, 45 - time_limit_seconds, NOW()) WHERE id = ?', [at.id]); await A.p.reload(); await A.p.getByTestId('class-test-join').click(); await expect(A.p.getByTestId('test-header')).toBeVisible(); }
   const B = await page(); await work(B); const now = await row(at.id, 0); expect(now).toContain('Forward');
-  if (how === 'comes back') { const k = A.n; A.dead = false; await A.last.close(); await expect.poll(() => A.n).toBeGreaterThan(k); await A.p.waitForTimeout(3000); const after = await row(at.id, 0); expect(after).toBe(now); }
+  if (how === 'comes back') { const k = A.n; A.dead = false; await A.last.close(); await expect.poll(() => A.n).toBeGreaterThan(k); await A.rest(3000); const after = await row(at.id, 0); expect(after).toBe(now); }
   else { await B.ctx.close(); await expect.poll(async () => (await db().query('SELECT status FROM assessment_attempts WHERE id = ?', [at.id]))[0][0].status, { timeout: 90000 }).toBe('completed'); const [[r]] = await db().query('SELECT COUNT(*) n FROM assessment_answers WHERE attempt_id = ? AND response IS NOT NULL', [at.id]); expect(Number(r.n)).toBe(1); }
   await A.ctx.close(); if (how === 'comes back') await B.ctx.close();
 });
@@ -106,19 +109,19 @@ test('stale: one device: a change the server saved but never confirmed, taken ba
 test('stale: an answer entered and emptied at once on a new test is nothing: after a reload the other device\'s answer stays', async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
   // Only once the page has joined: it then sends what is on the screen, and a step saved between the two presses is emptied, not nothing.
-  await A.go(5); await expect.poll(() => A.acks).toBeGreaterThan(0); await A.page.waitForTimeout(500); await atOnce(A, 'step', 'reset'); await A.page.waitForTimeout(1300);
+  await A.go(5); await expect.poll(() => A.acks).toBeGreaterThan(0); await A.rest(500); await atOnce(A, 'step', 'reset'); await A.rest(1300);
   expect(await row(id, 5)).toBe('no row');
   const B = await open(browser, u); await B.go(5); await B.answer(); const now = await row(id, 5); expect(now).toContain('Forward');
-  await A.page.reload(); await A.page.getByTestId('start-test').click(); await expect(A.page.getByTestId('eval-runner')).toBeVisible(); await A.page.waitForTimeout(2500);
+  await A.page.reload(); await A.page.getByTestId('start-test').click(); await expect(A.page.getByTestId('eval-runner')).toBeVisible(); await A.rest(2500);
   expect(await row(id, 5)).toBe(now); expect(await A.state(5)).toBe('counted'); await A.ctx.close(); await B.ctx.close();
 });
 test('stale: a confirmation that arrives late, for an older message, does not count', async ({ browser }) => {
   const u = await student({ cleared: false }); const A = await open(browser, u); const id = await idOf(u);
   // Only once the page has joined: the confirmation of that is not one of an answer.
-  await A.go(5); await expect.poll(async () => (await db().query("SELECT COUNT(*) n FROM test_events WHERE attempt_id = ? AND type = 'connected'", [id]))[0][0].n).toBeGreaterThan(0); await A.page.waitForTimeout(500);
-  A.held = []; await atOnce(A, 'step', 'step'); await A.page.waitForTimeout(1500); const first = await row(id, 5); expect(first).toContain('Forward'); expect(A.held.length).toBe(1);
+  await A.go(5); await expect.poll(async () => (await db().query("SELECT COUNT(*) n FROM test_events WHERE attempt_id = ? AND type = 'connected'", [id]))[0][0].n).toBeGreaterThan(0); await A.rest(500);
+  A.held = []; await atOnce(A, 'step', 'step'); await A.rest(1500); const first = await row(id, 5); expect(first).toContain('Forward'); expect(A.held.length).toBe(1);
   const older = A.held; A.held = null; await A.answer(); expect(await row(id, 5)).not.toBe(first); // the newer one, confirmed at once
-  A.held = older; A.release(); await A.page.waitForTimeout(300); A.dead = true;
+  A.held = older; A.release(); await A.rest(300); A.dead = true;
   const B = await open(browser, u); await B.go(5); await B.answer(); const now = await row(id, 5);
   await A.back(); expect(await row(id, 5)).toBe(now); await A.ctx.close(); await B.ctx.close();
 });
