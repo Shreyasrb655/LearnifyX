@@ -462,7 +462,7 @@ The earlier tests did one thing after the other. The one that did two things at 
 
 ### Before and after
 
-On `31be399` all 29 new database tests of the patch failed, each on its own check. All pass now.
+On `31be399` all 29 new database tests of the patch failed, each on its own check. All pass now on my computer (MariaDB); for TiDB see run 46 below.
 
 | At the same moment | Before | Now |
 |---|---|---|
@@ -487,6 +487,17 @@ Each one has a test that failed on the patch as given.
 |---|---|
 | When SQL could not be checked at the timer's hand-in, the answers to keep were still read before the lock. An answer confirmed in between was put back to the older one. I placed it there by hand; the student's page itself sends nothing at that moment, as far as I can see from the code | Read under the lock |
 | When the device's clock had jumped past the time a teacher added, the page stood at 0:00 and never handed in by itself. An evaluation has no clock on the server, so it stayed open | The timer runs out once for each time limit |
+
+### Run 46: the patch did not work on TiDB
+
+GitHub run 46 (`7191604`) was red: 1,417 of 1,420. Three database tests with two actions at once found a confirmed answer that was missing from the hand-in. This was a fault of the app, not of the tests.
+
+- **Cause.** The hand-in's transaction is meant to see what others saved while it waited for the lock ("READ COMMITTED"). On TiDB that setting holds for the next statement only. The hand-in sent one more statement, "foreign key checks off", between the setting and the start. So on TiDB it ran at the default level. After it had waited for the lock it still read the answers as they were when it began. I confirmed the rule in the source code of TiDB 8.5.3, the version GitHub tests with.
+- **Since when.** The order of the two statements is older than this patch. The patch is the first thing that depends on it. The live site also runs on TiDB, so there an answer confirmed at that moment would still have been lost.
+- **Why it was green here.** MariaDB keeps the setting until the transaction starts, and takes its snapshot later.
+- **Proof.** I made the hand-in on my computer behave as on TiDB. Two of the three tests then failed here with the same message.
+- **Correction.** The setting is now the last statement before the start (`backend/src/utils/transaction.js`). Only the hand-in had the wrong order.
+- **New tests.** One unit test for the order, and three database tests in which the hand-in has begun and waits for the lock while the seventh answer is saved. The first failed before the correction, the three failed with TiDB's behaviour.
 
 ### Pairs I checked
 
@@ -518,7 +529,11 @@ The close button of pop-up notifications is 44 px instead of 40.
 
 ### Tests
 
-Full run on my computer: **1,420 of 1,420** (unit 287, database 145, API 129, live 27, content 539, ML 28, browser 258, gates 7). Before it was 1,383. New: 31 database tests and 6 browser tests, of which 2 and 1 are mine.
+Full run on my computer at `7191604`: **1,420 of 1,420**. Before it was 1,383.
+
+The TiDB correction adds 4 tests, so a full run is now **1,424**: unit 288, database 148, API 129, live 27, content 539, ML 28, browser 258, gates 7. With it, the unit tests and the file with the new database tests passed here. The full run on my computer and two rounds on GitHub were still going when this was pushed, as asked. Their results are in my final answer.
+
+New in all: 34 database tests, 6 browser tests and 1 unit test, of which 5, 1 and 1 are mine. From now on one push runs both GitHub rounds side by side.
 
 Before that, the new database tests, the two related database files, the live tests and four browser files ran three times under load, and the random sequences with three different seeds. The new tests passed every time.
 
