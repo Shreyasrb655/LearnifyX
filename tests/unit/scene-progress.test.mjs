@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
-import { chapterAfter, chaptersLeft, EMPTY, isFinished, loadSceneProgress, mergeProgress, placeOf, saveSceneProgress, sceneId, withChapter } from '../../frontend/src/components/scene/engine/sceneProgress.js';
+import { addMissing, chapterAfter, chaptersLeft, EMPTY, isFinished, keptProgress, loadSceneProgress, mergeProgress, placeOf, saveSceneProgress, sceneId, watchSceneProgress, withChapter } from '../../frontend/src/components/scene/engine/sceneProgress.js';
 import { APPROACH_ORDER, buildPlan } from '../../frontend/src/components/scene/approach/approachPlan.js';
 
 const store = new Map(); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
@@ -75,4 +75,25 @@ test('two tabs: story panels and recap slides give no lesson XP, so the other ta
     assert.equal(loadSceneProgress(id, chapters).xp, xp([...chapters[0].missions, ...chapters[1].missions]), a);
   }
   store.clear();
+});
+
+test('two tabs: nothing new is the same record and no write, or two tabs would wake each other for ever', () => {
+  const id = sceneId(9, 43); const chapters = norm(); store.clear(); const tab = (i) => ({ ...withChapter(EMPTY, chapters[i].id), chapter: i, maxChapter: i, done: chapters[i].missions.map((m) => m.id), xp: 40 });
+  const mine = tab(0); assert.equal(mergeProgress(mine, tab(0), chapters), mine); assert.equal(mergeProgress(mine, { chapter: 2, mission: 3 }, chapters), mine); assert.equal(mergeProgress(mine, { done: 'x', chapters: 7, concepts: {}, maxChapter: 'x' }, chapters), mine);
+  let writes = 0; const real = localStorage.setItem; localStorage.setItem = (k, v) => { writes += 1; real(k, v); };
+  saveSceneProgress(id, mine, chapters); saveSceneProgress(id, mine, chapters); addMissing(id, mine, chapters); assert.equal(writes, 1);
+  saveSceneProgress(id, tab(2), chapters); addMissing(id, mine, chapters); addMissing(id, tab(2), chapters); assert.equal(writes, 2); localStorage.setItem = real;
+  // Both wrote at the same moment and the later one had not seen the earlier one: what is missing is added, the other tab's place stays.
+  store.set(`learnifyx.scene.${id}`, JSON.stringify(tab(2))); addMissing(id, tab(0), chapters); const p = keptProgress(id);
+  assert.deepEqual([p.chapter, [...p.chapters].sort(), p.done.length, p.xp], [2, [chapters[0].id, chapters[2].id].sort(), 8, 80]);
+  store.clear(); addMissing(id, mine, chapters); assert.equal(store.size, 0); // a record that was removed does not come back by itself
+});
+
+test('two tabs: only this student\'s record of this lesson and this approach is heard, and a blocked or broken storage changes nothing', () => {
+  const heard = new Map(); globalThis.window = { addEventListener: (t, f) => heard.set(t, f), removeEventListener: (t, f) => { if (heard.get(t) === f) heard.delete(t); } };
+  let n = 0; const id = sceneId(9, 43); const stop = watchSceneProgress(id, () => { n += 1; }); const tell = (key) => heard.get('storage')({ type: 'storage', key });
+  for (const other of [`${id}.story`, sceneId(10, 43), sceneId(9, 44)]) tell(`learnifyx.scene.${other}`); tell('token'); tell(null); assert.equal(n, 0);
+  tell(`learnifyx.scene.${id}`); heard.get('pageshow')({ type: 'pageshow' }); assert.equal(n, 2); stop(); assert.equal(heard.size, 0); delete globalThis.window;
+  for (const broken of ['{', '[]', '7', 'null']) { store.set(`learnifyx.scene.${id}`, broken); assert.equal(keptProgress(id), null); }
+  const real = localStorage.getItem; localStorage.getItem = () => { throw new Error('blocked'); }; assert.equal(keptProgress(id), null); saveSceneProgress(id, EMPTY, []); addMissing(id, EMPTY, []); localStorage.getItem = real; store.clear();
 });

@@ -49,25 +49,55 @@ export function loadSceneProgress(id, chapters) {
   }
 }
 
-/** Two tabs with the same lesson: what the other one finished meanwhile stays. Story panels and recap slides give no XP. */
+/**
+ * mine, with everything that kept (the stored record, or another tab's) has finished as well: each mission's XP once, story panels
+ * and recap slides none. The student's place stays the one of mine. Nothing new in kept: mine itself, so nobody has to do anything.
+ */
 export function mergeProgress(mine, kept, chapters = []) {
-  const free = new Set(chapters.flatMap((c) => c.missions).filter((m) => m.kind === 'panels' || m.kind === 'summary').map((m) => m.id));
   if (!kept || typeof kept !== 'object') return mine;
-  const both = (key) => [...new Set([...(Array.isArray(mine[key]) ? mine[key] : []), ...(Array.isArray(kept[key]) ? kept[key] : [])])];
-  const has = (c) => mine.concepts.some((x) => x.chapter === c.chapter && x.label === c.label);
-  const done = both('done');
+  const more = (key) => [...new Set(Array.isArray(kept[key]) ? kept[key] : [])].filter((x) => !mine[key].includes(x));
+  const done = more('done'); const ended = more('chapters'); const maxChapter = Math.max(mine.maxChapter ?? 0, kept.maxChapter | 0);
+  const concepts = (Array.isArray(kept.concepts) ? kept.concepts : []).filter((c) => c && !mine.concepts.some((x) => x.chapter === c.chapter && x.label === c.label));
+  if (!done.length && !ended.length && !concepts.length && maxChapter === (mine.maxChapter ?? 0)) return mine;
+  const free = new Set(chapters.flatMap((c) => c.missions).filter((m) => m.kind === 'panels' || m.kind === 'summary').map((m) => m.id));
   return {
-    ...mine, done, chapters: both('chapters'), concepts: [...mine.concepts, ...(Array.isArray(kept.concepts) ? kept.concepts : []).filter((c) => c && !has(c))],
-    maxChapter: Math.max(mine.maxChapter ?? 0, kept.maxChapter ?? 0), xp: mine.xp + XP_PER_MISSION * done.filter((m) => !mine.done.includes(m) && !free.has(m)).length,
+    ...mine, maxChapter, done: [...mine.done, ...done], chapters: [...mine.chapters, ...ended], concepts: [...mine.concepts, ...concepts],
+    xp: mine.xp + XP_PER_MISSION * done.filter((m) => !free.has(m)).length,
   };
 }
 
-export function saveSceneProgress(id, progress, chapters) {
-  let kept = null;
-  try { kept = JSON.parse(localStorage.getItem(keyFor(id)) ?? 'null'); } catch { /* broken: this one takes its place */ }
+/** What is stored now, as it is; null when there is nothing, it is broken, or storage is blocked. */
+export function keptProgress(id) {
   try {
-    localStorage.setItem(keyFor(id), JSON.stringify(mergeProgress(progress, kept, chapters)));
+    const raw = JSON.parse(localStorage.getItem(keyFor(id)) ?? 'null');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+const store = (id, progress) => {
+  try {
+    const text = JSON.stringify(progress);
+    if (localStorage.getItem(keyFor(id)) !== text) localStorage.setItem(keyFor(id), text); // the same again would wake the other tabs
   } catch {
     /* not remembered */
   }
+};
+export function saveSceneProgress(id, progress, chapters) {
+  store(id, mergeProgress(progress, keptProgress(id), chapters));
+}
+/** Two tabs that save at the same moment: the later one may not have seen the earlier one. What is missing of mine is added; the place stays. */
+export function addMissing(id, mine, chapters) {
+  const raw = keptProgress(id);
+  if (!raw) return;
+  const list = (key) => (Array.isArray(raw[key]) ? raw[key] : []);
+  const kept = { ...EMPTY, ...raw, done: list('done'), chapters: list('chapters'), concepts: list('concepts') };
+  const all = mergeProgress(kept, mine, chapters);
+  if (all !== kept) store(id, all);
+}
+/** Calls back when another tab saved this student's progress in this lesson, or when this page comes back from the browser's cache. */
+export function watchSceneProgress(id, onChange) {
+  const heard = (e) => { if (e.type === 'pageshow' || e.key === keyFor(id)) onChange(); };
+  window.addEventListener('storage', heard); window.addEventListener('pageshow', heard);
+  return () => { window.removeEventListener('storage', heard); window.removeEventListener('pageshow', heard); };
 }
