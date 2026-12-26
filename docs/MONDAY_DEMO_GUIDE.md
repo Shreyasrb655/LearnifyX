@@ -12,7 +12,7 @@ never a real student's account.
 - **Developing** and **Confident**: take the evaluation. Answer about two thirds right (Developing) or nearly all right (Confident).
 - Open each account's dashboard and note the knowledge estimate on SQL and Relational Algebra and on Informed Search and Heuristics. The lesson's approach follows that number (see "Why this approach"). If an estimate falls in another band, the approach bar can switch the lesson. Say that plainly in the demonstration rather than hiding it.
 - Each account in a browser of its own (two Chrome profiles and Edge). The free server sleeps: open the site 15 minutes before and keep the tabs open.
-- Go through this guide twice with a clock, and record the second time as the backup.
+- Go through this guide twice with a clock, and record the second time as the backup. The clicks and Steve's lines are taken from the code and the lesson content; this exact script has not been played from start to end yet, so do the first run-through early.
 
 ## 1. From signup (1 minute)
 
@@ -54,7 +54,7 @@ Chapter **Logical order & ORDER BY**, any account on Worked examples.
 2. At the last step (after the worked example and the first try), the prediction "Highest average first: which direction?" offers **DESC**, **ASC** and **Not sure yet**. Press **Not sure yet**. Steve says "That's honest. Watch closely and you'll see." Nothing counts as wrong.
 3. In the scene, tap **ASC**: Steve says "ASC puts the lowest average first. The report wants the highest first." DESC is lit.
 4. Make the same mistake again: tap **DESC**, then **ASC**. **(Phase 3)** Steve gives the reason, "ASC sorts from the lowest value up; DESC from the highest down...", and opens the mini-lesson **Mini-lesson: same rows, new order**. It ends with "Fixed! Back to where you were.", at the same step.
-5. Make it a third time (DESC, then ASC). **(Phase 3)** Steve asks "How do you want to go on?" with **Show me every step**, **Try another way**, **Leave it for now** and **I'll try again**. Press **I'll try again**, then do it right: DESC, then **Use avg_salary in ORDER BY**.
+5. Make it a third time (DESC, then ASC). **(Phase 3)** Steve asks "How do you want to go on?" with **Show me every step**, **Try another way**, **Leave it for now** and **I'll try again**. On another approach than the full worked example, press **Show me every step**: the same idea opens as a worked example, with **Back to your lesson** in the header. Press it: the student is back at the same step. (On the full worked example the first button is **Show me again**, which starts the chapter again.) Then do it right: DESC, then **Use avg_salary in ORDER BY**.
 
 ## 6. AI interaction: A* on a new board (2 minutes)
 

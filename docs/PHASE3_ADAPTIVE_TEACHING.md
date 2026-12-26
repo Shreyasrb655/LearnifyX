@@ -89,10 +89,17 @@ These are in `assist.js` (`helpFor`, `choicesFor`, `mistakeKey`, `countMistake`)
 |---|---|
 | 1st | The line written for this mistake, and the relevant part of the scene lit. The student's work stays. |
 | 2nd (same mistake) | The reason: the misconception's explanation, else the step's hint. Then one worked step. That is the misconception's mini-lesson if it has one, which opens with the reason. Otherwise Steve's hand shows the move once. Then the student is back at the same challenge, where they were. |
-| 3rd and after | The choice: "Show me every step" (the full worked example; "Show me again" for a student already on it), "Try another way" (another approach this topic has), "Leave it for now" (back to the subject) or "I'll try again". |
+| 3rd and after | The choice: "Show me every step" (the full worked example; "Show me again" for a student already on it), "Try another way" (another approach this topic has, never the recap), "Leave it for now" (back to the subject) or "I'll try again". The first two open the same idea, see below. |
 | A misconception after its mini-lesson | The choice, not the same mini-lesson again. A mini-lesson runs once a visit. Before Phase 3, the count started again after each mini-lesson, so it could come round again and again. |
 
 Problem first keeps its own rule on the challenge: two misses open the theory, then the student comes back to the challenge.
+
+Asking for help is a visit to one idea, not a switch of approach (P3-01, `PHASE3_FINAL_FIX_REPORT.md`):
+
+- "Show me every step" and "Try another way" open the chapter the student is stuck in, taught another way (`ideaOf` in `approachPlan.js`). The address is `?chapter=<idea>&help=<approach>`. Nothing is sent to the server, and the student's own approach stays.
+- "Back to your lesson" and the browser's Back return to the approach, chapter and step the student left, with the scene as it was.
+- A help visit ends with "Back to your lesson", never with the next chapter or "Topic complete".
+- In a recap there is no chapter for one idea, so only "Leave it for now" and "I'll try again" are offered.
 
 ## Feedback escalation
 
@@ -110,7 +117,7 @@ Help is never evidence:
 - Check yourself has no help: no ladder and no extra pointer. It is not saved as lesson progress.
 - A lesson step is practice: `conceptRules.js` counts only checks (tests and drills), and a drill answer is right only with no wrong moves.
 - The ladder never marks a step right. The demo shows the move and the student still makes it.
-- The choice only switches the approach (as the approach bar does), restarts the chapter or leaves.
+- The choice only shows the same idea another way for one visit, restarts the chapter or leaves.
 
 ## Progress and evidence handling
 
@@ -135,5 +142,5 @@ Help is never evidence:
 - 11 chapters have no changed example yet: the 9 chapters of Introduction to DBMS, ER and Normalization, ch-agent-peas (its scene has one fixed robot) and ch-ml-overfit (only one data set has new emails to test on). They go on the list for after the demonstration.
 - The DBMS scenes cannot load other data, so a changed example there is a new task on the same tables.
 - The content changes reach a database only through `backend/scripts/load_content.mjs`. No migration is needed.
-- The ladder's count is for one visit: a reload starts it again. Nothing is stored.
+- The ladder's count is for one visit: a reload starts it again. Nothing is stored. The step to come back to after a help visit is in memory only too: after a reload the chapter starts again.
 - The guided pointer rule is simple: nothing is lit. A student can always ask for a hint.

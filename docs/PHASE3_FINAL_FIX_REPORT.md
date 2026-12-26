@@ -48,12 +48,21 @@ Where the design did not fit the code, and what I did:
 The two small faults next to it: `enterChapter` now clears a waiting choice and a waiting mini-lesson (`choiceOffer` was already
 cleared there), and resets `cleanRun` unless the chapter resumes from a snapshot.
 
+## One more fault, found by Claude chat's break test on `d7d1e73`
+
+In a recap: open a link to one idea (`?chapter=<idea>`), go to another chapter with the menu, get stuck, "Try another way", "Back to your
+lesson". The page was empty. A recap shows a linked idea as a worked example, and the place to come back to was taken from that worked
+example. By then the link had left the address, so the student came back to the recap, which has other chapters, and the kept place
+was put into it. Now the kept place remembers which plan it was taken from (`shown`) and is used only for that plan. In this case
+the recap opens at its own place. The fix is three lines in `PersonalisedScene.jsx`, written and handed over by Claude chat with a browser test.
+
 ## Tests
 
 | Test | Result |
 |---|---|
 | The new browser test for the exact case, on the code before the fix (`579ef09`) | **failed as expected**: `data-chapter` was `we-sql-tables`, not `we-sql-join` |
 | `tests/e2e/concept-help.spec.mjs`, 7 tests (below), after the fix | **7 passed** |
+| The same file with the recap test added, 8 tests, on the final code | **8 passed** (two runs before that gave 7 of 8 for a cause in the tests, see `PHASE3_TEST_REPORT.md`) |
 | `tests/e2e/phase3-teaching.spec.mjs` | 4 passed |
 | `tests/e2e/next-idea.spec.mjs` | 22 passed |
 | `tests/e2e/journey.spec.mjs`, `tests/e2e/phone-lessons.spec.mjs` | 18 and 4 passed |
@@ -62,7 +71,7 @@ cleared there), and resets `cleanRun` unless the chapter resumes from a snapshot
 | Quick set (unit, scene progress, next idea, approach, scene) | 624 of 624 |
 | Build (Vite) | OK |
 
-The 7 browser tests, real clicks at 1366 x 768:
+The 8 browser tests, real clicks at 1366 x 768:
 
 1. SQL, discovery, Joins as the student's own place, Asha on Engineering three times, "Show me every step": worked example, chapter `we-sql-join`, full support, the Joins objective, the help reason in the header, and no request that stores an approach.
 2. Back from the help, once by the header button and once by the browser's Back: discovery, Joins, step `join-2`, with Asha and Ravi still in Sales.
@@ -71,6 +80,7 @@ The 7 browser tests, real clicks at 1366 x 768:
 5. Guided to full: support `full`, the worked player is no longer guided.
 6. Story, "Try another way": discovery, Joins, the reason "The same idea, taught another way". Full worked example, "Show me again": Joins starts again at its first step.
 7. One idea in each of the other 10 topics (their last chapter): the help opens that chapter of the worked example.
+8. Recap, a link to one idea, another chapter by the menu, stuck, "Try another way", "Back to your lesson": the recap is there, no empty page. Claude chat reports that it fails without the fix; it was not run against the old code here.
 
 ## Not tested
 
@@ -79,7 +89,7 @@ The 7 browser tests, real clicks at 1366 x 768:
   is three lines next to the existing clearing of the offer.
 - Problem first to full in a browser: the theory steps of problem first get the help, the challenge keeps its own rule (two misses
   open the theory). The plan for every problem-first chapter is covered by the content test above.
-- Phones, WebKit and the full run: the full Node 24 run on this commit comes next, before the browser journeys.
+- Phones and WebKit for the help visit, and a full run on this laptop of the final commit: see `PHASE3_TEST_REPORT.md`.
 
 ## Every chapter
 
