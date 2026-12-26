@@ -66,6 +66,17 @@ const MC = { wh: 'sql.where_having', on: 'sql.join_no_on', pc: 'txn.partial_comm
 // A wrong move for each mission (a function of the opening state when it depends on the crowd), and
 // the misconception it must fire (null = a wrong move with no misconception tag).
 const WRONG_MOVES = {
+  // Phase 3: the changed examples.
+  'we-tr-srch-map': [[{ type: 'tapNode', node: 'S' }], null],
+  'pf-tr-srch-map': [[{ type: 'tapNode', node: 'S' }], null],
+  'we-tr-srch-run': [[{ type: 'expand', node: 'S' }, { type: 'expand', node: 'B' }], 'search.order'],
+  'pf-tr-srch-run': [[{ type: 'expand', node: 'S' }, { type: 'expand', node: 'B' }], 'search.order'],
+  'we-tr-srch-ucs': [[{ type: 'expand', node: 'D' }], 'search.order'],
+  'pf-tr-srch-ucs': [[{ type: 'expand', node: 'D' }], 'search.order'],
+  'we-tr-inf-fgh': [[{ type: 'inspect', cell: '0,4' }], null],
+  'pf-tr-inf-fgh': [[{ type: 'inspect', cell: '0,4' }], null],
+  'we-tr-logic-props': [[{ type: 'tapObject', id: 'b' }], null],
+  'pf-tr-logic-props': [[{ type: 'tapObject', id: 'b' }], null],
   'we-1-try': [[{ type: 'showDisease' }, { type: 'applyTest' }, ...guess(80)], 'bayes.inverse'],
   'we-1-vary': [[{ type: 'applyTest' }, ...guess(90)], 'bayes.inverse'],
   'we-2-try': [guess(69), null],
@@ -193,7 +204,8 @@ const WRONG_MOVES = {
 };
 
 // Missions where no move can be wrong (pure exploration): no scene reject applies and no wrong rule.
-const EXPLORE_ONLY = new Set(['pf-sql-filter-t1', 'pf-sql-join-x', 'pf-sql-tables-t1', 'pf-sql-sets-t1', 'pf-sql-sets-x', 'st-sql-sets-a']);
+const EXPLORE_ONLY = new Set(['pf-sql-filter-t1', 'pf-sql-join-x', 'pf-sql-tables-t1', 'pf-sql-sets-t1', 'pf-sql-sets-x', 'st-sql-sets-a',
+  ...['inf-guess', 'inf-lie', 'ml-boundary', 'ml-metrics', 'agent-reflex', 'logic-quant'].flatMap((id) => [`we-tr-${id}`, `pf-tr-${id}`])]);
 
 const MCS = new Set(TOPICS.flatMap((t) => Object.keys(t.approaches.misconceptions)));
 
@@ -414,7 +426,7 @@ for (const topic of TOPICS) {
           const theory = ch.missions.filter((m) => m.gate === 'theory').map((m) => m.id);
           const first = ch.missions[0].id;
           assert.deepEqual(seen.slice(0, 1 + theory.length + 1), [first, ...theory, first]);
-          assert.equal(seen.at(-1), ch.missions.find((m) => m.extra).id);
+          assert.equal(seen.at(-1), ch.missions.filter((m) => m.extra).at(-1).id); // Phase 3: a changed example may follow the extra challenge
         });
       }
     }
@@ -500,5 +512,32 @@ for (const topic of TOPICS) {
     assert.deepEqual(buildCheck(lesson, SCENES).objectives, [], 'Check yourself states no objective: it is a check');
     // Discovery keeps the scene exactly as written: the objective is beside it, not in it.
     assert.strictEqual(buildPlan(lesson, 'discovery', SCENES).chapters[0], topic.scene.chapters[0]);
+  });
+}
+
+// Phase 3 (gap e): a changed example ends these chapters for the worked (full and guided) and problem-first students.
+// It runs on changed data (its own scene config), or, where the scene has one fixed map, on a new case of it.
+const TRANSFERS = {
+  ai_search: ['ch-search-map', 'ch-search-run', 'ch-search-ucs'], ai_informed: ['ch-inf-fgh', 'ch-inf-guess', 'ch-inf-lie'],
+  ai_ml: ['ch-ml-boundary', 'ch-ml-metrics'], ai_agents: ['ch-agent-reflex'], ai_logic: ['ch-logic-props', 'ch-logic-quant'],
+};
+for (const topic of TOPICS.filter((t) => TRANSFERS[t.name])) {
+  const lesson = { scene: topic.scene, approaches: topic.approaches };
+  test(`${topic.name}: the changed example is the last step of its chapters`, () => {
+    for (const [approach, variant] of [['worked_example', null], ['worked_example', 'guided'], ['problem_first', null]]) {
+      const plan = buildPlan(lesson, approach, SCENES, { variant });
+      plan.chapters.forEach((ch, i) => {
+        const last = ch.missions.at(-1);
+        const want = TRANSFERS[topic.name].includes(topic.scene.chapters[i].id);
+        assert.equal(Boolean(last.transfer), want, `${approach}${variant ? `/${variant}` : ''} ${ch.id}: transfer ${want ? 'missing' : 'unexpected'}`);
+        if (!want) return;
+        assert.ok(last.predict, `${last.id}: a changed example asks for a prediction first`);
+        const changed = last.scene ? JSON.stringify(last.scene.config) !== JSON.stringify(ch.scene.config) : Boolean(last.on_start);
+        assert.ok(changed, `${last.id}: runs on the same data as the chapter`);
+        if (approach === 'problem_first') assert.ok(last.extra, `${last.id}: after the challenge, not a theory step`);
+      });
+    }
+    const story = buildPlan(lesson, 'story', SCENES);
+    assert.ok(story.chapters.every((ch) => !ch.missions.some((m) => m.transfer)), 'the story keeps its own ending');
   });
 }

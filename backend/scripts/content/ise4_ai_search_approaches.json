@@ -554,6 +554,65 @@
                       }
                     ],
                     "from": "srch-map-4"
+                  },
+                  {
+                    "id": "we-tr-srch-map",
+                    "goal": "New state: tap every successor of D.",
+                    "on_start": {
+                      "type": "task",
+                      "task": "succ",
+                      "of": "D"
+                    },
+                    "success": {
+                      "path": "tapped",
+                      "op": "set_eq",
+                      "value": [
+                        "A",
+                        "G"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "wrongTaps",
+                          "op": "gt",
+                          "value": 0
+                        },
+                        "line": "That state isn't one road from D. Tap it again to drop it.",
+                        "highlight": [
+                          "node-D"
+                        ]
+                      }
+                    ],
+                    "steve": {
+                      "start": "Same idea, a new state. Tap every state one road away from D.",
+                      "success": "A and G. Successors are a state's roads, wherever you stand.",
+                      "hint": "Follow each road that leaves D."
+                    },
+                    "hint_target": "node-D",
+                    "demo": {
+                      "tap": "node-A"
+                    },
+                    "predict": {
+                      "prompt": "How many states are one road away from D?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "One"
+                        },
+                        {
+                          "id": "2",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "3",
+                          "label": "Three"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -760,6 +819,78 @@
                     "reject_mc": {
                       "expand": "search.order"
                     }
+                  },
+                  {
+                    "id": "we-tr-srch-run",
+                    "goal": "Now DFS: tap the node DFS expands next, three times.",
+                    "on_start": {
+                      "type": "reset",
+                      "mode": "dfs"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "dfs"
+                        },
+                        {
+                          "path": "tapExpands",
+                          "op": "gte",
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "found",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "tapExpands",
+                              "op": "lt",
+                              "value": 3
+                            }
+                          ]
+                        },
+                        "line": "The buttons ran it for you! Press reset, then tap the nodes yourself.",
+                        "highlight": [
+                          "btn-reset"
+                        ]
+                      }
+                    ],
+                    "reject_mc": {
+                      "expand": "search.order"
+                    },
+                    "steve": {
+                      "start": "Same map, now as DFS. Tap the node DFS expands next, three times.",
+                      "success": "S, A, C: DFS always takes the newest node, so it dives deep before it goes wide.",
+                      "hint": "DFS takes the top of the stack: the node added last."
+                    },
+                    "hint_target": "frontier-panel",
+                    "demo": {
+                      "tap": "node-S"
+                    },
+                    "predict": {
+                      "prompt": "DFS expands S first. Which node does it expand second?",
+                      "chips": [
+                        {
+                          "id": "A",
+                          "label": "A"
+                        },
+                        {
+                          "id": "B",
+                          "label": "B",
+                          "mc": "search.order"
+                        }
+                      ],
+                      "answer": "A"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -933,6 +1064,79 @@
                       "mode": "ucs"
                     },
                     "from": "srch-ucs-4"
+                  },
+                  {
+                    "id": "we-tr-srch-ucs",
+                    "goal": "Mid-search: tap the cheapest frontier node, twice.",
+                    "on_start": {
+                      "type": "reset",
+                      "mode": "ucs",
+                      "pre": 2
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "ucs"
+                        },
+                        {
+                          "path": "tapExpands",
+                          "op": "gte",
+                          "value": 2
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "found",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "tapExpands",
+                              "op": "lt",
+                              "value": 2
+                            }
+                          ]
+                        },
+                        "line": "The buttons ran it for you! Press reset, then tap the nodes yourself.",
+                        "highlight": [
+                          "btn-reset"
+                        ]
+                      }
+                    ],
+                    "reject_mc": {
+                      "expand": "search.order"
+                    },
+                    "steve": {
+                      "start": "A new moment in UCS: S and A are done. Tap the cheapest frontier node, twice.",
+                      "success": "B and C, both at g = 2, before D at 8. UCS goes by the cost so far, never by the number of roads.",
+                      "hint": "Read the g on each frontier node and take the lowest."
+                    },
+                    "hint_target": "frontier-panel",
+                    "demo": {
+                      "tap": "node-B"
+                    },
+                    "predict": {
+                      "prompt": "D is one road from A but costs 8 so far. Is D next?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "search.order"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               }
@@ -1300,6 +1504,66 @@
                       "answer": "a",
                       "explain": "Four roads for 6 beat two roads for 11."
                     }
+                  },
+                  {
+                    "id": "pf-tr-srch-map",
+                    "goal": "New state: tap every successor of D.",
+                    "on_start": {
+                      "type": "task",
+                      "task": "succ",
+                      "of": "D"
+                    },
+                    "success": {
+                      "path": "tapped",
+                      "op": "set_eq",
+                      "value": [
+                        "A",
+                        "G"
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "wrongTaps",
+                          "op": "gt",
+                          "value": 0
+                        },
+                        "line": "That state isn't one road from D. Tap it again to drop it.",
+                        "highlight": [
+                          "node-D"
+                        ]
+                      }
+                    ],
+                    "steve": {
+                      "start": "Same idea, a new state. Tap every state one road away from D.",
+                      "success": "A and G. Successors are a state's roads, wherever you stand.",
+                      "hint": "Follow each road that leaves D."
+                    },
+                    "hint_target": "node-D",
+                    "demo": {
+                      "tap": "node-A"
+                    },
+                    "predict": {
+                      "prompt": "How many states are one road away from D?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "One"
+                        },
+                        {
+                          "id": "2",
+                          "label": "Two"
+                        },
+                        {
+                          "id": "3",
+                          "label": "Three"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -1639,6 +1903,79 @@
                       "answer": "a",
                       "explain": "The explored set is the memory that lets graph search finish."
                     }
+                  },
+                  {
+                    "id": "pf-tr-srch-run",
+                    "goal": "Now DFS: tap the node DFS expands next, three times.",
+                    "on_start": {
+                      "type": "reset",
+                      "mode": "dfs"
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "dfs"
+                        },
+                        {
+                          "path": "tapExpands",
+                          "op": "gte",
+                          "value": 3
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "found",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "tapExpands",
+                              "op": "lt",
+                              "value": 3
+                            }
+                          ]
+                        },
+                        "line": "The buttons ran it for you! Press reset, then tap the nodes yourself.",
+                        "highlight": [
+                          "btn-reset"
+                        ]
+                      }
+                    ],
+                    "reject_mc": {
+                      "expand": "search.order"
+                    },
+                    "steve": {
+                      "start": "Same map, now as DFS. Tap the node DFS expands next, three times.",
+                      "success": "S, A, C: DFS always takes the newest node, so it dives deep before it goes wide.",
+                      "hint": "DFS takes the top of the stack: the node added last."
+                    },
+                    "hint_target": "frontier-panel",
+                    "demo": {
+                      "tap": "node-S"
+                    },
+                    "predict": {
+                      "prompt": "DFS expands S first. Which node does it expand second?",
+                      "chips": [
+                        {
+                          "id": "A",
+                          "label": "A"
+                        },
+                        {
+                          "id": "B",
+                          "label": "B",
+                          "mc": "search.order"
+                        }
+                      ],
+                      "answer": "A"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -1967,6 +2304,80 @@
                       "answer": "a",
                       "explain": "G was seen at 11, but a route costing 6 turned up later."
                     }
+                  },
+                  {
+                    "id": "pf-tr-srch-ucs",
+                    "goal": "Mid-search: tap the cheapest frontier node, twice.",
+                    "on_start": {
+                      "type": "reset",
+                      "mode": "ucs",
+                      "pre": 2
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "mode",
+                          "op": "eq",
+                          "value": "ucs"
+                        },
+                        {
+                          "path": "tapExpands",
+                          "op": "gte",
+                          "value": 2
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "found",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "tapExpands",
+                              "op": "lt",
+                              "value": 2
+                            }
+                          ]
+                        },
+                        "line": "The buttons ran it for you! Press reset, then tap the nodes yourself.",
+                        "highlight": [
+                          "btn-reset"
+                        ]
+                      }
+                    ],
+                    "reject_mc": {
+                      "expand": "search.order"
+                    },
+                    "steve": {
+                      "start": "A new moment in UCS: S and A are done. Tap the cheapest frontier node, twice.",
+                      "success": "B and C, both at g = 2, before D at 8. UCS goes by the cost so far, never by the number of roads.",
+                      "hint": "Read the g on each frontier node and take the lowest."
+                    },
+                    "hint_target": "frontier-panel",
+                    "demo": {
+                      "tap": "node-B"
+                    },
+                    "predict": {
+                      "prompt": "D is one road from A but costs 8 so far. Is D next?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "search.order"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               }

@@ -874,6 +874,98 @@
                       "tool": "color"
                     },
                     "from": "logic-4"
+                  },
+                  {
+                    "id": "we-tr-logic-props",
+                    "goal": "Make Small(b) → Green(b) true WITHOUT making b green.",
+                    "scene": {
+                      "kind": "logic_world",
+                      "config": {
+                        "objects": [
+                          {
+                            "id": "a",
+                            "size": "small",
+                            "color": "red",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "b",
+                            "size": "small",
+                            "color": "blue",
+                            "shape": "circle"
+                          },
+                          {
+                            "id": "c",
+                            "size": "big",
+                            "color": "blue",
+                            "shape": "square"
+                          }
+                        ],
+                        "statements": [
+                          {
+                            "id": "q",
+                            "src": "Small(b) -> Green(b)"
+                          }
+                        ],
+                        "tools": [
+                          "color",
+                          "size",
+                          "shape"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "truth.q",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "colors.b",
+                          "op": "neq",
+                          "value": "green"
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "colors.b",
+                          "op": "eq",
+                          "value": "green"
+                        },
+                        "line": "True, but b is green now. Tap b until it's blue again, then change something else.",
+                        "highlight": [
+                          "tool-size"
+                        ]
+                      }
+                    ],
+                    "steve": {
+                      "start": "New objects, the same kind of rule. Make it true, but b must not turn green.",
+                      "success": "b is big now, so the 'if' part is false and the rule is true. Any implication with a false 'if' holds.",
+                      "hint": "Try the Size tool on b."
+                    },
+                    "hint_target": "tool-size",
+                    "demo": {
+                      "tap": "tool-size"
+                    },
+                    "predict": {
+                      "prompt": "If b were big, would Small(b) → Green(b) be true?",
+                      "chips": [
+                        {
+                          "id": "true",
+                          "label": "True"
+                        },
+                        {
+                          "id": "false",
+                          "label": "False",
+                          "mc": "logic.false_if"
+                        }
+                      ],
+                      "answer": "true"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -1089,6 +1181,73 @@
                       "tool": "pick"
                     },
                     "from": "logic-8"
+                  },
+                  {
+                    "id": "we-tr-logic-quant",
+                    "goal": "Make ∃x Red(x) true in a world with no red.",
+                    "scene": {
+                      "kind": "logic_world",
+                      "config": {
+                        "objects": [
+                          {
+                            "id": "a",
+                            "size": "small",
+                            "color": "blue",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "b",
+                            "size": "big",
+                            "color": "green",
+                            "shape": "circle"
+                          },
+                          {
+                            "id": "c",
+                            "size": "small",
+                            "color": "green",
+                            "shape": "square"
+                          }
+                        ],
+                        "statements": [
+                          {
+                            "id": "q",
+                            "src": "exists x Red(x)"
+                          }
+                        ],
+                        "tools": [
+                          "color"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "path": "truth.q",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A new world, and nothing in it is red. Make ∃x Red(x) true.",
+                      "success": "One red object is the witness. ∃ needs just one, whatever the others are.",
+                      "hint": "Tap any object until it turns red."
+                    },
+                    "hint_target": "obj-a",
+                    "demo": {
+                      "tap": "obj-a"
+                    },
+                    "predict": {
+                      "prompt": "How many red objects does ∃x Red(x) need to be true?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "At least one"
+                        },
+                        {
+                          "id": "all",
+                          "label": "All of them"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -1703,6 +1862,99 @@
                       "answer": "a",
                       "explain": "An implication only promises something when its left side holds."
                     }
+                  },
+                  {
+                    "id": "pf-tr-logic-props",
+                    "goal": "Make Small(b) → Green(b) true WITHOUT making b green.",
+                    "scene": {
+                      "kind": "logic_world",
+                      "config": {
+                        "objects": [
+                          {
+                            "id": "a",
+                            "size": "small",
+                            "color": "red",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "b",
+                            "size": "small",
+                            "color": "blue",
+                            "shape": "circle"
+                          },
+                          {
+                            "id": "c",
+                            "size": "big",
+                            "color": "blue",
+                            "shape": "square"
+                          }
+                        ],
+                        "statements": [
+                          {
+                            "id": "q",
+                            "src": "Small(b) -> Green(b)"
+                          }
+                        ],
+                        "tools": [
+                          "color",
+                          "size",
+                          "shape"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "truth.q",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "colors.b",
+                          "op": "neq",
+                          "value": "green"
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "colors.b",
+                          "op": "eq",
+                          "value": "green"
+                        },
+                        "line": "True, but b is green now. Tap b until it's blue again, then change something else.",
+                        "highlight": [
+                          "tool-size"
+                        ]
+                      }
+                    ],
+                    "steve": {
+                      "start": "New objects, the same kind of rule. Make it true, but b must not turn green.",
+                      "success": "b is big now, so the 'if' part is false and the rule is true. Any implication with a false 'if' holds.",
+                      "hint": "Try the Size tool on b."
+                    },
+                    "hint_target": "tool-size",
+                    "demo": {
+                      "tap": "tool-size"
+                    },
+                    "predict": {
+                      "prompt": "If b were big, would Small(b) → Green(b) be true?",
+                      "chips": [
+                        {
+                          "id": "true",
+                          "label": "True"
+                        },
+                        {
+                          "id": "false",
+                          "label": "False",
+                          "mc": "logic.false_if"
+                        }
+                      ],
+                      "answer": "true"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -2047,6 +2299,74 @@
                       "answer": "a",
                       "explain": "A single counterexample refutes a universal claim."
                     }
+                  },
+                  {
+                    "id": "pf-tr-logic-quant",
+                    "goal": "Make ∃x Red(x) true in a world with no red.",
+                    "scene": {
+                      "kind": "logic_world",
+                      "config": {
+                        "objects": [
+                          {
+                            "id": "a",
+                            "size": "small",
+                            "color": "blue",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "b",
+                            "size": "big",
+                            "color": "green",
+                            "shape": "circle"
+                          },
+                          {
+                            "id": "c",
+                            "size": "small",
+                            "color": "green",
+                            "shape": "square"
+                          }
+                        ],
+                        "statements": [
+                          {
+                            "id": "q",
+                            "src": "exists x Red(x)"
+                          }
+                        ],
+                        "tools": [
+                          "color"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "path": "truth.q",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A new world, and nothing in it is red. Make ∃x Red(x) true.",
+                      "success": "One red object is the witness. ∃ needs just one, whatever the others are.",
+                      "hint": "Tap any object until it turns red."
+                    },
+                    "hint_target": "obj-a",
+                    "demo": {
+                      "tap": "obj-a"
+                    },
+                    "predict": {
+                      "prompt": "How many red objects does ∃x Red(x) need to be true?",
+                      "chips": [
+                        {
+                          "id": "one",
+                          "label": "At least one"
+                        },
+                        {
+                          "id": "all",
+                          "label": "All of them"
+                        }
+                      ],
+                      "answer": "one"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },

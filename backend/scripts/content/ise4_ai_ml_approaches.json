@@ -447,6 +447,50 @@
                       "value": 0
                     },
                     "from": "ml-4"
+                  },
+                  {
+                    "id": "we-tr-ml-boundary",
+                    "goal": "New emails: drag the boundary until accuracy reaches 87.5%.",
+                    "scene": {
+                      "kind": "ml_boundary",
+                      "config": {
+                        "data": "noisy",
+                        "t": 2
+                      }
+                    },
+                    "success": {
+                      "path": "accuracy",
+                      "op": "gte",
+                      "value": 0.875
+                    },
+                    "steve": {
+                      "start": "New emails, and these overlap. Drag the boundary to the best accuracy you can find: 87.5%.",
+                      "success": "87.5% is the best any line can do here. When the classes overlap, a few mistakes are the price of one simple rule.",
+                      "hint": "Drag the handle toward the middle."
+                    },
+                    "hint_target": "boundary-handle",
+                    "demo": {
+                      "drag": [
+                        "boundary-handle",
+                        "t-mark-5"
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "These emails overlap. Can any line get every one right?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -608,6 +652,64 @@
                     },
                     "concept_reveal": "Choose the metric by its cost",
                     "from": "ml-8"
+                  },
+                  {
+                    "id": "we-tr-ml-metrics",
+                    "goal": "New emails: set the boundary so precision is 100%.",
+                    "scene": {
+                      "kind": "ml_boundary",
+                      "config": {
+                        "data": "tilted",
+                        "t": 2
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "precision",
+                          "op": "eq",
+                          "value": 1
+                        },
+                        {
+                          "path": "tp",
+                          "op": "gt",
+                          "value": 0
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "New emails. Make the filter careful again: everything it flags must really be spam.",
+                      "success": "Precision 100%, recall down to 60%. On any data, a stricter filter misses more spam: the two pull against each other.",
+                      "hint": "Drag right until no blue dot is on the spam side."
+                    },
+                    "hint_target": "boundary-handle",
+                    "demo": {
+                      "drag": [
+                        "boundary-handle",
+                        "t-mark-10"
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "As precision climbs to 100%, what happens to recall?",
+                      "chips": [
+                        {
+                          "id": "down",
+                          "label": "It drops"
+                        },
+                        {
+                          "id": "up",
+                          "label": "It goes up",
+                          "mc": "ml.prec_recall"
+                        },
+                        {
+                          "id": "same",
+                          "label": "It stays the same"
+                        }
+                      ],
+                      "answer": "down"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -1070,6 +1172,51 @@
                       "answer": "a",
                       "explain": "With the right features a model can separate what one feature can't."
                     }
+                  },
+                  {
+                    "id": "pf-tr-ml-boundary",
+                    "goal": "New emails: drag the boundary until accuracy reaches 87.5%.",
+                    "scene": {
+                      "kind": "ml_boundary",
+                      "config": {
+                        "data": "noisy",
+                        "t": 2
+                      }
+                    },
+                    "success": {
+                      "path": "accuracy",
+                      "op": "gte",
+                      "value": 0.875
+                    },
+                    "steve": {
+                      "start": "New emails, and these overlap. Drag the boundary to the best accuracy you can find: 87.5%.",
+                      "success": "87.5% is the best any line can do here. When the classes overlap, a few mistakes are the price of one simple rule.",
+                      "hint": "Drag the handle toward the middle."
+                    },
+                    "hint_target": "boundary-handle",
+                    "demo": {
+                      "drag": [
+                        "boundary-handle",
+                        "t-mark-5"
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "These emails overlap. Can any line get every one right?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -1347,6 +1494,65 @@
                       "answer": "a",
                       "explain": "Recall up, precision down: the trade-off."
                     }
+                  },
+                  {
+                    "id": "pf-tr-ml-metrics",
+                    "goal": "New emails: set the boundary so precision is 100%.",
+                    "scene": {
+                      "kind": "ml_boundary",
+                      "config": {
+                        "data": "tilted",
+                        "t": 2
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "precision",
+                          "op": "eq",
+                          "value": 1
+                        },
+                        {
+                          "path": "tp",
+                          "op": "gt",
+                          "value": 0
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "New emails. Make the filter careful again: everything it flags must really be spam.",
+                      "success": "Precision 100%, recall down to 60%. On any data, a stricter filter misses more spam: the two pull against each other.",
+                      "hint": "Drag right until no blue dot is on the spam side."
+                    },
+                    "hint_target": "boundary-handle",
+                    "demo": {
+                      "drag": [
+                        "boundary-handle",
+                        "t-mark-10"
+                      ]
+                    },
+                    "predict": {
+                      "prompt": "As precision climbs to 100%, what happens to recall?",
+                      "chips": [
+                        {
+                          "id": "down",
+                          "label": "It drops"
+                        },
+                        {
+                          "id": "up",
+                          "label": "It goes up",
+                          "mc": "ml.prec_recall"
+                        },
+                        {
+                          "id": "same",
+                          "label": "It stays the same"
+                        }
+                      ],
+                      "answer": "down"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },

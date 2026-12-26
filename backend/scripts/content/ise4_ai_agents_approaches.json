@@ -577,6 +577,62 @@
                     },
                     "concept_reveal": "No memory, no 'done'",
                     "from": "agent-8"
+                  },
+                  {
+                    "id": "we-tr-agent-reflex",
+                    "goal": "New room: run the reflex robot for 20 steps.",
+                    "scene": {
+                      "kind": "agent_world",
+                      "config": {
+                        "agent": "reflex",
+                        "agents": [
+                          "reflex"
+                        ],
+                        "dirt": [
+                          "3,0",
+                          "3,3"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "allClean",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 20
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A new room with two dirt piles. Run the reflex robot for 20 steps.",
+                      "success": "Both clean, and it's still driving. With no memory, in any room, it can't know it's done.",
+                      "hint": "Press Run 20."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "predict": {
+                      "prompt": "Once both piles are clean, will the robot stop by itself?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -1366,6 +1422,63 @@
                       "answer": "a",
                       "explain": "Same percept, same action makes it loop; randomness nudges it off the loop by luck."
                     }
+                  },
+                  {
+                    "id": "pf-tr-agent-reflex",
+                    "goal": "New room: run the reflex robot for 20 steps.",
+                    "scene": {
+                      "kind": "agent_world",
+                      "config": {
+                        "agent": "reflex",
+                        "agents": [
+                          "reflex"
+                        ],
+                        "dirt": [
+                          "3,0",
+                          "3,3"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "allClean",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "steps",
+                          "op": "gte",
+                          "value": 20
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A new room with two dirt piles. Run the reflex robot for 20 steps.",
+                      "success": "Both clean, and it's still driving. With no memory, in any room, it can't know it's done.",
+                      "hint": "Press Run 20."
+                    },
+                    "hint_target": "btn-run20",
+                    "demo": {
+                      "tap": "btn-run20"
+                    },
+                    "predict": {
+                      "prompt": "Once both piles are clean, will the robot stop by itself?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "agent.reflex_done"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
