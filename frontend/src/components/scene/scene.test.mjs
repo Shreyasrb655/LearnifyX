@@ -22,6 +22,7 @@ import * as erMap from './scenes/ErMapScene.logic.js';
 import * as nfAtomic from './scenes/NfAtomicScene.logic.js';
 import * as nfPartial from './scenes/NfPartialScene.logic.js';
 import * as nfTransitive from './scenes/NfTransitiveScene.logic.js';
+import * as nfBcnf from './scenes/NfBcnfScene.logic.js';
 import * as txnAtomic from './scenes/TxnAtomicScene.logic.js';
 import * as txnInterleave from './scenes/TxnInterleaveScene.logic.js';
 import * as txnLocks from './scenes/TxnLocksScene.logic.js';
@@ -38,7 +39,7 @@ const SCENES = {
   sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
   db_files: dbFiles, db_levels: dbLevels, db_models: dbModels,
   er_keys: erKeys, er_build: erBuild, er_map: erMap,
-  nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive,
+  nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive, nf_bcnf: nfBcnf,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
   search_map: searchMap, search_run: searchRun, informed_grid: informedGrid, bayes_dots: bayesDots, ml_boundary: mlBoundary,
   agent_peas: agentPeas, agent_world: agentWorld, logic_world: logicWorld,
@@ -749,4 +750,57 @@ test('intro: the changed examples run on other data, counted by hand', () => {
   m = dbModels.reduce(m, { type: 'tapNode', node: 'tree-Tara-Dune' }).state;
   assert.deepEqual([full(dbModels, m).dupCount, full(dbModels, m).dupAllFound], [3, true]);
   assert.equal(dbModels.reduce(m, { type: 'setModel', model: 'tables' }).state.model, 'tree');
+});
+
+// Phase 4, BCNF by hand. teaching: R1 Asha DBMS Dr. Rao · R2 Ravi DBMS Dr. Rao · R3 Asha AI Dr. Iyer · R4 Neha DBMS Dr. Sen · R5 Ravi AI Dr. Iyer.
+// {student, course} -> instructor holds: the five pairs Asha-DBMS, Ravi-DBMS, Asha-AI, Neha-DBMS, Ravi-AI are all different.
+// instructor -> course holds: Rao DBMS (R1, R2), Iyer AI (R3, R5), Sen DBMS (R4). course -> instructor does not: DBMS has Rao and Sen.
+// Keys: {student, course} decides instructor; {student, instructor} decides course through instructor -> course. No single column
+// is a key, {course, instructor} lacks student. So every column is part of a key: 3NF. instructor is not a key (Dr. Rao: R1 and R2): not BCNF.
+// Dr. Iyer moves to ML: R3 and R5 change (2 rows). Split: teaches Rao DBMS, Iyer AI, Sen DBMS (3 rows); takes keeps all 5 pairs; joined on
+// instructor the 5 rows come back (lossless). Add Asha-Dr. Sen: takes has 6 rows, no pair repeats; teaches is unchanged; joined, Asha has
+// DBMS with Dr. Rao (R1) and with Dr. Sen (new): {student, course} -> instructor is broken, and no single table could see it.
+// addresses: A1 MG Road Pune 411001 · A2 FC Road Pune 411004 · A3 MG Road Bengaluru 560001 · A4 Brigade Road Bengaluru 560001 ·
+// A5 JM Road Pune 411004. zips after the split: 411001 Pune, 411004 Pune, 560001 Bengaluru (3 rows). MG Road + 411004: MG Road, Pune twice.
+test('BCNF: the dependencies, keys, normal forms, split and the lost dependency, counted by hand', () => {
+  const go = (s, acts) => acts.reduce((x, a) => nfBcnf.reduce(x, a).state, s);
+  const T = nfBcnf.CASES.teaching.rows; const cols = nfBcnf.COLUMNS;
+  assert.deepEqual([nfBcnf.holds(['student', 'course'], ['instructor'], T), nfBcnf.holds(['instructor'], ['course'], T), nfBcnf.holds(['course'], ['instructor'], T)], [true, true, false]);
+  assert.deepEqual(nfBcnf.counterexample(['course'], ['instructor'], T).map((r) => r.id), ['R1', 'R4']);
+  const fds = [{ lhs: ['student', 'course'], rhs: ['instructor'] }, { lhs: ['instructor'], rhs: ['course'] }];
+  assert.deepEqual([...nfBcnf.closure(['student', 'instructor'], fds)].sort(), ['course', 'instructor', 'student']);
+  assert.deepEqual([...nfBcnf.closure(['course', 'instructor'], fds)].sort(), ['course', 'instructor']);
+  assert.deepEqual(nfBcnf.keysOf(cols, fds), [['student', 'course'], ['student', 'instructor']]);
+  assert.deepEqual(nfBcnf.normalForms(cols, fds), { third: true, bcnf: false });
+  assert.deepEqual(nfBcnf.normalForms(cols, [fds[0]]), { third: true, bcnf: true }, 'without instructor -> course it would be BCNF');
+  assert.equal(nfBcnf.NOT_KEY, 'fd-det');
+
+  let s = nfBcnf.init();
+  let r = nfBcnf.reduce(s, { type: 'drawArrow', arrow: 'fd-wrong' });
+  assert.deepEqual([r.reject.line, r.reject.highlight], ['DBMS has two instructors: Dr. Rao and Dr. Sen. course does not decide instructor.', ['bcnf-row-R1', 'bcnf-row-R4']]);
+  assert.ok(nfBcnf.reduce(s, { type: 'pickDeterminant', arrow: 'fd-det' }).reject, 'arrows first');
+  assert.ok(nfBcnf.reduce(s, { type: 'split' }).reject, 'the determinant first');
+  s = go(s, [{ type: 'drawArrow', arrow: 'fd-key' }]); assert.equal(full(nfBcnf, s).arrowsDone, false);
+  s = go(s, [{ type: 'drawArrow', arrow: 'fd-det' }]); let d = full(nfBcnf, s);
+  assert.deepEqual([d.arrowsDone, d.in3nf, d.inBcnf, d.keys], [true, true, false, [['student', 'course'], ['student', 'instructor']]]);
+  r = nfBcnf.reduce(s, { type: 'pickDeterminant', arrow: 'fd-key' }); assert.equal(r.reject.line, '{student, course} is a key: every row has its own pair. A key may decide anything.');
+  s = go(s, [{ type: 'pickDeterminant', arrow: 'fd-det' }, { type: 'updateCourse' }]); d = full(nfBcnf, s);
+  assert.deepEqual([d.detFound, d.changedRows], [true, 2]);
+  assert.ok(nfBcnf.reduce(s, { type: 'addRow' }).reject, 'split first');
+  s = go(s, [{ type: 'split' }]); d = full(nfBcnf, s);
+  assert.deepEqual([d.teaches.map((x) => `${x.instructor} ${x.course}`), d.takesCount, d.lossless, d.clash], [['Dr. Rao DBMS', 'Dr. Iyer ML', 'Dr. Sen DBMS'], 5, true, []]);
+  s = go(s, [{ type: 'addRow' }]); d = full(nfBcnf, s);
+  assert.deepEqual([d.takesCount, d.teachesCount, new Set(d.takes.map((x) => `${x.student}|${x.instructor}`)).size, d.clash, d.lostShown],
+    [6, 3, 6, [{ student: 'Asha', course: 'DBMS', instructors: ['Dr. Rao', 'Dr. Sen'] }], true]);
+  // Without the course change the split gives AI for Dr. Iyer, and the join still gives all 5 rows.
+  d = full(nfBcnf, go(nfBcnf.init(), [...SOLUTIONS['bcnf-1'], ...SOLUTIONS['bcnf-2'], { type: 'split' }]));
+  assert.deepEqual([d.teaches.map((x) => `${x.instructor} ${x.course}`), d.lossless], [['Dr. Rao DBMS', 'Dr. Iyer AI', 'Dr. Sen DBMS'], true]);
+
+  s = nfBcnf.init({ case: 'address' });
+  assert.equal(nfBcnf.reduce(s, { type: 'drawArrow', arrow: 'fd-wrong' }).reject.line, 'Pune has two zips: 411001 and 411004. city does not decide zip.');
+  assert.equal(nfBcnf.reduce(s, { type: 'updateCourse' }).state.updated, false, 'no course change in this case');
+  s = go(s, [{ type: 'drawArrow', arrow: 'fd-key' }, { type: 'drawArrow', arrow: 'fd-det' }, { type: 'pickDeterminant', arrow: 'fd-det' }, { type: 'split' }]); d = full(nfBcnf, s);
+  assert.deepEqual([d.in3nf, d.inBcnf, d.teaches.map((x) => `${x.instructor} ${x.course}`), d.lossless], [true, false, ['411001 Pune', '411004 Pune', '560001 Bengaluru'], true]);
+  d = full(nfBcnf, go(s, [{ type: 'addRow' }])); assert.deepEqual(d.clash, [{ student: 'MG Road', course: 'Pune', instructors: ['411001', '411004'] }]);
+  assert.equal(nfBcnf.init({ case: 'nope' }).case, 'teaching');
 });

@@ -32,6 +32,8 @@ import * as nfPartial from './NfPartialScene.logic';
 import NfPartialScene from './NfPartialScene';
 import * as nfTransitive from './NfTransitiveScene.logic';
 import NfTransitiveScene from './NfTransitiveScene';
+import * as nfBcnf from './NfBcnfScene.logic';
+import NfBcnfScene from './NfBcnfScene';
 import * as txnAtomic from './TxnAtomicScene.logic';
 import TxnAtomicScene from './TxnAtomicScene';
 import * as txnInterleave from './TxnInterleaveScene.logic';
@@ -71,6 +73,7 @@ export const SCENES = {
   nf_atomic: { ...nfAtomic, Component: NfAtomicScene },
   nf_partial: { ...nfPartial, Component: NfPartialScene },
   nf_transitive: { ...nfTransitive, Component: NfTransitiveScene },
+  nf_bcnf: { ...nfBcnf, Component: NfBcnfScene },
   txn_atomic: { ...txnAtomic, Component: TxnAtomicScene },
   txn_interleave: { ...txnInterleave, Component: TxnInterleaveScene },
   txn_locks: { ...txnLocks, Component: TxnLocksScene },

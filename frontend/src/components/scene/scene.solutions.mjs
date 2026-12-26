@@ -75,6 +75,12 @@ export const SOLUTIONS = {
   '3nf-3': [{ type: 'updateHod' }],
   '3nf-4': [{ type: 'split' }],
   '3nf-5': [{ type: 'rejoin' }],
+  // Phase 4: BCNF.
+  'bcnf-1': [{ type: 'drawArrow', arrow: 'fd-key' }, { type: 'drawArrow', arrow: 'fd-det' }],
+  'bcnf-2': [{ type: 'pickDeterminant', arrow: 'fd-det' }],
+  'bcnf-3': [{ type: 'updateCourse' }],
+  'bcnf-4': [{ type: 'split' }],
+  'bcnf-5': [{ type: 'addRow' }],
   'agent-cost': [{ type: 'setMoveCost', cost: 1 }],
   // --- Transactions ---
   'acid-1': [{ type: 'runStep' }, { type: 'runStep' }, { type: 'commit' }],
@@ -236,6 +242,8 @@ export const WRONG_MOVES = {
   '3nf-2': [{ type: 'tapDupRow', row: 'T3' }],
   '3nf-3': [{ type: 'tapDupRow', row: 'T3' }],
   '3nf-4': [{ type: 'tapDupRow', row: 'T3' }],
+  // course -> instructor does not hold (DBMS: Dr. Rao and Dr. Sen), in every BCNF step.
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`bcnf-${i}`, [{ type: 'drawArrow', arrow: 'fd-wrong' }]])),
   'acid-1': [{ type: 'commit' }],
   'acid-2': [{ type: 'commit' }],
   'acid-3': [{ type: 'commit' }],

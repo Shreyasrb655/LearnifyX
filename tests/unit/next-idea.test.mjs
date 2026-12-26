@@ -23,9 +23,9 @@ const took = (at, marks, kind = 'topic') => Object.entries(marks).map(([task_key
 const SCENES = new Proxy({}, { get: () => ({}) }); // every scene is drawn (registry.js needs a browser)
 const did = (at, mission_id, over = {}) => ({ mission_id, wrong_moves: 0, at, ...over });
 
-test('11 lessons, 36 ideas; every task of the bank checks an idea of its own topic, and every idea named is real', () => {
+test('11 lessons, 37 ideas; every task of the bank checks an idea of its own topic, and every idea named is real', () => {
   assert.equal(LESSONS.length, 11);
-  assert.equal(LESSONS.reduce((n, l) => n + l.scene.chapters.length, 0), 36);
+  assert.equal(LESSONS.reduce((n, l) => n + l.scene.chapters.length, 0), 37); // Phase 4: Normalization has BCNF as its fourth idea
   for (const t of TASKS) assert.ok(of(t.topic).scene.chapters.some((c) => c.id === TASK_IDEA[t.id]), `${t.id} -> ${TASK_IDEA[t.id]}`);
   assert.deepEqual(Object.keys(TASK_IDEA).sort(), TASKS.map((t) => t.id).sort());
 });
@@ -167,4 +167,18 @@ test('a link to an idea opens its chapter in every approach but the recap, which
   const to = (kind, has_test) => stepLink({ topic_id: 42, has_test, next: { kind, idea: 'ch-join', title: 'Joins' } });
   assert.deepEqual([to('practise', true).to, to('learn', true).to, to('check', true).to, to('check', false).to, to('done', true), to('start', true), stepLink()],
     ['/topics/42?chapter=ch-join', '/topics/42?chapter=ch-join', '/assessments/topic/42', '/topics/42?check=1', null, null, null]);
+});
+
+// Phase 4: BCNF, the fourth idea of Normalization. The server is not changed: what it says follows from the content alone.
+test('BCNF: a new idea after the three shown ones; its steps and its drill question are BCNF evidence; the BCNF task still is not (known limitation)', () => {
+  const l = of('Normalization'); assert.deepEqual(l.scene.chapters.map((c) => c.id), ['ch-1nf', 'ch-2nf', 'ch-3nf', 'ch-bcnf']);
+  const steps = stepIdeas(l.scene, l.approaches.approaches);
+  for (const id of ['bcnf-1', 'we-bcnf-3', 'pf-bcnf-4', 'pf-tr-bcnf', 'we-tr-bcnf', 'st-bcnf-5']) assert.equal(steps.get(id).idea, 'ch-bcnf', id);
+  assert.deepEqual(steps.get('rd-ch-bcnf-drill'), { idea: 'ch-bcnf', check: true });
+  const shown = ['rd-ch-1nf-drill', 'rd-ch-2nf-drill', 'rd-ch-3nf-drill'].map((id) => did(day(2), id));
+  let r = ask(l, { missions: shown }); assert.deepEqual([r.state, r.next.kind, r.next.idea], [{ 'ch-1nf': 'shown', 'ch-2nf': 'shown', 'ch-3nf': 'shown', 'ch-bcnf': 'new' }, 'learn', 'ch-bcnf']);
+  r = ask(l, { missions: [...shown, did(day(3), 'bcnf-4')] }); assert.deepEqual([r.state['ch-bcnf'], r.next.kind, r.next.idea], ['practised', 'check', 'ch-bcnf']);
+  r = ask(l, { missions: [...shown, did(day(3), 'rd-ch-bcnf-drill')] }); assert.deepEqual([r.state['ch-bcnf'], r.next.kind], ['shown', 'done']);
+  // Known limitation: the topic test's BCNF task (norm-3) is linked to 3NF in the server, which Phase 4 does not change.
+  r = ask(l, { answers: took(day(4), { 'norm-3': 1 }), missions: shown }); assert.equal(r.state['ch-bcnf'], 'new');
 });

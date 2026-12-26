@@ -7,7 +7,7 @@ import { ROOT } from './env.mjs';
 
 export const EXPECTED = {
   unit: {
-    total: 341, // 309, plus 17 Phase 3 rule tests, plus 5 Phase 2 tests (P2-03 to P2-07), plus 10 Phase 4 tests (chapter length, old records)
+    total: 351, // 309, plus 17 Phase 3 rule tests, plus 5 Phase 2 tests (P2-03 to P2-07), plus 10 Phase 4 tests (chapter length, old records), plus 10 for BCNF
     // Loaded through tests/unit/existing.test.mjs.
     files: {
       'backend/scripts/test_personalise.mjs': 19,
@@ -19,7 +19,7 @@ export const EXPECTED = {
       'frontend/src/components/scene/approach/teach.test.mjs': 7,
     },
   },
-  content: { total: 590, files: {} }, // lessons.test.mjs loads two scene test files the same way
+  content: { total: 605, files: {} }, // lessons.test.mjs loads two scene test files the same way
 };
 
 /** The names of the tests written at the top level of a file: test('name', ... A test.skip( is not one. */

@@ -26,6 +26,7 @@ import * as erMap from '../scenes/ErMapScene.logic.js';
 import * as nfAtomic from '../scenes/NfAtomicScene.logic.js';
 import * as nfPartial from '../scenes/NfPartialScene.logic.js';
 import * as nfTransitive from '../scenes/NfTransitiveScene.logic.js';
+import * as nfBcnf from '../scenes/NfBcnfScene.logic.js';
 import * as searchMap from '../scenes/SearchMapScene.logic.js';
 import * as searchRun from '../scenes/SearchRunScene.logic.js';
 import * as informedGrid from '../scenes/InformedGridScene.logic.js';
@@ -42,7 +43,7 @@ const SCENES = {
   bayes_dots: bayesDots, sql_tables: sqlTables, sql_filter: sqlFilter, sql_join: sqlJoin, sql_sets: sqlSets, sql_aggregate: sqlAggregate, sql_order: sqlOrder,
   txn_atomic: txnAtomic, txn_interleave: txnInterleave, txn_locks: txnLocks,
   db_files: dbFiles, db_levels: dbLevels, db_models: dbModels, er_keys: erKeys, er_build: erBuild, er_map: erMap,
-  nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive, search_map: searchMap, search_run: searchRun,
+  nf_atomic: nfAtomic, nf_partial: nfPartial, nf_transitive: nfTransitive, nf_bcnf: nfBcnf, search_map: searchMap, search_run: searchRun,
   informed_grid: informedGrid, ml_boundary: mlBoundary, agent_peas: agentPeas, agent_world: agentWorld, logic_world: logicWorld,
 };
 const content = (file) => JSON.parse(readFileSync(new URL(`../../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')).topics[0];
@@ -75,6 +76,8 @@ const WRONG_MOVES = {
     [`${p}-tr-1nf`, [[{ type: 'flagCell', row: 'K2' }], null]],
     [`${p}-tr-2nf`, [[{ type: 'tapFeeRow', row: 'W2' }], null]],
     [`${p}-tr-3nf`, [[{ type: 'tapDupRow', row: 'X2' }], null]],
+    // city -> zip does not hold: Pune has 411001 and 411004.
+    [`${p}-tr-bcnf`, [[{ type: 'drawArrow', arrow: 'fd-wrong' }], null]],
     // slot, room and course are not unique (R1 and R4 match); adding day makes a superkey, never passing a key on the way.
     [`${p}-tr-keys`, [['slot', 'room', 'course', 'day'].map((col) => ({ type: 'toggleCol', col })), null]],
     [`${p}-tr-er`, [[{ type: 'setCard', side: 'left', value: 'M' }, { type: 'setCard', side: 'right', value: 'N' }], null]],
@@ -546,7 +549,7 @@ for (const topic of TOPICS) {
 const TRANSFERS = {
   ai_search: ['ch-search-map', 'ch-search-run', 'ch-search-ucs'], ai_informed: ['ch-inf-fgh', 'ch-inf-guess', 'ch-inf-lie'],
   ai_ml: ['ch-ml-boundary', 'ch-ml-metrics', 'ch-ml-overfit'], ai_agents: ['ch-agent-peas', 'ch-agent-reflex', 'ch-agent-model'], ai_logic: ['ch-logic-props', 'ch-logic-quant', 'ch-logic-trap'],
-  dbms_normalization: ['ch-1nf', 'ch-2nf', 'ch-3nf'], dbms_er: ['ch-keys', 'ch-er', 'ch-map'],
+  dbms_normalization: ['ch-1nf', 'ch-2nf', 'ch-3nf', 'ch-bcnf'], dbms_er: ['ch-keys', 'ch-er', 'ch-map'],
   dbms_intro: ['ch-files', 'ch-levels', 'ch-models'],
 };
 // Phase 4: the changed examples added to these chapters later (marked added_later, after every old step).
@@ -611,7 +614,9 @@ test('P3-01: every chapter is the same idea in every approach, and a recap has n
     const recap = buildPlan(lesson, 'recap_drill', SCENES);
     if (recap.approach === 'recap_drill') recap.chapters.forEach((_, i) => assert.equal(ideaOf(lesson, recap, i), null, `${topic.name} recap ${i}`));
   }
-  assert.equal(chapters, 36);
-  assert.equal(pairs, 36 * 16);
-  assert.equal(reused, 246); // Phase 4: we-3nf-5 and pf-3nf-5 reuse 3nf-5; we-agent-cost and pf-agent-cost reuse agent-cost; we-logic-rows and pf-logic-rows reuse logic-rows
+  assert.equal(chapters, 37); // Phase 4: BCNF
+  assert.equal(pairs, 37 * 16);
+  // Phase 4: we-3nf-5 and pf-3nf-5 reuse 3nf-5; we-agent-cost and pf-agent-cost reuse agent-cost; we-logic-rows and pf-logic-rows reuse logic-rows;
+  // BCNF: we-bcnf-3..5 (3), pf-bcnf-4, 1, 2, 3, 5 (5), st-bcnf-1..5 (5) = 13 more.
+  assert.equal(reused, 259);
 });

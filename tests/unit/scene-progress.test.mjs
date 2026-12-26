@@ -27,14 +27,14 @@ test('every lesson, every approach: the topic is finished when every chapter was
 });
 
 test('only the last or the middle chapter, the same chapter twice, a lesson of one chapter', () => {
-  const c = norm(); assert.deepEqual([played(c, [2]), played(c, [1]), played(c, [2, 2]), played(c, [1, 0, 2])], [[0], [0], [0, 0], [0, 2, -1]]);
+  const c = norm(); assert.deepEqual([played(c, [2]), played(c, [1]), played(c, [2, 2]), played(c, [1, 0, 2]), played(c, [1, 0, 2, 3])], [[0], [0], [0, 0], [0, 2, 3], [0, 2, 3, -1]]); // BCNF (3) after 3NF
   assert.equal(withChapter(withChapter(EMPTY, 'ch-3nf'), 'ch-3nf').chapters.length, 1); assert.deepEqual(played(c.slice(0, 1), [0]), [-1]);
-  assert.deepEqual(chaptersLeft(withChapter(EMPTY, 'ch-3nf'), c).map((x) => x.id), ['ch-1nf', 'ch-2nf']);
+  assert.deepEqual(chaptersLeft(withChapter(EMPTY, 'ch-3nf'), c).map((x) => x.id), ['ch-1nf', 'ch-2nf', 'ch-bcnf']);
 });
 
 test('a replay goes chapter by chapter to the end, although nothing is missing', () => {
   const c = norm(); const all = c.reduce((p, x) => withChapter(p, x.id), EMPTY);
-  assert.deepEqual([0, 1, 2].map((i) => chapterAfter(all, c, i, { replay: true })), [1, 2, -1]); assert.ok(isFinished(all, c));
+  assert.deepEqual([0, 1, 2, 3].map((i) => chapterAfter(all, c, i, { replay: true })), [1, 2, 3, -1]); assert.ok(isFinished(all, c)); // 1NF, 2NF, 3NF, BCNF
 });
 
 test('the lesson opens at the student\'s own place; when that chapter is done, at the first one that is missing', () => {
@@ -158,4 +158,115 @@ test('Phase 4: the five old steps of Set operations, Aggregation and Logical ord
     assert.ok(p.chapters.includes(id), `${id}: finished before Phase 4, still finished`);
     assert.equal(p.xp, 50);
   }
+});
+
+// ---------- Phase 4, BCNF: a chapter added to a topic later ----------
+// Decided once, when a record from before BCNF is first loaded: a record saved by the new code has a stamp. A record without the stamp
+// whose old chapters are all done gets a saved note that BCNF was added later for it; it stays finished. Every other record needs BCNF.
+// The note is kept under a second key as well, which the code from before never writes, so an old tab cannot take it away.
+const PATHS = ['discovery', 'worked_example', 'problem_first', 'story'];
+const nf = (a) => { const c = norm(a); return { c, old: c.filter((x) => !x.added_later), bcnf: c.find((x) => x.added_later) }; };
+const fresh = (key, raw) => { store.delete(`learnifyx.scene.${key}`); store.delete(`learnifyx.scene.${key}#later`); if (raw) store.set(`learnifyx.scene.${key}`, JSON.stringify(raw)); };
+const ids = (cs) => cs.flatMap((x) => x.missions.map((m) => m.id));
+
+test('BCNF: Normalization has a fourth chapter, BCNF, marked added later, last in every way of teaching', () => {
+  for (const a of PATHS) {
+    const { c, old, bcnf } = nf(a);
+    assert.equal(c.length, 4, a); assert.equal(old.length, 3, a); assert.equal(c.at(-1), bcnf, `${a}: BCNF is the last chapter`);
+  }
+  const rd = norm('recap_drill'); assert.ok(rd.every((x) => !x.added_later), 'the recap keeps its two chapters');
+  assert.ok(rd.every((x) => x.missions.at(-1).added_later && x.missions.filter((m) => m.added_later).length === 1), 'one BCNF step at the end of each');
+});
+
+test('BCNF: an old finished record stays finished, in every way of teaching; the note is saved, the topic end stays', () => {
+  for (const a of PATHS) {
+    const { c, old, bcnf } = nf(a); const key = `bcnf-old-${a}`;
+    fresh(key, { chapter: 2, maxChapter: 2, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp: 10 * ids(old).length });
+    const p = loadSceneProgress(key, c);
+    assert.deepEqual([isFinished(p, c), chaptersLeft(p, c).length, p.later, p.stamp], [true, 0, [bcnf.id], 1], a);
+    assert.deepEqual(JSON.parse(store.get(`learnifyx.scene.${key}#later`)), { later: [bcnf.id] }, `${a}: decided once, and saved`);
+    assert.equal(chapterAfter(p, c, 2), -1, `${a}: after its last old chapter the topic ends`);
+    assert.equal(p.xp, 10 * ids(old).length, `${a}: the XP stays`);
+  }
+});
+
+test('BCNF: an old record with two chapters needs BCNF too; so does an old record that is not finished at all', () => {
+  for (const a of PATHS) {
+    const { c, old, bcnf } = nf(a); const key = `bcnf-two-${a}`;
+    fresh(key, { chapter: 1, mission: 0, done: ids(old.slice(0, 2)), chapters: old.slice(0, 2).map((x) => x.id), concepts: [], xp: 80 });
+    let p = loadSceneProgress(key, c);
+    assert.deepEqual([isFinished(p, c), chaptersLeft(p, c).map((x) => x.id), p.later], [false, [old[2].id, bcnf.id], []], a);
+    p = withChapter(p, old[2].id); assert.equal(isFinished(p, c), false, `${a}: three chapters later, still not finished`);
+    assert.equal(chapterAfter(p, c, 2), 3, `${a}: Next chapter opens BCNF`); assert.equal(isFinished(withChapter(p, bcnf.id), c), true);
+    fresh(key, { chapter: 0, mission: 1, done: [], chapters: [], xp: 0 }); assert.deepEqual(loadSceneProgress(key, c).later, [], `${a}: nothing done`);
+  }
+});
+
+test('BCNF: a new student after the three old chapters is NOT finished, and "Next chapter" opens BCNF', () => {
+  for (const a of PATHS) {
+    const { c, old, bcnf } = nf(a); const key = `bcnf-new-${a}`; fresh(key);
+    let p = loadSceneProgress(key, c); assert.deepEqual([p.stamp, p.later], [1, []], a);
+    for (const x of old) p = withChapter(p, x.id);
+    assert.deepEqual([isFinished(p, c), chaptersLeft(p, c).map((x) => x.id), chapterAfter(p, c, 2), placeOf({ ...p, chapter: 2 }, c)], [false, [bcnf.id], 3, 3], a);
+    saveSceneProgress(key, p, c); assert.equal(isFinished(loadSceneProgress(key, c), c), false, `${a}: saved and loaded again, the same`);
+  }
+});
+
+test('BCNF: an old finished student who opens BCNF and leaves halfway stays finished; finishing it counts it once, with its XP once', () => {
+  for (const a of PATHS) {
+    const { c, old, bcnf } = nf(a); const key = `bcnf-half-${a}`;
+    fresh(key, { chapter: 2, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp: 10 * ids(old).length });
+    const before = loadSceneProgress(key, c); const first = bcnf.missions[0].id; const scored = (ms) => ms.filter((m) => !['panels', 'summary'].includes(m.kind)).length;
+    const half = { ...before, chapter: 3, maxChapter: 3, mission: 1, done: [...before.done, first], xp: before.xp + 10 * scored([bcnf.missions[0]]) };
+    saveSceneProgress(key, half, c); const p = loadSceneProgress(key, c);
+    assert.deepEqual([isFinished(p, c), p.chapter, p.mission, p.xp], [true, 3, 1, half.xp], `${a}: still finished, at the place in BCNF`);
+    const all = { ...p, done: [...new Set([...p.done, ...ids([bcnf])])], xp: before.xp + 10 * scored(bcnf.missions) };
+    const done = withChapter(all, bcnf.id); saveSceneProgress(key, done, c);
+    const q = loadSceneProgress(key, c); assert.deepEqual([isFinished(q, c), q.chapters.includes(bcnf.id), q.xp], [true, true, all.xp], a);
+    saveSceneProgress(key, mergeProgress(q, { ...q, done: ids([bcnf]) }, c), c); assert.equal(loadSceneProgress(key, c).xp, all.xp, `${a}: the same steps again give no XP`);
+  }
+});
+
+test('BCNF: two tabs, one with the old code: the stamp and the note stay, and a new student is not made finished', () => {
+  const { c, old, bcnf } = nf('discovery');
+  // A new student: this tab decides (no BCNF for free). A tab with the code from before writes the record without the stamp.
+  fresh('bcnf-tabs-new'); const mine = loadSceneProgress('bcnf-tabs-new', c);
+  const oldTab = { chapter: 2, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp: 130 };
+  store.set('learnifyx.scene.bcnf-tabs-new', JSON.stringify(oldTab));
+  let p = loadSceneProgress('bcnf-tabs-new', c); assert.deepEqual([isFinished(p, c), p.later, p.stamp], [false, [], 1], 'the old tab did not make them finished');
+  p = mergeProgress(mine, oldTab, c); assert.deepEqual([p.stamp, p.later, isFinished(p, c)], [1, [], false], 'what the old tab finished counts, the stamp stays');
+  addMissing('bcnf-tabs-new', mine, c); const kept = keptProgress('bcnf-tabs-new'); assert.deepEqual([kept.stamp, kept.later], [1, []], 'written back with the stamp');
+  // An old finished student: the old tab saves over the record and drops the note; the note is still there.
+  fresh('bcnf-tabs-old', oldTab); const fin = loadSceneProgress('bcnf-tabs-old', c); saveSceneProgress('bcnf-tabs-old', fin, c);
+  assert.deepEqual(keptProgress('bcnf-tabs-old').later, [bcnf.id], 'saved with the note');
+  store.set('learnifyx.scene.bcnf-tabs-old', JSON.stringify(oldTab)); assert.equal(isFinished(loadSceneProgress('bcnf-tabs-old', c), c), true, 'an old tab cannot take the note away');
+  // Two records with the new code: each keeps the note of the other.
+  const a = mergeProgress({ ...EMPTY, later: [] }, { ...EMPTY, stamp: 1, later: [bcnf.id] }, c); assert.deepEqual([a.stamp, a.later], [1, [bcnf.id]]);
+  assert.equal(mergeProgress(fin, fin, c), fin, 'nothing new is the same record');
+});
+
+test('BCNF: a record from before Phase 2, without "chapters": its old steps decide, and BCNF is added later for it', () => {
+  for (const a of PATHS) {
+    const { c, old, bcnf } = nf(a); const steps = old.flatMap((x) => x.missions.filter((m) => !m.added_later && m.gate !== 'theory').map((m) => m.id));
+    fresh(`bcnf-p1-${a}`, { chapter: 2, mission: 0, done: steps, xp: 10 * steps.length, finished: true });
+    const p = loadSceneProgress(`bcnf-p1-${a}`, c); assert.deepEqual([isFinished(p, c), p.later], [true, [bcnf.id]], a);
+    fresh(`bcnf-p1-${a}`, { chapter: 2, mission: 0, done: steps.slice(1), xp: 10, finished: true });
+    assert.equal(isFinished(loadSceneProgress(`bcnf-p1-${a}`, c), c), false, `${a}: an old step missing`);
+  }
+});
+
+test('BCNF: Replay goes through BCNF too, and gives no XP twice', () => {
+  const { c, old, bcnf } = nf('discovery'); fresh('bcnf-replay', { chapter: 2, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp: 130 });
+  const p = loadSceneProgress('bcnf-replay', c);
+  assert.deepEqual([0, 1, 2, 3].map((i) => chapterAfter(p, c, i, { replay: true })), [1, 2, 3, -1]);
+  const played = { ...p, done: [...p.done, ...ids([bcnf])], xp: 130 + 10 * bcnf.missions.length };
+  assert.equal(mergeProgress(played, { ...played, done: [...played.done] }, c), played, 'played again: the same record');
+  assert.equal(mergeProgress(played, p, c), played);
+});
+
+test('BCNF: Recap and drill uses the "added later" rule for steps: an old finished recap stays finished, a new student does every step', () => {
+  const c = norm('recap_drill'); const oldSteps = c.flatMap((x) => x.missions.filter((m) => !m.added_later).map((m) => m.id));
+  fresh('bcnf-rd', { chapter: 1, mission: 0, done: oldSteps, xp: 30 }); assert.equal(isFinished(loadSceneProgress('bcnf-rd', c), c), true, 'before Phase 2');
+  fresh('bcnf-rd', { chapter: 1, mission: 0, done: oldSteps, chapters: c.map((x) => x.id), xp: 30 }); assert.equal(isFinished(loadSceneProgress('bcnf-rd', c), c), true, 'after Phase 2');
+  fresh('bcnf-rd', { chapter: 1, mission: 0, done: oldSteps, chapters: [], xp: 30 }); assert.equal(isFinished(loadSceneProgress('bcnf-rd', c), c), false, 'a new student');
 });

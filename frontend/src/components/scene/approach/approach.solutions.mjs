@@ -42,6 +42,7 @@ export const SOLUTIONS = {
     [`${p}-tr-1nf`, [A('flagCell', { row: 'K1' }), A('flagCell', { row: 'K3' }), A('split')]],
     [`${p}-tr-2nf`, ['W1', 'W3', 'W4'].map((row) => A('tapFeeRow', { row }))],
     [`${p}-tr-3nf`, ['X1', 'X3', 'X4'].map((row) => A('tapDupRow', { row }))],
+    [`${p}-tr-bcnf`, [A('drawArrow', { arrow: 'fd-key' }), A('drawArrow', { arrow: 'fd-det' }), A('pickDeterminant', { arrow: 'fd-det' }), A('split')]],
     [`${p}-tr-keys`, ['day', 'slot', 'room'].map((col) => A('toggleCol', { col }))],
     [`${p}-tr-er`, [A('setCard', { side: 'left', value: '1' }), A('setCard', { side: 'right', value: 'N' })]],
     [`${p}-tr-map`, [...['Member', 'Book', 'Author'].map((entity) => A('makeTable', { entity })), A('makeJunction', { rel: 'borrows' }), A('makeJunction', { rel: 'writes' }), A('countTables')]],

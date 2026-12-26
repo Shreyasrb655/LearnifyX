@@ -12,7 +12,8 @@
         "objectives": {
           "ch-1nf": "Make a table first normal form by giving every cell exactly one value.",
           "ch-2nf": "Find a partial dependency on part of a composite key and split it out (2NF).",
-          "ch-3nf": "Find a transitive dependency through a non-key column and split it out (3NF)."
+          "ch-3nf": "Find a transitive dependency through a non-key column and split it out (3NF).",
+          "ch-bcnf": "Find a determinant that is not a key, split to BCNF, and name its cost."
         },
         "misconceptions": {
           "nf.list_cell": {
@@ -798,6 +799,223 @@
                       "answer": "3"
                     },
                     "concept_reveal": "Transitive dependency: facts of a fact",
+                    "arc": "predict",
+                    "transfer": true
+                  }
+                ]
+              },
+              {
+                "id": "we-ch-bcnf",
+                "title": "Boyce-Codd normal form",
+                "added_later": true,
+                "scene": {
+                  "kind": "nf_bcnf"
+                },
+                "missions": [
+                  {
+                    "id": "we-ch-bcnf-show",
+                    "kind": "worked",
+                    "title": "Watch me: Boyce-Codd normal form",
+                    "setup": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "script": [
+                      {
+                        "target": "fd-key",
+                        "action": [
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-key"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-det"
+                          }
+                        ],
+                        "line": "{student, course} decides instructor, and instructor decides course: each instructor teaches one course.",
+                        "check": {
+                          "path": "arrowsDone",
+                          "op": "truthy"
+                        }
+                      },
+                      {
+                        "target": "det-fd-det",
+                        "action": [
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "pickDeterminant",
+                            "arrow": "fd-det"
+                          }
+                        ],
+                        "line": "instructor decides course, but Dr. Rao has two rows, so instructor is not a key. In 3NF, not in BCNF.",
+                        "check": {
+                          "path": "detFound",
+                          "op": "truthy"
+                        }
+                      }
+                    ],
+                    "concept_reveal": "Dependencies in the data",
+                    "concept_reveals": [
+                      "Dependencies in the data",
+                      "BCNF: every determinant is a key"
+                    ]
+                  },
+                  {
+                    "id": "we-bcnf-3",
+                    "arc": "twist",
+                    "goal": "Give Dr. Iyer a new course and count the rewrites.",
+                    "success": {
+                      "path": "changedRows",
+                      "op": "eq",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Your turn. Twist: Dr. Iyer moves from AI to ML. That is one fact. Press the button and count the rows.",
+                      "success": "Two rows changed for one fact about Dr. Iyer. This is the repeat 3NF let through: the course rides along with the instructor.",
+                      "hint": "Tap \"Dr. Iyer now teaches ML\"."
+                    },
+                    "hint_target": "update-course",
+                    "demo": {
+                      "tap": "update-course"
+                    },
+                    "predict": {
+                      "prompt": "Dr. Iyer now teaches ML. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "concept_reveal": "The repeat 3NF let through",
+                    "from": "bcnf-3"
+                  },
+                  {
+                    "id": "we-bcnf-4",
+                    "arc": "predict",
+                    "goal": "Split at instructor.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Cut at the determinant: instructor and its course get a table of their own. Predict, then split.",
+                      "success": "teaches holds each instructor's course once, takes keeps who learns from whom. Every determinant is a key now: BCNF. Joined on instructor, all 5 rows come back.",
+                      "hint": "Tap \"Split at instructor\"."
+                    },
+                    "hint_target": "split-bcnf",
+                    "demo": {
+                      "tap": "split-bcnf"
+                    },
+                    "predict": {
+                      "prompt": "After the split, how many rows will teaches(instructor, course) have?",
+                      "chips": [
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "BCNF split",
+                    "from": "bcnf-4"
+                  },
+                  {
+                    "id": "we-bcnf-5",
+                    "arc": "predict",
+                    "goal": "Add Asha with Dr. Sen and read the join.",
+                    "success": {
+                      "path": "lostShown",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Now the honest part: the price. Asha already takes DBMS with Dr. Rao. Add her with Dr. Sen, who teaches DBMS too.",
+                      "success": "Both tables took the row, yet joined, Asha has DBMS twice. {student, course} → instructor spans two tables now, so no table can check it. A BCNF split can lose a dependency.",
+                      "hint": "Tap \"Asha joins Dr. Sen\"."
+                    },
+                    "hint_target": "add-row",
+                    "demo": {
+                      "tap": "add-row"
+                    },
+                    "predict": {
+                      "prompt": "Asha joins Dr. Sen, who teaches DBMS. Will either table refuse the row?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "A BCNF split can lose a dependency",
+                    "from": "bcnf-5"
+                  },
+                  {
+                    "id": "we-tr-bcnf",
+                    "goal": "New table: find the determinant that is not a key, then split.",
+                    "scene": {
+                      "kind": "nf_bcnf",
+                      "config": {
+                        "case": "address"
+                      }
+                    },
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A new table: addresses. {street, city} decides zip, and zip decides city. Find the true arrows, the determinant that is not a key, then split.",
+                      "success": "zip decides city, but 411004 has two rows, so zip is not a key. Split at zip: zips(zip, city) holds 3 rows, one for each zip.",
+                      "hint": "Tap both true arrows, then {zip}, then \"Split at zip\"."
+                    },
+                    "hint_target": "fd-key",
+                    "demo": {
+                      "tap": "fd-key"
+                    },
+                    "predict": {
+                      "prompt": "How many rows will zips(zip, city) have after the split?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "BCNF: split at the determinant",
                     "arc": "predict",
                     "transfer": true
                   }
@@ -1790,6 +2008,343 @@
                     "extra": true
                   }
                 ]
+              },
+              {
+                "id": "pf-ch-bcnf",
+                "title": "Challenge: Boyce-Codd normal form",
+                "added_later": true,
+                "scene": {
+                  "kind": "nf_bcnf"
+                },
+                "missions": [
+                  {
+                    "id": "pf-bcnf-4",
+                    "arc": "predict",
+                    "goal": "Split at instructor.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Challenge, no hints yet. Cut at the determinant: instructor and its course get a table of their own. Predict, then split.",
+                      "success": "teaches holds each instructor's course once, takes keeps who learns from whom. Every determinant is a key now: BCNF. Joined on instructor, all 5 rows come back.",
+                      "hint": "Tap \"Split at instructor\"."
+                    },
+                    "hint_target": "split-bcnf",
+                    "demo": {
+                      "tap": "split-bcnf"
+                    },
+                    "predict": {
+                      "prompt": "After the split, how many rows will teaches(instructor, course) have?",
+                      "chips": [
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "BCNF split",
+                    "from": "bcnf-4",
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "fd-key"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "fd-det"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "pickDeterminant",
+                        "arrow": "fd-det"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ],
+                    "why": {
+                      "prompt": "Why is it in BCNF after the split?",
+                      "chips": [
+                        {
+                          "id": "a",
+                          "label": "Every determinant is a key now"
+                        },
+                        {
+                          "id": "b",
+                          "label": "The instructor column was deleted"
+                        }
+                      ],
+                      "answer": "a",
+                      "explain": "teaches is keyed by instructor and takes by {student, instructor}: no determinant is left that is not a key."
+                    }
+                  },
+                  {
+                    "id": "pf-bcnf-1",
+                    "arc": "discover",
+                    "goal": "Tap the two arrows that are true in this table.",
+                    "success": {
+                      "path": "arrowsDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "This table is in 3NF, and still something repeats. Which dependencies really hold here? Tap the true arrows.",
+                      "success": "{student, course} decides instructor, and instructor decides course: each instructor teaches one course.",
+                      "hint": "Check the rows: does DBMS always have the same instructor?"
+                    },
+                    "highlight": [
+                      "fd-key"
+                    ],
+                    "demo": {
+                      "tap": "fd-key"
+                    },
+                    "concept_reveal": "Dependencies in the data",
+                    "from": "bcnf-1",
+                    "gate": "theory",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Does course decide instructor in this table?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
+                  },
+                  {
+                    "id": "pf-bcnf-2",
+                    "arc": "apply",
+                    "goal": "Tap the determinant that is not a key.",
+                    "success": {
+                      "path": "detFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "The keys are {student, course} and {student, instructor}, so every column is part of a key and 3NF is happy. BCNF asks more: every determinant must be a key. Which one is not?",
+                      "success": "instructor decides course, but Dr. Rao has two rows, so instructor is not a key. In 3NF, not in BCNF.",
+                      "hint": "A key picks out one row. Does Dr. Rao pick out one row?"
+                    },
+                    "hint_target": "det-fd-det",
+                    "demo": {
+                      "tap": "det-fd-det"
+                    },
+                    "predict": {
+                      "prompt": "Every column is part of a key. Is this table in 3NF?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "BCNF: every determinant is a key",
+                    "from": "bcnf-2",
+                    "gate": "theory"
+                  },
+                  {
+                    "id": "pf-bcnf-3",
+                    "arc": "twist",
+                    "goal": "Extra challenge: give Dr. Iyer a new course and count the rewrites.",
+                    "success": {
+                      "path": "changedRows",
+                      "op": "eq",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Twist: Dr. Iyer moves from AI to ML. That is one fact. Press the button and count the rows.",
+                      "success": "Two rows changed for one fact about Dr. Iyer. This is the repeat 3NF let through: the course rides along with the instructor.",
+                      "hint": "Tap \"Dr. Iyer now teaches ML\"."
+                    },
+                    "hint_target": "update-course",
+                    "demo": {
+                      "tap": "update-course"
+                    },
+                    "predict": {
+                      "prompt": "Dr. Iyer now teaches ML. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "concept_reveal": "The repeat 3NF let through",
+                    "from": "bcnf-3",
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "fd-key"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "fd-det"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "pickDeterminant",
+                        "arrow": "fd-det"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-bcnf-5",
+                    "arc": "predict",
+                    "goal": "Extra challenge: add Asha with Dr. Sen and read the join.",
+                    "success": {
+                      "path": "lostShown",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Now the honest part: the price. Asha already takes DBMS with Dr. Rao. Add her with Dr. Sen, who teaches DBMS too.",
+                      "success": "Both tables took the row, yet joined, Asha has DBMS twice. {student, course} → instructor spans two tables now, so no table can check it. A BCNF split can lose a dependency.",
+                      "hint": "Tap \"Asha joins Dr. Sen\"."
+                    },
+                    "hint_target": "add-row",
+                    "demo": {
+                      "tap": "add-row"
+                    },
+                    "predict": {
+                      "prompt": "Asha joins Dr. Sen, who teaches DBMS. Will either table refuse the row?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "A BCNF split can lose a dependency",
+                    "from": "bcnf-5",
+                    "extra": true,
+                    "challenge": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "fd-key"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "fd-det"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "pickDeterminant",
+                        "arrow": "fd-det"
+                      },
+                      {
+                        "type": "@clear"
+                      },
+                      {
+                        "type": "split"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pf-tr-bcnf",
+                    "goal": "Extra challenge: New table: find the determinant that is not a key, then split.",
+                    "scene": {
+                      "kind": "nf_bcnf",
+                      "config": {
+                        "case": "address"
+                      }
+                    },
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A new table: addresses. {street, city} decides zip, and zip decides city. Find the true arrows, the determinant that is not a key, then split.",
+                      "success": "zip decides city, but 411004 has two rows, so zip is not a key. Split at zip: zips(zip, city) holds 3 rows, one for each zip.",
+                      "hint": "Tap both true arrows, then {zip}, then \"Split at zip\"."
+                    },
+                    "hint_target": "fd-key",
+                    "demo": {
+                      "tap": "fd-key"
+                    },
+                    "predict": {
+                      "prompt": "How many rows will zips(zip, city) have after the split?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "BCNF: split at the determinant",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
+                  }
+                ]
               }
             ]
           },
@@ -2293,6 +2848,210 @@
                     "from": "3nf-4"
                   }
                 ]
+              },
+              {
+                "id": "st-ch-bcnf",
+                "title": "Two instructors for DBMS",
+                "added_later": true,
+                "scene": {
+                  "kind": "nf_bcnf"
+                },
+                "story": {
+                  "character": "Asha",
+                  "icon": "book",
+                  "situation": "Wants to swap to Dr. Sen's DBMS group, and the timetable has to stay right."
+                },
+                "missions": [
+                  {
+                    "id": "st-ch-bcnf-panels",
+                    "kind": "panels",
+                    "title": "Two instructors for DBMS",
+                    "panels": [
+                      {
+                        "icon": "book",
+                        "title": "Two DBMS groups",
+                        "text": "Dr. Rao and Dr. Sen both teach DBMS. Each instructor teaches one course."
+                      },
+                      {
+                        "icon": "database",
+                        "title": "The teaching table",
+                        "text": "Every row says which student learns which course from which instructor."
+                      },
+                      {
+                        "icon": "question",
+                        "title": "In 3NF, and still",
+                        "text": "The table passes 3NF, yet courses repeat. Asha wants to switch groups. Let's see."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "st-bcnf-1",
+                    "arc": "discover",
+                    "goal": "Tap the two arrows that are true in this table.",
+                    "success": {
+                      "path": "arrowsDone",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "This table is in 3NF, and still something repeats. Which dependencies really hold here? Tap the true arrows.",
+                      "success": "{student, course} decides instructor, and instructor decides course: each instructor teaches one course.",
+                      "hint": "Check the rows: does DBMS always have the same instructor?"
+                    },
+                    "highlight": [
+                      "fd-key"
+                    ],
+                    "demo": {
+                      "tap": "fd-key"
+                    },
+                    "concept_reveal": "Dependencies in the data",
+                    "from": "bcnf-1"
+                  },
+                  {
+                    "id": "st-bcnf-2",
+                    "arc": "apply",
+                    "goal": "Tap the determinant that is not a key.",
+                    "success": {
+                      "path": "detFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "The keys are {student, course} and {student, instructor}, so every column is part of a key and 3NF is happy. BCNF asks more: every determinant must be a key. Which one is not?",
+                      "success": "instructor decides course, but Dr. Rao has two rows, so instructor is not a key. In 3NF, not in BCNF.",
+                      "hint": "A key picks out one row. Does Dr. Rao pick out one row?"
+                    },
+                    "hint_target": "det-fd-det",
+                    "demo": {
+                      "tap": "det-fd-det"
+                    },
+                    "predict": {
+                      "prompt": "Every column is part of a key. Is this table in 3NF?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    },
+                    "concept_reveal": "BCNF: every determinant is a key",
+                    "from": "bcnf-2"
+                  },
+                  {
+                    "id": "st-bcnf-3",
+                    "arc": "twist",
+                    "goal": "Give Dr. Iyer a new course and count the rewrites.",
+                    "success": {
+                      "path": "changedRows",
+                      "op": "eq",
+                      "value": 2
+                    },
+                    "steve": {
+                      "start": "Twist: Dr. Iyer moves from AI to ML. That is one fact. Press the button and count the rows.",
+                      "success": "Two rows changed for one fact about Dr. Iyer. This is the repeat 3NF let through: the course rides along with the instructor.",
+                      "hint": "Tap \"Dr. Iyer now teaches ML\"."
+                    },
+                    "hint_target": "update-course",
+                    "demo": {
+                      "tap": "update-course"
+                    },
+                    "predict": {
+                      "prompt": "Dr. Iyer now teaches ML. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "concept_reveal": "The repeat 3NF let through",
+                    "from": "bcnf-3"
+                  },
+                  {
+                    "id": "st-bcnf-4",
+                    "arc": "predict",
+                    "goal": "Split at instructor.",
+                    "success": {
+                      "path": "split",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Cut at the determinant: instructor and its course get a table of their own. Predict, then split.",
+                      "success": "teaches holds each instructor's course once, takes keeps who learns from whom. Every determinant is a key now: BCNF. Joined on instructor, all 5 rows come back.",
+                      "hint": "Tap \"Split at instructor\"."
+                    },
+                    "hint_target": "split-bcnf",
+                    "demo": {
+                      "tap": "split-bcnf"
+                    },
+                    "predict": {
+                      "prompt": "After the split, how many rows will teaches(instructor, course) have?",
+                      "chips": [
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "BCNF split",
+                    "from": "bcnf-4"
+                  },
+                  {
+                    "id": "st-bcnf-5",
+                    "arc": "predict",
+                    "goal": "Add Asha with Dr. Sen and read the join.",
+                    "success": {
+                      "path": "lostShown",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Now the honest part: the price. Asha already takes DBMS with Dr. Rao. Add her with Dr. Sen, who teaches DBMS too.",
+                      "success": "Both tables took the row, yet joined, Asha has DBMS twice. {student, course} → instructor spans two tables now, so no table can check it. A BCNF split can lose a dependency.",
+                      "hint": "Tap \"Asha joins Dr. Sen\"."
+                    },
+                    "hint_target": "add-row",
+                    "demo": {
+                      "tap": "add-row"
+                    },
+                    "predict": {
+                      "prompt": "Asha joins Dr. Sen, who teaches DBMS. Will either table refuse the row?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    },
+                    "concept_reveal": "A BCNF split can lose a dependency",
+                    "from": "bcnf-5"
+                  }
+                ]
               }
             ]
           },
@@ -2725,6 +3484,110 @@
                           },
                           {
                             "type": "split"
+                          }
+                        ],
+                        "ms": 10000
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-bcnf-sum",
+                    "added_later": true,
+                    "kind": "summary",
+                    "title": "Normalization in two minutes",
+                    "scene": {
+                      "kind": "nf_bcnf"
+                    },
+                    "slides": [
+                      {
+                        "label": "BCNF: every determinant is a key",
+                        "line": "instructor decides course, but Dr. Rao has two rows, so instructor is not a key. In 3NF, not in BCNF.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-key"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-det"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "pickDeterminant",
+                            "arrow": "fd-det"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "BCNF split",
+                        "line": "teaches holds each instructor's course once, takes keeps who learns from whom. Every determinant is a key now: BCNF. Joined on instructor, all 5 rows come back.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-key"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-det"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "pickDeterminant",
+                            "arrow": "fd-det"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          }
+                        ],
+                        "ms": 10000
+                      },
+                      {
+                        "label": "A BCNF split can lose a dependency",
+                        "line": "Both tables took the row, yet joined, Asha has DBMS twice. {student, course} → instructor spans two tables now, so no table can check it. A BCNF split can lose a dependency.",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-key"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-det"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "pickDeterminant",
+                            "arrow": "fd-det"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "split"
+                          },
+                          {
+                            "type": "@clear"
+                          },
+                          {
+                            "type": "addRow"
                           }
                         ],
                         "ms": 10000
@@ -3167,6 +4030,49 @@
                         ],
                         "answer": "one",
                         "explain": "students keeps dept_id as a foreign key; depts stores each department's facts once. That's 3NF: no transitive dependencies left."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "rd-ch-bcnf-drill",
+                    "added_later": true,
+                    "kind": "drill",
+                    "title": "Quick-fire questions",
+                    "scene": {
+                      "kind": "nf_bcnf"
+                    },
+                    "questions": [
+                      {
+                        "id": "q-bcnf-2",
+                        "prompt": "instructor decides course here. Is this table in BCNF?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-key"
+                          },
+                          {
+                            "type": "drawArrow",
+                            "arrow": "fd-det"
+                          },
+                          {
+                            "type": "@clear"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "yes",
+                            "label": "Yes"
+                          },
+                          {
+                            "id": "no",
+                            "label": "No"
+                          }
+                        ],
+                        "answer": "no",
+                        "explain": "instructor decides course, but Dr. Rao has two rows, so instructor is not a key. In 3NF, not in BCNF."
                       }
                     ]
                   }

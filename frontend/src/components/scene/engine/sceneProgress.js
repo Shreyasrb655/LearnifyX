@@ -1,17 +1,27 @@
 // Scene lesson progress per student and topic in localStorage (cosmetic only: mastery/XP move in the topic test).
-// { chapter, maxChapter, mission, done: [missionIds], chapters: [ids of the chapters played to their end], concepts: [{ chapter, label }], xp }
+// { chapter, maxChapter, mission, done: [missionIds], chapters: [ids of the chapters played to their end], concepts: [{ chapter, label }], xp,
+//   stamp: 1, later: [ids of chapters added to the topic after this student had finished it] }
 // chapter: the student's own place. maxChapter: how far the chapter menu is open. Neither says that a chapter is done, and the topic is
-// finished when every chapter of the plan is in "chapters": a link can open the last chapter first.
+// finished when every chapter of the plan is in "chapters" or in "later": a link can open the last chapter first.
 // Blocked storage just means progress isn't remembered.
+//
+// Phase 4, a chapter added to a topic later (BCNF in Normalization, `added_later: true` on the chapter): decided once, when a record
+// without the stamp is first loaded. All its old chapters done: the new ones are "later" for it, and the topic stays finished. Not all
+// done, no record, or a stamped record: every chapter is needed. The decision is kept under a second key too (key#later), which the
+// code from before never writes: a tab still running it can save the record without the stamp, but cannot take the decision away.
 
 // id: sceneId(user, topic). The student is part of it: two students on one computer each have their own place.
 const keyFor = (id) => `learnifyx.scene.${id}`;
 export const sceneId = (userId, topicId) => `u${userId ?? 'anon'}.${topicId}`;
 export const XP_PER_MISSION = 10;
-export const EMPTY = { chapter: 0, mission: 0, done: [], chapters: [], concepts: [], xp: 0 };
+export const STAMP = 1;
+export const EMPTY = { chapter: 0, mission: 0, done: [], chapters: [], concepts: [], xp: 0, stamp: STAMP, later: [] };
+const laterKey = (id) => `${keyFor(id)}#later`;
 
-/** The chapters of this plan that were not played to their end yet, in the order of the lesson. */
-export const chaptersLeft = (progress, chapters) => chapters.filter((c) => !progress.chapters.includes(c.id));
+/** Does this chapter count for the topic: played to its end, or added after this student had finished the topic. The one rule. */
+const counts = (progress, id) => progress.chapters.includes(id) || (progress.later ?? []).includes(id);
+/** The chapters of this plan still to do, in the order of the lesson. isFinished, chapterAfter, placeOf and "Still to do" all use it. */
+export const chaptersLeft = (progress, chapters) => chapters.filter((c) => !counts(progress, c.id));
 export const isFinished = (progress, chapters) => chaptersLeft(progress, chapters).length === 0;
 /** The progress after this chapter was played to its end, however it was opened. */
 export const withChapter = (progress, id) => (progress.chapters.includes(id) ? progress : { ...progress, chapters: [...progress.chapters, id] });
@@ -22,7 +32,7 @@ export function chapterAfter(progress, chapters, i, { replay = false } = {}) {
   return next ? chapters.indexOf(next) : -1;
 }
 /** Where the lesson opens: at the student's place, or at the first missing chapter when that one is done. */
-export const placeOf = (progress, chapters) => (progress.chapters.includes(chapters[progress.chapter]?.id) ? Math.max(0, chapterAfter(progress, chapters)) : progress.chapter);
+export const placeOf = (progress, chapters) => (counts(progress, chapters[progress.chapter]?.id) ? Math.max(0, chapterAfter(progress, chapters)) : progress.chapter);
 
 /**
  * A record from before "chapters": a chapter is done when all its missions are. Theory that a problem-first student may skip is not needed,
@@ -30,22 +40,46 @@ export const placeOf = (progress, chapters) => (progress.chapters.includes(chapt
  */
 const proven = (chapters, done) => chapters.filter((c) => c.missions.every((m) => m.gate === 'theory' || m.added_later || done.includes(m.id))).map((c) => c.id);
 
+const idList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+/** The decision kept under the second key: { later } or null. */
+function keptLater(id) {
+  try {
+    const d = JSON.parse(localStorage.getItem(laterKey(id)) ?? 'null');
+    return d && typeof d === 'object' && Array.isArray(d.later) ? { later: idList(d.later) } : null;
+  } catch {
+    return null;
+  }
+}
+/** The chapters added later for this record: decided once (see the top of this file), then kept. */
+function laterOf(id, raw, done, chapters) {
+  const kept = keptLater(id) ?? (raw?.stamp ? { later: idList(raw.later) } : null);
+  if (kept) return kept.later;
+  const added = chapters.filter((c) => c.added_later);
+  const old = chapters.filter((c) => !c.added_later);
+  const later = raw && added.length && old.every((c) => done.includes(c.id)) ? added.map((c) => c.id) : [];
+  try { localStorage.setItem(laterKey(id), JSON.stringify({ later })); } catch { /* not remembered */ }
+  return later;
+}
+
 export function loadSceneProgress(id, chapters) {
   try {
     const raw = JSON.parse(localStorage.getItem(keyFor(id)) ?? 'null');
-    if (!raw || typeof raw !== 'object') return { ...EMPTY };
+    if (!raw || typeof raw !== 'object') return { ...EMPTY, later: laterOf(id, null, [], chapters) };
     const chapter = Math.min(Math.max(0, raw.chapter | 0), chapters.length - 1);
     const { finished: _old, ...kept } = raw; // from before "chapters": it was also set by the last chapter alone
     const done = Array.isArray(raw.done) ? raw.done : [];
     const mission = Math.min(Math.max(0, raw.mission | 0), chapters[chapter].missions.length - 1);
+    const ended = Array.isArray(raw.chapters) ? raw.chapters : proven(chapters, done);
     return {
       ...EMPTY,
       ...kept,
       chapter,
       mission,
       done,
-      chapters: Array.isArray(raw.chapters) ? raw.chapters : proven(chapters, done),
+      chapters: ended,
       concepts: Array.isArray(raw.concepts) ? raw.concepts : [],
+      stamp: STAMP,
+      later: laterOf(id, raw, ended, chapters),
     };
   } catch {
     return { ...EMPTY };
@@ -61,11 +95,14 @@ export function mergeProgress(mine, kept, chapters = []) {
   const more = (key) => [...new Set(Array.isArray(kept[key]) ? kept[key] : [])].filter((x) => !mine[key].includes(x));
   const done = more('done'); const ended = more('chapters'); const maxChapter = Math.max(mine.maxChapter ?? 0, kept.maxChapter | 0);
   const concepts = (Array.isArray(kept.concepts) ? kept.concepts : []).filter((c) => c && !mine.concepts.some((x) => x.chapter === c.chapter && x.label === c.label));
-  if (!done.length && !ended.length && !concepts.length && maxChapter === (mine.maxChapter ?? 0)) return mine;
+  // The stamp and the note are kept from either side. A record without the stamp (a tab with the code from before) brings no note.
+  const mineLater = idList(mine.later); const later = kept.stamp ? idList(kept.later).filter((x) => !mineLater.includes(x)) : [];
+  const stamp = mine.stamp || kept.stamp ? STAMP : undefined;
+  if (!done.length && !ended.length && !concepts.length && !later.length && maxChapter === (mine.maxChapter ?? 0) && stamp === mine.stamp) return mine;
   const free = new Set(chapters.flatMap((c) => c.missions).filter((m) => m.kind === 'panels' || m.kind === 'summary').map((m) => m.id));
   return {
     ...mine, maxChapter, done: [...mine.done, ...done], chapters: [...mine.chapters, ...ended], concepts: [...mine.concepts, ...concepts],
-    xp: mine.xp + XP_PER_MISSION * done.filter((m) => !free.has(m)).length,
+    xp: mine.xp + XP_PER_MISSION * done.filter((m) => !free.has(m)).length, ...(stamp ? { stamp, later: [...mineLater, ...later] } : {}),
   };
 }
 
@@ -94,7 +131,7 @@ export function addMissing(id, mine, chapters) {
   const raw = keptProgress(id);
   if (!raw) return;
   const list = (key) => (Array.isArray(raw[key]) ? raw[key] : []);
-  const kept = { ...EMPTY, ...raw, done: list('done'), chapters: list('chapters'), concepts: list('concepts') };
+  const kept = { ...EMPTY, stamp: undefined, ...raw, done: list('done'), chapters: list('chapters'), concepts: list('concepts') }; // no stamp: written by the code from before
   const all = mergeProgress(kept, mine, chapters);
   if (all !== kept) store(id, all);
 }

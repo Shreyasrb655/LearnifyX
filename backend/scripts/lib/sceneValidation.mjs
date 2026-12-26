@@ -25,7 +25,7 @@ export const SCENE_KINDS = [
   'sql_tables', 'sql_filter', 'sql_join', 'sql_sets', 'sql_aggregate', 'sql_order',
   'db_files', 'db_levels', 'db_models',
   'er_keys', 'er_build', 'er_map',
-  'nf_atomic', 'nf_partial', 'nf_transitive',
+  'nf_atomic', 'nf_partial', 'nf_transitive', 'nf_bcnf',
   'txn_atomic', 'txn_interleave', 'txn_locks',
   'search_map', 'search_run', 'informed_grid', 'bayes_dots', 'ml_boundary',
   'agent_peas', 'agent_world', 'logic_world',
