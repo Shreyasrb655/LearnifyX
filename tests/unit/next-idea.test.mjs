@@ -100,6 +100,13 @@ test('two tasks of one test on the same idea: shown only when both are right', (
   assert.deepEqual([run(1, 1), run(0, 1), run(1, 0), run(0, 0)], ['shown', 'needs_work', 'needs_work', 'needs_work']);
 });
 
+test('the BCNF task asks for more than 3NF: right, it shows 3NF too; wrong, it says nothing about 3NF, and it never hides a mistake there', () => {
+  const run = (...tests) => ask(of('Normalization'), { answers: tests.flatMap((m, i) => took(day(i + 1), m)) }).state['ch-3nf'];
+  assert.deepEqual([run({ 'norm-2': 1, 'norm-3': 0 }), run({ 'norm-3': 0, 'norm-2': 1 }), run({ 'norm-2': 0, 'norm-3': 1 }), run({ 'norm-2': 0, 'norm-3': 0 }), run({ 'norm-3': 0 }), run({ 'norm-3': 1 })], ['shown', 'shown', 'needs_work', 'needs_work', 'new', 'shown']);
+  assert.deepEqual([run({ 'norm-2': 1 }, { 'norm-3': 0.67 }), run({ 'norm-2': 0 }, { 'norm-3': 0 })], ['shown', 'needs_work']);
+  assert.match(TASKS.find((t) => t.id === 'norm-3').prompt, /BCNF/); assert.deepEqual(TASKS.filter((t) => /BCNF/.test(t.prompt)).map((t) => t.id), ['norm-3']);
+});
+
 test('a drill without a miss shows the idea, one with a miss does not; the lesson before it is only practice', () => {
   const x = (wrong_moves, more = []) => ask(TXN, { missions: [did(day(1), 'rd-txn-drill-locks', { wrong_moves }), ...more] });
   assert.equal(x(0).state['ch-locks'], 'shown');

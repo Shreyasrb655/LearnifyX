@@ -39,8 +39,13 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
 
   useEffect(() => { start(readRevision(userId)); }, [start, userId]);
 
+  // The link the student has gone on from: the lesson takes it out of the address, the router still knows it.
+  const leftLink = useRef(null);
+  const at = useLocation().key; // the same link pressed again opens it again
+  const onLeftLink = useCallback(() => { leftLink.current = at; }, [at]);
+
   const onSwitch = useCallback(async (approach) => {
-    if (approach === 'recap_drill') setParams({}, { replace: true });
+    if (approach === 'recap_drill' || leftLink.current === at) setParams({}, { replace: true });
     setBusy(true);
     try {
       applyData(await personaliseService.switchApproach(topic.id, approach));
@@ -49,10 +54,10 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     } finally {
       setBusy(false);
     }
-  }, [topic.id, applyData, setParams]);
+  }, [topic.id, applyData, setParams, at]);
 
   const onRevision = useCallback(async (on) => {
-    if (on) setParams({}, { replace: true }); // like a switch to the recap: a link to one idea would keep showing that idea
+    if (on || leftLink.current === at) setParams({}, { replace: true }); // like a switch to the recap: a link to one idea would keep showing that idea
     setRevision(on);
     try { localStorage.setItem(revisionKey(userId), on ? '1' : '0'); } catch { /* not remembered */ }
     setBusy(true);
@@ -61,14 +66,13 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
       applyData(await personaliseService.start(topic.id, { revision: on }));
     } catch { /* keep the current approach */ }
     setBusy(false);
-  }, [userId, topic.id, applyData, setParams]);
+  }, [userId, topic.id, applyData, setParams, at]);
 
   const data = state.data;
   const approach = data?.approach ?? 'discovery';
   // personalise-fixes 1: the server's variant (guided worked examples for weak 45-61).
   const variant = approach === 'worked_example' ? data?.choice?.variant ?? null : null;
   const check = useMemo(() => buildCheck(lesson, SCENES), [lesson]);
-  const at = useLocation().key; // the same link pressed again opens it again
   const checking = Boolean(check) && params.get('check') === '1';
   const lessonPlan = useMemo(() => buildPlan(lesson, approach, SCENES, { variant }), [lesson, approach, variant]);
   const idea = checking ? null : params.get('chapter');
@@ -88,12 +92,13 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     busy,
     onSwitch,
     onRevision,
+    onLeftLink,
     canCheck: Boolean(check),
     saved,
     onMission: (evt) => { const sent = personaliseService.mission(topic.id, evt).catch(() => null); lastStep.current = Promise.all([lastStep.current, sent]); return sent; },
     onMissionUnload: (evt) => personaliseService.missionOnUnload(topic.id, evt),
     onMisconception: (evt) => personaliseService.misconception(topic.id, evt),
-  }), [data, canRun, revision, busy, onSwitch, onRevision, topic.id, check, saved, oneIdea, plan.approach]);
+  }), [data, canRun, revision, busy, onSwitch, onRevision, onLeftLink, topic.id, check, saved, oneIdea, plan.approach]);
 
   if (state.status === 'loading') {
     return (

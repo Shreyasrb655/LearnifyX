@@ -31,7 +31,15 @@ to its end. The page said "Topic complete" and the record held `finished: true`,
 - A missing or broken marking is read as before. Scores, the 0.5 and the marking did not change. No query, key or marking leaves the server.
 - A class test still says nothing before its results are open.
 
-## Tests (Node 24.24.0, this computer)
+## Three more, found by the reviewer after `9e2e429`
+
+- **P2-03:** `norm-3` asks for BCNF, which no chapter teaches. Right, it still shows 3NF; wrong, it says nothing about 3NF.
+- **P2-04:** going on from a linked chapter takes the link out of the address, so a refresh opens the student's place. I added: a change of the way of teaching after that does not go back to the link either.
+- **P2-05:** two tabs with the same lesson keep each other's chapters, missions and concepts. I corrected the XP: story panels and recap slides give none, and the patch counted 10 for each.
+
+Run for these three: `next-idea` in unit, database (13 of 13) and browser (17 of 17), and `scene-progress`. The other suites were last run in full on `9e2e429`, all green.
+
+## Tests of the first two (Node 24.24.0, this computer)
 
 The new tests for both faults were run on the old code first and failed there for the right reason.
 
@@ -47,14 +55,13 @@ The brief's 25 cases for P2-01, by where they are checked:
   chapter only, twice, a lesson of one chapter, replay, old and broken records, two students, separate approaches, optional theory.
 - Browser: the original steps at 390 and 1366 px, a refresh in the middle, leaving and coming back, two students on one computer, a check during a
   lesson, an unknown chapter, replay and one chapter again. The tests from before cover the worked example and exam revision.
-- **Not checked by a test of its own:** the browser's Back and Forward buttons during a lesson.
+- The browser's Back and Forward buttons came with the three later corrections.
 
 All 20 cases for P2-02 are in the database and unit tests.
 
 ## What is left
 
 - **GitHub has not run this.** It refuses to start any run (payment or spending limit). `deploy.ps1` needs a green run of the commit it deploys.
-- The full run on this computer with Node 24 comes after the push; its result is reported in the project thread, not here.
 - One database test from before Phase 2 (`under-the-lock`, "40 times: time is added ...") needs both sides of a race to win at least once. With Node 25 it failed
   2 of 5 times on this computer when one side always won. This branch does not touch that test or the live test code.
 - Older than Phase 2, as in the earlier report: the server's reply to a class test hand-in already holds the marks for each topic.

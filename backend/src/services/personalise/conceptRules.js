@@ -24,6 +24,8 @@ export const TASK_IDEA = {
   'sql-1': 'ch-filter', 'sql-2': 'ch-join', 'sql-3': 'ch-agg', 'sql-e1': 'ch-filter', 'sql-e2': 'ch-agg',
   'norm-1': 'ch-2nf', 'norm-2': 'ch-3nf', 'norm-3': 'ch-3nf', 'norm-e1': 'ch-2nf', 'norm-e2': 'ch-3nf',
 };
+/** Tasks that ask for more than their idea: norm-3 is about BCNF, which no chapter teaches. Right, it shows 3NF too; wrong, it says nothing about 3NF. */
+const BEYOND = new Set(['norm-3']);
 
 /** The idea behind ORDER BY. No task is about it alone, but the marking of a task that asks for an order tells it apart. */
 export const ORDER_IDEA = 'ch-order';
@@ -77,6 +79,7 @@ export function ideasOf({ scene, approaches, answers = [], missions = [] }) {
   const newest = (map, id, x) => { const had = map.get(id); if (!had || time(x.at) >= time(had.at)) map.set(id, x); };
   let misordered = null; // the newest answer with the right rows in the wrong order, until a later answer has the order right
   for (const a of [...answers].sort((p, q) => time(p.at) - time(q.at))) {
+    if (BEYOND.has(a.task_key) && !a.is_correct) continue;
     const id = TASK_IDEA[a.task_key]; const order = id ? orderOf(a.rubric) : null;
     if (order === 'wrong') misordered = { at: a.at, from: a.kind, right: false, order: true };
     else if (order === 'right' && misordered && time(a.at) > time(misordered.at)) misordered = null;
