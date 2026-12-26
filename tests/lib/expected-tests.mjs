@@ -19,7 +19,7 @@ export const EXPECTED = {
       'frontend/src/components/scene/approach/teach.test.mjs': 7,
     },
   },
-  content: { total: 579, files: {} }, // lessons.test.mjs loads two scene test files the same way
+  content: { total: 580, files: {} }, // lessons.test.mjs loads two scene test files the same way
 };
 
 /** The names of the tests written at the top level of a file: test('name', ... A test.skip( is not one. */

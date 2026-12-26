@@ -505,3 +505,34 @@ test('reactions: cheer-up lines never repeat back to back', () => {
   }
   for (const r of [0, 0.2, 0.5, 0.99]) for (let l = 0; l < CHEER_UPS.length; l += 1) assert.notEqual(nextCheerUp(l, () => r), l);
 });
+
+// Phase 4 point 4, by hand. The start: S1 Riya D1 ISE Dr. Rao, S2 Arjun D1 ISE Dr. Rao, S3 Diya D2 CSE Dr. Iyer (3 rows).
+// Split: students(usn, name, dept_id) 3 rows, depts(dept_id, dept_name, hod) 2 rows (D1 once). Join on dept_id:
+// S1 and S2 meet D1, S3 meets D2 = 3 rows, the same 3: none lost, none extra. A join without the key would pair 3 x 2 = 6.
+test('3NF: joining the split tables again gives back exactly the rows we started with', () => {
+  const at = (...actions) => full(nfTransitive, actions.reduce((s, a) => nfTransitive.reduce(s, a).state, nfTransitive.init()));
+  const arrows = [{ type: 'drawArrow', arrow: 'arrow-usn-dept' }, { type: 'drawArrow', arrow: 'arrow-dept-name' }];
+  const split = at(...arrows, { type: 'split' });
+  assert.deepEqual(split.students.map((r) => `${r.usn} ${r.name} ${r.dept_id}`), ['S1 Riya D1', 'S2 Arjun D1', 'S3 Diya D2']);
+  assert.deepEqual(split.depts.map((r) => `${r.dept_id} ${r.dept_name} ${r.hod}`), ['D1 ISE Dr. Rao', 'D2 CSE Dr. Iyer']);
+  assert.equal(split.lossless, false, 'nothing is joined yet');
+  const back = at(...arrows, { type: 'split' }, { type: 'rejoin' });
+  assert.deepEqual(back.joinedRows.map((r) => `${r.usn} ${r.name} ${r.dept_id} ${r.dept_name} ${r.hod}`),
+    ['S1 Riya D1 ISE Dr. Rao', 'S2 Arjun D1 ISE Dr. Rao', 'S3 Diya D2 CSE Dr. Iyer']);
+  assert.deepEqual([back.joinedCount, back.lostCount, back.extraCount, back.lossless], [3, 0, 0, true]);
+  // With the new HOD first: the start and the join both say Dr. Menon for ISE, still 3 rows and lossless.
+  const menon = at({ type: 'updateHod' }, ...arrows, { type: 'split' }, { type: 'rejoin' });
+  assert.deepEqual(menon.joinedRows.map((r) => r.hod), ['Dr. Menon', 'Dr. Menon', 'Dr. Iyer']);
+  assert.equal(menon.lossless, true);
+  // Joining before the split is refused.
+  assert.ok(nfTransitive.reduce(nfTransitive.init(), { type: 'rejoin' }).reject);
+  // compareRows sees a lost row and an extra one: a join that drops S3 and repeats S1.
+  const { STUDENT_ROWS, COLUMNS, compareRows, joinOn } = nfTransitive;
+  const bad = compareRows(STUDENT_ROWS, [STUDENT_ROWS[0], STUDENT_ROWS[0], STUDENT_ROWS[1]], COLUMNS);
+  assert.deepEqual([bad.lost.map((r) => r.usn), bad.extra.length], [['S3'], 1]);
+  // joinOn on the reference data of docs/PHASE4_GAPS.md: students A, B, C and marks A 80, A 90, B 60 join into 3 rows.
+  assert.equal(joinOn([{ sid: 'A' }, { sid: 'B' }, { sid: 'C' }], [{ sid: 'A', mark: 80 }, { sid: 'A', mark: 90 }, { sid: 'B', mark: 60 }], 'sid').length, 3);
+  assert.equal(nfTransitive.narrate({ type: 'rejoin' }, split, back), 'Joined on dept_id: 3 rows, the same 3 we started with. None lost, none extra: the split lost nothing.');
+  const m = sceneOf('ise4_dbms_normalization_scene.json').chapters.find((c) => c.id === 'ch-3nf').missions.at(-1);
+  assert.deepEqual([m.id, m.added_later, m.predict.answer], ['3nf-5', true, '3']);
+});

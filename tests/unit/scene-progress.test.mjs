@@ -63,7 +63,7 @@ test('two tabs with the same lesson: what the other one finished stays, XP count
   const id = sceneId(7, 43); const chapters = norm(); store.clear(); const ids = (i) => chapters[i].missions.map((m) => m.id); const xp = (n) => n * 10;
   const tab = (i) => ({ ...withChapter(EMPTY, chapters[i].id), chapter: i, maxChapter: i, done: ids(i), xp: xp(ids(i).length), concepts: [{ chapter: chapters[i].id, label: `c${i}` }] });
   saveSceneProgress(id, tab(0)); saveSceneProgress(id, tab(2)); saveSceneProgress(id, tab(2)); const p = loadSceneProgress(id, chapters);
-  assert.deepEqual([[...p.chapters].sort(), p.done.length, p.xp, p.maxChapter, p.concepts.length], [[chapters[0].id, chapters[2].id].sort(), 8, 80, 2, 2]); assert.equal(isFinished(p, chapters), false);
+  assert.deepEqual([[...p.chapters].sort(), p.done.length, p.xp, p.maxChapter, p.concepts.length], [[chapters[0].id, chapters[2].id].sort(), 9, 90, 2, 2]); assert.equal(isFinished(p, chapters), false); // 1NF 4 steps + 3NF 5 (Phase 4 added the join)
   assert.equal(mergeProgress(tab(1), null).xp, 40); store.set(`learnifyx.scene.${id}`, '{broken'); saveSceneProgress(id, tab(1)); assert.deepEqual(loadSceneProgress(id, chapters).chapters, [chapters[1].id]); store.clear();
 });
 
@@ -85,7 +85,7 @@ test('two tabs: nothing new is the same record and no write, or two tabs would w
   saveSceneProgress(id, tab(2), chapters); addMissing(id, mine, chapters); addMissing(id, tab(2), chapters); assert.equal(writes, 2); localStorage.setItem = real;
   // Both wrote at the same moment and the later one had not seen the earlier one: what is missing is added, the other tab's place stays.
   store.set(`learnifyx.scene.${id}`, JSON.stringify(tab(2))); addMissing(id, tab(0), chapters); const p = keptProgress(id);
-  assert.deepEqual([p.chapter, [...p.chapters].sort(), p.done.length, p.xp], [2, [chapters[0].id, chapters[2].id].sort(), 8, 80]);
+  assert.deepEqual([p.chapter, [...p.chapters].sort(), p.done.length, p.xp], [2, [chapters[0].id, chapters[2].id].sort(), 9, 80]); // 4 + 5 steps; xp: tab(2)'s 40 + tab(0)'s 4 steps
   store.clear(); addMissing(id, mine, chapters); assert.equal(store.size, 0); // a record that was removed does not come back by itself
 });
 

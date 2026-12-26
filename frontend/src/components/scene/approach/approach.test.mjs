@@ -588,5 +588,5 @@ test('P3-01: every chapter is the same idea in every approach, and a recap has n
   }
   assert.equal(chapters, 36);
   assert.equal(pairs, 36 * 16);
-  assert.equal(reused, 240);
+  assert.equal(reused, 242); // Phase 4: we-3nf-5 and pf-3nf-5 reuse 3nf-5
 });

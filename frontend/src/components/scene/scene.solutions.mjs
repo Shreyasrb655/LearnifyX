@@ -74,6 +74,7 @@ export const SOLUTIONS = {
   '3nf-2': [{ type: 'drawArrow', arrow: 'arrow-usn-dept' }, { type: 'drawArrow', arrow: 'arrow-dept-name' }],
   '3nf-3': [{ type: 'updateHod' }],
   '3nf-4': [{ type: 'split' }],
+  '3nf-5': [{ type: 'rejoin' }],
   // --- Transactions ---
   'acid-1': [{ type: 'runStep' }, { type: 'runStep' }, { type: 'commit' }],
   'acid-2': [{ type: 'runStep' }, { type: 'crash' }],
@@ -299,7 +300,7 @@ export const WRONG_MOVES = {
 // Missions that are pure exploration: no move in them can be wrong (no scene reject applies and the
 // content has no wrong-conditions), so they only ever get 'correct' or 'neutral'.
 export const EXPLORE_ONLY = new Set([
-  'tables-1', 'filter-1', 'sets-1', 'sets-4', 'sets-5', 'agg-4', 'keys-1', 'keys-2', 'keys-3', 'keys-4', 'srch-run-2',
+  'tables-1', 'filter-1', 'sets-1', 'sets-4', 'sets-5', 'agg-4', '3nf-5', 'keys-1', 'keys-2', 'keys-3', 'keys-4', 'srch-run-2',
   'agent-5', 'agent-6', 'agent-7', 'agent-8', 'agent-9', 'agent-10', 'agent-11', 'agent-12',
   'logic-1', 'logic-2', 'logic-4', 'logic-5', 'logic-6', 'logic-7', 'logic-8', 'logic-9', 'logic-10', 'logic-11',
 ]);

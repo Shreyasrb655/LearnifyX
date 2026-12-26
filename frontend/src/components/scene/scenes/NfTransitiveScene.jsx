@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, Scissors, UserCog } from 'lucide-react';
+import { ArrowRight, Merge, Scissors, UserCog } from 'lucide-react';
 import { ToolButton } from './sceneUi';
-import { CHAIN, NEW_HOD, STUDENT_ROWS } from './NfTransitiveScene.logic';
+import { CHAIN, COLUMNS, NEW_HOD, STUDENT_ROWS } from './NfTransitiveScene.logic';
 
 // Normalization ch3 "3NF": department facts riding along in the student table. Tap the repeats,
 // draw the usn -> dept_id -> dept facts chain, change the HOD (two rows move), split to 3NF.
@@ -53,16 +53,32 @@ function NfTransitiveScene({ state, derived, dispatch }) {
           <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="scene-card edge-result overflow-hidden">
             <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">students(usn, name, dept_id)</header>
             <ul className="px-4 py-2 font-mono text-sm text-scene-ink space-y-1">
-              <li>S1 · Riya · D1</li><li>S2 · Arjun · D1</li><li>S3 · Diya · D2</li>
+              {derived.students.map((r) => <li key={r.usn}>{r.usn} · {r.name} · {r.dept_id}</li>)}
             </ul>
           </motion.section>
           <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="scene-card edge-result overflow-hidden">
             <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">depts(dept_id, dept_name, hod)</header>
             <ul className="px-4 py-2 font-mono text-sm text-scene-ink space-y-1">
-              <li>D1 · ISE · {state.hodUpdated ? NEW_HOD : 'Dr. Rao'}</li><li>D2 · CSE · Dr. Iyer</li>
+              {derived.depts.map((d) => <li key={d.dept_id}>{d.dept_id} · {d.dept_name} · {d.hod}</li>)}
             </ul>
           </motion.section>
           <p className="md:col-span-2 text-sm text-scene-accent-ink font-semibold">3NF: the HOD lives in exactly one row now. Change it once, done.</p>
+          {state.rejoined && (
+            <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} data-scene-id="rejoin-result" className="md:col-span-2 scene-card edge-result overflow-hidden">
+              <header className="px-4 py-2 border-b border-scene-line font-mono text-sm font-semibold text-scene-ink">students JOIN depts ON dept_id</header>
+              <table className="w-full text-sm">
+                <thead><tr className="border-b border-scene-line">{COLUMNS.map((c) => <th key={c} className={th}>{c}</th>)}</tr></thead>
+                <tbody>
+                  {derived.joinedRows.map((r) => (
+                    <tr key={r.usn} className="border-b border-scene-line/60 last:border-0">{COLUMNS.map((c) => <td key={c} className={td}>{r[c]}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="px-4 py-2 border-t border-scene-line text-sm text-scene-ink" data-scene-id="rejoin-compare">
+                Start: <b className="topic-num">{STUDENT_ROWS.length}</b> rows · joined: <b className="topic-num">{derived.joinedCount}</b> rows · lost <b className="topic-num">{derived.lostCount}</b> · extra <b className="topic-num">{derived.extraCount}</b>
+              </p>
+            </motion.section>
+          )}
         </div>
       )}
 
@@ -87,6 +103,11 @@ function NfTransitiveScene({ state, derived, dispatch }) {
           <ToolButton id="split-3nf" active={state.split} onClick={() => dispatch({ type: 'split' })}>
             <Scissors className="h-4 w-4" /> Split at dept_id
           </ToolButton>
+          {state.split && (
+            <ToolButton id="rejoin-btn" active={state.rejoined} onClick={() => dispatch({ type: 'rejoin' })}>
+              <Merge className="h-4 w-4" /> Join them again
+            </ToolButton>
+          )}
         </div>
       </section>
     </div>

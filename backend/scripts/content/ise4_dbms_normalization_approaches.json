@@ -618,6 +618,45 @@
                     },
                     "concept_reveal": "3NF",
                     "from": "3nf-4"
+                  },
+                  {
+                    "id": "we-3nf-5",
+                    "added_later": true,
+                    "arc": "predict",
+                    "goal": "Press Join them again and compare the rows with the start.",
+                    "success": {
+                      "path": "lossless",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Did the split lose anything? Join the two tables back on dept_id and compare.",
+                      "success": "3 rows, the same 3 we started with: none lost, none extra. The 3NF split is lossless.",
+                      "hint": "Tap \"Join them again\"."
+                    },
+                    "hint_target": "rejoin-btn",
+                    "demo": {
+                      "tap": "rejoin-btn"
+                    },
+                    "predict": {
+                      "prompt": "3 students and 2 departments. How many rows will the join give back?",
+                      "chips": [
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Lossless: the join gives the start back",
+                    "from": "3nf-5"
                   }
                 ]
               }
@@ -1400,6 +1439,66 @@
                       "answer": "a",
                       "explain": "A transitive dependency copies the department's facts into every student row."
                     }
+                  },
+                  {
+                    "id": "pf-3nf-5",
+                    "added_later": true,
+                    "arc": "predict",
+                    "goal": "Extra challenge: join the two tables again and compare with the start.",
+                    "success": {
+                      "path": "lossless",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Did the split lose anything? Join the tables back on dept_id.",
+                      "success": "3 rows, the same 3 as the start: none lost, none extra. Lossless.",
+                      "hint": "Tap \"Join them again\"."
+                    },
+                    "hint_target": "rejoin-btn",
+                    "demo": {
+                      "tap": "rejoin-btn"
+                    },
+                    "predict": {
+                      "prompt": "3 students and 2 departments. How many rows will the join give back?",
+                      "chips": [
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Lossless: the join gives the start back",
+                    "from": "3nf-5",
+                    "challenge": true,
+                    "extra": true,
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "arrow-usn-dept"
+                      },
+                      {
+                        "type": "drawArrow",
+                        "arrow": "arrow-dept-name"
+                      },
+                      {
+                        "type": "split"
+                      },
+                      {
+                        "type": "@clear"
+                      }
+                    ]
                   }
                 ]
               }
