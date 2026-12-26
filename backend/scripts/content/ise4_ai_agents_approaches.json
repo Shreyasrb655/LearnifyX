@@ -9,6 +9,11 @@
       "difficulty": "BEGINNER",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-agent-peas": "Describe a robot by its performance measure, environment, actuators and sensors (PEAS).",
+          "ch-agent-reflex": "Predict what a simple reflex agent does from its current sensor reading alone.",
+          "ch-agent-model": "Explain how an internal map lets a model-based agent finish what a reflex agent cannot."
+        },
         "misconceptions": {
           "agent.peas": {
             "label": "Mixing up sensors, actuators and the performance measure",

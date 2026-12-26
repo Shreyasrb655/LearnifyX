@@ -129,12 +129,21 @@ const WRONG_MOVES = {
   'st-sql-agg-b': [[A('setHaving', { value: 50000 })], null],
   'st-sql-agg-c': [[A('tryWhereAvg')], MC.wh],
   'st-sql-order-a': [[A('tapClause', { clause: 'SELECT' })], null],
-  'st-sql-order-b': [[A('setSort', { dir: 'asc' })], null],
+  'st-sql-order-b': [[A('setSort', { dir: 'asc' })], 'sql.order_dir'],
   'st-sql-order-c': [[A('tryAlias', { where: 'where' })], null],
   'mc-wh-1': [[A('setHaving', { value: 50000 })], null],
   'mc-wh-2': [[A('tryWhereAvg')], null],
   'mc-on-1': [[drop(1, 20)], null],
   'mc-on-2': [[drop(1, 20)], null],
+  'mc-od-1': [[A('setSort', { dir: 'desc' })], null],
+  'mc-od-2': [[A('setSort', { dir: 'asc' })], null],
+  // Phase 3 mini-lessons (a detour fires no misconception of its own)
+  'mc-ls-1': [[A('work', { txn: 'T2' })], null],
+  'mc-ls-2': [[A('work', { txn: 'T2' })], null],
+  'mc-we-1': [[A('markWeak', { shape: 'shape-loan' })], null],
+  'mc-nq-1': [[A('tapObject', { id: 'a' })], null],
+  'mc-nq-2': [[A('tapObject', { id: 'a' })], null],
+  'mc-pr-1': [[A('setT', { value: 8, live: true })], null],
   'we-sql-tables-try': [[A('tapCol', { col: 'dept_id' })], null],
   'we-sql-tables-vary': [[A('follow', { id: 2 })], null],
   'we-sql-sets-try': [[A('setOp', { op: 'except' })], null],
@@ -154,8 +163,8 @@ const WRONG_MOVES = {
   'we-txn-acid-vary': [[A('commit')], MC.pc],
   'we-txn-inter-try': [ops('R2', 'R1', 'W2', 'W1'), MC.is],
   'we-txn-inter-vary': [[A('abortT1')], null],
-  'we-txn-locks-try': [[A('work', { txn: 'T1' })], null],
-  'we-txn-locks-vary': [[A('work', { txn: 'T2' })], null],
+  'we-txn-locks-try': [[A('work', { txn: 'T1' })], 'txn.lock_share'],
+  'we-txn-locks-vary': [[A('work', { txn: 'T2' })], 'txn.lock_share'],
   'pf-txn-acid-1': [[A('commit')], MC.pc],
   'pf-txn-acid-t1': [[A('commit')], MC.pc],
   'pf-txn-acid-t2': [[A('runStep'), A('runStep'), A('crash')], null],
@@ -164,19 +173,19 @@ const WRONG_MOVES = {
   'pf-txn-inter-t1': [ops('R1', 'R2', 'W1', 'W2'), MC.is],
   'pf-txn-inter-t2': [ops('W1'), null],
   'pf-txn-inter-x': [[A('abortT1')], null],
-  'pf-txn-locks-1': [[A('work', { txn: 'T1' })], null],
-  'pf-txn-locks-t1': [[A('work', { txn: 'T2' })], null],
-  'pf-txn-locks-t2': [[A('work', { txn: 'T2' })], null],
-  'pf-txn-locks-x': [[A('work', { txn: 'T1' })], null],
+  'pf-txn-locks-1': [[A('work', { txn: 'T1' })], 'txn.lock_share'],
+  'pf-txn-locks-t1': [[A('work', { txn: 'T2' })], 'txn.lock_share'],
+  'pf-txn-locks-t2': [[A('work', { txn: 'T2' })], 'txn.lock_share'],
+  'pf-txn-locks-x': [[A('work', { txn: 'T1' })], 'txn.lock_share'],
   'st-txn-acid-a': [[A('commit')], MC.pc],
   'st-txn-acid-b': [[A('runStep'), A('crash')], null],
   'st-txn-acid-c': [[A('commit')], MC.pc],
   'st-txn-inter-a': [ops('W1'), null],
   'st-txn-inter-b': [ops('R1', 'R2', 'W1', 'W2'), MC.is],
   'st-txn-inter-c': [ops('R2', 'R1', 'W2', 'W1'), MC.is],
-  'st-txn-locks-a': [[A('work', { txn: 'T2' })], null],
-  'st-txn-locks-b': [[A('work', { txn: 'T2' })], null],
-  'st-txn-locks-c': [[A('work', { txn: 'T1' })], null],
+  'st-txn-locks-a': [[A('work', { txn: 'T2' })], 'txn.lock_share'],
+  'st-txn-locks-b': [[A('work', { txn: 'T2' })], 'txn.lock_share'],
+  'st-txn-locks-c': [[A('work', { txn: 'T1' })], 'txn.lock_share'],
   'mc-pc-1': [[A('runStep'), A('runStep'), A('crash')], null],
   'mc-pc-2': [[A('commit')], null],
   'mc-is-1': [ops('W1'), null],
@@ -475,3 +484,21 @@ test('bayes answer bar: what each wrong answer means', () => {
   s = bayesDots.reduce(s, { type: 'group' }).state;
   assert.equal(bayesDots.derive(s).guessKind, null);
 });
+
+// Phase 3 (gap f): every chapter starts with one objective, the same idea in every approach; a recap and Check yourself have none.
+for (const topic of TOPICS) {
+  const lesson = { scene: topic.scene, approaches: topic.approaches };
+  test(`${topic.name}: every chapter of every approach has its objective`, () => {
+    const want = topic.scene.chapters.map((c) => topic.approaches.objectives?.[c.id]);
+    assert.ok(want.every((x) => typeof x === 'string' && x.split(/\s+/).length <= 15 && !/^(Learn|Understand)\b/.test(x)), `${topic.name}: an objective is missing or vague`);
+    for (const approach of ['discovery', 'worked_example', 'problem_first', 'story']) {
+      assert.deepEqual(buildPlan(lesson, approach, SCENES).objectives, want, approach);
+    }
+    assert.deepEqual(buildPlan(lesson, 'worked_example', SCENES, { variant: 'guided' }).objectives, want, 'guided');
+    const recap = buildPlan(lesson, 'recap_drill', SCENES);
+    assert.ok(recap.objectives.every((x) => x === null), 'a recap runs over all ideas: no objective of one chapter');
+    assert.deepEqual(buildCheck(lesson, SCENES).objectives, [], 'Check yourself states no objective: it is a check');
+    // Discovery keeps the scene exactly as written: the objective is beside it, not in it.
+    assert.strictEqual(buildPlan(lesson, 'discovery', SCENES).chapters[0], topic.scene.chapters[0]);
+  });
+}

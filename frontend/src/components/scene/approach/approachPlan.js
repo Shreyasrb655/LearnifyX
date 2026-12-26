@@ -122,6 +122,9 @@ export function buildPlan(lesson, approach, kinds, { variant = null } = {}) {
     ...(guided ? { variant: 'guided', ...VARIANT_META.guided } : { variant: null }),
     hintAfter: ap?.hint_after ?? 2,
     chapters,
+    // Phase 3: the objective said at the start of each chapter (content: approaches.objectives, by the lesson's chapter id).
+    // An approach chapter that matches a lesson chapter (same position) has that one; a recap or drill chapter has none.
+    objectives: chapters.map((c, i) => (chapters.length === disc.length ? content.objectives?.[disc[i].id] ?? null : null)),
     misconceptions,
     triggers,
     // Each approach keeps its own resume point; discovery keeps the original key.
@@ -145,7 +148,7 @@ export function buildCheck(lesson, kinds) {
   }
   if (!ideas.length || steps.length !== ideas.length) return null;
   return {
-    ...plan, check: true, progressKey: '.check', misconceptions: {}, // no mini-lesson in the middle of it; the next lesson has it
+    ...plan, check: true, progressKey: '.check', misconceptions: {}, objectives: [], // no mini-lesson in the middle of it; the next lesson has it
     chapters: steps.map((m, i) => ({ id: `check:${ideas[i].id}`, title: ideas[i].title, scene: m.scene, missions: [{ ...m, title: ideas[i].title }], concepts: [] })),
   };
 }

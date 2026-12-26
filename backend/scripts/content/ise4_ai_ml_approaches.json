@@ -9,6 +9,11 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-ml-boundary": "Move a decision boundary and read which emails it classifies wrongly.",
+          "ch-ml-metrics": "Tell precision from recall, and see when high accuracy hides a useless classifier.",
+          "ch-ml-overfit": "Compare a model's score on its training emails and on new emails to spot overfitting."
+        },
         "misconceptions": {
           "ml.accuracy": {
             "label": "Trusting accuracy when one class is rare",
@@ -193,6 +198,70 @@
                       "type": "@clear"
                     }
                   ]
+                }
+              ]
+            }
+          },
+          "ml.prec_recall": {
+            "label": "Mixing up precision and recall",
+            "explain": "Precision: of the emails flagged, how many are spam. Recall: of all the spam, how much was flagged. Pushing one up usually pulls the other down.",
+            "lesson": {
+              "title": "Mini-lesson: caught, or correct?",
+              "scene": {
+                "kind": "ml_boundary",
+                "config": {
+                  "data": "rare",
+                  "t": 5
+                }
+              },
+              "missions": [
+                {
+                  "id": "mc-pr-1",
+                  "arc": "apply",
+                  "goal": "Push recall to 100% and read what precision does.",
+                  "on_start": {
+                    "type": "@init"
+                  },
+                  "success": {
+                    "path": "recall",
+                    "op": "eq",
+                    "value": 1
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "all": [
+                          {
+                            "path": "precision",
+                            "op": "eq",
+                            "value": 1
+                          },
+                          {
+                            "path": "recall",
+                            "op": "lt",
+                            "value": 1
+                          }
+                        ]
+                      },
+                      "edge": true,
+                      "line": "That is precision at 100%: all flagged are spam, but recall is 50%, so half the spam got through.",
+                      "highlight": [
+                        "boundary-handle"
+                      ]
+                    }
+                  ],
+                  "steve": {
+                    "start": "Quick fix. Recall asks: of ALL the spam, how much did we flag? Move the line until no spam escapes.",
+                    "success": "Recall 100%: every spam caught. Precision fell to 36%: 7 of the 11 flagged are normal emails. Back to your lesson!",
+                    "hint": "Drag the boundary left until every spam point is on the spam side."
+                  },
+                  "hint_target": "pt-3",
+                  "demo": {
+                    "drag": [
+                      "boundary-handle",
+                      "pt-3"
+                    ]
+                  }
                 }
               ]
             }
@@ -485,7 +554,8 @@
                         },
                         {
                           "id": "up",
-                          "label": "It goes up"
+                          "label": "It goes up",
+                          "mc": "ml.prec_recall"
                         }
                       ],
                       "answer": "down"
@@ -530,7 +600,8 @@
                         },
                         {
                           "id": "recall",
-                          "label": "Recall"
+                          "label": "Recall",
+                          "mc": "ml.prec_recall"
                         }
                       ],
                       "answer": "precision"
@@ -1052,7 +1123,8 @@
                         },
                         {
                           "id": "recall",
-                          "label": "Recall"
+                          "label": "Recall",
+                          "mc": "ml.prec_recall"
                         }
                       ],
                       "answer": "precision"
@@ -1254,7 +1326,8 @@
                         },
                         {
                           "id": "up",
-                          "label": "It goes up"
+                          "label": "It goes up",
+                          "mc": "ml.prec_recall"
                         }
                       ],
                       "answer": "down"
@@ -1871,7 +1944,8 @@
                         },
                         {
                           "id": "up",
-                          "label": "It goes up"
+                          "label": "It goes up",
+                          "mc": "ml.prec_recall"
                         }
                       ],
                       "answer": "down"
@@ -1916,7 +1990,8 @@
                         },
                         {
                           "id": "recall",
-                          "label": "Recall"
+                          "label": "Recall",
+                          "mc": "ml.prec_recall"
                         }
                       ],
                       "answer": "precision"
@@ -2822,7 +2897,8 @@
                           },
                           {
                             "id": "up",
-                            "label": "It goes up"
+                            "label": "It goes up",
+                            "mc": "ml.prec_recall"
                           }
                         ],
                         "answer": "down",
@@ -2867,7 +2943,8 @@
                           },
                           {
                             "id": "recall",
-                            "label": "Recall"
+                            "label": "Recall",
+                            "mc": "ml.prec_recall"
                           }
                         ],
                         "answer": "precision",

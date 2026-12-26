@@ -9,6 +9,11 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-1nf": "Make a table first normal form by giving every cell exactly one value.",
+          "ch-2nf": "Find a partial dependency on part of a composite key and split it out (2NF).",
+          "ch-3nf": "Find a transitive dependency through a non-key column and split it out (3NF)."
+        },
         "misconceptions": {
           "nf.list_cell": {
             "label": "Storing several values in one cell",

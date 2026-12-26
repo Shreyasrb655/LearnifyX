@@ -9,6 +9,11 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-logic-props": "Make statements with ∧, ∨, ¬ and → true by changing objects in a world.",
+          "ch-logic-quant": "Decide whether ∀ and ∃ statements hold, and find the one object that breaks ∀.",
+          "ch-logic-trap": "Translate 'every' with → and 'some' with ∧, and spot the wrong connective."
+        },
         "misconceptions": {
           "logic.false_if": {
             "label": "Thinking an implication with a false \"if\" is false",
@@ -464,6 +469,169 @@
                 }
               ]
             }
+          },
+          "logic.neg_quant": {
+            "label": "Thinking \"not for all\" means \"for none\"",
+            "explain": "∀x Blue(x) fails as soon as ONE object is not blue. So ¬∀x Blue(x) is ∃x ¬Blue(x), not ∀x ¬Blue(x).",
+            "lesson": {
+              "title": "Mini-lesson: one counterexample is enough",
+              "scene": {
+                "kind": "logic_world",
+                "config": {
+                  "objects": [
+                    {
+                      "id": "a",
+                      "size": "big",
+                      "color": "blue",
+                      "shape": "circle"
+                    },
+                    {
+                      "id": "b",
+                      "size": "small",
+                      "color": "blue",
+                      "shape": "square"
+                    },
+                    {
+                      "id": "c",
+                      "size": "big",
+                      "color": "red",
+                      "shape": "circle"
+                    },
+                    {
+                      "id": "d",
+                      "size": "small",
+                      "color": "blue",
+                      "shape": "square"
+                    },
+                    {
+                      "id": "e",
+                      "size": "big",
+                      "color": "green",
+                      "shape": "circle"
+                    },
+                    {
+                      "id": "f",
+                      "size": "small",
+                      "color": "blue",
+                      "shape": "circle"
+                    }
+                  ],
+                  "statements": [
+                    {
+                      "id": "q1",
+                      "src": "exists x Triangle(x)"
+                    },
+                    {
+                      "id": "q2",
+                      "src": "forall x Blue(x)"
+                    },
+                    {
+                      "id": "q3",
+                      "src": "!forall x Blue(x)"
+                    }
+                  ],
+                  "tools": [
+                    "color",
+                    "shape",
+                    "pick"
+                  ]
+                }
+              },
+              "missions": [
+                {
+                  "id": "mc-nq-1",
+                  "arc": "discover",
+                  "goal": "Leave just one non-blue object, so ∀x Blue(x) stays false.",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "setTool",
+                      "tool": "color"
+                    }
+                  ],
+                  "success": {
+                    "all": [
+                      {
+                        "path": "truth.q2",
+                        "op": "falsy"
+                      },
+                      {
+                        "path": "nonBlueCount",
+                        "op": "eq",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "path": "nonBlueCount",
+                        "op": "gte",
+                        "value": 3
+                      },
+                      "edge": true,
+                      "line": "Now even more objects are not blue. One non-blue object is already enough to break ∀.",
+                      "highlight": [
+                        "obj-c"
+                      ]
+                    }
+                  ],
+                  "steve": {
+                    "start": "Quick fix. Two objects are not blue. Paint one of them blue, and watch ∀x Blue(x).",
+                    "success": "Still false, with a single non-blue object. One counterexample is all ∀ needs to fail.",
+                    "hint": "Tap the red circle c to paint it blue."
+                  },
+                  "hint_target": "obj-c",
+                  "demo": {
+                    "tap": "obj-c"
+                  }
+                },
+                {
+                  "id": "mc-nq-2",
+                  "arc": "apply",
+                  "goal": "Pick the object that makes ¬∀x Blue(x) true.",
+                  "on_start": {
+                    "type": "setTool",
+                    "tool": "pick"
+                  },
+                  "success": {
+                    "path": "pickedIsNotBlue",
+                    "op": "truthy"
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "all": [
+                          {
+                            "path": "picked",
+                            "op": "truthy"
+                          },
+                          {
+                            "path": "pickedIsNotBlue",
+                            "op": "falsy"
+                          }
+                        ]
+                      },
+                      "line": "That one is blue. ¬∀ is made true by an object that is NOT blue.",
+                      "highlight": [
+                        "obj-e"
+                      ]
+                    }
+                  ],
+                  "steve": {
+                    "start": "Now pick the witness: the one object that makes \"not everything is blue\" true.",
+                    "success": "e is green, so not everything is blue: ∃x ¬Blue(x). Back to your lesson!",
+                    "hint": "Find the one object that is not blue."
+                  },
+                  "hint_target": "obj-e",
+                  "demo": {
+                    "tap": "obj-e"
+                  }
+                }
+              ]
+            }
           }
         },
         "triggers": [
@@ -876,7 +1044,8 @@
                         },
                         {
                           "id": "all",
-                          "label": "All of them"
+                          "label": "All of them",
+                          "mc": "logic.neg_quant"
                         }
                       ],
                       "answer": "one"
@@ -908,7 +1077,8 @@
                         },
                         {
                           "id": "forall-not",
-                          "label": "∀x ¬Blue(x)"
+                          "label": "∀x ¬Blue(x)",
+                          "mc": "logic.neg_quant"
                         }
                       ],
                       "answer": "exists-not"
@@ -1628,7 +1798,8 @@
                         },
                         {
                           "id": "forall-not",
-                          "label": "∀x ¬Blue(x)"
+                          "label": "∀x ¬Blue(x)",
+                          "mc": "logic.neg_quant"
                         }
                       ],
                       "answer": "exists-not"
@@ -1855,7 +2026,8 @@
                         },
                         {
                           "id": "all",
-                          "label": "All of them"
+                          "label": "All of them",
+                          "mc": "logic.neg_quant"
                         }
                       ],
                       "answer": "one"
@@ -2693,7 +2865,8 @@
                         },
                         {
                           "id": "all",
-                          "label": "All of them"
+                          "label": "All of them",
+                          "mc": "logic.neg_quant"
                         }
                       ],
                       "answer": "one"
@@ -2725,7 +2898,8 @@
                         },
                         {
                           "id": "forall-not",
-                          "label": "∀x ¬Blue(x)"
+                          "label": "∀x ¬Blue(x)",
+                          "mc": "logic.neg_quant"
                         }
                       ],
                       "answer": "exists-not"
@@ -4134,7 +4308,8 @@
                           },
                           {
                             "id": "all",
-                            "label": "All of them"
+                            "label": "All of them",
+                            "mc": "logic.neg_quant"
                           }
                         ],
                         "answer": "one",
@@ -4196,7 +4371,8 @@
                           },
                           {
                             "id": "forall-not",
-                            "label": "∀x ¬Blue(x)"
+                            "label": "∀x ¬Blue(x)",
+                            "mc": "logic.neg_quant"
                           }
                         ],
                         "answer": "exists-not",

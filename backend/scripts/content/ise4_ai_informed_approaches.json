@@ -9,6 +9,11 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-inf-fgh": "Work out f = g + h and pick the cell A* expands next.",
+          "ch-inf-guess": "Compare how many cells A*, greedy and zero-h search explore, and their costs.",
+          "ch-inf-lie": "Tell an admissible heuristic from one that overestimates, and see how it breaks A*."
+        },
         "misconceptions": {
           "inf.admissible": {
             "label": "Thinking h may overestimate the real cost",

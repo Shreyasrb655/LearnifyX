@@ -9,6 +9,11 @@
       "difficulty": "BEGINNER",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-files": "Find the update, insert and delete problems that copies of the same data cause.",
+          "ch-levels": "Place a change on the external, conceptual or internal schema level it belongs to.",
+          "ch-models": "Compare how the hierarchical and relational models store a course with many students."
+        },
         "misconceptions": {
           "db.copies": {
             "label": "Thinking copies of the same fact are harmless",

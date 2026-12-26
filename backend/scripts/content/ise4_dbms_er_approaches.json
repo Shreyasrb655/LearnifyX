@@ -9,6 +9,11 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-keys": "Find a candidate key: the smallest set of columns that names every row once.",
+          "ch-er": "Read and build entities, relationships, cardinality and a weak entity in an ER diagram.",
+          "ch-map": "Turn an ER diagram into tables, placing foreign keys for 1:N and M:N relationships."
+        },
         "misconceptions": {
           "er.superkey": {
             "label": "Calling any unique set of columns a key",
@@ -196,6 +201,44 @@
                       "type": "@clear"
                     }
                   ]
+                }
+              ]
+            }
+          },
+          "er.weak_entity": {
+            "label": "Marking the owner entity as weak",
+            "explain": "A weak entity cannot be named on its own: \"installment 3\" means nothing without its loan. Loan has its own key, loan_no, so Loan is strong.",
+            "lesson": {
+              "title": "Mini-lesson: which one cannot stand alone?",
+              "scene": {
+                "kind": "er_build"
+              },
+              "missions": [
+                {
+                  "id": "mc-we-1",
+                  "arc": "apply",
+                  "goal": "Mark the entity that needs its loan to be identified.",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "showWeak"
+                    }
+                  ],
+                  "success": {
+                    "path": "weakMarked",
+                    "op": "truthy"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Ask of each one: can I name it without the other? Installment 3 of WHICH loan?",
+                    "success": "Installment is weak: its number only means something together with loan_no. Back to your lesson!",
+                    "hint": "Mark Installment, the one that needs the loan."
+                  },
+                  "hint_target": "shape-installment",
+                  "demo": {
+                    "tap": "shape-installment"
+                  }
                 }
               ]
             }
@@ -455,7 +498,8 @@
                       "chips": [
                         {
                           "id": "yes",
-                          "label": "Yes"
+                          "label": "Yes",
+                          "mc": "er.weak_entity"
                         },
                         {
                           "id": "no",
@@ -463,6 +507,9 @@
                         }
                       ],
                       "answer": "no"
+                    },
+                    "reject_mc": {
+                      "markWeak": "er.weak_entity"
                     }
                   },
                   {
@@ -1157,7 +1204,8 @@
                       "chips": [
                         {
                           "id": "yes",
-                          "label": "Yes"
+                          "label": "Yes",
+                          "mc": "er.weak_entity"
                         },
                         {
                           "id": "no",
@@ -1180,6 +1228,9 @@
                       ],
                       "answer": "a",
                       "explain": "A weak entity is identified through its owner: seq_no names an installment only within one loan."
+                    },
+                    "reject_mc": {
+                      "markWeak": "er.weak_entity"
                     }
                   }
                 ]
@@ -1764,7 +1815,8 @@
                       "chips": [
                         {
                           "id": "yes",
-                          "label": "Yes"
+                          "label": "Yes",
+                          "mc": "er.weak_entity"
                         },
                         {
                           "id": "no",
@@ -1772,6 +1824,9 @@
                         }
                       ],
                       "answer": "no"
+                    },
+                    "reject_mc": {
+                      "markWeak": "er.weak_entity"
                     }
                   },
                   {
@@ -2583,7 +2638,8 @@
                         "chips": [
                           {
                             "id": "yes",
-                            "label": "Yes"
+                            "label": "Yes",
+                            "mc": "er.weak_entity"
                           },
                           {
                             "id": "no",

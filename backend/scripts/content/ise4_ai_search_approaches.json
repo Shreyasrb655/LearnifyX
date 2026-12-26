@@ -9,6 +9,11 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-search-map": "Turn a route problem into states, actions and a goal on a map.",
+          "ch-search-run": "Predict which node BFS and DFS expand next from their frontier.",
+          "ch-search-ucs": "Pick the next node in uniform-cost search by the lowest path cost so far."
+        },
         "misconceptions": {
           "search.fewest": {
             "label": "Thinking the fewest steps is the cheapest path",

@@ -9,6 +9,11 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-bayes-count": "Find P(sick | positive) by counting the sick people among everyone who tested positive.",
+          "ch-bayes-prior": "Predict how the prior, sensitivity and false-positive rate change P(sick | positive).",
+          "ch-bayes-rare": "Explain why a positive test for a rare disease often means the person is healthy."
+        },
         "misconceptions": {
           "bayes.inverse": {
             "label": "Confusing P(sick | +) with P(+ | sick)",

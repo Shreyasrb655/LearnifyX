@@ -361,6 +361,18 @@ export function validateApproaches(a, where, errors, scene) {
     if ((m.lesson.missions ?? []).some((s) => (s?.kind ?? 'mission') !== 'mission')) errors.push(`${mw}: a mini-lesson is 1-2 missions`);
     return undefined;
   });
+  // Phase 3: one objective for each chapter (idea) of the lesson, said at the start of that chapter in every approach.
+  if (a.objectives !== undefined) {
+    if (!isObj(a.objectives)) err('objectives must map chapter ids to one line each');
+    else {
+      Object.entries(a.objectives).forEach(([id, line]) => {
+        if (scene?.chapters && !scene.chapters.some((c) => c.id === id)) err(`objectives: "${id}" is not a chapter of the lesson`);
+        if (!isStr(line) || words(line) > 15) err(`objectives.${id}: one line of at most 15 words`);
+        else if (!/^[A-Z][a-z]+\b/.test(line) || /^(Learn|Understand|Know|Study)\b/.test(line)) err(`objectives.${id}: start with what the student will do (not "Learn ...")`);
+      });
+      (scene?.chapters ?? []).forEach((c) => { if (!isStr(a.objectives[c.id])) err(`objectives: chapter "${c.id}" has none`); });
+    }
+  }
   if (a.triggers !== undefined && !Array.isArray(a.triggers)) err('triggers must be an array');
   else if (a.triggers !== undefined && scene) {
     a.triggers.forEach((t, i) => {

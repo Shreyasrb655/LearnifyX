@@ -9,6 +9,14 @@
       "difficulty": "INTERMEDIATE",
       "approaches": {
         "version": 1,
+        "objectives": {
+          "ch-tables": "Name the tuple, attribute, primary key and foreign key in a real table.",
+          "ch-filter": "Choose rows with WHERE and columns with SELECT, and predict the result.",
+          "ch-join": "Match each employee to their department with a JOIN on the shared key.",
+          "ch-sets": "Combine two results with UNION, INTERSECT and EXCEPT and predict the rows.",
+          "ch-agg": "Group rows, compute one aggregate per group, and filter groups with HAVING.",
+          "ch-order": "Put a query's clauses in the order SQL runs them, and sort with ORDER BY."
+        },
         "misconceptions": {
           "sql.where_having": {
             "label": "Filtering groups with WHERE instead of HAVING",
@@ -173,6 +181,109 @@
                       ]
                     }
                   ]
+                }
+              ]
+            }
+          },
+          "sql.order_dir": {
+            "label": "Mixing up ASC and DESC in ORDER BY",
+            "explain": "ASC sorts from the lowest value up; DESC from the highest down. The rows stay the same; only their positions change.",
+            "lesson": {
+              "title": "Mini-lesson: same rows, new order",
+              "scene": {
+                "kind": "sql_order"
+              },
+              "missions": [
+                {
+                  "id": "mc-od-1",
+                  "arc": "discover",
+                  "goal": "Sort with ASC and read which department comes first.",
+                  "on_start": [
+                    {
+                      "type": "@init"
+                    },
+                    {
+                      "type": "play"
+                    },
+                    {
+                      "type": "tick"
+                    },
+                    {
+                      "type": "tick"
+                    },
+                    {
+                      "type": "tick"
+                    },
+                    {
+                      "type": "tick"
+                    },
+                    {
+                      "type": "tick"
+                    },
+                    {
+                      "type": "tick"
+                    }
+                  ],
+                  "success": {
+                    "path": "sortDir",
+                    "op": "eq",
+                    "value": "asc"
+                  },
+                  "steve": {
+                    "start": "Quick fix. Sort with ASC and read the result from the top.",
+                    "success": "ASC: Engineering, 56,500, comes first. Lowest average at the top.",
+                    "hint": "Tap ASC."
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "path": "sortDir",
+                        "op": "eq",
+                        "value": "desc"
+                      },
+                      "edge": true,
+                      "line": "That is DESC, highest first. Try ASC to see the other way round.",
+                      "highlight": [
+                        "sort-asc"
+                      ]
+                    }
+                  ],
+                  "hint_target": "sort-asc",
+                  "demo": {
+                    "tap": "sort-asc"
+                  }
+                },
+                {
+                  "id": "mc-od-2",
+                  "arc": "apply",
+                  "goal": "Now flip it to DESC and watch the same rows swap.",
+                  "success": {
+                    "path": "sortDir",
+                    "op": "eq",
+                    "value": "desc"
+                  },
+                  "wrong": [
+                    {
+                      "when": {
+                        "path": "sortDir",
+                        "op": "falsy"
+                      },
+                      "edge": true,
+                      "line": "No direction now, so the order is not guaranteed. Pick DESC.",
+                      "highlight": [
+                        "sort-desc"
+                      ]
+                    }
+                  ],
+                  "steve": {
+                    "start": "Now DESC. Same two rows: watch them change places.",
+                    "success": "DESC: Research, 59,500, is on top now. Same rows, highest first. Back to your lesson!",
+                    "hint": "Tap DESC."
+                  },
+                  "hint_target": "sort-desc",
+                  "demo": {
+                    "tap": "sort-desc"
+                  }
                 }
               ]
             }
@@ -1053,6 +1164,19 @@
                       "tap": "sort-desc"
                     },
                     "wrong": [
+                      {
+                        "when": {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "asc"
+                        },
+                        "edge": true,
+                        "line": "ASC puts the lowest average first. The report wants the highest first.",
+                        "highlight": [
+                          "sort-desc"
+                        ],
+                        "mc": "sql.order_dir"
+                      },
                       {
                         "when": {
                           "path": "aliasWhere",
@@ -2544,6 +2668,19 @@
                     "wrong": [
                       {
                         "when": {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "asc"
+                        },
+                        "edge": true,
+                        "line": "ASC puts the lowest average first. The report wants the highest first.",
+                        "highlight": [
+                          "sort-desc"
+                        ],
+                        "mc": "sql.order_dir"
+                      },
+                      {
+                        "when": {
                           "path": "aliasWhere",
                           "op": "truthy"
                         },
@@ -3506,7 +3643,8 @@
                         "line": "ASC puts the lowest first. Arjun wants highest first.",
                         "highlight": [
                           "sort-desc"
-                        ]
+                        ],
+                        "mc": "sql.order_dir"
                       }
                     ]
                   },
@@ -4156,6 +4294,60 @@
                         ],
                         "answer": "from",
                         "explain": "FROM builds the rows; SELECT runs near the end."
+                      },
+                      {
+                        "id": "o2",
+                        "prompt": "ORDER BY avg_salary DESC: which department is on top?",
+                        "setup": [
+                          {
+                            "type": "@init"
+                          },
+                          {
+                            "type": "play"
+                          },
+                          {
+                            "type": "tick"
+                          },
+                          {
+                            "type": "tick"
+                          },
+                          {
+                            "type": "tick"
+                          },
+                          {
+                            "type": "tick"
+                          },
+                          {
+                            "type": "tick"
+                          },
+                          {
+                            "type": "tick"
+                          },
+                          {
+                            "type": "setSort",
+                            "dir": "desc"
+                          }
+                        ],
+                        "chips": [
+                          {
+                            "id": "research",
+                            "label": "Research, 59,500"
+                          },
+                          {
+                            "id": "eng",
+                            "label": "Engineering, 56,500",
+                            "mc": "sql.order_dir"
+                          }
+                        ],
+                        "answer": "research",
+                        "explain": "DESC starts from the highest average, so Research comes first. ASC would put Engineering on top.",
+                        "check": {
+                          "path": "finalOrder",
+                          "value": [
+                            "Research",
+                            "Engineering"
+                          ]
+                        }
                       }
                     ]
                   }
