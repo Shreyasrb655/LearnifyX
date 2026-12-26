@@ -77,10 +77,10 @@ function SqlAggregateScene({ state, dispatch, derived }) {
                     )}
                   </div>
                   {(countStar || countCol) && (
-                    <p data-scene-id={`counts-${g.id}`} className="mt-2 font-mono text-xs text-scene-ink">
-                      {countStar && <span className="mr-3">COUNT(*) <b className="topic-num">{g.countStar}</b></span>}
-                      {countCol && <span>COUNT(e.salary) <b className="topic-num">{g.countCol}</b></span>}
-                    </p>
+                    <dl data-scene-id={`counts-${g.id}`} className="mt-2 space-y-0.5 font-mono text-xs text-scene-ink">
+                      {countStar && <div className="flex justify-between gap-2"><dt>COUNT(*)</dt><dd className="text-base font-bold">{g.countStar}</dd></div>}
+                      {countCol && <div className="flex justify-between gap-2"><dt>COUNT(e.salary)</dt><dd className="text-base font-bold">{g.countCol}</dd></div>}
+                    </dl>
                   )}
                   {agg && agg !== 'avg' && (
                     <p data-scene-id={`value-${g.id}`} className="mt-auto pt-3 text-xs font-bold uppercase tracking-wide text-scene-ink-soft">{agg} <b className="topic-num block normal-case">{fmt(g.value)}</b></p>
