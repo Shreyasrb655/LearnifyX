@@ -7,7 +7,7 @@ import { ROOT } from './env.mjs';
 
 export const EXPECTED = {
   unit: {
-    total: 330, // 309, plus 16 Phase 3 rule tests, plus 5 Phase 2 tests (P2-03 to P2-07)
+    total: 331, // 309, plus 17 Phase 3 rule tests, plus 5 Phase 2 tests (P2-03 to P2-07)
     // Loaded through tests/unit/existing.test.mjs.
     files: {
       'backend/scripts/test_personalise.mjs': 19,
@@ -15,7 +15,7 @@ export const EXPECTED = {
       'frontend/src/components/lessonFlow/lessonFlow.test.mjs': 13,
       'frontend/src/components/lessonWidgets/logic.test.mjs': 13,
       'frontend/src/components/evaluation/coachLines.test.mjs': 5,
-      'frontend/src/components/scene/approach/assist.test.mjs': 9,
+      'frontend/src/components/scene/approach/assist.test.mjs': 10,
       'frontend/src/components/scene/approach/teach.test.mjs': 7,
     },
   },

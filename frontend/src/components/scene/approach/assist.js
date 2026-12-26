@@ -31,14 +31,21 @@ export function countMistake(memo, key) {
   return { memo: { ...(memo ?? {}), [key]: count }, count };
 }
 
-/** The easier way to start, and the other ways to learn this topic, for the choice after the third time. */
-export function choicesFor({ approach, variant = null, available = [] } = {}) {
+/**
+ * What the student may pick after the third time. idea: the lesson chapter they are stuck in (approachPlan.js ideaOf), or
+ * null in a recap, which has no chapter for one idea. P3-01: "Show me every step" and "Try another way" open THAT idea,
+ * taught another way, for this visit only: never another chapter, and never a change of the student's own approach.
+ */
+export function choicesFor({ approach, variant = null, available = [], idea = null } = {}) {
   const out = [];
-  // The simplest start is the full worked example: a student already on it gets "show me again" instead.
-  const onFull = approach === 'worked_example' && !variant;
-  out.push(onFull ? { id: 'again', label: 'Show me again' } : { id: 'simpler', label: 'Show me every step', approach: 'worked_example' });
-  const other = ['discovery', 'story', 'recap_drill', 'problem_first'].find((a) => a !== approach && a !== 'worked_example' && available.includes(a));
-  if (other) out.push({ id: 'other', label: 'Try another way', approach: other });
+  if (idea) {
+    // The simplest start is the full worked example: a student already on it gets "show me again" instead.
+    const onFull = approach === 'worked_example' && !variant;
+    out.push(onFull ? { id: 'again', label: 'Show me again' } : { id: 'simpler', label: 'Show me every step', approach: 'worked_example', idea });
+    // Never the recap: it has no chapter for one idea.
+    const other = ['discovery', 'story', 'problem_first'].find((a) => a !== approach && available.includes(a));
+    if (other) out.push({ id: 'other', label: 'Try another way', approach: other, idea });
+  }
   out.push({ id: 'topic', label: 'Leave it for now' });
   out.push({ id: 'retry', label: 'I\'ll try again' });
   return out;
@@ -50,7 +57,7 @@ export function choicesFor({ approach, variant = null, available = [] } = {}) {
  *   mini-lesson ran in this visit; hint: the step's hint; hasDemo: the step has a ghost-hand demo; check: Check yourself.
  * Returns null (no help: a check) or { level, say: [lines], worked: 'mini-lesson' | 'demo' | null, choices: [] | [...] }.
  */
-export function helpFor(count, { line = null, mc = null, remediated = new Set(), hint = null, hasDemo = false, check = false, approach = 'discovery', variant = null, available = [] } = {}) {
+export function helpFor(count, { line = null, mc = null, remediated = new Set(), hint = null, hasDemo = false, check = false, approach = 'discovery', variant = null, available = [], idea = null } = {}) {
   if (check) return null;
   const n = Math.max(1, count | 0);
   const once = mc && remediated.has(mc.id);
@@ -60,5 +67,5 @@ export function helpFor(count, { line = null, mc = null, remediated = new Set(),
     const worked = mc?.chapter ? 'mini-lesson' : hasDemo ? 'demo' : null;
     return { level: LEVEL.REASON, say: [line, reason].filter(Boolean), worked, choices: [] };
   }
-  return { level: LEVEL.CHOICE, say: [line, mc?.explain ?? null].filter(Boolean), worked: null, choices: choicesFor({ approach, variant, available }) };
+  return { level: LEVEL.CHOICE, say: [line, mc?.explain ?? null].filter(Boolean), worked: null, choices: choicesFor({ approach, variant, available, idea }) };
 }

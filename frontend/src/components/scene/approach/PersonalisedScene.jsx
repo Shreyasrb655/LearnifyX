@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { personaliseService } from '../../../services/personaliseService';
 import { useAuth } from '../../../hooks/useAuth';
 import SceneLesson from '../SceneLesson';
@@ -11,6 +11,8 @@ import { APPROACH_META, availableApproaches, buildCheck, buildPlan, chapterOf } 
 // scene engine on it. The student can switch approach or turn on exam-revision mode from the header.
 // If the server can't be reached the lesson still opens, as discovery.
 // ?chapter=<id> opens the lesson at one idea, ?check=1 opens "Check yourself" (links from "What to do next").
+// ?chapter=<id>&help=<approach> (P3-01): the help after a repeated mistake, that one idea taught another way for this visit
+// only. The student's own approach is not changed and nothing is sent to the server; Back returns to where they were.
 
 const revisionKey = (userId) => `learnifyx.revision.${userId ?? 'anon'}`;
 const readRevision = (userId) => {
@@ -23,6 +25,8 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   const [revision, setRevision] = useState(() => readRevision(userId));
   const [state, setState] = useState({ status: 'loading', data: null });
   const [busy, setBusy] = useState(false);
+  // P3-01: where the student was when they asked for help (see onHelp).
+  const [resumeAt, setResumeAt] = useState(null);
   const [params, setParams] = useSearchParams();
 
   const applyData = useCallback((data) => {
@@ -41,11 +45,15 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
 
   // The link the student has gone on from: the lesson takes it out of the address, the router still knows it.
   const leftLink = useRef(null);
-  const at = useLocation().key; // the same link pressed again opens it again
+  const location = useLocation();
+  const at = location.key; // the same link pressed again opens it again
+  const navigate = useNavigate();
   const onLeftLink = useCallback(() => { leftLink.current = at; }, [at]);
 
   const onSwitch = useCallback(async (approach) => {
-    if (approach === 'recap_drill' || leftLink.current === at) setParams({}, { replace: true });
+    // The switcher opens the approach at its own place: a help visit (P3-01) ends here too.
+    if (approach === 'recap_drill' || leftLink.current === at || params.get('help')) setParams({}, { replace: true });
+    setResumeAt(null);
     setBusy(true);
     try {
       applyData(await personaliseService.switchApproach(topic.id, approach));
@@ -54,7 +62,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     } finally {
       setBusy(false);
     }
-  }, [topic.id, applyData, setParams, at]);
+  }, [topic.id, applyData, setParams, at, params]);
 
   const onRevision = useCallback(async (on) => {
     if (on || leftLink.current === at) setParams({}, { replace: true }); // like a switch to the recap: a link to one idea would keep showing that idea
@@ -76,16 +84,34 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   const checking = Boolean(check) && params.get('check') === '1';
   const lessonPlan = useMemo(() => buildPlan(lesson, approach, SCENES, { variant }), [lesson, approach, variant]);
   const idea = checking ? null : params.get('chapter');
+  // P3-01: a help visit. An unknown approach, or one this lesson does not have (or the recap, which has no chapter for one idea): ignored.
+  const helpWanted = params.get('help');
+  const help = idea && !checking && helpWanted !== 'recap_drill' && canRun.includes(helpWanted) && (lesson.scene?.chapters ?? []).some((c) => c.id === idea) ? helpWanted : null;
   // A recap has no chapter for one idea: a link to an idea shows it as a worked example then, for this visit only.
   const oneIdea = Boolean(idea) && lessonPlan.approach === 'recap_drill' && (lesson.scene?.chapters ?? []).some((c) => c.id === idea);
-  const plan = useMemo(() => (checking ? check : oneIdea ? buildPlan(lesson, 'worked_example', SCENES) : lessonPlan), [checking, check, oneIdea, lesson, lessonPlan]);
+  const helpPlan = useMemo(() => (help ? buildPlan(lesson, help, SCENES, { variant: null }) : null), [help, lesson]);
+  const plan = useMemo(() => (checking ? check : helpPlan ?? (oneIdea ? buildPlan(lesson, 'worked_example', SCENES) : lessonPlan)), [checking, check, helpPlan, oneIdea, lesson, lessonPlan]);
   const startAt = idea ? chapterOf(lesson, plan, idea) : -1;
   // "What to do next" asks the server after every step has been saved (an earlier one can be the slower one).
   const lastStep = useRef(null);
   const saved = useCallback(() => lastStep.current, []);
 
+  // P3-01: where the student was when they asked for help, so coming back opens that approach, chapter and step with the scene
+  // as it was. In memory only (after a refresh the chapter starts again). The lesson takes it once (onResumed).
+  const onHelp = useCallback((helpApproach, helpIdea, here) => {
+    setResumeAt({ approach, variant, ...here });
+    setParams({ chapter: helpIdea, help: helpApproach }, { state: { help: true } }); // a new history entry: Back returns too
+  }, [approach, variant, setParams]);
+  const helpBack = useCallback(() => {
+    if (location.state?.help) navigate(-1);
+    else setParams({}, { replace: true }); // the help was opened by a link or a refresh lost the entry before it: the student's own place
+  }, [location.state, navigate, setParams]);
+  const onResumed = useCallback(() => setResumeAt(null), []);
+  const resume = !help && !checking && resumeAt?.approach === approach && resumeAt?.variant === variant ? resumeAt : null;
+
   const personal = useMemo(() => data && ({
-    choice: oneIdea ? { ...data.choice, approach: plan.approach, variant: null, reason: 'Steve shows you this idea first, then you try it' } : data.choice,
+    choice: help ? { ...data.choice, approach: plan.approach, variant: null, reason: help === 'worked_example' ? 'Steve shows you this idea step by step' : 'The same idea, taught another way' }
+      : oneIdea ? { ...data.choice, approach: plan.approach, variant: null, reason: 'Steve shows you this idea first, then you try it' } : data.choice,
     recommended: data.recommended,
     available: (data.available ?? []).filter((a) => canRun.includes(a.approach)),
     revision,
@@ -93,12 +119,15 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     onSwitch,
     onRevision,
     onLeftLink,
+    onHelp: help ? null : onHelp, // no help visit from inside a help visit: its own choices restart the chapter or go back
+    help: help ? { approach: help, back: helpBack } : null,
+    onResumed,
     canCheck: Boolean(check),
     saved,
     onMission: (evt) => { const sent = personaliseService.mission(topic.id, evt).catch(() => null); lastStep.current = Promise.all([lastStep.current, sent]); return sent; },
     onMissionUnload: (evt) => personaliseService.missionOnUnload(topic.id, evt),
     onMisconception: (evt) => personaliseService.misconception(topic.id, evt),
-  }), [data, canRun, revision, busy, onSwitch, onRevision, onLeftLink, topic.id, check, saved, oneIdea, plan.approach]);
+  }), [data, canRun, revision, busy, onSwitch, onRevision, onLeftLink, onHelp, help, helpBack, onResumed, topic.id, check, saved, oneIdea, plan.approach]);
 
   if (state.status === 'loading') {
     return (
@@ -108,6 +137,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
       </div>
     );
   }
-  const key = checking || startAt >= 0 ? `${topic.id}:${checking ? 'check' : approach}:${at}` : `${topic.id}:${approach}:${variant ?? ''}`;
-  return <SceneLesson key={key} topic={topic} lesson={lesson} mastery={mastery} test={test} plan={plan} personal={personal} startAt={startAt >= 0 ? startAt : null} />;
+  // help and the variant are in the key: guided to full worked example keeps the approach's name, and must still open a new lesson.
+  const key = checking || startAt >= 0 ? `${topic.id}:${checking ? 'check' : help ? `help-${help}` : approach}:${help ? '' : variant ?? ''}:${at}` : `${topic.id}:${approach}:${variant ?? ''}`;
+  return <SceneLesson key={key} topic={topic} lesson={lesson} mastery={mastery} test={test} plan={plan} personal={personal} startAt={startAt >= 0 ? startAt : null} resume={resume} />;
 }

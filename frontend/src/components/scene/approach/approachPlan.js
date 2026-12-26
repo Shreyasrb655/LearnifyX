@@ -159,6 +159,12 @@ export const chapterOf = (lesson, plan, idea) => {
   return plan.chapters.length === all.length ? all.findIndex((c) => c.id === idea) : -1;
 };
 
+/** The other direction of chapterOf: the lesson chapter (the idea) that chapter i of this plan teaches, or null (a recap or drill). */
+export const ideaOf = (lesson, plan, i) => {
+  const all = lesson?.scene?.chapters ?? [];
+  return plan?.chapters?.length === all.length ? all[i]?.id ?? null : null;
+};
+
 /** The misconception a predict chip fires: the chip's own mc, else a discovery trigger. */
 export function chipMisconception(plan, mission, chip) {
   if (!chip || chip.id === mission?.predict?.answer) return null;

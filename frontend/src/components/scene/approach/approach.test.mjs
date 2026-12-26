@@ -35,7 +35,7 @@ import * as agentWorld from '../scenes/AgentWorldScene.logic.js';
 import * as logicWorld from '../scenes/LogicWorldScene.logic.js';
 import { SOLUTIONS as DISC_SOLUTIONS, WRONG_MOVES as DISC_WRONG, EXPLORE_ONLY as DISC_EXPLORE } from '../scene.solutions.mjs';
 import {
-  APPROACH_ORDER, buildCheck, GUIDED_INTRO, guidedBeats, applyActions, availableApproaches, buildPlan, chipMisconception, nextMissionIndex, openTheory, specOf, stepKind, trackMisconception, clearMisconception,
+  APPROACH_ORDER, buildCheck, chapterOf, ideaOf, GUIDED_INTRO, guidedBeats, applyActions, availableApproaches, buildPlan, chipMisconception, nextMissionIndex, openTheory, specOf, stepKind, trackMisconception, clearMisconception,
 } from './approachPlan.js';
 
 const SCENES = {
@@ -555,3 +555,30 @@ for (const topic of TOPICS) {
     }
   });
 }
+
+// P3-01: help opens the idea the student is stuck in, in another approach. Every chapter of every approach must name its lesson
+// chapter, and that chapter must be the same one in every other approach; the steps it reuses must come from that chapter.
+test('P3-01: every chapter is the same idea in every approach, and a recap has no idea', () => {
+  const WAYS = ['discovery', 'worked_example', 'problem_first', 'story'];
+  let chapters = 0; let pairs = 0; let reused = 0;
+  for (const topic of TOPICS) {
+    const lesson = { scene: topic.scene, approaches: topic.approaches };
+    const ideas = topic.scene.chapters.map((c) => c.id);
+    const plans = Object.fromEntries(WAYS.map((a) => [a, buildPlan(lesson, a, SCENES)]));
+    for (const a of WAYS) assert.equal(plans[a].approach, a, `${topic.name}: ${a} exists`);
+    ideas.forEach((idea, i) => {
+      chapters += 1;
+      for (const a of WAYS) {
+        assert.equal(ideaOf(lesson, plans[a], i), idea, `${topic.name} ${a} chapter ${i}`);
+        for (const b of WAYS) { assert.equal(chapterOf(lesson, plans[b], ideaOf(lesson, plans[a], i)), i, `${topic.name} ${a} -> ${b} ${idea}`); pairs += 1; }
+        const own = new Set(topic.scene.chapters[i].missions.map((m) => m.id));
+        for (const m of plans[a].chapters[i].missions.filter((x) => x.from)) { assert.ok(own.has(m.from), `${topic.name} ${a} ${m.id} reuses ${m.from}, not in ${idea}`); reused += 1; }
+      }
+    });
+    const recap = buildPlan(lesson, 'recap_drill', SCENES);
+    if (recap.approach === 'recap_drill') recap.chapters.forEach((_, i) => assert.equal(ideaOf(lesson, recap, i), null, `${topic.name} recap ${i}`));
+  }
+  assert.equal(chapters, 36);
+  assert.equal(pairs, 36 * 16);
+  assert.equal(reused, 240);
+});

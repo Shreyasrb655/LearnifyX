@@ -19,7 +19,7 @@ import { cancelSpeech } from './voice/voice';
 import { isVibrant, topicVars } from './topicTheme';
 import { CONFETTI } from './scenes/sceneColors';
 import { CHEER_UPS, judgeMove, nextCheerUp, reactionFor } from './engine/reactions';
-import { applyActions, chipMisconception, clearMisconception, nextMissionIndex, openTheory, PLAYER_KINDS, specOf, stepKind, trackMisconception } from './approach/approachPlan';
+import { applyActions, chipMisconception, clearMisconception, ideaOf, nextMissionIndex, openTheory, PLAYER_KINDS, specOf, stepKind, trackMisconception } from './approach/approachPlan';
 import { DrillCard, MiniLessonBanner, RecapSummary, StoryFrame, StoryPanels, StoryStrip, WorkedPlayer } from './approach/Players';
 import ApproachBar from './approach/ApproachBar';
 import NextSteps from './approach/NextSteps';
@@ -75,7 +75,7 @@ function SteveDrawer({ topic, onClose }) {
   );
 }
 
-export default function SceneLesson({ topic, lesson, mastery, test, plan = null, personal = null, startAt = null }) {
+export default function SceneLesson({ topic, lesson, mastery, test, plan = null, personal = null, startAt = null, resume = null }) {
   const chapters = useMemo(() => plan?.chapters ?? usableChapters(lesson.scene), [plan, lesson.scene]);
   const approach = plan?.approach ?? 'discovery';
   const check = Boolean(plan?.check);
@@ -106,7 +106,12 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const replay = useRef(false);
   const hasTest = (test.visual_question_count ?? 0) > 0; // not every topic has a topic test
   // Resume at the start of the saved chapter (a chapter's scene state isn't saved, so its missions replay).
-  const [view, setView] = useState(() => (startAt != null ? { chapter: startAt, mission: 0, phase: 'mission' }
+  // P3-01: back from a help visit: the chapter and step the student left (resume, from PersonalisedScene), once.
+  // Read when this lesson starts only: the lesson that asked for the help can still be on the screen for a moment while the address changes.
+  const [resumed] = useState(() => (resume?.snaps?.[resume.chapter] && !resume.snaps[resume.chapter].done && chapters[resume.chapter] ? resume : null));
+  const resumeSnap = resumed ? resumed.snaps[resumed.chapter] : null;
+  const [view, setView] = useState(() => (resumeSnap ? { chapter: resumed.chapter, mission: resumeSnap.mission, phase: 'mission' }
+    : startAt != null ? { chapter: startAt, mission: 0, phase: 'mission' }
     : finished ? { chapter: chapters.length - 1, mission: 0, phase: 'topic_end' } : { chapter: placeOf(progress, chapters), mission: 0, phase: 'mission' }));
   // A misconception detour runs its mini-lesson chapter in place of the current one, then comes back.
   const detour = view.detour ?? null;
@@ -117,7 +122,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const spec = mission.scene ?? chapter.scene;
   const module = SCENES[spec.kind];
 
-  const [sceneState, setSceneState] = useState(() => module.init(spec.config ?? {}));
+  const [sceneState, setSceneState] = useState(() => (resumeSnap ? resumeSnap.state : module.init(spec.config ?? {})));
   const derived = useMemo(() => module.derive(sceneState), [module, sceneState]);
   const [predict, setPredict] = useState({ pending: false, guess: null });
   const [highlight, setHighlight] = useState([]);
@@ -182,15 +187,18 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   /** What the choice after a repeated mistake may offer: an easier start and the topic's other approaches. */
   const choiceContext = useCallback(() => {
     const p = personalRef.current;
-    return { approach, variant: approach === 'worked_example' ? plan?.variant ?? null : null, available: p?.onSwitch ? (p.available ?? []).map((a) => a.approach) : [] };
-  }, [approach, plan]);
+    const idea = check ? null : ideaOf(lesson, plan, view.chapter);
+    // P3-01: in a help visit its own choices are to see it again, try again or leave: no help visit from inside one.
+    if (p?.help) return { approach: 'worked_example', variant: null, available: [], idea };
+    return { approach, variant: approach === 'worked_example' ? plan?.variant ?? null : null, available: p?.onHelp ? (p.available ?? []).map((a) => a.approach) : [], idea: p?.onHelp ? idea : null };
+  }, [approach, plan, lesson, check, view.chapter]);
   // Docked Steve strip on narrow screens (< 1024px, Tailwind's lg).
   const wide = useMediaQuery('(min-width: 1024px)');
   // B2: the docked Steve strip reports its height so the page can pad by exactly that much.
   const [dockH, setDockH] = useState(0);
   // Where each visited chapter was left this session (scene state + mission), so hopping chapters
   // from the menu never throws away mission progress.
-  const chapterSnaps = useRef({});
+  const chapterSnaps = useRef(resumed ? { ...resumed.snaps } : {});
 
   // Latest values for async handlers and timers.
   const live = useRef({ view, chapter, mission, module, spec, predict, kind, speaking: false });
@@ -199,8 +207,10 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   });
   // Phase 11 bookkeeping: problem-first theory state per chapter, the current mission's clock (for the
   // profile's pace / effectiveness), misconception counts and a pending mini-lesson, drill memory.
-  const theoryCtx = useRef({});
-  const [theoryUi, setTheoryUi] = useState({});
+  const theoryCtx = useRef(resumed ? { ...(resumed.theory ?? {}) } : {});
+  const [theoryUi, setTheoryUi] = useState(() => (resumed ? { ...(resumed.theory ?? {}) } : {}));
+  const onResumed = personal?.onResumed;
+  useEffect(() => { if (resumed) onResumed?.(); }, [resumed, onResumed]); // taken once: the next lesson starts at its own place
   const setTheory = useCallback((i, ctx) => {
     theoryCtx.current[i] = ctx;
     setTheoryUi((t) => ({ ...t, [i]: ctx }));
@@ -330,7 +340,10 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     const now = snapshotChapter();
     if (live.current.view.phase === 'topic_end') replay.current = fresh;
     // Opened by a link to one chapter and going on with another: from now on a refresh opens the student's place, not the link again.
-    if (startAt != null && i !== startAt) { const url = new URL(window.location.href); url.searchParams.delete('chapter'); window.history.replaceState(window.history.state, '', url); personalRef.current?.onLeftLink?.(); }
+    if (startAt != null && i !== startAt) { const url = new URL(window.location.href); url.searchParams.delete('chapter'); url.searchParams.delete('help'); window.history.replaceState(window.history.state, '', url); personalRef.current?.onLeftLink?.(); }
+    // Help waiting for the chapter that is left must not open in the next one.
+    pendingChoice.current = null;
+    pendingDetour.current = null;
     if (fresh) { // from here on everything is played again: nothing counts as done already, and a drill asks all its questions
       const again = chapters.slice(i).flatMap((c) => c.missions.map((m) => m.id));
       for (const k of Object.keys(chapterSnaps.current)) if (Number(k) >= i) delete chapterSnaps.current[k];
@@ -348,6 +361,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     const snap = left?.done && (next < 0 || !now.chapters.includes(ch.id)) ? null : left;
     const sp = specOf(ch, at ?? snap?.mission ?? 0);
     const s = snap ? snap.state : SCENES[sp.kind].init(sp.config ?? {});
+    if (!snap) cleanRun.current = false; // a new idea: full support points at its first step again
     sceneRef.current = s;
     setSceneState(s);
     setPredict({ pending: false, guess: null });
@@ -562,12 +576,18 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     setChoiceOffer(null);
     setHighlight([]);
     const p = personalRef.current;
-    if ((id === 'simpler' || id === 'other') && p?.onSwitch) { p.onSwitch(c.approach); return; }
+    if ((id === 'simpler' || id === 'other') && p?.onHelp && c.idea) {
+      // P3-01: the same idea, taught another way, for this visit. Where the student is now is kept, to come back to.
+      cancelSpeech();
+      snapshotChapter();
+      p.onHelp(c.approach, c.idea, { chapter: live.current.view.chapter, snaps: { ...chapterSnaps.current }, theory: { ...theoryCtx.current } });
+      return;
+    }
     if (id === 'again') { enterChapter(live.current.view.chapter, { fresh: true }); return; }
     if (id === 'topic') { navigate(`/subjects/${topic.subject_id}`); return; }
     mistakes.current = {}; // a fresh try: the ladder starts again
     say(`Okay, your turn. ${live.current.mission.goal}`, { pose: 'point' });
-  }, [choiceOffer, markActivity, enterChapter, navigate, topic.subject_id, say]);
+  }, [choiceOffer, markActivity, enterChapter, navigate, topic.subject_id, say, snapshotChapter]);
   // A pending mini-lesson starts once Steve has finished the line about the wrong move.
   useEffect(() => {
     const t = setInterval(() => {
@@ -611,6 +631,12 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     }
     // This chapter is done; the topic only when no chapter of the plan is missing.
     const now = closeChapter(ch);
+    if (personalRef.current?.help && !check) {
+      // P3-01: a help visit is one idea: at its end the way is back to the lesson, never the next chapter or "Topic complete".
+      setView({ chapter: v.chapter, mission: v.mission, phase: 'chapter_end', next: -1, helpEnd: true });
+      sayAs(react('correct'), `That's ${ch.title}, step by step. Go back to your lesson when you're ready.`);
+      return;
+    }
     const next = chapterAfter(now, chapters, v.chapter, { replay: replay.current });
     setProgress((p) => ({ ...p, maxChapter: Math.max(p.maxChapter ?? 0, next) }));
     if (next >= 0) {
@@ -997,6 +1023,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const nextChapter = useCallback(() => {
     const v = live.current.view;
     if (v.phase !== 'chapter_end') return;
+    if (v.helpEnd) { personalRef.current?.help?.back(); return; }
     const now = known();
     const next = chapterAfter(now, chapters, v.chapter, { replay: replay.current });
     if (next >= 0) { enterChapter(next); return; }
@@ -1006,7 +1033,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // Which chapter "Next chapter" names. Another tab may finish it, or the whole topic, while this one waits here.
   const upNext = view.replay ? view.next : chapterAfter(progress, chapters, view.chapter);
   useEffect(() => {
-    if (finished && view.phase === 'chapter_end' && !view.replay) setView((v) => ({ chapter: v.chapter, mission: v.mission, phase: 'topic_end' }));
+    if (finished && view.phase === 'chapter_end' && !view.replay && !view.helpEnd) setView((v) => ({ chapter: v.chapter, mission: v.mission, phase: 'topic_end' }));
   }, [finished, view]);
 
   const handleIntent = useCallback((intent) => {
@@ -1133,7 +1160,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       : phase === 'why' && mission.why
         ? mission.why.chips.map((c) => ({ id: `why-${c.id}`, label: c.label, onClick: () => answerWhy(c.id) }))
       : phase === 'chapter_end'
-      ? [{ id: 'next', label: `Next chapter: ${chapters[upNext]?.title}`, onClick: nextChapter }]
+      ? [view.helpEnd ? { id: 'help-back', label: 'Back to your lesson', onClick: nextChapter } : { id: 'next', label: `Next chapter: ${chapters[upNext]?.title}`, onClick: nextChapter }]
       : phase === 'mission' && canTeach
         ? [{ id: 'teach', label: 'Teach me first', onClick: () => openTheoryNow('Good call. Theory first, then back to the challenge.') }]
       : null;
@@ -1302,14 +1329,21 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
                   </motion.span>
                 ))}
               </div>
-              {!check && !finished && (
+              {!check && !finished && !view.helpEnd && (
                 <p className="mt-4 text-sm text-scene-ink" data-testid="chapters-left"><b>Still to do in this topic:</b> {chaptersLeft(progress, chapters).map((c) => c.title).join(', ')}</p>
               )}
               <div className="mt-auto pt-6">
-                <button type="button" data-scene-id="next-chapter" data-testid="next-chapter" onClick={nextChapter}
-                  className="scene-primary inline-flex items-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
-                  Next chapter: {chapters[upNext]?.title} <ArrowRight className="h-4 w-4" />
-                </button>
+                {view.helpEnd ? (
+                  <button type="button" data-scene-id="next-chapter" data-testid="help-back-end" onClick={nextChapter}
+                    className="scene-primary inline-flex items-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
+                    Back to your lesson <ArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <button type="button" data-scene-id="next-chapter" data-testid="next-chapter" onClick={nextChapter}
+                    className="scene-primary inline-flex items-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
+                    Next chapter: {chapters[upNext]?.title} <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </motion.div>
           )}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Compass, GraduationCap, BookOpen, Swords, Zap, Star } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Compass, GraduationCap, BookOpen, Swords, Zap, Star } from 'lucide-react';
 import { APPROACH_META, VARIANT_META } from './approachPlan';
 
 // Phase 11 lesson header row: which approach this lesson uses and why (the selector's reason, in
@@ -15,7 +15,7 @@ export default function ApproachBar({ personal, current }) {
   const reasonRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
-  const { choice, recommended, available = [], onSwitch, revision, onRevision, busy } = personal;
+  const { choice, recommended, available = [], onSwitch, revision, onRevision, busy, help = null } = personal;
   const base = APPROACH_META[current] ?? APPROACH_META.discovery;
   // personalise-fixes 1: a variant (guided worked examples) has its own label and blurb.
   const variant = current === 'worked_example' ? choice?.variant ?? null : null;
@@ -65,6 +65,12 @@ export default function ApproachBar({ personal, current }) {
           </button>
         )}
       </div>
+      {help && ( // P3-01: a visit to one idea, taught another way: back to the approach, chapter and step the student left
+        <button type="button" onClick={help.back} data-testid="help-back"
+          className="scene-tool tone-topic inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-scene-accent px-3 py-1 text-sm font-bold text-scene-accent-ink">
+          <ArrowLeft className="h-4 w-4" /> Back to your lesson
+        </button>
+      )}
       <div className="relative shrink-0" ref={ref}>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" data-testid="approach-switch" disabled={busy}
           className="scene-tool tone-topic inline-flex items-center gap-1 rounded-full border-2 border-scene-line px-3 py-1 text-sm font-semibold text-scene-ink disabled:opacity-50">

@@ -48,13 +48,14 @@ test('second time: the reason and one worked step, the mini-lesson when there is
 
 test('third time and later: a choice, never a free pass', () => {
   for (const n of [3, 4, 9]) {
-    const h = helpFor(n, { line: 'L', mc: MC, approach: 'discovery', available: ['worked_example', 'discovery', 'story'] });
+    const h = helpFor(n, { line: 'L', mc: MC, approach: 'discovery', available: ['worked_example', 'discovery', 'story'], idea: 'ch-join' });
     assert.equal(h.level, LEVEL.CHOICE);
     assert.equal(h.worked, null);
     const ids = h.choices.map((c) => c.id);
     assert.deepEqual(ids, ['simpler', 'other', 'topic', 'retry']);
     assert.equal(h.choices[0].approach, 'worked_example');
     assert.equal(h.choices[1].approach, 'story');
+    assert.ok(h.choices.slice(0, 2).every((c) => c.idea === 'ch-join'), 'both open the idea the student is stuck in');
     assert.ok(!('correct' in h) && !('pass' in h), 'the help never marks the step right');
   }
 });
@@ -70,16 +71,32 @@ test('a mini-lesson runs once a visit: the same misconception again goes to the 
 });
 
 test('choices: the full worked example offers "show me again"; guided and others offer every step', () => {
-  assert.equal(choicesFor({ approach: 'worked_example', available: ['worked_example'] })[0].id, 'again');
-  assert.equal(choicesFor({ approach: 'worked_example', variant: 'guided', available: [] })[0].id, 'simpler');
-  assert.equal(choicesFor({ approach: 'problem_first', available: [] })[0].approach, 'worked_example');
+  const I = 'ch-join';
+  assert.equal(choicesFor({ approach: 'worked_example', available: ['worked_example'], idea: I })[0].id, 'again');
+  assert.equal(choicesFor({ approach: 'worked_example', variant: 'guided', available: [], idea: I })[0].id, 'simpler');
+  assert.equal(choicesFor({ approach: 'problem_first', available: [], idea: I })[0].approach, 'worked_example');
   // "another way" is only offered when the topic has it, and is never the current one.
-  assert.ok(!choicesFor({ approach: 'discovery', available: ['discovery'] }).some((c) => c.id === 'other'));
+  assert.ok(!choicesFor({ approach: 'discovery', available: ['discovery'], idea: I }).some((c) => c.id === 'other'));
   for (const a of ['discovery', 'story', 'recap_drill', 'problem_first', 'worked_example']) {
-    const other = choicesFor({ approach: a, available: ['worked_example', 'discovery', 'problem_first', 'story', 'recap_drill'] }).find((c) => c.id === 'other');
+    const other = choicesFor({ approach: a, available: ['worked_example', 'discovery', 'problem_first', 'story', 'recap_drill'], idea: I }).find((c) => c.id === 'other');
     assert.ok(other && other.approach !== a && other.approach !== 'worked_example', a);
   }
   assert.ok(choicesFor({}).some((c) => c.id === 'topic') && choicesFor({}).some((c) => c.id === 'retry'), 'the student can always leave or try again');
+});
+
+test('P3-01: the help opens the same idea; "another way" is never the recap, and a recap offers only to try again or leave', () => {
+  const all = ['worked_example', 'discovery', 'problem_first', 'story', 'recap_drill'];
+  for (const a of all) {
+    for (const c of choicesFor({ approach: a, available: all, idea: 'ch-agg' })) {
+      assert.notEqual(c.approach, 'recap_drill', a);
+      if (c.approach) assert.equal(c.idea, 'ch-agg', `${a} ${c.id}`);
+    }
+  }
+  // Only the recap is left as another way: none is offered.
+  assert.ok(!choicesFor({ approach: 'worked_example', variant: 'guided', available: ['worked_example', 'recap_drill'], idea: 'ch-agg' }).some((c) => c.id === 'other'));
+  // In a recap (no idea) nothing opens another chapter.
+  assert.deepEqual(choicesFor({ approach: 'recap_drill', available: all, idea: null }).map((c) => c.id), ['topic', 'retry']);
+  assert.deepEqual(helpFor(3, { line: 'L', approach: 'recap_drill', available: all }).choices.map((c) => c.id), ['topic', 'retry']);
 });
 
 test('Check yourself gets no help at all: it is a check', () => {
