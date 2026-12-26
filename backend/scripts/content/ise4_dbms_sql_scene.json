@@ -299,6 +299,7 @@
             "id": "ch-sets",
             "title": "Set operations",
             "scene": { "kind": "sql_sets" },
+            "max_missions": 6,
             "missions": [
               {
                 "id": "sets-1",
@@ -390,6 +391,38 @@
                   "start": "Press UNION with departments and see what SQL says.",
                   "hint": "It's the amber button at the end of the row.",
                   "success": "Both sides of a set operation need the same number of columns, with compatible types. That's union-compatibility."
+                }
+              },
+              {
+                "id": "sets-6",
+                "added_later": true,
+                "arc": "predict",
+                "goal": "Switch from UNION to UNION ALL and find the duplicate.",
+                "on_start": { "type": "setOp", "op": "union" },
+                "success": { "path": "op", "op": "eq", "value": "union_all" },
+                "highlight": ["op-union_all"],
+                "demo": { "tap": "op-union_all" },
+                "concept_reveal": "UNION ALL keeps duplicates",
+                "predict": {
+                  "prompt": "UNION gives 4 names. How many rows will UNION ALL give?",
+                  "chips": [
+                    { "id": "4", "label": "4" },
+                    { "id": "5", "label": "5" },
+                    { "id": "6", "label": "6" }
+                  ],
+                  "answer": "5"
+                },
+                "wrong": [
+                  {
+                    "when": { "path": "op", "op": "in", "value": ["intersect", "except"] },
+                    "line": "That isn't a union any more. Press UNION ALL.",
+                    "highlight": ["op-union_all"]
+                  }
+                ],
+                "steve": {
+                  "start": "UNION is on: 4 names. Now press UNION ALL.",
+                  "hint": "UNION ALL is next to UNION.",
+                  "success": "5 rows: Karan is in both sets, so he comes back twice. UNION removes duplicates; UNION ALL keeps them."
                 }
               }
             ]

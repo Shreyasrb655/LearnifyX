@@ -3,7 +3,8 @@
 //
 // Scene lesson:
 //   { version: 1, chapters: [chapter, ...], recap_intro?: string }
-//   chapter  { id, title, scene: { kind: SCENE_KINDS, config?: object }, missions: [3-5 missions] }
+//   chapter  { id, title, scene: { kind: SCENE_KINDS, config?: object }, max_missions?: 6|7, missions: [3-5 missions, or up to max_missions] }
+//   (a mission added to an existing chapter later carries added_later: true, and goes after the old ones)
 //   mission  { id, arc: discover|apply|twist|predict, goal (<= 15 words, an action),
 //              success: condition, steve: { start, success, progress?, hint?, wrong? },
 //              highlight?: [element ids], hint_target?: id, demo?: { tap: id } | { drag: [from, to] },
@@ -116,6 +117,7 @@ function validateMission(m, where, errors, ids) {
       return undefined;
     });
   }
+  if (m.added_later !== undefined && m.added_later !== true) err('added_later must be true when given');
   if (m.narrate !== undefined && !(isObj(m.narrate) && Object.values(m.narrate).every(isStr))) err('narrate must map action types to lines');
   const oneAction = (a) => isObj(a) && isStr(a.type);
   if (m.on_start !== undefined && !(oneAction(m.on_start) || (Array.isArray(m.on_start) && m.on_start.length > 0 && m.on_start.every(oneAction))))
@@ -139,9 +141,16 @@ export function validateScene(scene, where, errors) {
     if (!isStr(ch.title)) errors.push(`${cw}: title is required`);
     if (!isObj(ch.scene) || !SCENE_KINDS.includes(ch.scene.kind)) errors.push(`${cw}: scene.kind must be one of ${SCENE_KINDS.join('|')}`);
     else if (ch.scene.config !== undefined && !isObj(ch.scene.config)) errors.push(`${cw}: scene.config must be an object`);
-    if (!Array.isArray(ch.missions) || ch.missions.length < 3 || ch.missions.length > 5) {
-      return errors.push(`${cw}: a chapter needs 3-5 missions`);
+    // Phase 4: a chapter may hold up to 7 missions only when it says so (max_missions: 6 or 7), and every mission past the
+    // fifth must be marked added_later, so records saved before it existed still count the chapter as done.
+    if (ch.max_missions !== undefined && !(Number.isInteger(ch.max_missions) && ch.max_missions >= 6 && ch.max_missions <= 7)) {
+      return errors.push(`${cw}: max_missions must be 6 or 7`);
     }
+    const most = ch.max_missions ?? 5;
+    if (!Array.isArray(ch.missions) || ch.missions.length < 3 || ch.missions.length > most) {
+      return errors.push(`${cw}: a chapter needs 3-${most} missions${most === 5 ? '' : ' (max_missions)'}`);
+    }
+    if (ch.missions.slice(5).some((m) => m?.added_later !== true)) errors.push(`${cw}: a mission past the fifth must be added_later`);
     ch.missions.forEach((m, mi) => validateMission(m, `${cw} mission[${mi}] "${m?.id ?? '?'}"`, errors, missionIds));
     // Arc: discover -> apply -> twist -> predict, each present, never going backwards.
     const arcs = ch.missions.map((m) => MISSION_ARCS.indexOf(m?.arc));

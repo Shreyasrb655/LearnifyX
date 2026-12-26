@@ -97,3 +97,65 @@ test('two tabs: only this student\'s record of this lesson and this approach is 
   for (const broken of ['{', '[]', '7', 'null']) { store.set(`learnifyx.scene.${id}`, broken); assert.equal(keptProgress(id), null); }
   const real = localStorage.getItem; localStorage.getItem = () => { throw new Error('blocked'); }; assert.equal(keptProgress(id), null); saveSceneProgress(id, EMPTY, []); addMissing(id, EMPTY, []); localStorage.getItem = real; store.clear();
 });
+
+// Phase 4: Set operations, Aggregation and Logical order got new steps at their end, marked "added_later". A record saved before
+// "chapters" existed (before Phase 2 went live) is judged by its steps: the old ones are enough, so nobody loses a finished chapter.
+const SQL_SCENE = LESSONS.find((l) => l.name === 'SQL and Relational Algebra').scene.chapters;
+const ADDED = SQL_SCENE.filter((c) => c.max_missions).map((c) => c.id);
+const PHASE4 = PLANS.filter((p) => p.name.startsWith('SQL and Relational Algebra'));
+test('Phase 4: the new steps come at the end of their chapter, after the old ones, and are marked added later', () => {
+  assert.ok(ADDED.length >= 1 && ADDED.every((id) => ['ch-sets', 'ch-agg', 'ch-order'].includes(id)));
+  for (const id of ADDED) {
+    const ms = SQL_SCENE.find((c) => c.id === id).missions;
+    assert.equal(ms.filter((m) => !m.added_later).length, 5, `${id}: the five old steps stay`);
+    assert.ok(ms.length > 5 && ms.length <= 7, `${id}: at most 7 steps`);
+    assert.ok(ms.slice(5).every((m) => m.added_later), `${id}: the new steps are the last ones`);
+  }
+  assert.ok(PHASE4.some((p) => p.chapters.some((c) => c.missions.some((m) => m.added_later))), 'the other paths mark their new steps too');
+});
+test('Phase 4: an old record without "chapters" that did every old step keeps the chapter; one old step missing does not', () => {
+  for (const { name, chapters } of PLANS) {
+    chapters.forEach((ch, i) => {
+      const old = ch.missions.filter((m) => !m.added_later && m.gate !== 'theory').map((m) => m.id);
+      const id = `old-${name}-${ch.id}`;
+      store.set(`learnifyx.scene.${id}`, JSON.stringify({ chapter: i, mission: 0, done: old, xp: 10 * old.length }));
+      assert.ok(loadSceneProgress(id, chapters).chapters.includes(ch.id), `${name} ${ch.id}: the old steps are enough`);
+      if (!old.length) return;
+      store.set(`learnifyx.scene.${id}`, JSON.stringify({ chapter: i, mission: 0, done: old.slice(1), xp: 10 }));
+      assert.ok(!loadSceneProgress(id, chapters).chapters.includes(ch.id), `${name} ${ch.id}: a missing old step still counts`);
+    });
+  }
+});
+test('Phase 4: a record with "chapters" is never judged by steps, so a new student plays every step, the new ones too', () => {
+  for (const { name, chapters } of PHASE4) {
+    const all = chapters.flatMap((c) => c.missions.map((m) => m.id));
+    store.set('learnifyx.scene.new-student', JSON.stringify({ chapter: 0, mission: 0, done: all, chapters: [], xp: 0 }));
+    assert.deepEqual(loadSceneProgress('new-student', chapters).chapters, [], `${name}: done steps alone finish no chapter`);
+  }
+});
+test('Phase 4: a student in the middle of a lengthened chapter keeps the place and the XP', () => {
+  const chapters = PLANS.find((p) => p.name === 'SQL and Relational Algebra discovery').chapters;
+  for (const id of ADDED) {
+    const i = chapters.findIndex((c) => c.id === id);
+    const done = chapters.slice(0, i).flatMap((c) => c.missions.map((m) => m.id)).concat(chapters[i].missions.slice(0, 3).map((m) => m.id));
+    const saved = { chapter: i, maxChapter: i, mission: 3, done, chapters: chapters.slice(0, i).map((c) => c.id), concepts: [], xp: 10 * done.length };
+    store.set('learnifyx.scene.middle', JSON.stringify(saved));
+    const p = loadSceneProgress('middle', chapters);
+    assert.deepEqual([p.chapter, p.mission, p.xp, p.done.length, p.chapters.length], [i, 3, saved.xp, done.length, i], id);
+    assert.ok(!p.chapters.includes(id), `${id}: still to finish`);
+    // The last old step (index 4) is still the same step: an old place on it opens it.
+    store.set('learnifyx.scene.middle', JSON.stringify({ ...saved, mission: 4 }));
+    assert.equal(chapters[i].missions[loadSceneProgress('middle', chapters).mission].added_later, undefined, `${id}: the place is an old step`);
+  }
+});
+test('Phase 4: the five old steps of Set operations, Aggregation and Logical order, done before "chapters", finish the chapter', () => {
+  const chapters = PLANS.find((p) => p.name === 'SQL and Relational Algebra discovery').chapters;
+  const OLD = { 'ch-sets': ['sets-1', 'sets-2', 'sets-3', 'sets-4', 'sets-5'], 'ch-agg': ['agg-1', 'agg-2', 'agg-3', 'agg-4', 'agg-5'], 'ch-order': ['order-1', 'order-2', 'order-3', 'order-4', 'order-5'] };
+  assert.deepEqual(ADDED.filter((id) => !OLD[id]), []);
+  for (const [id, done] of Object.entries(OLD).filter(([id]) => ADDED.includes(id))) {
+    store.set('learnifyx.scene.before-phase2', JSON.stringify({ chapter: chapters.findIndex((c) => c.id === id), mission: 4, done, xp: 50 }));
+    const p = loadSceneProgress('before-phase2', chapters);
+    assert.ok(p.chapters.includes(id), `${id}: finished before Phase 4, still finished`);
+    assert.equal(p.xp, 50);
+  }
+});

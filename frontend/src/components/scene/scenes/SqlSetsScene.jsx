@@ -79,9 +79,11 @@ function SqlSetsScene({ state, dispatch, derived }) {
             <span className="pb-1">Result {opInfo ? `(${left} ${opInfo.sym} ${right})` : ''}: {state.op ? plural(derived.resultCount, 'row') : 'pick an operation'}</span>
           </p>
           <div className="flex flex-wrap gap-2 min-h-8">
-            {derived.result.map((n) => (
-              <motion.span key={`${state.op}-${state.flipped}-${n}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                className="px-3 py-1 rounded-full bg-scene-accent/15 border border-scene-accent/40 text-sm font-semibold text-scene-ink">{n}</motion.span>
+            {derived.result.map((n, i) => (
+              <motion.span key={`${state.op}-${state.flipped}-${n}-${i}`} data-scene-id={derived.result.indexOf(n) !== i ? `dup-${n}` : undefined} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                className={`px-3 py-1 rounded-full border text-sm font-semibold text-scene-ink ${derived.result.indexOf(n) !== i ? 'bg-scene-frontier/20 border-scene-frontier/60' : 'bg-scene-accent/15 border-scene-accent/40'}`}>
+                {n}{derived.result.indexOf(n) !== i && <span className="ml-1 text-[11px] font-bold uppercase text-scene-frontier-ink">again</span>}
+              </motion.span>
             ))}
           </div>
         </div>

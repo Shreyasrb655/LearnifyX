@@ -24,8 +24,11 @@ export function chapterAfter(progress, chapters, i, { replay = false } = {}) {
 /** Where the lesson opens: at the student's place, or at the first missing chapter when that one is done. */
 export const placeOf = (progress, chapters) => (progress.chapters.includes(chapters[progress.chapter]?.id) ? Math.max(0, chapterAfter(progress, chapters)) : progress.chapter);
 
-/** A record from before "chapters": a chapter is done when all its missions are. Theory that a problem-first student may skip is not needed. */
-const proven = (chapters, done) => chapters.filter((c) => c.missions.every((m) => m.gate === 'theory' || done.includes(m.id))).map((c) => c.id);
+/**
+ * A record from before "chapters": a chapter is done when all its missions are. Theory that a problem-first student may skip is not needed,
+ * nor a step added to the chapter later (Phase 4, `added_later`): such a record was saved before that step existed.
+ */
+const proven = (chapters, done) => chapters.filter((c) => c.missions.every((m) => m.gate === 'theory' || m.added_later || done.includes(m.id))).map((c) => c.id);
 
 export function loadSceneProgress(id, chapters) {
   try {

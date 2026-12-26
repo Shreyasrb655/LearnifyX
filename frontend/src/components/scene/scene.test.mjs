@@ -181,6 +181,31 @@ test('set operations give the expected names', () => {
   assert.deepEqual(run({ type: 'setOp', op: 'except' }, { type: 'flip' }), ['Priya']);
 });
 
+// Phase 4 point 1. Worked out by hand from the employees table, not with the scene's own function:
+// A = salary > 50,000: Meena 62,000, John 51,000, Karan 72,000. B = Research (dept 30): Priya, Karan.
+// UNION: Meena, John, Karan, Priya = 4. UNION ALL: 3 + 2 = 5, and Karan, in both, is the only name twice.
+test('UNION ALL brings back the duplicate row (Karan) that UNION removes', () => {
+  const at = (...actions) => full(sqlSets, actions.reduce((s, a) => sqlSets.reduce(s, a).state, sqlSets.init()));
+  const union = at({ type: 'setOp', op: 'union' });
+  const all = at({ type: 'setOp', op: 'union' }, { type: 'setOp', op: 'union_all' });
+  assert.equal(union.resultCount, 4);
+  assert.deepEqual(union.duplicates, []);
+  assert.equal(all.resultCount, 5);
+  assert.deepEqual([...all.result].sort(), ['John', 'Karan', 'Karan', 'Meena', 'Priya']);
+  assert.deepEqual(all.duplicates, ['Karan']);
+  assert.equal(all.duplicateCount, 1);
+  assert.deepEqual(all.lit, { aOnly: true, both: true, bOnly: true }, 'both circles stay lit: it is still a union');
+  // Swapping the sides changes the order of the rows, never how many.
+  assert.equal(at({ type: 'setOp', op: 'union_all' }, { type: 'flip' }).resultCount, 5);
+  // Back to UNION: Karan once again.
+  assert.equal(at({ type: 'setOp', op: 'union_all' }, { type: 'setOp', op: 'union' }).resultCount, 4);
+  const line = sqlSets.narrate({ type: 'setOp' }, union, all);
+  assert.match(line, /^UNION ALL: 5 rows\. Karan is in both sets, so comes back twice/);
+  // The mission's prediction says 5, the number above.
+  const m = scene.chapters.find((c) => c.id === 'ch-sets').missions.find((x) => x.id === 'sets-6');
+  assert.equal(m.predict.answer, '5');
+});
+
 test('search: BFS, DFS and UCS return their documented paths', () => {
   const run = (mode) => full(searchRun, searchRun.reduce(searchRun.init({ mode }), { type: 'run' }).state);
   assert.deepEqual(run('bfs').path, ['S', 'B', 'G']);

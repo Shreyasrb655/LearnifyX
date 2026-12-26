@@ -881,6 +881,7 @@
                           "op": "in",
                           "value": [
                             "union",
+                            "union_all",
                             "except"
                           ]
                         },
@@ -957,6 +958,71 @@
                       ],
                       "answer": "no"
                     }
+                  },
+                  {
+                    "id": "we-sql-sets-all",
+                    "added_later": true,
+                    "arc": "twist",
+                    "goal": "Switch from UNION to UNION ALL and find the duplicate.",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "setOp",
+                        "op": "union"
+                      }
+                    ],
+                    "success": {
+                      "path": "op",
+                      "op": "eq",
+                      "value": "union_all"
+                    },
+                    "steve": {
+                      "start": "UNION is on: 4 names. Now press UNION ALL and look for a name that comes back.",
+                      "success": "5 rows: Karan is in both sets, so UNION ALL lists him twice. UNION removes duplicates.",
+                      "hint": "UNION ALL is next to UNION."
+                    },
+                    "hint_target": "op-union_all",
+                    "demo": {
+                      "tap": "op-union_all"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "op",
+                          "op": "in",
+                          "value": [
+                            "intersect",
+                            "except"
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That isn't a union any more. Press UNION ALL.",
+                        "highlight": [
+                          "op-union_all"
+                        ]
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "UNION gives 4 names. How many rows will UNION ALL give?",
+                      "chips": [
+                        {
+                          "id": "4",
+                          "label": "4"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        }
+                      ],
+                      "answer": "5"
+                    },
+                    "concept_reveal": "UNION ALL keeps duplicates"
                   }
                 ]
               },
@@ -2197,6 +2263,7 @@
                           "op": "in",
                           "value": [
                             "union",
+                            "union_all",
                             "intersect"
                           ]
                         },
@@ -2361,6 +2428,73 @@
                       "answer": "a",
                       "explain": "Set operations need union-compatible results: same columns, same types."
                     }
+                  },
+                  {
+                    "id": "pf-sql-sets-x2",
+                    "added_later": true,
+                    "arc": "twist",
+                    "goal": "Extra challenge: switch from UNION to UNION ALL.",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "setOp",
+                        "op": "union"
+                      }
+                    ],
+                    "success": {
+                      "path": "op",
+                      "op": "eq",
+                      "value": "union_all"
+                    },
+                    "predict": {
+                      "prompt": "UNION gives 4 names. How many rows will UNION ALL give?",
+                      "chips": [
+                        {
+                          "id": "4",
+                          "label": "4"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        }
+                      ],
+                      "answer": "5"
+                    },
+                    "steve": {
+                      "start": "UNION is on: 4 names. Now UNION ALL.",
+                      "success": "5 rows: Karan twice. ALL keeps duplicates.",
+                      "hint": "Tap UNION ALL."
+                    },
+                    "hint_target": "op-union_all",
+                    "demo": {
+                      "tap": "op-union_all"
+                    },
+                    "concept_reveal": "UNION ALL keeps duplicates",
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "op",
+                          "op": "in",
+                          "value": [
+                            "intersect",
+                            "except"
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That isn't a union any more. Press UNION ALL.",
+                        "highlight": [
+                          "op-union_all"
+                        ]
+                      }
+                    ],
+                    "challenge": true,
+                    "extra": true
                   }
                 ]
               },
