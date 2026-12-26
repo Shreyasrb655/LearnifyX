@@ -55,6 +55,8 @@ BCNF is in every way of teaching:
 - **Old tabs can't undo it.** The decision is also kept under a second key, `learnifyx.scene.<id>#later`, which the code from before never writes. A tab still running old code may save the record without the stamp, but it cannot take the note away or make a new student finished.
 - **Two tabs.** `mergeProgress` keeps the stamp and the note from either side.
 - **Opening BCNF later.** A finished old student who opens BCNF and leaves halfway stays finished. Completing it counts it, with its XP once.
+- **Gap between the deploy and the content load.** A lesson without an added-later chapter decides nothing and saves no stamp. So a student who opens Normalization after the code is deployed but before the BCNF content is loaded is decided only once BCNF is in the lesson.
+- An old finished student therefore stays finished, and the unit test `a lesson opened after the deploy but before the new content…` fails without this fix.
 - **Per approach.** Each approach has its own record and its own decision.
 
 **Known limitation.** The server is unchanged:

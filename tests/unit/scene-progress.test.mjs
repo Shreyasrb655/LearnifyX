@@ -202,6 +202,18 @@ test('BCNF: an old record with two chapters needs BCNF too; so does an old recor
   }
 });
 
+test('BCNF: a lesson opened after the deploy but before the new content is in the database decides nothing: the old finished student is still finished later', () => {
+  for (const a of ['discovery', 'worked_example', 'problem_first', 'story']) {
+    const { c, old, bcnf } = nf(a); const key = `window.${a}`; const raw = { chapter: 0, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp: 120, maxChapter: 2 };
+    // The new page with the old lesson of three chapters: loaded and saved, no stamp and no decision.
+    fresh(key, raw); saveSceneProgress(key, loadSceneProgress(key, old), old); assert.equal(keptProgress(key).stamp, undefined, a); assert.equal(store.has(`learnifyx.scene.${key}#later`), false, a);
+    assert.deepEqual(loadSceneProgress(key, c).later, [bcnf.id], `${a}: decided with the new content`); assert.equal(isFinished(loadSceneProgress(key, c), c), true, a);
+    // A student who started in that gap and finished one chapter needs all four; one who finished all three there stays finished.
+    fresh(key); saveSceneProgress(key, withChapter(loadSceneProgress(key, old), old[0].id), old); assert.deepEqual(chaptersLeft(loadSceneProgress(key, c), c).map((x) => x.id), [old[1].id, old[2].id, bcnf.id], a);
+    fresh(key); saveSceneProgress(key, old.reduce((q, x) => withChapter(q, x.id), loadSceneProgress(key, old)), old); assert.equal(isFinished(loadSceneProgress(key, c), c), true, a);
+  }
+});
+
 test('BCNF: a new student after the three old chapters is NOT finished, and "Next chapter" opens BCNF', () => {
   for (const a of PATHS) {
     const { c, old, bcnf } = nf(a); const key = `bcnf-new-${a}`; fresh(key);

@@ -7,7 +7,8 @@
 //
 // Phase 4, a chapter added to a topic later (BCNF in Normalization, `added_later: true` on the chapter): decided once, when a record
 // without the stamp is first loaded. All its old chapters done: the new ones are "later" for it, and the topic stays finished. Not all
-// done, no record, or a stamped record: every chapter is needed. The decision is kept under a second key too (key#later), which the
+// done, no record, or a stamped record: every chapter is needed. A plan without such a chapter decides nothing and gives no stamp: after a
+// deploy the page can be new while the lesson in the database is still the old one, and then nobody can know yet. The decision is kept under a second key too (key#later), which the
 // code from before never writes: a tab still running it can save the record without the stamp, but cannot take the decision away.
 
 // id: sceneId(user, topic). The student is part of it: two students on one computer each have their own place.
@@ -55,8 +56,9 @@ function laterOf(id, raw, done, chapters) {
   const kept = keptLater(id) ?? (raw?.stamp ? { later: idList(raw.later) } : null);
   if (kept) return kept.later;
   const added = chapters.filter((c) => c.added_later);
+  if (!added.length) return []; // not decided, not saved
   const old = chapters.filter((c) => !c.added_later);
-  const later = raw && added.length && old.every((c) => done.includes(c.id)) ? added.map((c) => c.id) : [];
+  const later = raw && old.every((c) => done.includes(c.id)) ? added.map((c) => c.id) : [];
   try { localStorage.setItem(laterKey(id), JSON.stringify({ later })); } catch { /* not remembered */ }
   return later;
 }
@@ -64,7 +66,8 @@ function laterOf(id, raw, done, chapters) {
 export function loadSceneProgress(id, chapters) {
   try {
     const raw = JSON.parse(localStorage.getItem(keyFor(id)) ?? 'null');
-    if (!raw || typeof raw !== 'object') return { ...EMPTY, later: laterOf(id, null, [], chapters) };
+    const stamp = chapters.some((c) => c.added_later) ? STAMP : undefined;
+    if (!raw || typeof raw !== 'object') return { ...EMPTY, stamp, later: laterOf(id, null, [], chapters) };
     const chapter = Math.min(Math.max(0, raw.chapter | 0), chapters.length - 1);
     const { finished: _old, ...kept } = raw; // from before "chapters": it was also set by the last chapter alone
     const done = Array.isArray(raw.done) ? raw.done : [];
@@ -78,7 +81,7 @@ export function loadSceneProgress(id, chapters) {
       done,
       chapters: ended,
       concepts: Array.isArray(raw.concepts) ? raw.concepts : [],
-      stamp: STAMP,
+      stamp: raw.stamp ? STAMP : stamp,
       later: laterOf(id, raw, ended, chapters),
     };
   } catch {
