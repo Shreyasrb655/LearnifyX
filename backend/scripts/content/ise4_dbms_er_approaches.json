@@ -406,6 +406,79 @@
                     },
                     "concept_reveal": "Primary key is a choice",
                     "from": "keys-4"
+                  },
+                  {
+                    "id": "we-tr-keys",
+                    "added_later": true,
+                    "goal": "New table: find a candidate key for the class timetable.",
+                    "scene": {
+                      "kind": "er_keys",
+                      "config": {
+                        "case": "timetable"
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "unique",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "minimal",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A class timetable. No single column names a row here. Build the smallest set of columns that does.",
+                      "success": "Three columns, and none of them can go: every pair repeats somewhere. A candidate key can be wider than one column.",
+                      "hint": "Try day, slot and room together."
+                    },
+                    "hint_target": "key-col-day",
+                    "demo": {
+                      "tap": "key-col-day"
+                    },
+                    "predict": {
+                      "prompt": "No single column is unique here. How many columns does the smallest key need?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "A key can need several columns",
+                    "arc": "predict",
+                    "transfer": true,
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "unique",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "minimal",
+                              "op": "falsy"
+                            }
+                          ]
+                        },
+                        "line": "Unique, so it's a superkey, but one of these columns can go and the rest still name every row. Drop one.",
+                        "highlight": [
+                          "key-verdict"
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
@@ -545,6 +618,63 @@
                     },
                     "concept_reveal": "Many relationships, same entities",
                     "from": "er-4"
+                  },
+                  {
+                    "id": "we-tr-er",
+                    "added_later": true,
+                    "goal": "New diagram: set the ends of Employs.",
+                    "scene": {
+                      "kind": "er_build",
+                      "config": {
+                        "case": "hospital"
+                      }
+                    },
+                    "success": {
+                      "path": "oneToMany",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A new diagram: a department employs doctors. Each doctor works in exactly one department. Set both ends.",
+                      "success": "1 on the Department side, N on the Doctor side: one department, many doctors, each doctor in one department. Not every relationship is M:N.",
+                      "hint": "One department, many doctors: 1 next to Department, N next to Doctor."
+                    },
+                    "hint_target": "card-left-1",
+                    "demo": {
+                      "tap": "card-left-1"
+                    },
+                    "predict": {
+                      "prompt": "One department employs many doctors; each doctor works in one department. What is Employs?",
+                      "chips": [
+                        {
+                          "id": "1:1",
+                          "label": "1:1"
+                        },
+                        {
+                          "id": "1:N",
+                          "label": "1:N"
+                        },
+                        {
+                          "id": "M:N",
+                          "label": "M:N"
+                        }
+                      ],
+                      "answer": "1:N"
+                    },
+                    "concept_reveal": "Cardinality: 1:N",
+                    "arc": "predict",
+                    "transfer": true,
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "mn",
+                          "op": "truthy"
+                        },
+                        "line": "M:N would let a doctor work in many departments. Here each doctor works in one: what goes on the Department side?",
+                        "highlight": [
+                          "card-left-1"
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
@@ -683,6 +813,51 @@
                     },
                     "concept_reveal": "Entities + one per M:N",
                     "from": "map-4"
+                  },
+                  {
+                    "id": "we-tr-map",
+                    "added_later": true,
+                    "goal": "New diagram: map it to tables and count them.",
+                    "scene": {
+                      "kind": "er_map",
+                      "config": {
+                        "case": "library"
+                      }
+                    },
+                    "success": {
+                      "path": "counted",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A library: members borrow books, authors write books. Both are M:N. Map the diagram, then count the tables.",
+                      "success": "Five tables: Member, Book and Author, plus borrows and writes. Every M:N gets its own table.",
+                      "hint": "Make the three entity tables, then a table for each M:N relationship."
+                    },
+                    "hint_target": "make-Member",
+                    "demo": {
+                      "tap": "make-Member"
+                    },
+                    "predict": {
+                      "prompt": "Two M:N relationships between three entities. How many tables will the schema need?",
+                      "chips": [
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "4",
+                          "label": "4"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        }
+                      ],
+                      "answer": "5"
+                    },
+                    "concept_reveal": "One table per M:N relationship",
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               }
@@ -953,6 +1128,80 @@
                       "answer": "a",
                       "explain": "A key must be different for every row the table will ever hold."
                     }
+                  },
+                  {
+                    "id": "pf-tr-keys",
+                    "added_later": true,
+                    "goal": "Extra challenge: New table: find a candidate key for the class timetable.",
+                    "scene": {
+                      "kind": "er_keys",
+                      "config": {
+                        "case": "timetable"
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "unique",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "minimal",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A class timetable. No single column names a row here. Build the smallest set of columns that does.",
+                      "success": "Three columns, and none of them can go: every pair repeats somewhere. A candidate key can be wider than one column.",
+                      "hint": "Try day, slot and room together."
+                    },
+                    "hint_target": "key-col-day",
+                    "demo": {
+                      "tap": "key-col-day"
+                    },
+                    "predict": {
+                      "prompt": "No single column is unique here. How many columns does the smallest key need?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "A key can need several columns",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true,
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "unique",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "minimal",
+                              "op": "falsy"
+                            }
+                          ]
+                        },
+                        "line": "Unique, so it's a superkey, but one of these columns can go and the rest still name every row. Drop one.",
+                        "highlight": [
+                          "key-verdict"
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
@@ -1232,6 +1481,64 @@
                     "reject_mc": {
                       "markWeak": "er.weak_entity"
                     }
+                  },
+                  {
+                    "id": "pf-tr-er",
+                    "added_later": true,
+                    "goal": "Extra challenge: New diagram: set the ends of Employs.",
+                    "scene": {
+                      "kind": "er_build",
+                      "config": {
+                        "case": "hospital"
+                      }
+                    },
+                    "success": {
+                      "path": "oneToMany",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A new diagram: a department employs doctors. Each doctor works in exactly one department. Set both ends.",
+                      "success": "1 on the Department side, N on the Doctor side: one department, many doctors, each doctor in one department. Not every relationship is M:N.",
+                      "hint": "One department, many doctors: 1 next to Department, N next to Doctor."
+                    },
+                    "hint_target": "card-left-1",
+                    "demo": {
+                      "tap": "card-left-1"
+                    },
+                    "predict": {
+                      "prompt": "One department employs many doctors; each doctor works in one department. What is Employs?",
+                      "chips": [
+                        {
+                          "id": "1:1",
+                          "label": "1:1"
+                        },
+                        {
+                          "id": "1:N",
+                          "label": "1:N"
+                        },
+                        {
+                          "id": "M:N",
+                          "label": "M:N"
+                        }
+                      ],
+                      "answer": "1:N"
+                    },
+                    "concept_reveal": "Cardinality: 1:N",
+                    "arc": "predict",
+                    "transfer": true,
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "mn",
+                          "op": "truthy"
+                        },
+                        "line": "M:N would let a doctor work in many departments. Here each doctor works in one: what goes on the Department side?",
+                        "highlight": [
+                          "card-left-1"
+                        ]
+                      }
+                    ],
+                    "extra": true
                   }
                 ]
               },
@@ -1485,6 +1792,52 @@
                       "answer": "a",
                       "explain": "A cell holds one value, so the pairs become rows of their own table."
                     }
+                  },
+                  {
+                    "id": "pf-tr-map",
+                    "added_later": true,
+                    "goal": "Extra challenge: New diagram: map it to tables and count them.",
+                    "scene": {
+                      "kind": "er_map",
+                      "config": {
+                        "case": "library"
+                      }
+                    },
+                    "success": {
+                      "path": "counted",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A library: members borrow books, authors write books. Both are M:N. Map the diagram, then count the tables.",
+                      "success": "Five tables: Member, Book and Author, plus borrows and writes. Every M:N gets its own table.",
+                      "hint": "Make the three entity tables, then a table for each M:N relationship."
+                    },
+                    "hint_target": "make-Member",
+                    "demo": {
+                      "tap": "make-Member"
+                    },
+                    "predict": {
+                      "prompt": "Two M:N relationships between three entities. How many tables will the schema need?",
+                      "chips": [
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "4",
+                          "label": "4"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        }
+                      ],
+                      "answer": "5"
+                    },
+                    "concept_reveal": "One table per M:N relationship",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               }

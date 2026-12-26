@@ -685,3 +685,37 @@ test('normalization: the changed examples run on other data, counted by hand', (
   assert.deepEqual([d.depts.map((x) => `${x.dept_id} ${x.dept_name} ${x.hod}`), d.joinedCount, d.lossless], [['B1 Pune Mr. Shah', 'B2 Goa Mr. Dias'], 4, true]);
   assert.equal(full(nfTransitive, nfTransitive.init()).dupAllFound, false);
 });
+
+// Phase 4, the ER changed examples, by hand.
+// Keys, timetable R1 Mon 9:00 Lab1 DBMS · R2 Mon 9:00 Lab2 AI · R3 Mon 11:00 Lab1 AI · R4 Tue 9:00 Lab1 DBMS.
+// Every single column repeats (Mon x3, 9:00 x3, Lab1 x3, DBMS x2, AI x2) and every pair repeats:
+// day+slot R1 R2, day+room R1 R3, day+course R2 R3, slot+room R1 R4, slot+course R1 R4, room+course R1 R4.
+// So the smallest keys take 3 columns: day+slot+room, day+slot+course and day+room+course are unique; slot+room+course
+// is not (R1 and R4 are both 9:00 Lab1 DBMS). All four columns are unique but not minimal.
+// ER: Department 1 — N Doctor. Library: 3 entity tables + borrows + writes = 5.
+test('ER: the changed examples run on other data, checked by hand', () => {
+  const cols = ['day', 'slot', 'room', 'course'];
+  const at = (set) => full(erKeys, set.reduce((s, col) => erKeys.reduce(s, { type: 'toggleCol', col }).state, erKeys.init({ case: 'timetable' })));
+  assert.deepEqual(cols.map((c) => at([c]).unique), [false, false, false, false]);
+  const pairs = [['day', 'slot'], ['day', 'room'], ['day', 'course'], ['slot', 'room'], ['slot', 'course'], ['room', 'course']];
+  assert.deepEqual(pairs.map((p) => at(p).clashes), [['R1', 'R2'], ['R1', 'R3'], ['R2', 'R3'], ['R1', 'R4'], ['R1', 'R4'], ['R1', 'R4']]);
+  const triples = [['day', 'slot', 'room'], ['day', 'slot', 'course'], ['day', 'room', 'course'], ['slot', 'room', 'course']];
+  assert.deepEqual(triples.map((t) => [at(t).unique, at(t).minimal]), [[true, true], [true, true], [true, true], [false, false]]);
+  assert.deepEqual([at(cols).unique, at(cols).minimal], [true, false]);
+  assert.equal(erKeys.reduce(erKeys.init({ case: 'timetable' }), { type: 'toggleCol', col: 'usn' }).state.keySet.length, 0);
+  assert.deepEqual([full(erKeys, erKeys.reduce(erKeys.init(), { type: 'toggleCol', col: 'usn' }).state).minimal], [true]);
+
+  let s = erBuild.init({ case: 'hospital' });
+  s = erBuild.reduce(erBuild.reduce(s, { type: 'setCard', side: 'left', value: '1' }).state, { type: 'setCard', side: 'right', value: 'N' }).state;
+  assert.deepEqual([full(erBuild, s).oneToMany, full(erBuild, s).mn], [true, false]);
+  assert.equal(erBuild.narrate({ type: 'tapShape', shape: 'shape-student' }, full(erBuild, s), full(erBuild, erBuild.reduce(s, { type: 'tapShape', shape: 'shape-student' }).state)).split(' is ')[0], 'Department');
+
+  s = erMap.init({ case: 'library' });
+  assert.ok(erMap.reduce(s, { type: 'countTables' }).reject);
+  s = [{ type: 'makeTable', entity: 'Member' }, { type: 'makeTable', entity: 'Book' }, { type: 'makeTable', entity: 'Author' }, { type: 'makeJunction', rel: 'borrows' }]
+    .reduce((x, a) => erMap.reduce(x, a).state, s);
+  assert.deepEqual([full(erMap, s).tableCount, erMap.reduce(s, { type: 'countTables' }).reject.highlight], [4, ['make-junction-writes']]);
+  s = erMap.reduce(erMap.reduce(s, { type: 'makeJunction', rel: 'writes' }).state, { type: 'countTables' }).state;
+  assert.deepEqual([full(erMap, s).tableCount, s.counted], [5, true]);
+  assert.equal(erMap.reduce(erMap.init({ case: 'library' }), { type: 'makeTable', entity: 'Dept' }).state.tables.length, 0);
+});

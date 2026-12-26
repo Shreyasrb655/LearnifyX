@@ -4,15 +4,28 @@
 
 export const ENTITIES = ['Dept', 'Student', 'Course'];
 
-const init = () => ({ tables: [], fkSide: null, junction: false, counted: false });
+// Phase 4, the changed example (config.case 'library'): Member —M:N borrows— Book —M:N writes— Author.
+// Two M:N relationships and no 1:N: three entity tables and one junction table for each M:N, 5 in all.
+export const LIBRARY = {
+  entities: ['Member', 'Book', 'Author'],
+  cols: { Member: ['member_id', 'name'], Book: ['isbn', 'title'], Author: ['author_id', 'name'] },
+  rels: [
+    { id: 'borrows', a: 'Member', b: 'Book', keys: ['member_id', 'isbn'] },
+    { id: 'writes', a: 'Author', b: 'Book', keys: ['author_id', 'isbn'] },
+  ],
+};
+const entitiesOf = (s) => (s.case === 'library' ? LIBRARY.entities : ENTITIES);
+
+const init = (config = {}) => ({ case: config.case === 'library' ? 'library' : 'school', tables: [], fkSide: null, junction: false, junctions: [], counted: false });
 
 function reduce(state, action) {
   switch (action.type) {
     case 'makeTable': {
-      if (!ENTITIES.includes(action.entity) || state.tables.includes(action.entity)) return { state };
+      if (!entitiesOf(state).includes(action.entity) || state.tables.includes(action.entity)) return { state };
       return { state: { ...state, tables: [...state.tables, action.entity] } };
     }
     case 'placeFk': {
+      if (state.case === 'library') return { state };
       if (action.table === 'Dept') {
         return { state, reject: { line: 'Dept is the one side: one row can\'t hold every student\'s usn. The many side gets the key.', highlight: ['fk-on-Student'] } };
       }
@@ -30,9 +43,20 @@ function reduce(state, action) {
         },
       };
     }
-    case 'makeJunction':
-      return { state: { ...state, junction: true } };
+    case 'makeJunction': {
+      if (state.case !== 'library') return { state: { ...state, junction: true } };
+      const rel = LIBRARY.rels.find((r) => r.id === action.rel);
+      if (!rel || state.junctions.includes(rel.id)) return { state };
+      return { state: { ...state, junctions: [...state.junctions, rel.id] } };
+    }
     case 'countTables': {
+      if (state.case === 'library') {
+        if (state.tables.length < LIBRARY.entities.length || state.junctions.length < LIBRARY.rels.length) {
+          const missing = LIBRARY.rels.filter((r) => !state.junctions.includes(r.id)).map((r) => `make-junction-${r.id}`);
+          return { state, reject: { line: 'Finish the mapping first: three entity tables and one table for each M:N relationship.', highlight: missing.length ? missing : undefined } };
+        }
+        return { state: { ...state, counted: true } };
+      }
       if (!state.junction || state.tables.length < ENTITIES.length) {
         return { state, reject: { line: 'Finish the mapping first: three entity tables and the enrols table.', highlight: state.junction ? undefined : ['make-junction'] } };
       }
@@ -45,15 +69,15 @@ function reduce(state, action) {
 
 function derive(s) {
   return {
-    tableCount: s.tables.length + (s.junction ? 1 : 0),
-    entitiesDone: s.tables.length === ENTITIES.length,
+    tableCount: s.tables.length + (s.junction ? 1 : 0) + s.junctions.length,
+    entitiesDone: s.tables.length === entitiesOf(s).length,
     fkPlaced: s.fkSide === 'Student',
   };
 }
 
 function narrate(action, prev, next) {
   if (action.type === 'makeTable' && !next.entitiesDone) {
-    return `${action.entity} becomes a table, its attributes become columns. ${next.tables.length} of ${ENTITIES.length}.`;
+    return `${action.entity} becomes a table, its attributes become columns. ${next.tables.length} of ${entitiesOf(next).length}.`;
   }
   if (action.type === 'makeJunction') return null;
   if (action.type === 'countTables' && next.counted) return null;

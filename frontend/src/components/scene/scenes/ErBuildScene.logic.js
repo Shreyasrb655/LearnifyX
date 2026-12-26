@@ -9,7 +9,15 @@ export const SHAPES = {
   'shape-credits': { kind: 'attribute', label: 'credits' },
 };
 
-const init = () => ({ tapped: null, cardLeft: null, cardRight: null, weakShown: false, weakMarked: false, likesAdded: false });
+// Phase 4, the changed example (config.case 'hospital'): Department employs Doctor, a 1:N relationship.
+// The shapes keep their ids; names gives the words drawn in them.
+export const CASES = {
+  enrols: { names: { left: 'Student', right: 'Course', rel: 'Enrols', leftAttr: 'name', rightAttr: 'credits' } },
+  hospital: { names: { left: 'Department', right: 'Doctor', rel: 'Employs', leftAttr: 'dname', rightAttr: 'specialty' } },
+};
+export const caseOf = (s) => CASES[s.case] ?? CASES.enrols;
+
+const init = (config = {}) => ({ case: CASES[config.case] ? config.case : 'enrols', tapped: null, cardLeft: null, cardRight: null, weakShown: false, weakMarked: false, likesAdded: false });
 
 function reduce(state, action) {
   switch (action.type) {
@@ -39,14 +47,17 @@ function derive(s) {
   return {
     tappedKind: s.tapped ? SHAPES[s.tapped].kind : null,
     mn: s.cardLeft === 'M' && s.cardRight === 'N',
+    oneToMany: s.cardLeft === '1' && s.cardRight === 'N',
   };
 }
 
 function narrate(action, prev, next) {
   if (action.type === 'tapShape') {
     const sh = SHAPES[action.shape];
-    if (sh.kind === 'entity') return `${sh.label} is an entity: a rectangle, a real thing records are kept about.`;
-    if (sh.kind === 'attribute') return `${sh.label} is an attribute: an oval describing the shape it hangs off.`;
+    const names = caseOf(next).names;
+    const label = { 'shape-student': names.left, 'shape-course': names.right, 'shape-enrols': names.rel, 'shape-name': names.leftAttr, 'shape-credits': names.rightAttr }[action.shape];
+    if (sh.kind === 'entity') return `${label} is an entity: a rectangle, a real thing records are kept about.`;
+    if (sh.kind === 'attribute') return `${label} is an attribute: an oval describing the shape it hangs off.`;
     return null;
   }
   if (action.type === 'setCard' && !next.mn) {

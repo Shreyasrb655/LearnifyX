@@ -1,18 +1,19 @@
 import { KeyRound, Eraser } from 'lucide-react';
 import { ToolButton } from './sceneUi';
-import { KEY_COLUMNS, KEY_ROWS } from './ErKeysScene.logic';
+import { caseOf } from './ErKeysScene.logic';
 
 // Relational model ch1 "Keys": toggle columns into a key set and watch the table judge it.
 // Rows that share the set's values light up red (not unique); a unique-but-fat set is a superkey;
-// a unique one-column set that can't shrink is a candidate key.
+// a unique one-column set that can't shrink is a candidate key. config.case 'timetable' (Phase 4): other data.
 
 function ErKeysScene({ state, derived, dispatch }) {
+  const { table, columns: KEY_COLUMNS, rows: KEY_ROWS } = caseOf(state);
   const verdict = !state.keySet.length
     ? { text: 'Tap column chips to propose a key.', cls: 'text-scene-ink-soft' }
     : !derived.unique
       ? { text: `{${state.keySet.join(', ')}} is NOT a key: highlighted rows collide.`, cls: 'text-scene-wrong-ink' }
       : derived.minimal
-        ? { text: `{${state.keySet.join(', ')}} is a candidate key: unique and minimal.`, cls: 'text-scene-accent-ink' }
+        ? { text: `{${state.keySet.join(', ')}} is a candidate key: unique and minimal${state.keySet.length > 1 ? ', no column can go' : ''}.`, cls: 'text-scene-accent-ink' }
         : { text: `{${state.keySet.join(', ')}} is a superkey: unique, but not minimal.`, cls: 'text-scene-frontier-ink' };
   return (
     <div className="space-y-4">
@@ -32,7 +33,7 @@ function ErKeysScene({ state, derived, dispatch }) {
       </div>
 
       <section className="scene-card overflow-hidden">
-        <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">students</header>
+        <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">{table}</header>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
