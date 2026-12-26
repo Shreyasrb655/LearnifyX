@@ -76,9 +76,10 @@ function TruthTable({ t, dispatch }) {
                   </div>
                 ) : <p className="mt-1.5 text-xs text-scene-ink-soft">You said {tf(r.guess)}. Switch to this row.</p>
               ) : (
-                <p className={`mt-1.5 font-mono text-base font-black ${r.value ? 'text-scene-done-ink' : 'text-scene-wrong-ink'}`}>
-                  P → Q {tf(r.value)} <span className="text-xs font-semibold">{r.right ? '✓ as guessed' : '✗ you said ' + tf(r.guess)}</span>
-                </p>
+                <>
+                  <p className={`mt-1.5 font-mono text-base font-black ${r.value ? 'text-scene-done-ink' : 'text-scene-wrong-ink'}`}>P → Q {tf(r.value)}</p>
+                  <p className="text-xs font-semibold text-scene-ink-soft">{r.right ? '✓ as you guessed' : `✗ you said ${tf(r.guess)}`}</p>
+                </>
               )}
             </div>
           );

@@ -115,14 +115,17 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
             ))}
           </div>
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-scene-ink-soft"><th className="py-1">Robot</th><th>Cleaned</th><th>Moves</th><th>Score</th></tr></thead>
+            <thead><tr className="text-left text-xs text-scene-ink-soft"><th className="py-1 pr-2">Robot</th><th className="px-2 text-right">Cleaned</th><th className="px-2 text-right">Moves</th><th className="pl-2 text-right">Score</th></tr></thead>
             <tbody>
               {derived.scores.map((r) => (
                 <tr key={r.agent} data-scene-id={`score-${r.agent}`} className={`border-t border-scene-line/60 ${derived.winner === r.agent ? 'font-bold text-scene-ink' : 'text-scene-ink-soft'}`}>
-                  <td className="py-1">{AGENT[r.agent].label}{derived.winner === r.agent && ' ★'}</td>
-                  <td className="font-mono">{r.cleaned}</td>
-                  <td className="font-mono">{r.moves}</td>
-                  <td className="font-mono">{POINTS_PER_DIRT} × {r.cleaned} − {state.moveCost} × {r.moves} = <b className="text-scene-ink">{r.score}</b></td>
+                  <td className="py-1.5 pr-2">{AGENT[r.agent].label}{derived.winner === r.agent && <span className="whitespace-nowrap"> ★ wins</span>}</td>
+                  <td className="px-2 text-right font-mono">{r.cleaned}</td>
+                  <td className="px-2 text-right font-mono">{r.moves}</td>
+                  <td className="pl-2 text-right font-mono">
+                    <b className="text-base text-scene-ink">{r.score}</b>
+                    <span className="block text-[11px] font-normal text-scene-ink-soft whitespace-nowrap">{POINTS_PER_DIRT}×{r.cleaned} − {state.moveCost}×{r.moves}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
