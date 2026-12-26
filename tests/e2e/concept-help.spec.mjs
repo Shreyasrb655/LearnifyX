@@ -42,6 +42,9 @@ async function place(page, emp, dept) {
   await drop(page, emp, dept);
   await expect(page.locator(`[data-scene-id="dept-${dept}"] [data-scene-id="emp-${emp}"]`)).toBeVisible();
 }
+/** Steve has opened the step. It sets up its scene and speaks its first line 350 ms after it starts: a drop before that is set back, and its answer is spoken over. */
+const FIRST = { 'join-1': "Asha's dept_id is 10", 'join-2': 'Now the rest', 'we-sql-join-try': 'Your turn: drag Ravi, John and Karan', 'st-sql-join-a': 'Drag Asha and Meena onto the departments' };
+const opened = (page, step) => says(page, FIRST[step]);
 /** The same wrong drop three times: the line, then the reason with a shown move, then the choice of how to go on. */
 async function stuck(page, emp, wrongDept) {
   await drop(page, emp, wrongDept);
@@ -67,6 +70,7 @@ test('P3-01: stuck on Joins in discovery, "Show me every step" opens Joins as a 
   const { ctx, page, w, stored } = await open(browser, { approach: 'discovery', seed: { key: '', value } });
   await page.goto(`/topics/${SQL}`);
   await expect(lesson(page)).toHaveAttribute('data-mission', 'join-1', { timeout: 30000 });
+  await opened(page, 'join-1');
   await stuck(page, 1, 20); // Asha (dept_id 10) on Engineering (id 20)
   await page.getByTestId('predict-chip-choice-simpler').click();
   await expect(lesson(page)).toHaveAttribute('data-approach', 'worked_example', { timeout: 15000 });
@@ -83,8 +87,10 @@ test('back from the help: the same approach, chapter and step, with the scene as
   const { ctx, page, w, stored } = await open(browser, { approach: 'discovery' });
   await page.goto(`/topics/${SQL}?chapter=ch-join`);
   await expect(lesson(page)).toHaveAttribute('data-mission', 'join-1', { timeout: 30000 });
+  await opened(page, 'join-1');
   await place(page, 1, 10); // join-1 done
   await expect(lesson(page)).toHaveAttribute('data-mission', 'join-2', { timeout: 20000 });
+  await opened(page, 'join-2');
   await place(page, 2, 10); // Ravi placed: part of the work on this step
   await expect(page.locator('[data-scene-id="dept-10"] [data-scene-id="emp-2"]')).toBeVisible();
   for (const leave of ['button', 'browser']) {
@@ -109,11 +115,13 @@ test('a worked example already done: the help plays Joins, ends with "Back to yo
   const { u, ctx, page, w } = await open(browser, { approach: 'discovery', seed: { key: '.worked_example', value } });
   await page.goto(`/topics/${SQL}?chapter=ch-join`);
   await expect(lesson(page)).toHaveAttribute('data-mission', 'join-1', { timeout: 30000 });
+  await opened(page, 'join-1');
   await stuck(page, 1, 20);
   await page.getByTestId('predict-chip-choice-simpler').click();
   await expect(lesson(page)).toHaveAttribute('data-mission', 'we-sql-join-show', { timeout: 15000 });
   await watchWorked(page);
   await expect(lesson(page)).toHaveAttribute('data-mission', 'we-sql-join-try', { timeout: 15000 });
+  await opened(page, 'we-sql-join-try');
   for (const [e, d] of [[2, 10], [4, 20], [6, 30]]) await place(page, e, d);
   await expect(lesson(page)).toHaveAttribute('data-mission', 'we-sql-join-vary', { timeout: 20000 });
   await page.getByTestId('predict-chip-inner').click();
@@ -136,6 +144,7 @@ test('a worked example half done keeps its own place (Aggregation); a refresh st
   const { u, ctx, page, w } = await open(browser, { approach: 'discovery', seed: { key: '.worked_example', value } });
   await page.goto(`/topics/${SQL}?chapter=ch-join`);
   await expect(lesson(page)).toHaveAttribute('data-mission', 'join-1', { timeout: 30000 });
+  await opened(page, 'join-1');
   await stuck(page, 1, 20);
   await page.getByTestId('predict-chip-choice-simpler').click();
   await expect(lesson(page)).toHaveAttribute('data-chapter', 'we-sql-join', { timeout: 15000 });
@@ -159,6 +168,7 @@ test('guided to full: the full demonstration is on the screen', async ({ browser
   await expect(page.getByTestId('worked-player')).toHaveAttribute('data-guided', 'true');
   await watchWorked(page);
   await expect(lesson(page)).toHaveAttribute('data-mission', 'we-sql-join-try', { timeout: 20000 });
+  await opened(page, 'we-sql-join-try');
   await stuck(page, 2, 20); // Ravi (dept_id 10) on Engineering
   await expect(page.getByTestId('predict-chip-choice-simpler')).toHaveText('Show me every step');
   await page.getByTestId('predict-chip-choice-simpler').click();
@@ -181,6 +191,7 @@ test('story: "Try another way" opens Joins in discovery; on the full worked exam
   }
   await s.page.getByTestId('panel-start').click();
   await expect(lesson(s.page)).toHaveAttribute('data-mission', 'st-sql-join-a', { timeout: 20000 });
+  await opened(s.page, 'st-sql-join-a');
   await stuck(s.page, 1, 20);
   await s.page.getByTestId('predict-chip-choice-other').click();
   await expect(lesson(s.page)).toHaveAttribute('data-approach', 'discovery', { timeout: 15000 });
@@ -192,6 +203,7 @@ test('story: "Try another way" opens Joins in discovery; on the full worked exam
   await f.page.goto(`/topics/${SQL}?chapter=ch-join`);
   await watchWorked(f.page);
   await expect(lesson(f.page)).toHaveAttribute('data-mission', 'we-sql-join-try', { timeout: 20000 });
+  await opened(f.page, 'we-sql-join-try');
   await stuck(f.page, 2, 20);
   await expect(f.page.getByTestId('predict-chip-choice-again')).toHaveText('Show me again');
   await f.page.getByTestId('predict-chip-choice-again').click();
@@ -213,5 +225,19 @@ test('one idea in each of the other 10 topics: the help opens that chapter, taug
     await expect(lesson(page), key).toHaveAttribute('data-approach', 'worked_example');
     await expect(page.getByTestId('help-back'), key).toBeVisible();
   }
+  w.check(); await ctx.close();
+});
+
+test('a recap: a link to one idea, on to another chapter, stuck there, "Try another way" and back: the recap is there, never an empty page', async ({ browser }) => {
+  const SEARCH = 46; const u = await student(); const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); const page = await ctx.newPage();
+  const w = watch(page); await signInAs(page, u); await page.addInitScript((k) => localStorage.setItem(k, '1'), `learnifyx.revision.${u.id}`); // exam revision is on
+  await page.goto(`/topics/${SEARCH}?chapter=ch-search-ucs`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'we-ch-search-ucs', { timeout: 30000 }); // a recap shows a linked idea as a worked example
+  await page.getByTestId('chapter-menu').click(); await page.getByTestId('chapter-item-0').click(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'we-ch-search-map');
+  await watchWorked(page); await expect(lesson(page)).toHaveAttribute('data-mission', 'we-srch-map-3', { timeout: 15000 });
+  await page.locator('[data-testid^="predict-chip-"]').first().click();
+  const choice = page.getByTestId('predict-chip-choice-other');
+  for (let i = 0; i < 6 && !(await choice.count()); i += 1) { await page.locator('[data-scene-id="node-G"]').first().click(); await choice.waitFor({ timeout: 6000 }).catch(() => {}); }
+  await choice.click(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-search-map', { timeout: 15000 });
+  await page.getByTestId('help-back').click(); await expect(page.getByTestId('help-back')).toHaveCount(0); await expect(lesson(page)).toHaveAttribute('data-approach', 'recap_drill', { timeout: 15000 });
   w.check(); await ctx.close();
 });

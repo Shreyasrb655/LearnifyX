@@ -99,15 +99,16 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
   // P3-01: where the student was when they asked for help, so coming back opens that approach, chapter and step with the scene
   // as it was. In memory only (after a refresh the chapter starts again). The lesson takes it once (onResumed).
   const onHelp = useCallback((helpApproach, helpIdea, here) => {
-    setResumeAt({ approach, variant, ...here });
+    setResumeAt({ approach, variant, shown: plan.approach, ...here });
     setParams({ chapter: helpIdea, help: helpApproach }, { state: { help: true } }); // a new history entry: Back returns too
-  }, [approach, variant, setParams]);
+  }, [approach, variant, plan.approach, setParams]);
   const helpBack = useCallback(() => {
     if (location.state?.help) navigate(-1);
     else setParams({}, { replace: true }); // the help was opened by a link or a refresh lost the entry before it: the student's own place
   }, [location.state, navigate, setParams]);
   const onResumed = useCallback(() => setResumeAt(null), []);
-  const resume = !help && !checking && resumeAt?.approach === approach && resumeAt?.variant === variant ? resumeAt : null;
+  // Only into the plan it was taken from: a recap shows a linked idea as a worked example, and without the link it is a recap again, with other chapters.
+  const resume = !help && !checking && resumeAt?.approach === approach && resumeAt?.variant === variant && resumeAt.shown === plan.approach ? resumeAt : null;
 
   const personal = useMemo(() => data && ({
     choice: help ? { ...data.choice, approach: plan.approach, variant: null, reason: help === 'worked_example' ? 'Steve shows you this idea step by step' : 'The same idea, taught another way' }
