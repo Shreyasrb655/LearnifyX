@@ -119,15 +119,16 @@ const tap = (page, id) => page.locator(`[data-scene-id="${id}"]`).first().click(
 const PLAY = {
   '1nf-1': ['cell-phones-A1', 'cell-phones-A3'], '1nf-2': ['split-btn'], '1nf-3': ['nf-key-order_id', 'nf-key-phone'], '1nf-4': ['chip:One', 'add-phone'],
   '3nf-1': ['nf3-row-T1', 'nf3-row-T2'], '3nf-2': ['arrow-usn-dept', 'arrow-dept-name'], '3nf-3': ['update-hod'], '3nf-4': ['chip:One', 'split-3nf'],
+  '3nf-5': ['pick:3', 'rejoin-btn'], // Phase 4: join the 3NF tables again, added at the end of the chapter
 };
 /** Plays these missions of the discovery lesson with the mouse. */
 async function play(page, missions) {
   for (const m of missions) {
     await expect(lesson(page)).toHaveAttribute('data-mission', m, { timeout: 20000 }); await expect(lesson(page)).toHaveAttribute('data-phase', 'mission');
-    for (const x of PLAY[m]) if (x.startsWith('chip:')) await page.getByRole('button', { name: x.slice(5), exact: true }).first().click(); else await tap(page, x);
+    for (const x of PLAY[m]) if (x.startsWith('chip:')) await page.getByRole('button', { name: x.slice(5), exact: true }).first().click(); else if (x.startsWith('pick:')) await page.getByTestId(`predict-chip-${x.slice(5)}`).click(); else await tap(page, x);
   }
 }
-const third = ['3nf-1', '3nf-2', '3nf-3', '3nf-4']; const first = ['1nf-1', '1nf-2', '1nf-3', '1nf-4'];
+const third = ['3nf-1', '3nf-2', '3nf-3', '3nf-4', '3nf-5']; const first = ['1nf-1', '1nf-2', '1nf-3', '1nf-4'];
 const record = (page, u, t) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `learnifyx.scene.u${u.id}.${t}`);
 
 for (const width of [390, 1366]) test(`P2-01: the last chapter, opened from "What to do next", finishes that chapter only, ${width} px`, async ({ browser }) => {
@@ -142,14 +143,14 @@ for (const width of [390, 1366]) test(`P2-01: the last chapter, opened from "Wha
   await expect(page.getByTestId('chapters-left')).toContainText('First normal form'); await expect(page.getByTestId('chapters-left')).toContainText('Second normal form'); await expect(page.getByTestId('next-chapter')).toContainText('First normal form'); await fits(page, width);
   // Leave, and open the topic again: not complete, and at the place the student had.
   await page.goto('/dashboard'); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf'); await expect(lesson(page)).toHaveAttribute('data-phase', 'mission');
-  const p = await record(page, u, t); expect([p.chapters, p.chapter, p.finished, p.xp]).toEqual([['ch-3nf'], 0, undefined, 40]);
+  const p = await record(page, u, t); expect([p.chapters, p.chapter, p.finished, p.xp]).toEqual([['ch-3nf'], 0, undefined, 50]);
   const now = await ok('GET', `/personalise/topics/${t}/next`, { token: u.token }); expect(now.ideas.map((x) => x.state)[2]).toBe('practised');
   if (width > 1000) { // the first chapter, played on: the second is next, not the end; then another student on this computer
     await play(page, first); await expect(page.getByTestId('next-chapter')).toContainText('Second normal form', { timeout: 20000 }); await page.getByTestId('next-chapter').click(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-2nf');
     expect((await record(page, u, t)).chapters).toEqual(['ch-3nf', 'ch-1nf']); const b = await student(); await ok('PUT', `/personalise/topics/${t}/approach`, { token: b.token, body: { approach: 'discovery' } });
     const as = (x) => page.evaluate(([k, d]) => { localStorage.setItem('token', k); if (d) localStorage.setItem('lx_device_id', d); }, [x.token, x.device_id ?? null]);
     await as(b); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf'); await expect(page.getByTestId('lesson-xp')).toHaveText('0');
-    await as(u); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-2nf'); await expect(page.getByTestId('lesson-xp')).toHaveText('80');
+    await as(u); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-2nf'); await expect(page.getByTestId('lesson-xp')).toHaveText('90');
   }
   w.check(); await ctx.close();
 });
@@ -172,7 +173,7 @@ test('P2-01: an old record counts what was done, not its "finished"; a check and
   await page.goto(`/topics/${t}?chapter=no-such`); await expect(page.getByTestId('topic-end')).toBeVisible(); w.check(); await ctx.close();
 });
 
-const end = async (page) => { await expect(page.getByTestId('topic-end')).toBeVisible({ timeout: 20000 }); await expect(page.getByTestId('recap-xp')).toHaveText('+120'); };
+const end = async (page) => { await expect(page.getByTestId('topic-end')).toBeVisible({ timeout: 20000 }); await expect(page.getByTestId('recap-xp')).toHaveText('+130'); };
 
 test('P2-01: the last missing chapter completes the topic; played again from the menu it gives no XP twice', async ({ browser }) => {
   const { t, ctx, page, w, put } = await withRecord(browser);
@@ -183,7 +184,7 @@ test('P2-01: the last missing chapter completes the topic; played again from the
 
 test('P2-01: Replay after the end goes on with the second chapter and takes nothing away', async ({ browser }) => {
   const { u, t, ctx, page, w, put } = await withRecord(browser); await put([...first, ...second, ...third]); await page.goto(`/topics/${t}`); await end(page);
-  await page.getByTestId('recap-replay').click(); await play(page, first); await expect(page.getByTestId('next-chapter')).toContainText('Second normal form', { timeout: 20000 }); await expect(page.getByTestId('lesson-xp')).toHaveText('120');
+  await page.getByTestId('recap-replay').click(); await play(page, first); await expect(page.getByTestId('next-chapter')).toContainText('Second normal form', { timeout: 20000 }); await expect(page.getByTestId('lesson-xp')).toHaveText('130');
   expect((await record(page, u, t)).chapters).toEqual(['ch-1nf', 'ch-2nf', 'ch-3nf']); w.check(); await ctx.close();
 });
 
@@ -192,13 +193,13 @@ test('a refresh after going on from a linked chapter opens the chapter the stude
   await page.goBack(); await expect(page).toHaveURL(/dashboard/); await page.goForward(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-3nf', { timeout: 20000 }); await play(page, third);
   await page.getByTestId('next-chapter').click({ timeout: 20000 }); await play(page, first.slice(0, 2)); await expect(lesson(page)).toHaveAttribute('data-mission', '1nf-3', { timeout: 20000 });
   await page.reload(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf', { timeout: 20000 }); await expect(page).toHaveURL(new RegExp(`/topics/${t}$`));
-  const p = await record(page, u, t); expect([p.chapters, p.xp]).toEqual([['ch-3nf'], 60]); w.check(); await ctx.close();
+  const p = await record(page, u, t); expect([p.chapters, p.xp]).toEqual([['ch-3nf'], 70]); w.check(); await ctx.close();
 });
 
 test('the same lesson in two tabs: a chapter finished in one is not lost by the other', async ({ browser }) => {
   const { u, t, ctx, page, w } = await withRecord(browser); await page.goto(`/topics/${t}`); const two = await ctx.newPage(); await two.goto(`/topics/${t}?chapter=ch-3nf`);
   await play(page, first); await expect(page.getByTestId('chapter-end')).toBeVisible({ timeout: 20000 }); await play(two, third); await expect(two.getByTestId('chapter-end')).toBeVisible({ timeout: 20000 });
-  const p = await record(page, u, t); expect([[...p.chapters].sort(), p.xp]).toEqual([['ch-1nf', 'ch-3nf'], 80]); await two.reload(); await expect(two.getByTestId('lesson-xp')).toHaveText('80'); w.check(); await ctx.close();
+  const p = await record(page, u, t); expect([[...p.chapters].sort(), p.xp]).toEqual([['ch-1nf', 'ch-3nf'], 90]); await two.reload(); await expect(two.getByTestId('lesson-xp')).toHaveText('90'); w.check(); await ctx.close();
 });
 
 test('another way of teaching, chosen after going on from a linked chapter, opens at its own place, not at the link again', async ({ browser }) => {
@@ -220,6 +221,8 @@ async function problemFirst(browser, { width = 1366, more = {} } = {}) {
 const at = (page, mission, phase) => expect.poll(() => lesson(page).evaluate((e) => `${e.dataset.mission} ${e.dataset.phase}`), { timeout: 20000 }).toBe(`${mission} ${phase}`);
 const chip = (page, id) => page.getByTestId(`predict-chip-${id}`).click();
 const goTo = async (page, i, chapter) => { await page.getByTestId('chapter-menu').click(); await page.getByTestId(`chapter-item-${i}`).click(); await expect(lesson(page)).toHaveAttribute('data-chapter', chapter); };
+/** The two steps added to the end of the problem-first 3NF chapter in Phase 4: join the tables again, then the staff table. */
+const later = async (page) => { await at(page, 'pf-3nf-5', 'mission'); await chip(page, '3'); await tap(page, 'rejoin-btn'); await at(page, 'pf-tr-3nf', 'mission'); await chip(page, '3'); for (const r of ['X1', 'X3', 'X4']) await tap(page, `nf3-row-${r}`); };
 const completed = async (u) => (await db().query("SELECT mission_id, COUNT(*) AS n FROM mission_events WHERE user_id = ? AND outcome = 'completed' GROUP BY mission_id", [u.id]))[0].map((r) => `${r.mission_id}:${r.n}`).sort();
 
 for (const width of [390, 1366]) test(`P2-06: a "why?" that is not answered waits, wherever the student goes meanwhile, ${width} px`, async ({ browser }) => {
@@ -229,8 +232,8 @@ for (const width of [390, 1366]) test(`P2-06: a "why?" that is not answered wait
   await chip(page, 'why-b'); await at(page, 'pf-3nf-3', 'mission'); await chip(page, 'two'); await tap(page, 'update-hod'); await at(page, 'pf-3nf-3', 'why');
   for (const i of [0, 1]) { await goTo(page, i, ['pf-ch-1nf', 'pf-ch-2nf'][i]); await goTo(page, 2, 'pf-ch-3nf'); await at(page, 'pf-3nf-3', 'why'); } // the last one
   await expect(page.getByTestId('next-chapter')).toHaveCount(0); expect((await read()).chapters).toEqual(['pf-ch-1nf', 'pf-ch-2nf']); await fits(page, width);
-  await chip(page, 'why-a'); await expect(page.getByTestId('topic-end')).toBeVisible({ timeout: 20000 });
-  const p = await read(); expect([p.chapters, p.xp]).toEqual([['pf-ch-1nf', 'pf-ch-2nf', 'pf-ch-3nf'], 60]); expect(await completed(u)).toEqual(['pf-3nf-3:1', 'pf-3nf-4:1']);
+  await chip(page, 'why-a'); await later(page); await expect(page.getByTestId('topic-end')).toBeVisible({ timeout: 20000 });
+  const p = await read(); expect([p.chapters, p.xp]).toEqual([['pf-ch-1nf', 'pf-ch-2nf', 'pf-ch-3nf'], 80]); expect(await completed(u)).toEqual(['pf-3nf-3:1', 'pf-3nf-4:1', 'pf-3nf-5:1', 'pf-tr-3nf:1']);
   await page.goto(`/topics/${t}`); await expect(page.getByTestId('topic-end')).toBeVisible(); w.check(); await ctx.close();
 });
 
@@ -240,7 +243,7 @@ test('P2-06: a chapter left while Steve still praises the last step is done; lef
   await chip(page, 'why-a'); await goTo(page, 0, 'pf-ch-1nf'); await goTo(page, 2, 'pf-ch-3nf'); await at(page, 'pf-3nf-3', 'mission'); // answered: the theory that is not needed stays skipped
   await chip(page, 'two'); await tap(page, 'update-hod'); await at(page, 'pf-3nf-3', 'why'); await page.reload(); await at(page, 'pf-3nf-4', 'mission'); expect((await read()).chapters).toHaveLength(2);
   await chip(page, 'one'); await tap(page, 'split-3nf'); await at(page, 'pf-3nf-4', 'why'); await chip(page, 'why-a'); await at(page, 'pf-3nf-3', 'mission'); await chip(page, 'two'); await tap(page, 'update-hod'); await at(page, 'pf-3nf-3', 'why');
-  await chip(page, 'why-a'); await goTo(page, 0, 'pf-ch-1nf'); const p = await read(); expect([p.chapters.length, p.xp]).toEqual([3, 60]); w.check(); await ctx.close(); // answered, and left before the end screen
+  await chip(page, 'why-a'); await later(page); await at(page, 'pf-tr-3nf', 'celebrate'); await goTo(page, 0, 'pf-ch-1nf'); const p = await read(); expect([p.chapters.length, p.xp]).toEqual([3, 80]); w.check(); await ctx.close(); // the last step done, and left before the end screen
   const d = await withRecord(browser); await d.put([...second, ...third], { finished: undefined, chapters: ['ch-2nf', 'ch-3nf'], chapter: 0 }); await d.page.goto(`/topics/${d.t}`); await play(d.page, first); await at(d.page, '1nf-4', 'celebrate');
   await d.page.goto('/dashboard'); expect((await record(d.page, d.u, d.t)).chapters.sort()).toEqual(['ch-1nf', 'ch-2nf', 'ch-3nf']); await d.page.goto(`/topics/${d.t}`); await end(d.page); await d.ctx.close();
 });
@@ -248,10 +251,10 @@ test('P2-06: a chapter left while Steve still praises the last step is done; lef
 test('P2-07: what another tab finishes counts here at once, without a refresh and without disturbing the student', async ({ browser }) => {
   const { u, t, ctx, page, w } = await withRecord(browser); await page.goto(`/topics/${t}`); const two = await ctx.newPage(); await two.goto(`/topics/${t}?chapter=ch-3nf`);
   await play(page, first); await expect(page.getByTestId('chapter-end')).toBeVisible({ timeout: 20000 }); await page.getByTestId('next-chapter').click(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-2nf'); await at(page, '2nf-1', 'mission'); const id = await page.evaluate(() => { window.__same = document.querySelector('[data-testid="scene-lesson"]'); return document.querySelector('[data-testid="scene-lesson"]').dataset.mission; });
-  await play(two, third); await expect(two.getByTestId('chapters-left')).toHaveText(/Still to do in this topic: Second normal form$/, { timeout: 20000 }); await expect(two.getByTestId('lesson-xp')).toHaveText('80');
-  await expect(page.getByTestId('lesson-xp')).toHaveText('80'); await at(page, id, 'mission'); expect(await page.evaluate(() => window.__same?.isConnected)).toBe(true); // the same page, the same step
+  await play(two, third); await expect(two.getByTestId('chapters-left')).toHaveText(/Still to do in this topic: Second normal form$/, { timeout: 20000 }); await expect(two.getByTestId('lesson-xp')).toHaveText('90');
+  await expect(page.getByTestId('lesson-xp')).toHaveText('90'); await at(page, id, 'mission'); expect(await page.evaluate(() => window.__same?.isConnected)).toBe(true); // the same page, the same step
   await page.evaluate(([k, all]) => { const p = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ ...p, chapters: [...p.chapters, 'ch-2nf'], done: [...p.done, ...all] })); }, [`learnifyx.scene.u${u.id}.${t}`, second]); // the second chapter as well
-  await expect(two.getByTestId('topic-end')).toBeVisible({ timeout: 20000 }); await expect(two.getByTestId('recap-xp')).toHaveText('+120'); // it waited at "Next chapter"
+  await expect(two.getByTestId('topic-end')).toBeVisible({ timeout: 20000 }); await expect(two.getByTestId('recap-xp')).toHaveText('+130'); // it waited at "Next chapter"
   w.check(); await ctx.close();
 });
 
