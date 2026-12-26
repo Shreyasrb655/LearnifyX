@@ -159,6 +159,12 @@ export const SOLUTIONS = {
   'logic-2': [{ type: 'setTool', tool: 'shape' }, { type: 'tapObject', id: 'b' }, { type: 'setTool', tool: 'color' }, { type: 'tapObject', id: 'b' }],
   'logic-3': [{ type: 'setTool', tool: 'size' }, { type: 'tapObject', id: 'c' }],
   'logic-4': [{ type: 'tapObject', id: 'd' }, { type: 'tapObject', id: 'd' }],
+  // Phase 4: from the row ff, guess each row, then switch into it: ff, ft, tt, tf.
+  'logic-rows': [
+    { type: 'guessRow', row: 'ff', value: true }, { type: 'guessRow', row: 'ft', value: true }, { type: 'switchSide', side: 'q' },
+    { type: 'guessRow', row: 'tt', value: true }, { type: 'switchSide', side: 'p' },
+    { type: 'guessRow', row: 'tf', value: false }, { type: 'switchSide', side: 'q' },
+  ],
   'logic-5': [{ type: 'tapObject', id: 'b' }],
   'logic-6': [{ type: 'tapObject', id: 'c' }, { type: 'tapObject', id: 'e' }, { type: 'tapObject', id: 'e' }],
   'logic-7': [{ type: 'tapObject', id: 'a' }],
@@ -185,6 +191,7 @@ export const WRONG_MOVES = {
   'join-5': [{ type: 'drop', emp: 1, dept: 20 }],
   'sets-2': [{ type: 'setOp', op: 'except' }],
   'sets-6': [{ type: 'setOp', op: 'intersect' }],
+  'logic-rows': [{ type: 'guessRow', row: 'ff', value: false }],
   'agg-1': [{ type: 'setHaving', value: 50000 }],
   'agg-2': [{ type: 'setHaving', value: 50000 }],
   'agg-3': [{ type: 'setHaving', value: 70000 }],

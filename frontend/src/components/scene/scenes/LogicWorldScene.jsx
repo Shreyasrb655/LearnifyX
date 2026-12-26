@@ -51,6 +51,43 @@ function PerObject({ per, objects }) {
   );
 }
 
+// Phase 4: all four rows of P → Q side by side. Switch P and Q, guess each row first, then see it.
+function TruthTable({ t, dispatch }) {
+  const tf = (b) => (b ? 'T' : 'F');
+  return (
+    <div className="scene-card edge-formula px-3 py-3" data-scene-id="truth-table">
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-scene-frontier-ink mr-1">Switch</span>
+        <ToolButton id="switch-p" onClick={() => dispatch({ type: 'switchSide', side: 'p' })} className="!px-3 !py-1 font-mono">P: {t.p}</ToolButton>
+        <ToolButton id="switch-q" onClick={() => dispatch({ type: 'switchSide', side: 'q' })} className="!px-3 !py-1 font-mono">Q: {t.q}</ToolButton>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {t.rows.map((r) => {
+          const here = r.row === t.current;
+          return (
+            <div key={r.row} data-scene-id={`row-${r.row}`}
+              className={`rounded-xl border px-2 py-2 text-center ${here ? 'border-scene-frontier ring-2 ring-scene-frontier/40' : 'border-scene-line'} ${r.value === false ? 'bg-scene-wrong-fill' : r.value ? 'bg-scene-done-fill' : 'bg-scene-canvas/60'}`}>
+              <p className="font-mono text-sm font-bold text-scene-ink">P {tf(r.p)} · Q {tf(r.q)}</p>
+              {r.value === null ? (
+                r.guess === null ? (
+                  <div className="mt-1.5 flex justify-center gap-1">
+                    <ToolButton id={`guess-${r.row}-t`} onClick={() => dispatch({ type: 'guessRow', row: r.row, value: true })} className="!px-2 !py-0.5 text-xs">T?</ToolButton>
+                    <ToolButton id={`guess-${r.row}-f`} onClick={() => dispatch({ type: 'guessRow', row: r.row, value: false })} className="!px-2 !py-0.5 text-xs">F?</ToolButton>
+                  </div>
+                ) : <p className="mt-1.5 text-xs text-scene-ink-soft">You said {tf(r.guess)}. Switch to this row.</p>
+              ) : (
+                <p className={`mt-1.5 font-mono text-base font-black ${r.value ? 'text-scene-done-ink' : 'text-scene-wrong-ink'}`}>
+                  P → Q {tf(r.value)} <span className="text-xs font-semibold">{r.right ? '✓ as guessed' : '✗ you said ' + tf(r.guess)}</span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function LogicWorldScene({ state, derived, dispatch, config }) {
   const tools = config.tools ?? ['color', 'shape', 'size'];
   return (
@@ -76,13 +113,17 @@ function LogicWorldScene({ state, derived, dispatch, config }) {
             <div key={id} data-scene-id={`stmt-${id}`} className="scene-card px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="font-mono text-base sm:text-lg text-scene-ink"><span className="text-scene-ink-soft text-xs mr-1.5">{id}</span>{show(parse(src))}</span>
-                <Light value={derived.truth[id]} id={`light-${id}`} />
+                {derived.table && derived.table.stmt === id && derived.table.hideCurrent
+                  ? <span data-scene-id={`light-${id}`} className="shrink-0 rounded-full px-2.5 py-1 text-xs font-black tracking-wide bg-scene-canvas text-scene-ink-soft ring-1 ring-scene-line">? guess first</span>
+                  : <Light value={derived.truth[id]} id={`light-${id}`} />}
               </div>
               <PerObject per={derived.per[id]} objects={state.objects} />
             </div>
           ))}
         </div>
       )}
+
+      {derived.table && <TruthTable t={derived.table} dispatch={dispatch} />}
 
       {state.builder && derived.built && (
         <div className="scene-card edge-formula px-4 py-3" data-scene-id="builder">

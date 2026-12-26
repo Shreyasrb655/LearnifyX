@@ -564,3 +564,48 @@ test('agents: the price of a move decides which robot scores better', () => {
   const m = sceneOf('ise4_ai_agents_scene.json').chapters.find((c) => c.id === 'ch-agent-reflex').missions.at(-1);
   assert.deepEqual([m.id, m.added_later, m.predict.answer], ['agent-cost', true, 'random']);
 });
+
+// Phase 4 point 7, by hand. P → Q is false only when P is true and Q is false: tt T, tf F, ft T, ff T.
+// The world: c starts big blue triangle; s3 is Big(c) -> Red(c), so P = Big(c), Q = Red(c).
+// startTable makes both false: c small (big is P, so the other size), c stays blue (its own colour, not red): the row ff.
+// Switch Q: c red, row ft. Switch P: c big red, row tt. Switch Q: c big blue, row tf (where the chapter started).
+test('logic: all four rows of P → Q, and only P true with Q false is false', () => {
+  const props = sceneOf('ise4_ai_logic_scene.json').chapters.find((c) => c.id === 'ch-logic-props');
+  const go = (s, a) => logicWorld.reduce(s, a).state;
+  const c = (s) => s.objects.find((o) => o.id === 'c');
+  assert.deepEqual([logicWorld.impliesRow('tt'), logicWorld.impliesRow('tf'), logicWorld.impliesRow('ft'), logicWorld.impliesRow('ff')], [true, false, true, true]);
+  let s = go(logicWorld.init(props.scene.config), { type: 'startTable', stmt: 's3' });
+  assert.deepEqual([c(s).size, c(s).color, full(logicWorld, s).table.current], ['small', 'blue', 'ff']);
+  // Nothing shows before a guess, and the statement's own light is hidden too.
+  assert.deepEqual([full(logicWorld, s).table.shownCount, full(logicWorld, s).table.hideCurrent], [0, true]);
+  s = go(s, { type: 'guessRow', row: 'ff', value: false });
+  assert.equal(go(s, { type: 'guessRow', row: 'ff', value: true }).table.guesses.ff, false); // a guess cannot be changed
+  let d = full(logicWorld, s);
+  assert.deepEqual(d.table.rows.find((r) => r.row === 'ff'), { row: 'ff', p: false, q: false, guess: false, value: true, right: false });
+  assert.equal(d.table.wrongGuesses, 1);
+  // Guessed but not yet visited: still hidden.
+  s = go(s, { type: 'guessRow', row: 'tf', value: false });
+  assert.equal(full(logicWorld, s).table.rows.find((r) => r.row === 'tf').value, null);
+  s = go(s, { type: 'switchSide', side: 'q' });
+  assert.deepEqual([c(s).color, full(logicWorld, s).table.current, full(logicWorld, s).truth.s3], ['red', 'ft', true]);
+  s = go(s, { type: 'guessRow', row: 'ft', value: true });
+  s = go(s, { type: 'switchSide', side: 'p' });
+  assert.deepEqual([c(s).size, c(s).color, full(logicWorld, s).table.current, full(logicWorld, s).truth.s3], ['big', 'red', 'tt', true]);
+  s = go(s, { type: 'guessRow', row: 'tt', value: true });
+  assert.equal(full(logicWorld, s).tableDone, false);
+  const before = full(logicWorld, s);
+  s = go(s, { type: 'switchSide', side: 'q' });
+  d = full(logicWorld, s);
+  assert.deepEqual([c(s).size, c(s).color, d.table.current, d.truth.s3], ['big', 'blue', 'tf', false]);
+  assert.deepEqual(d.table.rows.map((r) => [r.row, r.value]), [['tt', true], ['tf', false], ['ft', true], ['ff', true]]);
+  assert.deepEqual([d.tableDone, d.table.shownCount, d.table.falseRows, d.table.wrongGuesses], [true, 4, ['tf'], 1]);
+  assert.equal(logicWorld.narrate({ type: 'switchSide', side: 'q' }, before, d), 'All four rows: only Big(c) true with Red(c) false makes Big(c) → Red(c) false.');
+  // Tapping the world moves through the rows too; without the table nothing changes; a statement that is not P → Q is refused.
+  const plain = logicWorld.init(props.scene.config);
+  assert.equal(go(plain, { type: 'switchSide', side: 'p' }), plain);
+  assert.equal(go(plain, { type: 'startTable', stmt: 's2' }), plain);
+  const tapped = go(go(go(plain, { type: 'startTable', stmt: 's3' }), { type: 'setTool', tool: 'size' }), { type: 'tapObject', id: 'c' });
+  assert.deepEqual(tapped.table.visited, ['ff', 'tf']);
+  const m = props.missions.at(-1);
+  assert.deepEqual([m.id, m.added_later, m.predict.answer], ['logic-rows', true, 'tf']);
+});

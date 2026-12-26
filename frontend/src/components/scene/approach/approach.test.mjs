@@ -591,5 +591,5 @@ test('P3-01: every chapter is the same idea in every approach, and a recap has n
   }
   assert.equal(chapters, 36);
   assert.equal(pairs, 36 * 16);
-  assert.equal(reused, 244); // Phase 4: we-3nf-5 and pf-3nf-5 reuse 3nf-5; we-agent-cost and pf-agent-cost reuse agent-cost
+  assert.equal(reused, 246); // Phase 4: we-3nf-5 and pf-3nf-5 reuse 3nf-5; we-agent-cost and pf-agent-cost reuse agent-cost; we-logic-rows and pf-logic-rows reuse logic-rows
 });

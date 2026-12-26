@@ -195,6 +195,65 @@
                   "type": "setTool",
                   "tool": "color"
                 }
+              },
+              {
+                "id": "logic-rows",
+                "added_later": true,
+                "arc": "predict",
+                "goal": "Guess each row of Big(c) → Red(c), then switch P and Q to check.",
+                "on_start": {
+                  "type": "startTable",
+                  "stmt": "s3"
+                },
+                "success": {
+                  "path": "tableDone",
+                  "op": "truthy"
+                },
+                "hint_target": "switch-q",
+                "demo": {
+                  "tap": "switch-q"
+                },
+                "concept_reveal": "P → Q is false only when P is true and Q is false",
+                "predict": {
+                  "prompt": "P is Big(c) and Q is Red(c). Which row makes P → Q false?",
+                  "chips": [
+                    {
+                      "id": "tt",
+                      "label": "P true, Q true"
+                    },
+                    {
+                      "id": "tf",
+                      "label": "P true, Q false"
+                    },
+                    {
+                      "id": "ft",
+                      "label": "P false, Q true"
+                    },
+                    {
+                      "id": "ff",
+                      "label": "P false, Q false"
+                    }
+                  ],
+                  "answer": "tf"
+                },
+                "steve": {
+                  "start": "P is Big(c), Q is Red(c). Guess T or F for a row, then switch P and Q until the world is in that row.",
+                  "hint": "Guess the row you are in, then tap Switch Q or Switch P to move to the next row.",
+                  "success": "Three rows are true and one is false: P true with Q false. An IF-THEN only breaks its promise when the IF holds and the THEN does not."
+                },
+                "wrong": [
+                  {
+                    "when": {
+                      "path": "table.wrongGuesses",
+                      "op": "gt",
+                      "value": 0
+                    },
+                    "line": "That row did not match your guess. P → Q only breaks when P is true and Q is false; every other row is true.",
+                    "highlight": [
+                      "truth-table"
+                    ]
+                  }
+                ]
               }
             ]
           },

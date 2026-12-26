@@ -106,6 +106,41 @@ export function perObject(e, objects) {
   return Object.fromEntries(objects.map((o) => [o.id, evalIn(e.body, objects, { [e.v]: o.id })]));
 }
 
+// ---------- truth table of an implication (Phase 4) ----------
+// The four rows of P → Q, P first: tt, tf, ft, ff. Only tf (P true, Q false) makes it false.
+export const ROWS = ['tt', 'tf', 'ft', 'ff'];
+export const rowKey = (p, q) => `${p ? 't' : 'f'}${q ? 't' : 'f'}`;
+export const impliesRow = (row) => !(row[0] === 't' && row[1] === 'f');
+
+// Which attribute an atom is about, and the value that makes it true.
+const ATTR = {
+  Red: ['color', 'red', COLORS], Blue: ['color', 'blue', COLORS], Green: ['color', 'green', COLORS],
+  Circle: ['shape', 'circle', SHAPES], Square: ['shape', 'square', SHAPES], Triangle: ['shape', 'triangle', SHAPES],
+  Big: ['size', 'big', SIZES], Small: ['size', 'small', SIZES],
+};
+
+/** The objects with the atom made true or false: false goes back to the object's start value, or the first other value. */
+export function setAtom(objects, start, atom, value) {
+  const [field, yes, list] = ATTR[atom.pred];
+  const orig = start.find((o) => o.id === atom.arg)?.[field];
+  const no = orig !== undefined && orig !== yes ? orig : list.find((v) => v !== yes);
+  return objects.map((o) => (o.id === atom.arg ? { ...o, [field]: value ? yes : no } : o));
+}
+
+function tableParts(s) {
+  const st = s.statements.find((x) => x.id === s.table.stmt);
+  const e = st && parse(st.src);
+  return e && e.op === 'imp' && e.a.op === 'atom' && e.b.op === 'atom' ? e : null;
+}
+
+// The table with the world's current row marked as visited (a tap can move the world to a new row too).
+function visit(state, objects) {
+  if (!state.table) return state.table;
+  const e = tableParts(state);
+  const row = rowKey(evalIn(e.a, objects), evalIn(e.b, objects));
+  return state.table.visited.includes(row) ? state.table : { ...state.table, visited: [...state.table.visited, row] };
+}
+
 export const builderSource = (quant, conn) => `${quant} x (Square(x) ${conn === 'imp' ? '->' : '&'} Red(x))`;
 
 // ---------- scene ----------
@@ -118,6 +153,7 @@ const init = (config = {}) => ({
   conn: config.conn ?? 'and',
   tool: config.tool ?? 'color',
   picked: null,
+  table: null,   // Phase 4: { stmt, guesses: { row: true|false }, visited: [rows] } once startTable runs
 });
 
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
@@ -130,7 +166,8 @@ function reduce(state, action) {
       if (state.tool === 'pick') return { state: { ...state, picked: action.id } };
       const field = { color: 'color', shape: 'shape', size: 'size' }[state.tool];
       const list = { color: COLORS, shape: SHAPES, size: SIZES }[state.tool];
-      return { state: { ...state, objects: state.objects.map((x) => (x.id === o.id ? { ...x, [field]: next(list, x[field]) } : x)) } };
+      const objects = state.objects.map((x) => (x.id === o.id ? { ...x, [field]: next(list, x[field]) } : x));
+      return { state: { ...state, objects, table: visit(state, objects) } };
     }
     case 'setTool':
       if (!['color', 'shape', 'size', 'pick'].includes(action.tool)) return { state };
@@ -141,8 +178,34 @@ function reduce(state, action) {
     case 'setConn':
       if (!['imp', 'and'].includes(action.conn)) return { state };
       return { state: { ...state, conn: action.conn } };
-    case 'resetWorld':
-      return { state: { ...state, objects: state.start.map((o) => ({ ...o })), picked: null, tool: action.tool ?? state.tool } };
+    case 'startTable': {
+      // Both sides false to begin with, so the student starts on the row ff and moves through the rest.
+      const draft = { ...state, table: { stmt: action.stmt, guesses: {}, visited: [] } };
+      const e = tableParts(draft);
+      if (!e) return { state };
+      let objects = setAtom(state.objects, state.start, e.a, false);
+      objects = setAtom(objects, state.start, e.b, false);
+      return { state: { ...draft, objects, picked: null, table: { ...draft.table, visited: ['ff'] } } };
+    }
+    case 'switchSide': {
+      // Flip P (side 'p') or Q (side 'q') of the implication in the world.
+      if (!state.table || !['p', 'q'].includes(action.side)) return { state };
+      const e = tableParts(state);
+      const atom = action.side === 'p' ? e.a : e.b;
+      const now = evalIn(atom, state.objects);
+      const objects = setAtom(state.objects, state.start, atom, !now);
+      return { state: { ...state, objects, table: visit(state, objects) } };
+    }
+    case 'guessRow': {
+      // A guess is written before the row is checked, and a checked row keeps its guess.
+      if (!state.table || !ROWS.includes(action.row) || typeof action.value !== 'boolean') return { state };
+      if (state.table.guesses[action.row] !== undefined) return { state };
+      return { state: { ...state, table: { ...state.table, guesses: { ...state.table.guesses, [action.row]: action.value } } } };
+    }
+    case 'resetWorld': {
+      const objects = state.start.map((o) => ({ ...o }));
+      return { state: { ...state, objects, picked: null, tool: action.tool ?? state.tool, table: visit(state, objects) } };
+    }
     default:
       return { state };
   }
@@ -161,12 +224,33 @@ function derive(s) {
     const e = parse(builderSource(s.quant, s.conn));
     built = { text: show(e), truth: evalIn(e, s.objects), per: perObject(e, s.objects) };
   }
+  let table = null;
+  if (s.table) {
+    const e = tableParts(s);
+    const current = rowKey(evalIn(e.a, s.objects), evalIn(e.b, s.objects));
+    // A row's answer shows once it is guessed and the world has been in it.
+    const rows = ROWS.map((row) => {
+      const guess = s.table.guesses[row];
+      const shown = guess !== undefined && s.table.visited.includes(row);
+      return { row, p: row[0] === 't', q: row[1] === 't', guess: guess ?? null, value: shown ? impliesRow(row) : null, right: shown ? guess === impliesRow(row) : null };
+    });
+    const shown = rows.filter((r) => r.value !== null);
+    table = {
+      stmt: s.table.stmt, p: show(e.a), q: show(e.b), current, rows,
+      shownCount: shown.length,
+      falseRows: shown.filter((r) => r.value === false).map((r) => r.row),
+      wrongGuesses: shown.filter((r) => !r.right).length,
+      hideCurrent: s.table.guesses[current] === undefined,
+    };
+  }
   const colors = Object.fromEntries(s.objects.map((o) => [o.id, o.color]));
   const pickedObj = s.objects.find((o) => o.id === s.picked);
   return {
     truth,
     per,
     built,
+    table,
+    tableDone: Boolean(table && table.shownCount === 4),
     builtTrue: built ? built.truth : null,
     colors,
     shapes: Object.fromEntries(s.objects.map((o) => [o.id, o.shape])),
@@ -188,6 +272,14 @@ function narrate(action, prev, nextD) {
     return what;
   }
   if (action.type === 'setConn' || action.type === 'setQuant') return nextD.built ? `${nextD.built.text}: ${word(nextD.built.truth)}.` : null;
+  if ((action.type === 'switchSide' || action.type === 'guessRow') && nextD.table) {
+    const t = nextD.table;
+    const r = t.rows.find((x) => x.row === t.current);
+    const name = `${t.p} ${r.p ? 'true' : 'false'}, ${t.q} ${r.q ? 'true' : 'false'}`;
+    if (r.value === null) return `${name}. Guess this row before you see it.`;
+    if (t.shownCount === 4) return `All four rows: only ${t.p} true with ${t.q} false makes ${t.p} → ${t.q} false.`;
+    return `${name}: ${t.p} → ${t.q} is ${word(r.value)}.${r.right ? '' : ' Not what you guessed.'}`;
+  }
   if (action.type === 'tapObject') return `Picked ${action.id}: it is ${nextD.pickedColor}.`;
   return null;
 }
