@@ -281,3 +281,17 @@ test('3NF: "Split" pressed before the HOD change, or while Steve still praises t
   const p = await record(page, u, t); expect(p.done).toEqual(expect.arrayContaining(['3nf-1', '3nf-2', '3nf-3', '3nf-4'])); w.check(); await ctx.close();
 });
 
+for (const [k, support] of [[30, 'full'], [55, 'guided']]) test(`3NF worked example, ${support}: "Split" pressed in the moment after "Your turn" does not reach the student's own step`, async ({ browser }) => {
+  const u = await student(); const t = await NORM();
+  await db().query('INSERT INTO topic_mastery (user_id, topic_id, state, mastery_score) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE state = VALUES(state), mastery_score = VALUES(mastery_score)', [u.id, t, 'weak', k]);
+  const { ctx, page, w } = await open(browser, u); await page.goto(`/topics/${t}?chapter=ch-3nf`); const scene = (id) => page.locator(`[data-scene-id="${id}"]`);
+  await expect(lesson(page)).toHaveAttribute('data-approach', 'worked_example', { timeout: 30000 }); await expect(lesson(page)).toHaveAttribute('data-support', support); await at(page, 'we-ch-3nf-show', 'mission');
+  const turn = page.getByTestId('worked-your-turn'); while (!(await turn.count())) { await page.getByTestId('worked-next').click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(150); }
+  // "Your turn", and "Split" as soon as Steve's step is over: less than 0.7 seconds, too short for a test that waits between two clicks.
+  const phase = await page.evaluate(() => new Promise((done) => {
+    const root = document.querySelector('[data-testid="scene-lesson"]'); document.querySelector('[data-testid="worked-your-turn"]').click();
+    const look = () => { if (root.dataset.phase === 'mission') { requestAnimationFrame(look); return; } const now = root.dataset.phase; document.querySelector('[data-scene-id="split-3nf"]').click(); done(now); }; look();
+  }));
+  expect(phase).toBe('celebrate'); await at(page, 'we-3nf-3', 'mission'); await expect(scene('split-3nf-result')).toHaveCount(0); await expect(scene('nf3-row-T1')).toBeVisible();
+  await chip(page, 'two'); await tap(page, 'update-hod'); await at(page, 'we-3nf-4', 'mission'); w.check(); await ctx.close(); // the step can be finished
+});
