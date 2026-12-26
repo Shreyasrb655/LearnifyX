@@ -96,7 +96,11 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     // A link to one chapter opens it in the menu too, but the student's own place stays where it was.
     return { ...p, maxChapter: Math.max(p.maxChapter ?? 0, p.chapter, startAt ?? 0) };
   });
-  useEffect(() => { if (!check) saveSceneProgress(progressId, progress, chapters); }, [check, progressId, progress, chapters]);
+  // Progress that changed only because another tab finished something. Saved without the place: the student is working in that tab, not here.
+  const heard = useRef(new WeakSet());
+  useEffect(() => {
+    if (!check) (heard.current.has(progress) ? addMissing : saveSceneProgress)(progressId, progress, chapters);
+  }, [check, progressId, progress, chapters]);
   const finished = isFinished(progress, chapters);
   // Replay from the end of the topic: chapter after chapter again, although nothing is missing.
   const replay = useRef(false);
@@ -228,7 +232,11 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // What was finished there counts here at once. The place, the scene and what Steve is saying stay as they are.
   useEffect(() => (check ? undefined : watchSceneProgress(progressId, () => {
     const now = known();
-    setProgress((p) => mergeProgress(p, now, chapters));
+    setProgress((p) => {
+      const q = mergeProgress(p, now, chapters);
+      if (q !== p) heard.current.add(q);
+      return q;
+    });
     addMissing(progressId, live.current.progress, chapters);
   })), [check, progressId, chapters, known]);
 

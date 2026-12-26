@@ -255,3 +255,10 @@ test('P2-07: what another tab finishes counts here at once, without a refresh an
   w.check(); await ctx.close();
 });
 
+test('P2-07: a tab that only hears the other one does not write its own place over it: a refresh opens the chapter the student works in', async ({ browser }) => {
+  const { u, t, ctx, page, w, put } = await withRecord(browser); await put([], { finished: undefined, chapters: [], chapter: 0 }); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf'); // open, and not used
+  const two = await ctx.newPage(); await two.goto(`/topics/${t}`); await goTo(two, 2, 'ch-3nf'); await play(two, third.slice(0, 1)); await at(two, '3nf-2', 'mission');
+  await expect(page.getByTestId('lesson-xp')).toHaveText('10'); await page.waitForTimeout(500); expect((await record(two, u, t)).chapter).toBe(2); // the idle tab has heard it
+  await two.reload(); await expect(lesson(two)).toHaveAttribute('data-chapter', 'ch-3nf'); await expect(two.getByTestId('lesson-xp')).toHaveText('10');
+  await play(page, first.slice(0, 1)); await at(page, '1nf-2', 'mission'); const p = await record(page, u, t); expect([p.chapter, [...p.done].sort(), p.xp]).toEqual([0, ['1nf-1', '3nf-1'], 20]); w.check(); await ctx.close(); // working here again: this tab's place
+});
