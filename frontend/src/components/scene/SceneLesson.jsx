@@ -1075,7 +1075,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     <div className={`scene-surface max-w-[1240px] mx-auto rounded-[28px] p-3 sm:p-5 ${vibrant ? 'scene-vibrant topic-wash' : 'bg-scene-canvas'} ${wide ? 'pb-10' : dockH ? '' : 'pb-48'}`}
       style={{ ...(vibrant ? topicVars(topic.id) : {}), ...(!wide && dockH ? { paddingBottom: dockH + 24 } : {}) }}
       data-testid="scene-lesson" data-theme={vibrant ? 'vibrant' : 'calm'} data-steve-layout={wide ? 'side' : 'dock'} data-chapter={chapter.id} data-mission={mission.id} data-phase={phase}
-      data-approach={approach} data-step-kind={kind} data-detour={detour?.id ?? ''}>
+      data-approach={approach} data-support={support} data-step-kind={kind} data-detour={detour?.id ?? ''}>
       {/* Slim top bar (vibrant: the topic gradient band on top, the mission line on white below) */}
       <header className={`rounded-scene bg-scene-panel shadow-scene ${vibrant ? '' : 'px-3 sm:px-5 py-3'}`}>
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${vibrant ? 'topic-band rounded-t-scene px-3 sm:px-5 py-3' : ''}`} data-testid="lesson-band">

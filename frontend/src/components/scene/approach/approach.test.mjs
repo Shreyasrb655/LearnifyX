@@ -67,6 +67,8 @@ const MC = { wh: 'sql.where_having', on: 'sql.join_no_on', pc: 'txn.partial_comm
 // the misconception it must fire (null = a wrong move with no misconception tag).
 const WRONG_MOVES = {
   // Phase 3: the changed examples.
+  'we-tr-logic-trap': [[{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'imp' }], 'logic.quant_conn'],
+  'pf-tr-logic-trap': [[{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'imp' }], 'logic.quant_conn'],
   'we-tr-srch-map': [[{ type: 'tapNode', node: 'S' }], null],
   'pf-tr-srch-map': [[{ type: 'tapNode', node: 'S' }], null],
   'we-tr-srch-run': [[{ type: 'expand', node: 'S' }, { type: 'expand', node: 'B' }], 'search.order'],
@@ -205,7 +207,7 @@ const WRONG_MOVES = {
 
 // Missions where no move can be wrong (pure exploration): no scene reject applies and no wrong rule.
 const EXPLORE_ONLY = new Set(['pf-sql-filter-t1', 'pf-sql-join-x', 'pf-sql-tables-t1', 'pf-sql-sets-t1', 'pf-sql-sets-x', 'st-sql-sets-a',
-  ...['inf-guess', 'inf-lie', 'ml-boundary', 'ml-metrics', 'agent-reflex', 'logic-quant'].flatMap((id) => [`we-tr-${id}`, `pf-tr-${id}`])]);
+  ...['inf-guess', 'inf-lie', 'ml-boundary', 'ml-metrics', 'agent-reflex', 'logic-quant'].flatMap((id) => [`we-tr-${id}`, `pf-tr-${id}`]), 'pf-tr-agent-model']);
 
 const MCS = new Set(TOPICS.flatMap((t) => Object.keys(t.approaches.misconceptions)));
 
@@ -519,7 +521,7 @@ for (const topic of TOPICS) {
 // It runs on changed data (its own scene config), or, where the scene has one fixed map, on a new case of it.
 const TRANSFERS = {
   ai_search: ['ch-search-map', 'ch-search-run', 'ch-search-ucs'], ai_informed: ['ch-inf-fgh', 'ch-inf-guess', 'ch-inf-lie'],
-  ai_ml: ['ch-ml-boundary', 'ch-ml-metrics'], ai_agents: ['ch-agent-reflex'], ai_logic: ['ch-logic-props', 'ch-logic-quant'],
+  ai_ml: ['ch-ml-boundary', 'ch-ml-metrics'], ai_agents: ['ch-agent-reflex', 'ch-agent-model'], ai_logic: ['ch-logic-props', 'ch-logic-quant', 'ch-logic-trap'],
 };
 for (const topic of TOPICS.filter((t) => TRANSFERS[t.name])) {
   const lesson = { scene: topic.scene, approaches: topic.approaches };

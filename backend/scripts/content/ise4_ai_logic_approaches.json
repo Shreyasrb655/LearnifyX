@@ -1500,6 +1500,114 @@
                       }
                     ],
                     "from": "logic-12"
+                  },
+                  {
+                    "id": "we-tr-logic-trap",
+                    "arc": "predict",
+                    "transfer": true,
+                    "goal": "New objects: write 'every square is red' so it is true.",
+                    "scene": {
+                      "kind": "logic_world",
+                      "config": {
+                        "objects": [
+                          {
+                            "id": "a",
+                            "size": "big",
+                            "color": "red",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "b",
+                            "size": "small",
+                            "color": "red",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "c",
+                            "size": "small",
+                            "color": "green",
+                            "shape": "circle"
+                          },
+                          {
+                            "id": "d",
+                            "size": "big",
+                            "color": "blue",
+                            "shape": "triangle"
+                          }
+                        ],
+                        "builder": true,
+                        "quant": "forall",
+                        "conn": "and",
+                        "tools": [
+                          "color"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "quant",
+                          "op": "eq",
+                          "value": "forall"
+                        },
+                        {
+                          "path": "conn",
+                          "op": "eq",
+                          "value": "imp"
+                        },
+                        {
+                          "path": "builtTrue",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "quant",
+                              "op": "eq",
+                              "value": "exists"
+                            },
+                            {
+                              "path": "conn",
+                              "op": "eq",
+                              "value": "imp"
+                            }
+                          ]
+                        },
+                        "line": "∃ with → is true almost always: any object that is not a square makes it true. Every needs ∀.",
+                        "highlight": [
+                          "quant-forall"
+                        ],
+                        "mc": "logic.quant_conn"
+                      }
+                    ],
+                    "steve": {
+                      "start": "New objects. Build 'every square is red' and make sure it reads true here.",
+                      "success": "∀ with →: every object that is a square is red. ∧ would demand every object be a red square.",
+                      "hint": "Keep ∀ and switch the connective to →."
+                    },
+                    "hint_target": "conn-imp",
+                    "demo": {
+                      "tap": "conn-imp"
+                    },
+                    "predict": {
+                      "prompt": "Which connective goes with ∀ for 'every square is red'?",
+                      "chips": [
+                        {
+                          "id": "imp",
+                          "label": "→"
+                        },
+                        {
+                          "id": "and",
+                          "label": "∧",
+                          "mc": "logic.quant_conn"
+                        }
+                      ],
+                      "answer": "imp"
+                    }
                   }
                 ]
               }
@@ -2737,6 +2845,115 @@
                       "answer": "a",
                       "explain": "That is the ∀-with-∧ trap: use → with ∀."
                     }
+                  },
+                  {
+                    "id": "pf-tr-logic-trap",
+                    "arc": "predict",
+                    "transfer": true,
+                    "goal": "New objects: write 'every square is red' so it is true.",
+                    "scene": {
+                      "kind": "logic_world",
+                      "config": {
+                        "objects": [
+                          {
+                            "id": "a",
+                            "size": "big",
+                            "color": "red",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "b",
+                            "size": "small",
+                            "color": "red",
+                            "shape": "square"
+                          },
+                          {
+                            "id": "c",
+                            "size": "small",
+                            "color": "green",
+                            "shape": "circle"
+                          },
+                          {
+                            "id": "d",
+                            "size": "big",
+                            "color": "blue",
+                            "shape": "triangle"
+                          }
+                        ],
+                        "builder": true,
+                        "quant": "forall",
+                        "conn": "and",
+                        "tools": [
+                          "color"
+                        ]
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "quant",
+                          "op": "eq",
+                          "value": "forall"
+                        },
+                        {
+                          "path": "conn",
+                          "op": "eq",
+                          "value": "imp"
+                        },
+                        {
+                          "path": "builtTrue",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "quant",
+                              "op": "eq",
+                              "value": "exists"
+                            },
+                            {
+                              "path": "conn",
+                              "op": "eq",
+                              "value": "imp"
+                            }
+                          ]
+                        },
+                        "line": "∃ with → is true almost always: any object that is not a square makes it true. Every needs ∀.",
+                        "highlight": [
+                          "quant-forall"
+                        ],
+                        "mc": "logic.quant_conn"
+                      }
+                    ],
+                    "steve": {
+                      "start": "New objects. Build 'every square is red' and make sure it reads true here.",
+                      "success": "∀ with →: every object that is a square is red. ∧ would demand every object be a red square.",
+                      "hint": "Keep ∀ and switch the connective to →."
+                    },
+                    "hint_target": "conn-imp",
+                    "demo": {
+                      "tap": "conn-imp"
+                    },
+                    "predict": {
+                      "prompt": "Which connective goes with ∀ for 'every square is red'?",
+                      "chips": [
+                        {
+                          "id": "imp",
+                          "label": "→"
+                        },
+                        {
+                          "id": "and",
+                          "label": "∧",
+                          "mc": "logic.quant_conn"
+                        }
+                      ],
+                      "answer": "imp"
+                    },
+                    "extra": true
                   }
                 ]
               }

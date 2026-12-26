@@ -14,6 +14,9 @@ export const DEADLOCK = [lk('T1', 'x'), lk('T2', 'y'), lk('T1', 'y'), lk('T2', '
 // The moves that solve each mission.
 export const SOLUTIONS = {
   // Phase 3: the changed example at the end of a chapter (worked example and problem first).
+  'we-tr-logic-trap': [A('setConn', { conn: 'imp' })],
+  'pf-tr-logic-trap': [A('setConn', { conn: 'imp' })],
+  'pf-tr-agent-model': [A('run', { n: 20 }), A('run', { n: 20 })],
   'we-tr-srch-map': ['A', 'G'].map((node) => A('tapNode', { node })),
   'pf-tr-srch-map': ['A', 'G'].map((node) => A('tapNode', { node })),
   'we-tr-srch-run': ['S', 'A', 'C'].map((node) => A('expand', { node })),
