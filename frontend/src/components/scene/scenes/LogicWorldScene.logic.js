@@ -267,6 +267,12 @@ function narrate(action, prev, nextD) {
     const changed = Object.keys(nextD.truth).filter((id) => nextD.truth[id] !== prev.truth[id]);
     const o = nextD.objects.find((x) => x.id === action.id);
     const what = `${action.id} is now ${o.size} ${o.color} ${o.shape}.`;
+    // The truth table: the row the world is in now is a question until it is guessed, so its answer is not said here either.
+    const asked = nextD.table?.hideCurrent ? nextD.table.stmt : null;
+    if (asked && changed.includes(asked)) {
+      const rest = changed.filter((id) => id !== asked);
+      return `${what}${rest.length ? ` ${rest.map((id) => `${id} turned ${word(nextD.truth[id])}`).join('; ')}.` : ''} Guess this row before you see it.`;
+    }
     if (nextD.builder && nextD.builtTrue !== prev.builtTrue) return `${what} The statement turned ${word(nextD.builtTrue)}.`;
     if (changed.length) return `${what} ${changed.map((id) => `${id} turned ${word(nextD.truth[id])}`).join('; ')}.`;
     return what;

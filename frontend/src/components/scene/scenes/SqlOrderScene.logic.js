@@ -43,8 +43,11 @@ function reduce(state, action) {
     }
     case 'resetTaps':
       return { state: { ...state, taps: [] } };
-    case 'setSort':
-      return { state: { ...state, sortDir: state.sortDir === action.dir ? null : action.dir } };
+    // With LIMIT on, the direction decides which row is kept, so the last run no longer answers for the changed query.
+    case 'setSort': {
+      const sortDir = state.sortDir === action.dir ? null : action.dir;
+      return { state: state.limit ? { ...state, sortDir, played: false, playing: false, stage: -1 } : { ...state, sortDir } };
+    }
     // A fresh start for the LIMIT step: sorted highest first, no LIMIT yet, not played.
     case 'startLimit':
       return { state: { ...init(), sortDir: 'desc' } };
@@ -66,7 +69,7 @@ function stageRows(stage, sortDir, limit = null) {
     .filter((g) => g.members.length)
     .map((g) => ({ ...g, avg: avg(g.members.map((m) => m.salary)) }));
   const having = groups.filter((g) => g.avg > 50000);
-  const sorted = sortDir ? [...having].sort((a, b) => (sortDir === 'desc' ? b.avg - a.avg : a.avg - b.avg)) : having;
+  const sorted = [...having].sort((a, b) => (sortDir === 'desc' ? b.avg - a.avg : a.avg - b.avg)); // no direction written: SQL sorts ASC
   const limited = limit ? sorted.slice(0, limit) : sorted;
   switch ((limit ? [...RUN_ORDER, 'LIMIT'] : RUN_ORDER)[stage]) {
     case 'FROM': return { kind: 'rows', note: `${joined.length} joined rows`, rows: joined.map((e) => ({ k: e.id, a: e.name, b: `${e.dept} · ${fmt(e.salary)}` })) };
@@ -74,8 +77,8 @@ function stageRows(stage, sortDir, limit = null) {
     case 'GROUP BY': return { kind: 'groups', note: `${groups.length} groups`, rows: groups.map((g) => ({ k: g.dept, a: g.dept, b: g.members.map((m) => m.name).join(', ') })) };
     case 'HAVING': return { kind: 'groups', note: `${having.length} groups have AVG over 50,000 (Sales is out at ${fmt(groups.find((g) => g.dept === 'Sales')?.avg)})`, rows: having.map((g) => ({ k: g.dept, a: g.dept, b: `AVG ${fmt(g.avg)}` })) };
     case 'SELECT': return { kind: 'result', note: '2 columns: dept_name, avg_salary', rows: having.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
-    case 'ORDER BY': return { kind: 'result', note: sortDir ? `sorted ${sortDir === 'desc' ? 'highest' : 'lowest'} first` : 'no direction chosen, so order isn\'t guaranteed', rows: sorted.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
-    case 'LIMIT': return { kind: 'result', note: `LIMIT ${limit} keeps the first ${limit === 1 ? 'row' : `${limit} rows`} of the sorted result${sortDir ? '' : ' (no direction: any row)'}`, rows: limited.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
+    case 'ORDER BY': return { kind: 'result', note: `sorted ${sortDir === 'desc' ? 'highest' : 'lowest'} first${sortDir ? '' : ' (no direction written means ASC)'}`, rows: sorted.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
+    case 'LIMIT': return { kind: 'result', note: `LIMIT ${limit} keeps the first ${limit === 1 ? 'row' : `${limit} rows`} of the sorted result: the ${sortDir === 'desc' ? 'highest' : 'lowest'}${sortDir ? '' : ' (no direction written means ASC)'}`, rows: limited.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
     default: return null;
   }
 }
@@ -107,7 +110,8 @@ function narrate(action, prev, next) {
       return n === 1 ? 'FROM first: the rows come before anything else.' : `${next.taps[n - 1]} is step ${n}.`;
     }
     case 'setSort':
-      if (!next.sortDir) return 'ORDER BY has no direction now, so the database may return rows in any order.';
+      if (next.limit) return `${next.sortDir ? next.sortDir.toUpperCase() : 'No direction written, so ASC'}: ${next.finalOrder.join(', then ')}. LIMIT 1 will keep the first of them. Press play.`;
+      if (!next.sortDir) return `No direction written: SQL then sorts ASC, lowest first: ${next.finalOrder.join(', then ')}.`;
       return next.sortDir === 'desc'
         ? `DESC: ${next.finalOrder.join(', then ')}. ORDER BY sorts the final rows, last of all.`
         : `ASC: ${next.finalOrder.join(', then ')}. Lowest average first.`;
@@ -121,7 +125,14 @@ function narrate(action, prev, next) {
   }
 }
 
-// The tapped run order and the alias demos are per-mission; the played run and sort stay.
-const clearSelection = (s) => ({ ...s, taps: [], aliasOrder: false, aliasWhere: false });
+/** Every step but the LIMIT step is about the six clauses (tap them in order, ORDER BY runs last): there LIMIT stays off. */
+function tooEarly(mission, state, action) {
+  if (action.type !== 'toggleLimit' || state.limit || JSON.stringify(mission.success ?? '').includes('limitRan')) return null;
+  return { line: 'Leave LIMIT off for now: this step is about the six clauses you see.', highlight: [] };
+}
 
-export { init, clearSelection, reduce, derive, narrate, CLAUSES, RUN_ORDER, STAGE_MS, stageRows, runOrderOf, clausesOf };
+// The tapped run order, the alias demos and LIMIT are per-mission; the played run and sort stay (a run with LIMIT was a run of
+// another query, so it goes with it).
+const clearSelection = (s) => ({ ...s, taps: [], aliasOrder: false, aliasWhere: false, ...(s.limit ? { limit: null, played: false, playing: false, stage: -1 } : {}) });
+
+export { init, clearSelection, reduce, derive, narrate, tooEarly, CLAUSES, RUN_ORDER, STAGE_MS, stageRows, runOrderOf, clausesOf };

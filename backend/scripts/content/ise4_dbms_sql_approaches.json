@@ -269,7 +269,7 @@
                         "op": "falsy"
                       },
                       "edge": true,
-                      "line": "No direction now, so the order is not guaranteed. Pick DESC.",
+                      "line": "No direction now, so SQL sorts lowest first again. Pick DESC.",
                       "highlight": [
                         "sort-desc"
                       ]
@@ -1281,13 +1281,17 @@
                         "type": "@init"
                       },
                       {
-                        "type": "group"
+                        "type": "startCounts"
                       }
                     ],
                     "success": {
                       "all": [
                         {
                           "path": "grouped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "leftJoin",
                           "op": "truthy"
                         },
                         {
@@ -1299,7 +1303,7 @@
                     },
                     "steve": {
                       "start": "SUM, MIN and MAX work like AVG: one value per group. Press MIN(salary).",
-                      "success": "Lowest pay: Sales 42,000, Engineering 51,000, Research 47,000. Engineering's lowest is the highest.",
+                      "success": "Lowest pay: Sales 42,000, Engineering 51,000, Research 47,000, Marketing NULL. Engineering's lowest is the highest.",
                       "hint": "MIN(salary) is next to AVG and SUM."
                     },
                     "hint_target": "agg-min",
@@ -1325,6 +1329,30 @@
                         "line": "That's one MIN for everyone. Turn GROUP BY back on.",
                         "highlight": [
                           "group-btn"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "agg",
+                              "op": "eq",
+                              "value": "min"
+                            },
+                            {
+                              "path": "grouped",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "leftJoin",
+                              "op": "falsy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Without LEFT JOIN, Marketing is not in the result at all. Turn LEFT JOIN back on to see what MIN gives it.",
+                        "highlight": [
+                          "left-join-btn"
                         ]
                       }
                     ],
@@ -1486,8 +1514,24 @@
                       "type": "startLimit"
                     },
                     "success": {
-                      "path": "limitRan",
-                      "op": "truthy"
+                      "all": [
+                        {
+                          "path": "limitRan",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "desc"
+                        },
+                        {
+                          "path": "resultRows",
+                          "op": "eq",
+                          "value": [
+                            "Research"
+                          ]
+                        }
+                      ]
                     },
                     "hint_target": "limit-btn",
                     "demo": {
@@ -1496,12 +1540,20 @@
                     "wrong": [
                       {
                         "when": {
-                          "path": "sortDir",
-                          "op": "eq",
-                          "value": "asc"
+                          "all": [
+                            {
+                              "path": "limitRan",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "sortDir",
+                              "op": "neq",
+                              "value": "desc"
+                            }
+                          ]
                         },
                         "edge": true,
-                        "line": "ASC puts the lowest first. Keep DESC to get the top average.",
+                        "line": "Sorted lowest first, so LIMIT 1 kept Engineering (56,500). Choose DESC, then play again.",
                         "highlight": [
                           "sort-desc"
                         ]
@@ -1523,11 +1575,11 @@
                     },
                     "concept_reveal": "LIMIT runs last, after ORDER BY",
                     "arc": "twist",
-                    "goal": "Add LIMIT 1, press play and see where LIMIT runs.",
+                    "goal": "Keep only the top average: DESC, LIMIT 1, then play.",
                     "steve": {
                       "start": "The result is sorted highest first. Press LIMIT 1, then play, and watch when LIMIT runs.",
                       "success": "LIMIT ran seventh, after ORDER BY, so it kept the top row: Research.",
-                      "hint": "LIMIT 1 is next to the sort buttons. Then press Play."
+                      "hint": "Choose DESC, turn on LIMIT 1, then press Play."
                     }
                   }
                 ]
@@ -2997,13 +3049,17 @@
                         "type": "@init"
                       },
                       {
-                        "type": "group"
+                        "type": "startCounts"
                       }
                     ],
                     "success": {
                       "all": [
                         {
                           "path": "grouped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "leftJoin",
                           "op": "truthy"
                         },
                         {
@@ -3015,7 +3071,7 @@
                     },
                     "steve": {
                       "start": "Extra challenge: SUM, MIN and MAX give one value per group, like AVG. Try MIN.",
-                      "success": "Engineering's lowest pay, 51,000, is the highest.",
+                      "success": "Engineering's lowest pay, 51,000, is the highest. Marketing is NULL: nobody works there, so MIN has no salary to look at.",
                       "hint": "Tap MIN(salary)."
                     },
                     "hint_target": "agg-min",
@@ -3041,6 +3097,30 @@
                         "line": "That's one MIN for everyone. Turn GROUP BY back on.",
                         "highlight": [
                           "group-btn"
+                        ]
+                      },
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "agg",
+                              "op": "eq",
+                              "value": "min"
+                            },
+                            {
+                              "path": "grouped",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "leftJoin",
+                              "op": "falsy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "Without LEFT JOIN, Marketing is not in the result at all. Turn LEFT JOIN back on to see what MIN gives it.",
+                        "highlight": [
+                          "left-join-btn"
                         ]
                       }
                     ],
@@ -3258,8 +3338,24 @@
                       "type": "startLimit"
                     },
                     "success": {
-                      "path": "limitRan",
-                      "op": "truthy"
+                      "all": [
+                        {
+                          "path": "limitRan",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "desc"
+                        },
+                        {
+                          "path": "resultRows",
+                          "op": "eq",
+                          "value": [
+                            "Research"
+                          ]
+                        }
+                      ]
                     },
                     "hint_target": "limit-btn",
                     "demo": {
@@ -3268,12 +3364,20 @@
                     "wrong": [
                       {
                         "when": {
-                          "path": "sortDir",
-                          "op": "eq",
-                          "value": "asc"
+                          "all": [
+                            {
+                              "path": "limitRan",
+                              "op": "truthy"
+                            },
+                            {
+                              "path": "sortDir",
+                              "op": "neq",
+                              "value": "desc"
+                            }
+                          ]
                         },
                         "edge": true,
-                        "line": "ASC puts the lowest first. Keep DESC to get the top average.",
+                        "line": "Sorted lowest first, so LIMIT 1 kept Engineering (56,500). Choose DESC, then play again.",
                         "highlight": [
                           "sort-desc"
                         ]
@@ -3295,11 +3399,11 @@
                     },
                     "concept_reveal": "LIMIT runs last, after ORDER BY",
                     "arc": "twist",
-                    "goal": "Extra challenge: add LIMIT 1 and play the query.",
+                    "goal": "Extra challenge: keep only the top average: DESC, LIMIT 1, then play.",
                     "steve": {
                       "start": "Extra challenge: LIMIT 1. Add it and play.",
                       "success": "LIMIT runs last: sort first, then cut. Research.",
-                      "hint": "Tap LIMIT 1, then Play."
+                      "hint": "Choose DESC, turn on LIMIT 1, then press Play."
                     },
                     "challenge": true,
                     "extra": true

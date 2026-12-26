@@ -686,15 +686,24 @@
                     "id": "we-agent-cost",
                     "added_later": true,
                     "arc": "predict",
-                    "goal": "Give each move a price and see which robot scores better.",
+                    "goal": "Make each move cost 1 point and see which robot scores better.",
                     "on_start": {
                       "type": "setMoveCost",
                       "cost": 0
                     },
                     "success": {
-                      "path": "winner",
-                      "op": "eq",
-                      "value": "random"
+                      "all": [
+                        {
+                          "path": "moveCost",
+                          "op": "eq",
+                          "value": 1
+                        },
+                        {
+                          "path": "winner",
+                          "op": "eq",
+                          "value": "random"
+                        }
+                      ]
                     },
                     "highlight": [
                       "cost-1"
@@ -718,7 +727,7 @@
                       "answer": "random"
                     },
                     "steve": {
-                      "start": "Both robots ran 40 steps. Now put a price on each move forward.",
+                      "start": "Both robots ran 40 steps. Now make each move forward cost 1 point.",
                       "hint": "Tap 1 point next to A move costs.",
                       "success": "At 1 point a move, the random-turn robot wins, -11 to -12: it cleaned less but moved less. Change the measure and the best robot changes."
                     },
@@ -1624,15 +1633,24 @@
                     "id": "pf-agent-cost",
                     "added_later": true,
                     "arc": "predict",
-                    "goal": "Extra challenge: give each move a price and compare the robots.",
+                    "goal": "Extra challenge: make each move cost 1 point and see which robot scores better.",
                     "on_start": {
                       "type": "setMoveCost",
                       "cost": 0
                     },
                     "success": {
-                      "path": "winner",
-                      "op": "eq",
-                      "value": "random"
+                      "all": [
+                        {
+                          "path": "moveCost",
+                          "op": "eq",
+                          "value": 1
+                        },
+                        {
+                          "path": "winner",
+                          "op": "eq",
+                          "value": "random"
+                        }
+                      ]
                     },
                     "highlight": [
                       "cost-1"
@@ -1656,7 +1674,7 @@
                       "answer": "random"
                     },
                     "steve": {
-                      "start": "Extra challenge. Both robots ran 40 steps. Put a price on each move forward.",
+                      "start": "Extra challenge. Both robots ran 40 steps. Make each move forward cost 1 point.",
                       "hint": "Tap 1 point next to A move costs.",
                       "success": "At 1 point a move, the random-turn robot wins, -11 to -12: it cleaned less but moved less. Change the measure and the best robot changes."
                     },

@@ -2,7 +2,7 @@ import { LayoutGroup, motion } from 'framer-motion';
 import { Boxes, Hash, Link2, Sigma, TriangleAlert } from 'lucide-react';
 import { EMPLOYEES, fmt } from './sqlData';
 import { QueryCard, SceneError, ToolButton, ValueSlider } from './sceneUi';
-import { AGGREGATES, H_MIN, H_MAX, H_STEP } from './SqlAggregateScene.logic';
+import { AGGREGATES, H_MIN, H_MAX, H_STEP, selectLine } from './SqlAggregateScene.logic';
 
 // Ch5 Aggregation. GROUP BY sends the rows flying into one bin per department, AVG(salary) puts one
 // number on each bin, and the HAVING bar drops whole groups (Sales goes first). Trying AVG in WHERE
@@ -11,17 +11,13 @@ import { AGGREGATES, H_MIN, H_MAX, H_STEP } from './SqlAggregateScene.logic';
 // Phase 4: SUM, MIN and MAX beside AVG, and COUNT(*) against COUNT(e.salary) on a group that holds a NULL
 // (Marketing, kept by a LEFT JOIN although nobody works there).
 
-const AGG_SQL = (a) => `${a.toUpperCase()}(e.salary)`;
-
 function SqlAggregateScene({ state, dispatch, derived }) {
   const { grouped, agg, having, leftJoin, countStar, countCol } = state;
   const maxAvg = H_MAX;
-  const selectParts = [grouped ? 'd.dept_name' : 'e.name', ...(agg ? [AGG_SQL(agg)] : grouped ? [] : ['e.salary']),
-    ...(grouped && countStar ? ['COUNT(*)'] : []), ...(grouped && countCol ? ['COUNT(e.salary)'] : [])];
   return (
     <div className="space-y-4">
       <QueryCard lines={[
-        { id: 'sql-select', text: `SELECT ${selectParts.join(', ')}` },
+        { id: 'sql-select', text: selectLine(state) },
         { id: 'sql-from', text: leftJoin ? 'FROM departments d LEFT JOIN employees e ON e.dept_id = d.id' : 'FROM employees e JOIN departments d ON e.dept_id = d.id', active: leftJoin },
         ...(state.whereAvgTried ? [{ id: 'sql-where', text: 'WHERE AVG(e.salary) > 50000', error: true }] : []),
         { id: 'sql-group', text: grouped ? 'GROUP BY d.dept_name' : 'GROUP BY  (off)', active: grouped, dim: !grouped },
@@ -52,6 +48,12 @@ function SqlAggregateScene({ state, dispatch, derived }) {
                 <span className="block font-mono text-xs text-scene-ink-soft">{fmt(e.salary)}</span>
               </motion.div>
             ))}
+            {leftJoin && (
+              <div data-scene-id="null-row-pool" className="rounded-xl border border-dashed border-scene-frontier/70 bg-scene-frontier/10 px-3 py-1.5">
+                <span className="font-semibold text-scene-ink text-sm">NULL</span>
+                <span className="block font-mono text-xs text-scene-ink-soft">Marketing&apos;s row, salary NULL</span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="relative">
@@ -102,7 +104,7 @@ function SqlAggregateScene({ state, dispatch, derived }) {
       </LayoutGroup>
 
       <div data-scene-id="having-bar" className={`scene-card edge-controls px-4 pt-3 pb-2 ${grouped && agg === 'avg' ? '' : 'bg-scene-canvas'}`}>
-        {!(grouped && agg === 'avg') && <p className="text-xs font-semibold text-scene-ink-soft">HAVING filters groups: it works once rows are grouped and averaged.</p>}
+        {!(grouped && agg === 'avg') && <p className="text-xs font-semibold text-scene-ink-soft">HAVING filters groups. This bar tests AVG(salary), so turn on GROUP BY and AVG to use it.</p>}
         <ValueSlider min={H_MIN} max={H_MAX} step={H_STEP} value={having} thumbId="having-thumb" tickPrefix="htick-" offLabel="off"
           ticks={[40000, 45000, 50000, 55000, 60000, 65000]} format={(v) => `${(v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}k`}
           label="HAVING AVG(salary) >" onChange={(v) => dispatch({ type: 'setHaving', value: v, live: true })} />

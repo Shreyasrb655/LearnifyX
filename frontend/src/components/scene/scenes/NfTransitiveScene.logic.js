@@ -110,6 +110,25 @@ function splitTables(s) {
   return { students, depts };
 }
 
+/**
+ * The steps in the order the lesson takes them. A move that belongs to a later step than the one on the screen is held back: it would use up
+ * what that step asks for (once the table is split, the HOD change can no longer be shown and the step could not be finished). It is no
+ * mistake and changes nothing. A step whose goal is the split itself may go straight to it.
+ */
+const STAGE = { tapDupRow: 1, drawArrow: 2, updateHod: 3, split: 4, rejoin: 5 };
+const ASKS = { dupCount: 1, dupAllFound: 1, chainDone: 2, hodUpdated: 3, split: 4, lossless: 5 };
+function tooEarly(mission, state, action) {
+  const asks = ASKS[mission.success?.path];
+  if (!asks || !(STAGE[action.type] > asks)) return null;
+  const staff = state.case === 'staff';
+  return {
+    1: { line: 'Not yet: first tap the rows that repeat the same facts.', highlight: [] },
+    2: { line: 'Not yet: draw the two arrows first. They show where the table has to be cut.', highlight: CHAIN.map((x) => x.id) },
+    3: { line: `Not yet: change the ${staff ? 'manager' : 'HOD'} first. Watch how one fact rewrites every ${staff ? 'Pune' : 'ISE'} row, then split the table.`, highlight: ['update-hod'] },
+    4: { line: 'Not yet: split the table first. There is nothing to join back yet.', highlight: ['split-3nf'] },
+  }[asks] ?? null;
+}
+
 function derive(s) {
   const { students, depts } = splitTables(s);
   const joined = s.rejoined ? joinOn(students, depts, 'dept_id') : [];
@@ -147,4 +166,4 @@ function narrate(action, prev, next) {
 // New mission: tapped rows were that mission's answer; arrows, the HOD change and the split stay.
 const clearSelection = (s) => ({ ...s, dupRows: [] });
 
-export { init, clearSelection, reduce, derive, narrate };
+export { init, clearSelection, reduce, derive, narrate, tooEarly };

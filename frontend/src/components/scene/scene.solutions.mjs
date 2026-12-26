@@ -209,7 +209,7 @@ export const WRONG_MOVES = {
   'order-3': [{ type: 'tapClause', clause: 'SELECT' }],
   'order-4': [{ type: 'tapClause', clause: 'SELECT' }],
   'order-5': [{ type: 'tapClause', clause: 'SELECT' }],
-  'order-6': [{ type: 'setSort', dir: 'asc' }],
+  'order-6': [{ type: 'setSort', dir: 'asc' }, { type: 'toggleLimit' }, { type: 'play' }, ...Array(7).fill({ type: 'tick', auto: true })],
   'files-1': [{ type: 'tapPhone', row: 'O4' }],
   'files-2': [{ type: 'tapPhone', row: 'O4' }],
   'files-3': [{ type: 'tapPhone', row: 'O4' }],

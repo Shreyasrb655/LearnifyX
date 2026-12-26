@@ -63,6 +63,18 @@ function laterOf(id, raw, done, chapters) {
   return later;
 }
 
+/**
+ * What the XP of a record says about steps this page does not know. A page opened before a content load still has the old lesson, while the
+ * other tab already plays the new one. known: XP of the steps this lesson has (a story panel or a recap slide gives none). unknown: the steps
+ * it does not have; other: the XP the record holds for them, at most one mission's XP each.
+ */
+function xpParts(progress, chapters) {
+  const steps = new Map(chapters.flatMap((c) => c.missions).map((m) => [m.id, m.kind === 'panels' || m.kind === 'summary' ? 0 : XP_PER_MISSION]));
+  const done = [...new Set(progress.done)]; const known = done.reduce((n, id) => n + (steps.get(id) ?? 0), 0);
+  const unknown = done.filter((id) => !steps.has(id)); const most = known + XP_PER_MISSION * unknown.length;
+  return { steps, unknown, most, other: Math.min(XP_PER_MISSION * unknown.length, Math.max(0, (Number(progress.xp) || 0) - known)) };
+}
+
 export function loadSceneProgress(id, chapters) {
   try {
     const raw = JSON.parse(localStorage.getItem(keyFor(id)) ?? 'null');
@@ -79,6 +91,7 @@ export function loadSceneProgress(id, chapters) {
       chapter,
       mission,
       done,
+      xp: Math.min(Number(raw.xp) || 0, xpParts({ ...raw, done }, chapters).most), // never more than its steps are worth, whatever an older tab added
       chapters: ended,
       concepts: Array.isArray(raw.concepts) ? raw.concepts : [],
       stamp: raw.stamp ? STAMP : stamp,
@@ -91,7 +104,7 @@ export function loadSceneProgress(id, chapters) {
 
 /**
  * mine, with everything that kept (the stored record, or another tab's) has finished as well: each mission's XP once, story panels
- * and recap slides none. The student's place stays the one of mine. Nothing new in kept: mine itself, so nobody has to do anything.
+ * and recap slides none, a step this lesson does not have what the other record holds for it. The student's place stays the one of mine. Nothing new in kept: mine itself, so nobody has to do anything.
  */
 export function mergeProgress(mine, kept, chapters = []) {
   if (!kept || typeof kept !== 'object') return mine;
@@ -102,10 +115,12 @@ export function mergeProgress(mine, kept, chapters = []) {
   const mineLater = idList(mine.later); const later = kept.stamp ? idList(kept.later).filter((x) => !mineLater.includes(x)) : [];
   const stamp = mine.stamp || kept.stamp ? STAMP : undefined;
   if (!done.length && !ended.length && !concepts.length && !later.length && maxChapter === (mine.maxChapter ?? 0) && stamp === mine.stamp) return mine;
-  const free = new Set(chapters.flatMap((c) => c.missions).filter((m) => m.kind === 'panels' || m.kind === 'summary').map((m) => m.id));
+  const own = xpParts(mine, chapters); const other = xpParts({ ...kept, done: Array.isArray(kept.done) ? kept.done : [] }, chapters);
+  const shared = other.unknown.some((x) => own.unknown.includes(x)); const strange = done.some((x) => !own.steps.has(x));
+  const extra = !strange ? 0 : shared ? Math.max(0, other.other - own.other) : other.other;
   return {
     ...mine, maxChapter, done: [...mine.done, ...done], chapters: [...mine.chapters, ...ended], concepts: [...mine.concepts, ...concepts],
-    xp: mine.xp + XP_PER_MISSION * done.filter((m) => !free.has(m)).length, ...(stamp ? { stamp, later: [...mineLater, ...later] } : {}),
+    xp: mine.xp + done.reduce((n, x) => n + (own.steps.get(x) ?? 0), 0) + extra, ...(stamp ? { stamp, later: [...mineLater, ...later] } : {}),
   };
 }
 

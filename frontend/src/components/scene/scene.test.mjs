@@ -804,3 +804,104 @@ test('BCNF: the dependencies, keys, normal forms, split and the lost dependency,
   d = full(nfBcnf, go(s, [{ type: 'addRow' }])); assert.deepEqual(d.clash, [{ student: 'MG Road', course: 'Pune', instructors: ['411001', '411004'] }]);
   assert.equal(nfBcnf.init({ case: 'nope' }).case, 'teaching');
 });
+
+// ---------- Phase 4 corrections: moves in another order than the intended one ----------
+const stepOf = (file, id) => sceneOf(file).chapters.flatMap((c) => c.missions).find((m) => m.id === id);
+/** Approach steps too, by id. */
+const taughtOf = (file, id) => {
+  const look = (o) => { if (!o || typeof o !== 'object') return null; if (o.id === id && o.success) return o; for (const v of Object.values(o)) { const r = look(v); if (r) return r; } return null; };
+  return look(JSON.parse(readFileSync(new URL(`../../../../backend/scripts/content/${file}`, import.meta.url), 'utf8')));
+};
+const presses = (mod, s, ...actions) => actions.reduce((x, a) => mod.reduce(x, a).state, s);
+const early = (mod, m, s, a) => mod.tooEarly(m, full(mod, s), a)?.line ?? null;
+
+test('3NF: a move that belongs to a later step waits for it, so the HOD can always be changed', () => {
+  const N = 'ise4_dbms_normalization_scene.json'; const [rows, chain, hod, cut, join] = ['3nf-1', '3nf-2', '3nf-3', '3nf-4', '3nf-5'].map((id) => stepOf(N, id));
+  const draw = ['arrow-usn-dept', 'arrow-dept-name'].map((arrow) => ({ type: 'drawArrow', arrow })); const s = presses(nfTransitive, nfTransitive.init({}), ...SOLUTIONS['3nf-1'], ...draw);
+  // What is held back: once the table is split, the HOD cannot change any more and the step could not be finished.
+  assert.equal(evaluate(hod.success, full(nfTransitive, presses(nfTransitive, s, { type: 'split' }, { type: 'updateHod' }))), false);
+  assert.match(early(nfTransitive, hod, s, { type: 'split' }), /change the HOD first/); assert.match(early(nfTransitive, chain, s, { type: 'split' }), /arrows first/);
+  for (const a of [draw[0], { type: 'updateHod' }, { type: 'split' }, { type: 'rejoin' }]) assert.match(early(nfTransitive, rows, nfTransitive.init({}), a), /rows that repeat/, a.type);
+  assert.match(early(nfTransitive, cut, s, { type: 'rejoin' }), /split the table first/i);
+  // The step's own move, and every earlier one, is free; so is the split in the problem-first challenge, which starts with it.
+  for (const [m, a] of [[rows, { type: 'tapDupRow', row: 'T3' }], [chain, draw[0]], [hod, { type: 'updateHod' }], [hod, draw[0]], [cut, { type: 'split' }], [cut, { type: 'updateHod' }], [join, { type: 'rejoin' }]]) assert.equal(early(nfTransitive, m, s, a), null, `${m.id} ${a.type}`);
+  assert.match(early(nfTransitive, hod, nfTransitive.init({ case: 'staff' }), { type: 'split' }), /change the manager first.*Pune/);
+});
+
+test('P4-01 BCNF: "Split" before the course change is held back; the change, the split and the new row then work', () => {
+  const N = 'ise4_dbms_normalization_scene.json'; const steps = [1, 2, 3, 4, 5].map((n) => stepOf(N, `bcnf-${n}`));
+  const moves = [{ type: 'drawArrow', arrow: 'fd-key' }, { type: 'pickDeterminant', arrow: 'fd-det' }, { type: 'updateCourse' }, { type: 'split' }, { type: 'addRow' }];
+  let s = presses(nfBcnf, nfBcnf.init({}), moves[0], { type: 'drawArrow', arrow: 'fd-det' }, moves[1]);
+  const gone = full(nfBcnf, presses(nfBcnf, s, { type: 'split' }, { type: 'updateCourse' })); assert.equal(evaluate(steps[2].success, gone), false, 'what the reviewer saw: after the split the course cannot change');
+  assert.match(early(nfBcnf, steps[2], s, { type: 'split' }), /change the course first/);
+  s = presses(nfBcnf, s, { type: 'updateCourse' }); assert.equal(evaluate(steps[2].success, full(nfBcnf, s)), true);
+  s = presses(nfBcnf, s, { type: 'split' }); assert.equal(evaluate(steps[3].success, full(nfBcnf, s)), true);
+  s = presses(nfBcnf, s, { type: 'addRow' }); assert.equal(evaluate(steps[4].success, full(nfBcnf, s)), true);
+  // Step n holds back exactly the moves of later steps, in every way of teaching, and says something for each.
+  steps.forEach((m, i) => moves.forEach((a, k) => assert.equal(early(nfBcnf, m, nfBcnf.init({}), a) !== null, k > i, `${m.id} ${a.type}`)));
+  for (const id of ['we-bcnf-3', 'pf-bcnf-3', 'st-bcnf-3']) assert.match(early(nfBcnf, taughtOf('ise4_dbms_normalization_approaches.json', id), nfBcnf.init({}), { type: 'split' }), /course first/, id);
+  for (const id of ['pf-bcnf-4', 'we-tr-bcnf', 'pf-tr-bcnf']) assert.equal(early(nfBcnf, taughtOf('ise4_dbms_normalization_approaches.json', id), nfBcnf.init({}), { type: 'split' }), null, `${id} asks for the split itself`);
+});
+
+test('P4-02 LIMIT: only the top average finishes the step; ASC, no direction and an old run do not', () => {
+  const run = (s) => presses(sqlOrder, s, { type: 'play' }, ...Array(7).fill({ type: 'tick', auto: true }));
+  const start = presses(sqlOrder, sqlOrder.init(), { type: 'startLimit' }); const A = 'ise4_dbms_sql_approaches.json';
+  const asc = { type: 'setSort', dir: 'asc' }; const desc = { type: 'setSort', dir: 'desc' }; const limit = { type: 'toggleLimit' };
+  for (const m of [stepOf('ise4_dbms_sql_scene.json', 'order-6'), taughtOf(A, 'we-sql-order-limit'), taughtOf(A, 'pf-sql-order-x2')]) {
+    const judge = (before, after) => judgeMove(m, full(sqlOrder, after), { prev: full(sqlOrder, before) });
+    for (const s of [presses(sqlOrder, start, asc, limit), presses(sqlOrder, start, limit, asc), presses(sqlOrder, start, desc, limit)]) { // the third: DESC switched off
+      const last = presses(sqlOrder, s, { type: 'play' }, ...Array(6).fill({ type: 'tick', auto: true })); const done = run(s); const r = judge(last, done);
+      assert.deepEqual([full(sqlOrder, done).resultRows, r.success, r.result], [['Engineering'], false, 'wrong'], m.id); assert.match(r.why.line, /LIMIT 1 kept Engineering \(56,500\)\. Choose DESC/);
+      // DESC now: the run from before no longer answers; the step is finished by playing the changed query.
+      const changed = presses(sqlOrder, done, desc); assert.deepEqual([full(sqlOrder, changed).limitRan, changed.stage, judge(done, changed).success], [false, -1, false]);
+      assert.deepEqual([full(sqlOrder, run(changed)).resultRows, judge(changed, run(changed)).success], [['Research'], true], m.id);
+    }
+    assert.equal(judge(start, run(start)).success, false, 'without LIMIT it is not finished'); assert.equal(judge(start, run(presses(sqlOrder, start, limit))).success, true, m.id);
+    assert.equal(early(sqlOrder, m, start, limit), null);
+  }
+  // A direction changed while the query runs stops that run. Everywhere else LIMIT waits, so "six clauses" and "ORDER BY last" stay true.
+  const half = presses(sqlOrder, start, limit, { type: 'play' }, { type: 'tick' }, asc); assert.deepEqual([half.playing, half.stage, half.played], [false, -1, false]);
+  for (const id of ['order-1', 'order-3', 'order-4', 'order-5']) assert.match(early(sqlOrder, stepOf('ise4_dbms_sql_scene.json', id), sqlOrder.init(), limit), /six clauses/, id);
+  for (const id of ['we-sql-order-try', 'pf-sql-order-1', 'pf-sql-order-t1', 'st-sql-order-a']) assert.match(early(sqlOrder, taughtOf(A, id), sqlOrder.init(), limit), /six clauses/, id);
+  assert.deepEqual([sqlOrder.clearSelection(run(presses(sqlOrder, start, limit))).limit, sqlOrder.clearSelection(run(sqlOrder.init())).played], [null, true]);
+});
+
+test('P4-05 MIN: Marketing is in the answer only when LEFT JOIN keeps it; the SELECT line is the query on the screen', () => {
+  const at = (...a) => full(sqlAggregate, presses(sqlAggregate, sqlAggregate.init(), ...a)); const values = (d) => Object.fromEntries(d.groups.map((g) => [g.name, g.value]));
+  const min = { type: 'setAgg', agg: 'min' }; const join = { type: 'toggleLeftJoin' }; const group = { type: 'group' }; const A = 'ise4_dbms_sql_approaches.json';
+  assert.deepEqual(values(at(group, min)), { Sales: 42000, Engineering: 51000, Research: 47000 }); // absent, not NULL
+  for (const agg of ['sum', 'min', 'max', 'avg']) { const d = at({ type: 'startCounts' }, { type: 'setAgg', agg }); assert.equal(values(d).Marketing, null, agg); assert.ok(d.groups.some((g) => g.name === 'Marketing')); }
+  for (const m of [stepOf('ise4_dbms_sql_scene.json', 'agg-7'), taughtOf(A, 'we-sql-agg-min'), taughtOf(A, 'pf-sql-agg-x3')]) {
+    assert.match(m.steve.success, /Marketing (is )?NULL/); const inner = judgeMove(m, at(group, min), { prev: at(group) });
+    assert.deepEqual([inner.success, inner.result, inner.why.highlight], [false, 'wrong', ['left-join-btn']], m.id); assert.match(inner.why.line, /not in the result at all/);
+    assert.equal(judgeMove(m, at(group, min, join), { prev: at(group, min) }).success, true); assert.equal(judgeMove(m, at(min, join), { prev: at(join) }).success, false, 'one MIN for everyone is not it');
+  }
+  assert.deepEqual([[], [{ type: 'setAgg', agg: 'sum' }], [group], [group, min], [{ type: 'startCounts' }, min, { type: 'toggleCount', which: 'star' }, { type: 'toggleCount', which: 'col' }]].map((a) => sqlAggregate.selectLine(at(...a))), [
+    'SELECT e.name, e.salary', 'SELECT SUM(e.salary)', 'SELECT d.dept_name', 'SELECT d.dept_name, MIN(e.salary)', 'SELECT d.dept_name, MIN(e.salary), COUNT(*), COUNT(e.salary)']);
+  const on = at({ type: 'startCounts' }); assert.match(sqlAggregate.narrate(group, on, at({ type: 'startCounts' }, group)), /seven loose rows/); assert.match(sqlAggregate.narrate(group, at(group), at()), /six loose rows/);
+});
+
+test('P4-04 logic table: changing the world by hand does not say the answer of a row that is not guessed yet', () => {
+  const m = stepOf('ise4_ai_logic_scene.json', 'logic-rows') ?? sceneOf('ise4_ai_logic_scene.json').chapters.flatMap((c) => c.missions).find((x) => JSON.stringify(x.on_start ?? '').includes('startTable'));
+  const config = sceneOf('ise4_ai_logic_scene.json').chapters.find((c) => c.missions.some((x) => x.id === m.id)).scene.config;
+  const start = presses(logicWorld, logicWorld.init(config), ...[m.on_start].flat(), { type: 'setTool', tool: 'size' }); const tap = { type: 'tapObject', id: 'c' };
+  const big = presses(logicWorld, start, tap); const said = logicWorld.narrate(tap, full(logicWorld, start), full(logicWorld, big));
+  assert.equal(full(logicWorld, big).truth.s3, false); assert.equal(full(logicWorld, big).table.current, 'tf'); assert.match(said, /c is now big/); assert.doesNotMatch(said, /s3|TRUE|false/); assert.match(said, /Guess this row/);
+  const guessed = presses(logicWorld, start, { type: 'guessRow', row: 'tf', value: true }); const shown = presses(logicWorld, guessed, tap);
+  assert.match(logicWorld.narrate(tap, full(logicWorld, guessed), full(logicWorld, shown)), /s3 turned false/, 'after the guess it is said');
+});
+
+test('agents: the step is finished by the price it asks for, whose scores Steve then says', () => {
+  const A = 'ise4_ai_agents_approaches.json'; const D = 'ise4_ai_agents_scene.json'; const { config } = sceneOf(D).chapters.find((c) => c.id === 'ch-agent-reflex').scene;
+  for (const m of [stepOf(D, 'agent-cost'), taughtOf(A, 'we-agent-cost'), taughtOf(A, 'pf-agent-cost')]) {
+    const at = (cost) => full(agentWorld, presses(agentWorld, agentWorld.init(config), { type: 'setMoveCost', cost }));
+    assert.deepEqual([0, 1, 2, 3].map((cost) => evaluate(m.success, at(cost))), [false, true, false, false], m.id); assert.match(m.goal, /1 point/); assert.match(m.steve.success, /-11 to -12/);
+  }
+});
+
+test('ORDER BY without a direction is ASC, in the rows, the note and what Steve says', () => {
+  const s = sqlOrder.init(); assert.deepEqual(sqlOrder.derive(s).finalOrder, ['Engineering', 'Research']); // 56,500 before 59,500
+  assert.match(sqlOrder.stageRows(5, null).note, /lowest first \(no direction written means ASC\)/); assert.deepEqual(sqlOrder.stageRows(5, 'desc').rows.map((r) => r.a), ['Research', 'Engineering']);
+  const on = sqlOrder.reduce(s, { type: 'setSort', dir: 'desc' }).state; const off = sqlOrder.reduce(on, { type: 'setSort', dir: 'desc' }).state; assert.equal(off.sortDir, null);
+  assert.match(sqlOrder.narrate({ type: 'setSort' }, full(sqlOrder, on), full(sqlOrder, off)), /sorts ASC, lowest first: Engineering, then Research/);
+});

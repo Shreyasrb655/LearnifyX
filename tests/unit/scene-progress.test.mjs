@@ -168,6 +168,7 @@ const PATHS = ['discovery', 'worked_example', 'problem_first', 'story'];
 const nf = (a) => { const c = norm(a); return { c, old: c.filter((x) => !x.added_later), bcnf: c.find((x) => x.added_later) }; };
 const fresh = (key, raw) => { store.delete(`learnifyx.scene.${key}`); store.delete(`learnifyx.scene.${key}#later`); if (raw) store.set(`learnifyx.scene.${key}`, JSON.stringify(raw)); };
 const ids = (cs) => cs.flatMap((x) => x.missions.map((m) => m.id));
+const worth = (cs) => 10 * cs.flatMap((x) => x.missions).filter((m) => !['panels', 'summary'].includes(m.kind)).length;
 
 test('BCNF: Normalization has a fourth chapter, BCNF, marked added later, last in every way of teaching', () => {
   for (const a of PATHS) {
@@ -181,12 +182,13 @@ test('BCNF: Normalization has a fourth chapter, BCNF, marked added later, last i
 test('BCNF: an old finished record stays finished, in every way of teaching; the note is saved, the topic end stays', () => {
   for (const a of PATHS) {
     const { c, old, bcnf } = nf(a); const key = `bcnf-old-${a}`;
-    fresh(key, { chapter: 2, maxChapter: 2, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp: 10 * ids(old).length });
+    const xp = worth(old); // what the lesson gives: a story panel none (the record in this test had 10 for each before, which no lesson ever gave)
+    fresh(key, { chapter: 2, maxChapter: 2, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp });
     const p = loadSceneProgress(key, c);
     assert.deepEqual([isFinished(p, c), chaptersLeft(p, c).length, p.later, p.stamp], [true, 0, [bcnf.id], 1], a);
     assert.deepEqual(JSON.parse(store.get(`learnifyx.scene.${key}#later`)), { later: [bcnf.id] }, `${a}: decided once, and saved`);
     assert.equal(chapterAfter(p, c, 2), -1, `${a}: after its last old chapter the topic ends`);
-    assert.equal(p.xp, 10 * ids(old).length, `${a}: the XP stays`);
+    assert.equal(p.xp, xp, `${a}: the XP stays`);
   }
 });
 
@@ -281,4 +283,47 @@ test('BCNF: Recap and drill uses the "added later" rule for steps: an old finish
   fresh('bcnf-rd', { chapter: 1, mission: 0, done: oldSteps, xp: 30 }); assert.equal(isFinished(loadSceneProgress('bcnf-rd', c), c), true, 'before Phase 2');
   fresh('bcnf-rd', { chapter: 1, mission: 0, done: oldSteps, chapters: c.map((x) => x.id), xp: 30 }); assert.equal(isFinished(loadSceneProgress('bcnf-rd', c), c), true, 'after Phase 2');
   fresh('bcnf-rd', { chapter: 1, mission: 0, done: oldSteps, chapters: [], xp: 30 }); assert.equal(isFinished(loadSceneProgress('bcnf-rd', c), c), false, 'a new student');
+});
+
+// ---------- P4-03: two tabs, one with the lesson from before a content load ----------
+// The old lesson does not know the new steps. It must not guess what they are worth: a recap slide or a story panel gives no XP.
+const without = (chapters) => chapters.filter((c) => !c.added_later).map((c) => ({ ...c, missions: c.missions.filter((m) => !m.added_later) }));
+/** The merge as the code before this fix did it: 10 XP for every step it does not know. A tab opened before a deploy still does. */
+const oldMerge = (mine, kept, chapters) => { const none = new Set(chapters.flatMap((c) => c.missions).filter((m) => ['panels', 'summary'].includes(m.kind)).map((m) => m.id)); const more = kept.done.filter((x) => !mine.done.includes(x));
+  return { ...mine, done: [...mine.done, ...more], chapters: [...new Set([...mine.chapters, ...kept.chapters])], xp: mine.xp + 10 * more.filter((x) => !none.has(x)).length }; };
+
+test('P4-03: the four recap slides are worth 0 XP, also in a tab that has the lesson from before BCNF', () => {
+  const c = norm('recap_drill'); const old = without(c); const slides = c.flatMap((x) => x.missions).filter((m) => m.kind === 'summary').map((m) => m.id);
+  assert.equal(slides.filter((x) => !ids(old).includes(x)).length, 1, 'one slide is new'); const key = sceneId(31, 43); fresh(key);
+  const tabA = loadSceneProgress(key, old); // open before the content load
+  const tabB = { ...loadSceneProgress(key, c), done: slides, xp: 0 }; saveSceneProgress(key, tabB, c);
+  const heard = mergeProgress(tabA, keptProgress(key), old); assert.deepEqual([heard.done.length, heard.xp], [slides.length, 0], 'the old tab hears of four slides, and no XP');
+  assert.equal(mergeProgress(heard, keptProgress(key), old), heard, 'the same again is nothing new'); const step = old.flatMap((x) => x.missions).find((m) => m.kind === 'drill');
+  saveSceneProgress(key, { ...heard, done: [...heard.done, step.id], xp: heard.xp + 10 }, old); assert.equal(loadSceneProgress(key, c).xp, 10, 'one real step done in the old tab: 10');
+  // The tab still has the old code as well: what it adds for the new slide is taken back when the new lesson is opened, and stays away.
+  fresh(key); saveSceneProgress(key, tabB, c); store.set(`learnifyx.scene.${key}`, JSON.stringify(oldMerge(tabA, keptProgress(key), old))); assert.equal(keptProgress(key).xp, 10, 'the fault, in the old tab');
+  const back = loadSceneProgress(key, c); assert.equal(back.xp, 0); saveSceneProgress(key, back, c); assert.equal(keptProgress(key).xp, 0); fresh(key);
+});
+
+test('P4-03: in every way of teaching, steps done in the new tab keep exactly their own XP in the old one, however often they meet', () => {
+  for (const a of [...PATHS, 'recap_drill']) {
+    const c = norm(a); const old = without(c); const all = ids(c); const key = sceneId(32, 43); const xp = (done) => worth([{ missions: c.flatMap((x) => x.missions).filter((m) => done.includes(m.id)) }]);
+    for (const n of [1, all.length - 6, all.length - 2, all.length]) {
+      const done = all.slice(0, n); const mineDone = ids(old).slice(0, 3); fresh(key); const mine = { ...EMPTY, done: mineDone, xp: xp(mineDone) };
+      const other = { ...EMPTY, done, xp: xp(done) }; let p = mergeProgress(mine, other, old); assert.equal(p.xp, xp([...new Set([...mineDone, ...done])]), `${a} ${n}: together`);
+      for (let k = 0; k < 3; k++) p = mergeProgress(p, other, old); assert.equal(p.xp, xp(p.done), `${a} ${n}: again and again`);
+      const later = { ...other, done: all, xp: xp(all) }; assert.equal(mergeProgress(p, later, old).xp, xp(all), `${a} ${n}: more new steps`);
+      saveSceneProgress(key, p, old); saveSceneProgress(key, other, c); assert.equal(loadSceneProgress(key, c).xp, xp(p.done), `${a} ${n}: opened again`);
+    }
+    fresh(key);
+  }
+});
+
+test('P4-03: a real record from before keeps all its XP; steps that no longer exist in the lesson keep theirs too', () => {
+  for (const a of [...PATHS, 'recap_drill']) {
+    const c = norm(a); const old = without(c); const key = `xp-old-${a}`;
+    fresh(key, { chapter: 0, mission: 0, done: ids(old), chapters: old.map((x) => x.id), concepts: [], xp: worth(old) }); assert.equal(loadSceneProgress(key, c).xp, worth(old), a);
+    fresh(key, { chapter: 0, mission: 0, done: [...ids(old), 'gone-1', 'gone-2'], chapters: [], concepts: [], xp: worth(old) + 20 }); assert.equal(loadSceneProgress(key, c).xp, worth(old) + 20, `${a}: two steps the lesson had before`);
+    fresh(key, { done: ids(old).slice(0, 2), xp: 'x' }); assert.equal(loadSceneProgress(key, c).xp, 0, 'a broken number'); fresh(key);
+  }
 });

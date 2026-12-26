@@ -103,13 +103,22 @@ function derive(s) {
   };
 }
 
+/** The SELECT line of the query as it stands. Without GROUP BY an aggregate makes one row for everyone, and a name beside it is not allowed. */
+export function selectLine(s) {
+  const parts = s.grouped ? ['d.dept_name'] : s.agg ? [] : ['e.name', 'e.salary'];
+  if (s.agg) parts.push(`${s.agg.toUpperCase()}(e.salary)`);
+  if (s.grouped && s.countStar) parts.push('COUNT(*)');
+  if (s.grouped && s.countCol) parts.push('COUNT(e.salary)');
+  return `SELECT ${parts.join(', ')}`;
+}
+
 function narrate(action, prev, next) {
   if (action.type === 'group') {
     return next.grouped
       ? (next.leftJoin
         ? `${joinedRows(next).length} rows, ${next.groups.length} bins: ${next.groups.map((g) => `${g.name} ${g.countStar}`).join(', ')}. One output row per bin now.`
         : `Six rows, three bins: ${next.groups.map((g) => `${g.name} ${g.count}`).join(', ')}. One output row per bin now.`)
-      : 'Back to six loose rows.';
+      : `Back to ${next.leftJoin ? 'seven loose rows, Marketing\'s NULL row too' : 'six loose rows'}.`;
   }
   if (action.type === 'setAgg' && next.agg === 'avg') {
     if (!next.grouped) return `Without GROUP BY, AVG squashes everyone into one number: ${fmt(next.overallAvg)}.`;

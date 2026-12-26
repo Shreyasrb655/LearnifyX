@@ -575,7 +575,8 @@
                 "added_later": true,
                 "arc": "predict",
                 "goal": "Switch the aggregate to MIN(salary) and read each department's lowest pay.",
-                "success": { "all": [{ "path": "grouped", "op": "truthy" }, { "path": "agg", "op": "eq", "value": "min" }] },
+                "on_start": { "type": "startCounts" },
+                "success": { "all": [{ "path": "grouped", "op": "truthy" }, { "path": "leftJoin", "op": "truthy" }, { "path": "agg", "op": "eq", "value": "min" }] },
                 "highlight": ["agg-min"],
                 "demo": { "tap": "agg-min" },
                 "concept_reveal": "SUM, MIN, MAX: one value per group",
@@ -591,8 +592,15 @@
                 "wrong": [
                   {
                     "when": { "all": [{ "path": "agg", "op": "eq", "value": "min" }, { "path": "grouped", "op": "falsy" }] },
+                    "edge": true,
                     "line": "That's one MIN for everyone. Turn GROUP BY back on to get one per department.",
                     "highlight": ["group-btn"]
+                  },
+                  {
+                    "when": { "all": [{ "path": "agg", "op": "eq", "value": "min" }, { "path": "grouped", "op": "truthy" }, { "path": "leftJoin", "op": "falsy" }] },
+                    "edge": true,
+                    "line": "Without LEFT JOIN, Marketing is not in the result at all. Turn LEFT JOIN back on to see what MIN gives it.",
+                    "highlight": ["left-join-btn"]
                   }
                 ],
                 "steve": {
@@ -649,7 +657,7 @@
                   { "when": { "path": "sortDir", "op": "eq", "value": "asc" }, "line": "ASC puts the lowest first. You want the highest first.", "highlight": ["sort-desc"] }
                 ],
                 "steve": {
-                  "start": "Twist: the result has no guaranteed order yet. Sort it, highest average first.",
+                  "start": "Twist: ORDER BY with no direction sorts lowest first. Sort it the other way, highest average first.",
                   "hint": "Highest first is descending.",
                   "success": "Sorting only makes sense once the final rows exist."
                 }
@@ -702,9 +710,9 @@
                 "id": "order-6",
                 "added_later": true,
                 "arc": "predict",
-                "goal": "Add LIMIT 1, press play and see where LIMIT runs.",
+                "goal": "Keep only the top average: DESC, LIMIT 1, then play.",
                 "on_start": { "type": "startLimit" },
-                "success": { "path": "limitRan", "op": "truthy" },
+                "success": { "all": [{ "path": "limitRan", "op": "truthy" }, { "path": "sortDir", "op": "eq", "value": "desc" }, { "path": "resultRows", "op": "eq", "value": ["Research"] }] },
                 "highlight": ["limit-btn"],
                 "demo": { "tap": "limit-btn" },
                 "concept_reveal": "LIMIT runs last, after ORDER BY",
@@ -718,14 +726,15 @@
                 },
                 "wrong": [
                   {
-                    "when": { "path": "sortDir", "op": "eq", "value": "asc" },
-                    "line": "ASC puts the lowest first. Keep DESC to get the top average.",
+                    "when": { "all": [{ "path": "limitRan", "op": "truthy" }, { "path": "sortDir", "op": "neq", "value": "desc" }] },
+                    "edge": true,
+                    "line": "Sorted lowest first, so LIMIT 1 kept Engineering (56,500). Choose DESC, then play again.",
                     "highlight": ["sort-desc"]
                   }
                 ],
                 "steve": {
                   "start": "The result is sorted highest first. Press LIMIT 1, then play.",
-                  "hint": "LIMIT 1 is next to the sort buttons. Then press Play.",
+                  "hint": "Choose DESC, turn on LIMIT 1, then press Play.",
                   "success": "LIMIT ran seventh, after ORDER BY, so it kept the top row: Research. Sort first, then cut."
                 }
               }

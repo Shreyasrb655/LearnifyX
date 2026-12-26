@@ -177,6 +177,25 @@ function derive(s) {
   };
 }
 
+/**
+ * The steps in the order the lesson takes them. A move that belongs to a later step than the one on the screen is held back: it would
+ * use up what that step asks for (after the split, a course change can no longer be shown; a course changed early leaves nothing to
+ * change). It is no mistake and changes nothing. A step whose goal is the split itself may go straight to it.
+ */
+const STAGE = { drawArrow: 1, pickDeterminant: 2, updateCourse: 3, split: 4, addRow: 5 };
+const ASKS = { arrowsDone: 1, detFound: 2, changedRows: 3, split: 4, lostShown: 5 };
+function tooEarly(mission, _state, action) {
+  const asks = ASKS[mission.success?.path];
+  if (!asks || !(STAGE[action.type] > asks)) return null;
+  const first = {
+    1: { line: 'Not yet: find the two true arrows first. Compare the rows.', highlight: ['fd-key', 'fd-det'] },
+    2: { line: 'Not yet: find the determinant that is not a key first.', highlight: TRUE.map((a) => `det-${a.id}`) },
+    3: { line: 'Not yet: change the course first and count the rows, then split the table.', highlight: ['update-course'] },
+    4: { line: 'Not yet: split the table first. The new row goes into the two tables.', highlight: ['split-bcnf'] },
+  };
+  return first[asks] ?? null;
+}
+
 function narrate(action, prev, next) {
   if (action.type === 'drawArrow' && next.arrows.length === 1 && prev.arrows.length === 0) return 'One true arrow. There is one more.';
   if (action.type === 'addRow' && next.added) {
@@ -189,4 +208,4 @@ function narrate(action, prev, next) {
 // A new mission: nothing in this scene is a one-step answer, so everything stays.
 const clearSelection = (s) => s;
 
-export { init, clearSelection, reduce, derive, narrate };
+export { init, clearSelection, reduce, derive, narrate, tooEarly };
