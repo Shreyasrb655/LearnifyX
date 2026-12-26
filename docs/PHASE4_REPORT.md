@@ -77,6 +77,21 @@ BCNF is in every way of teaching:
   - fitting on screen at 360, 390 and 1366 px.
 - `next-idea.spec.mjs`: 22 of 22. The 3NF steps and BCNF were added to the Phase 2 lesson tests. Their checks are kept, and the XP totals were worked out by hand.
 - Lint and build are clean.
+- The full local suite (`node tests/run.mjs all`, 3130 s) is green. All 1,752 tests pass, 0 fail:
+
+  | Suite | Passed |
+  |---|---|
+  | unit | 351 |
+  | db | 238 |
+  | api | 129 |
+  | live | 59 |
+  | content | 632 |
+  | ml | 28 |
+  | e2e | 308 |
+  | gates | 7 |
+
+  Backend line coverage: 98.2% for services and 94.8% overall.
+- GitHub: the run on 8e74263 (points 1 to 4, 6, 7 and the changed examples) is green in both rounds.
 
 ## Going live (after Monday, not before)
 
