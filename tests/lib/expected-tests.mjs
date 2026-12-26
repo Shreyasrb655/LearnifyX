@@ -7,7 +7,7 @@ import { ROOT } from './env.mjs';
 
 export const EXPECTED = {
   unit: {
-    total: 309,
+    total: 325,
     // Loaded through tests/unit/existing.test.mjs.
     files: {
       'backend/scripts/test_personalise.mjs': 19,
@@ -15,6 +15,8 @@ export const EXPECTED = {
       'frontend/src/components/lessonFlow/lessonFlow.test.mjs': 13,
       'frontend/src/components/lessonWidgets/logic.test.mjs': 13,
       'frontend/src/components/evaluation/coachLines.test.mjs': 5,
+      'frontend/src/components/scene/approach/assist.test.mjs': 9,
+      'frontend/src/components/scene/approach/teach.test.mjs': 7,
     },
   },
   content: { total: 575, files: {} }, // lessons.test.mjs loads two scene test files the same way
