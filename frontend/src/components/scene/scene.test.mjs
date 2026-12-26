@@ -536,3 +536,31 @@ test('3NF: joining the split tables again gives back exactly the rows we started
   const m = sceneOf('ise4_dbms_normalization_scene.json').chapters.find((c) => c.id === 'ch-3nf').missions.at(-1);
   assert.deepEqual([m.id, m.added_later, m.predict.answer], ['3nf-5', true, '3']);
 });
+
+// Phase 4 point 6, by hand. The reflex room: 6 x 4, no walls, dirt at 3,0 5,2 2,2 1,1; the robot starts at 0,0 facing E.
+// Simple reflex, 40 steps: forward to 3,0, Suck (step 4); on to 5,0, bump (7), turn S (8); 5,2 Suck (11); 5,3, bump (13), turn W (14);
+// along the bottom to 0,3, bump (20), turn N (21); up to 0,0, bump (25), turn E (26); along the top to 5,0, bump (32), turn S (33);
+// down to 5,3, bump (37), turn W (38); 4,3 and 3,3 (40). 2 Sucks + 6 turns, so 32 moves forward (bumps included); cleaned 2.
+// Random turns, 40 steps, from its fixed seed (each step written out): T F T B T F B T T T F F F S T B T F F T B T T B T B T F T B T F T F F T B T F F
+// (T turn, F forward, B forward into a wall, S suck): 13 F + 8 B = 21 moves forward, 18 turns, 1 Suck (3,0 at step 14).
+// Score = 10 x cleaned - cost x moves: cost 0: 20 against 10; cost 1: -12 against -11; cost 2: -44 against -32; cost 3: -76 against -53.
+test('agents: the price of a move decides which robot scores better', () => {
+  const room = { dirt: ['3,0', '5,2', '2,2', '1,1'] };
+  let s = agentWorld.init({ ...room, agent: 'random' }); const log = [];
+  for (let i = 0; i < 40; i++) { s = agentWorld.reduce(s, { type: 'step' }).state; log.push(s.lastAction === 'Suck' ? 'S' : s.lastAction === 'Forward' ? 'F' : s.lastAction === 'Forward (bump!)' ? 'B' : 'T'); }
+  assert.equal(log.join(' '), 'T F T B T F B T T T F F F S T B T F F T B T T B T B T F T B T F T F F T B T F F');
+  const at = (cost) => full(agentWorld, agentWorld.reduce(agentWorld.init({ ...room, agent: 'reflex' }), { type: 'setMoveCost', cost }).state);
+  const table = (cost) => at(cost).scores.map((r) => [r.agent, r.cleaned, r.moves, r.score]);
+  assert.deepEqual(table(0), [['reflex', 2, 32, 20], ['random', 1, 21, 10]]);
+  assert.deepEqual(table(1), [['reflex', 2, 32, -12], ['random', 1, 21, -11]]);
+  assert.deepEqual(table(2), [['reflex', 2, 32, -44], ['random', 1, 21, -32]]);
+  assert.deepEqual(table(3), [['reflex', 2, 32, -76], ['random', 1, 21, -53]]);
+  assert.deepEqual([0, 1, 2, 3].map((c) => at(c).winner), ['reflex', 'random', 'random', 'random']);
+  // No price set: no race, no winner; an unknown price is ignored; the price stays when the robot changes.
+  assert.deepEqual([full(agentWorld, agentWorld.init(room)).winner, full(agentWorld, agentWorld.init(room)).scores], [null, []]);
+  assert.equal(agentWorld.reduce(agentWorld.init(room), { type: 'setMoveCost', cost: 7 }).state.moveCost, null);
+  assert.equal(agentWorld.reduce(at(2), { type: 'setAgent', agent: 'random' }).state.moveCost, 2);
+  assert.equal(agentWorld.narrate({ type: 'setMoveCost' }, at(0), at(1)), 'A move costs 1. The random-turn robot wins: -12 against -11.');
+  const m = sceneOf('ise4_ai_agents_scene.json').chapters.find((c) => c.id === 'ch-agent-reflex').missions.at(-1);
+  assert.deepEqual([m.id, m.added_later, m.predict.answer], ['agent-cost', true, 'random']);
+});

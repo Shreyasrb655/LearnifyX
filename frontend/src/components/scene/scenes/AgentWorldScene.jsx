@@ -1,6 +1,6 @@
 import { Bot, Brain, Dices, FastForward, RotateCcw, StepForward, Zap } from 'lucide-react';
 import { ToolButton } from './sceneUi';
-import { H, W } from './AgentWorldScene.logic';
+import { H, MOVE_COSTS, POINTS_PER_DIRT, RACE_STEPS, W } from './AgentWorldScene.logic';
 
 // Intelligent Agents ch2-3: the cleaning robot in a room it can't see. Squares it has never stood on
 // stay fogged; brown squares are dirt. The rule table lights the rule the reflex robot just used; the
@@ -101,6 +101,34 @@ function AgentWorldScene({ state, derived, dispatch, config }) {
           )}
         </div>
       </div>
+
+      {/* Phase 4: the performance measure with a price on moving. Shown once a mission sets a move cost. */}
+      {state.moveCost != null && (
+        <div className="scene-card edge-result px-4 py-3 space-y-2" data-scene-id="measure">
+          <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">
+            Performance measure: +{POINTS_PER_DIRT} per dirt cleaned, minus the price of each move forward · {RACE_STEPS} steps each
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-scene-ink">A move costs</span>
+            {MOVE_COSTS.map((c) => (
+              <ToolButton key={c} id={`cost-${c}`} active={state.moveCost === c} onClick={() => dispatch({ type: 'setMoveCost', cost: c })}>{c} {c === 1 ? 'point' : 'points'}</ToolButton>
+            ))}
+          </div>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-scene-ink-soft"><th className="py-1">Robot</th><th>Cleaned</th><th>Moves</th><th>Score</th></tr></thead>
+            <tbody>
+              {derived.scores.map((r) => (
+                <tr key={r.agent} data-scene-id={`score-${r.agent}`} className={`border-t border-scene-line/60 ${derived.winner === r.agent ? 'font-bold text-scene-ink' : 'text-scene-ink-soft'}`}>
+                  <td className="py-1">{AGENT[r.agent].label}{derived.winner === r.agent && ' ★'}</td>
+                  <td className="font-mono">{r.cleaned}</td>
+                  <td className="font-mono">{r.moves}</td>
+                  <td className="font-mono">{POINTS_PER_DIRT} × {r.cleaned} − {state.moveCost} × {r.moves} = <b className="text-scene-ink">{r.score}</b></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

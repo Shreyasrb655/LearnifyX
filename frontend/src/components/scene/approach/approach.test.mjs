@@ -537,7 +537,10 @@ for (const topic of TOPICS.filter((t) => TRANSFERS[t.name])) {
     for (const [approach, variant] of [['worked_example', null], ['worked_example', 'guided'], ['problem_first', null]]) {
       const plan = buildPlan(lesson, approach, SCENES, { variant });
       plan.chapters.forEach((ch, i) => {
-        const last = ch.missions.at(-1);
+        // Phase 4: a step added to a chapter later goes after every old step, the changed example too (Shreyas, 26 Dec).
+        const old = ch.missions.filter((m) => !m.added_later);
+        const last = old.at(-1);
+        assert.ok(ch.missions.slice(ch.missions.indexOf(last) + 1).every((m) => m.added_later), `${ch.id}: an old step after a step added later`);
         const want = TRANSFERS[topic.name].includes(topic.scene.chapters[i].id);
         assert.equal(Boolean(last.transfer), want, `${approach}${variant ? `/${variant}` : ''} ${ch.id}: transfer ${want ? 'missing' : 'unexpected'}`);
         if (!want) return;
@@ -588,5 +591,5 @@ test('P3-01: every chapter is the same idea in every approach, and a recap has n
   }
   assert.equal(chapters, 36);
   assert.equal(pairs, 36 * 16);
-  assert.equal(reused, 242); // Phase 4: we-3nf-5 and pf-3nf-5 reuse 3nf-5
+  assert.equal(reused, 244); // Phase 4: we-3nf-5 and pf-3nf-5 reuse 3nf-5; we-agent-cost and pf-agent-cost reuse agent-cost
 });

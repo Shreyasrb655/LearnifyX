@@ -633,6 +633,48 @@
                     },
                     "arc": "predict",
                     "transfer": true
+                  },
+                  {
+                    "id": "we-agent-cost",
+                    "added_later": true,
+                    "arc": "predict",
+                    "goal": "Give each move a price and see which robot scores better.",
+                    "on_start": {
+                      "type": "setMoveCost",
+                      "cost": 0
+                    },
+                    "success": {
+                      "path": "winner",
+                      "op": "eq",
+                      "value": "random"
+                    },
+                    "highlight": [
+                      "cost-1"
+                    ],
+                    "demo": {
+                      "tap": "cost-1"
+                    },
+                    "concept_reveal": "The performance measure decides the best agent",
+                    "predict": {
+                      "prompt": "Moves are free: the simple reflex robot wins, 20 to 10. If each move costs 1 point, which robot scores better?",
+                      "chips": [
+                        {
+                          "id": "reflex",
+                          "label": "Simple reflex"
+                        },
+                        {
+                          "id": "random",
+                          "label": "Random turns"
+                        }
+                      ],
+                      "answer": "random"
+                    },
+                    "steve": {
+                      "start": "Both robots ran 40 steps. Now put a price on each move forward.",
+                      "hint": "Tap 1 point next to A move costs.",
+                      "success": "At 1 point a move, the random-turn robot wins, -11 to -12: it cleaned less but moved less. Change the measure and the best robot changes."
+                    },
+                    "from": "agent-cost"
                   }
                 ]
               },
@@ -1480,6 +1522,50 @@
                     "arc": "predict",
                     "transfer": true,
                     "extra": true
+                  },
+                  {
+                    "id": "pf-agent-cost",
+                    "added_later": true,
+                    "arc": "predict",
+                    "goal": "Extra challenge: give each move a price and compare the robots.",
+                    "on_start": {
+                      "type": "setMoveCost",
+                      "cost": 0
+                    },
+                    "success": {
+                      "path": "winner",
+                      "op": "eq",
+                      "value": "random"
+                    },
+                    "highlight": [
+                      "cost-1"
+                    ],
+                    "demo": {
+                      "tap": "cost-1"
+                    },
+                    "concept_reveal": "The performance measure decides the best agent",
+                    "predict": {
+                      "prompt": "Moves are free: the simple reflex robot wins, 20 to 10. If each move costs 1 point, which robot scores better?",
+                      "chips": [
+                        {
+                          "id": "reflex",
+                          "label": "Simple reflex"
+                        },
+                        {
+                          "id": "random",
+                          "label": "Random turns"
+                        }
+                      ],
+                      "answer": "random"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Both robots ran 40 steps. Put a price on each move forward.",
+                      "hint": "Tap 1 point next to A move costs.",
+                      "success": "At 1 point a move, the random-turn robot wins, -11 to -12: it cleaned less but moved less. Change the measure and the best robot changes."
+                    },
+                    "challenge": true,
+                    "extra": true,
+                    "from": "agent-cost"
                   }
                 ]
               },

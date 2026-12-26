@@ -15,6 +15,13 @@ const RIGHT = { N: 'E', E: 'S', S: 'W', W: 'N' };
 const LEFT = { N: 'W', W: 'S', S: 'E', E: 'N' };
 const k = (x, y) => `${x},${y}`;
 const MAX_RUN = 200;
+// Phase 4: the performance measure with a price on moving. Both reflex robots run the same 40 steps in the same room;
+// a cleaned square earns 10 points and every move forward (a bump too: the motor ran) costs moveCost points.
+export const RACE_STEPS = 40;
+export const POINTS_PER_DIRT = 10;
+export const MOVE_COSTS = [0, 1, 2, 3];
+export const RACE_AGENTS = ['reflex', 'random'];
+export const scoreOf = (cleaned, moves, cost) => POINTS_PER_DIRT * cleaned - cost * moves;
 
 const init = (config = {}) => fresh({
   agent: config.agent ?? 'reflex',
@@ -37,6 +44,7 @@ function fresh({ agent, walls, dirt, start }) {
     lastAction: null,
     lastPercept: null,
     stopped: false,
+    moveCost: null,       // Phase 4: null = no price shown; else the points one move forward costs
     seed: 11,
     trail: [k(x, y)],
     runs: {},             // agent -> { steps, cleaned } of the last finished run, for comparing
@@ -145,19 +153,37 @@ function reduce(state, action) {
     }
     case 'setAgent':
       if (!['reflex', 'random', 'model'].includes(action.agent)) return { state };
-      return { state: { ...fresh({ agent: action.agent, walls: state.walls, dirt: state.dirtStart, start: state.start }), runs: state.runs } };
+      return { state: { ...fresh({ agent: action.agent, walls: state.walls, dirt: state.dirtStart, start: state.start }), runs: state.runs, moveCost: state.moveCost } };
     case 'reset':
-      return { state: { ...fresh({ agent: state.agent, walls: state.walls, dirt: state.dirtStart, start: state.start }), runs: state.runs } };
+      return { state: { ...fresh({ agent: state.agent, walls: state.walls, dirt: state.dirtStart, start: state.start }), runs: state.runs, moveCost: state.moveCost } };
+    case 'setMoveCost':
+      if (!MOVE_COSTS.includes(action.cost)) return { state };
+      return { state: { ...state, moveCost: action.cost } };
     case 'setup':
       // A mission can bring in a new room: { walls?, dirt?, agent?, start? }.
-      return { state: { ...fresh({ agent: action.agent ?? state.agent, walls: action.walls ?? state.walls, dirt: action.dirt ?? state.dirtStart, start: action.start ?? state.start }), runs: state.runs } };
+      return { state: { ...fresh({ agent: action.agent ?? state.agent, walls: action.walls ?? state.walls, dirt: action.dirt ?? state.dirtStart, start: action.start ?? state.start }), runs: state.runs, moveCost: state.moveCost } };
     default:
       return { state };
   }
 }
 
+/** Each robot of RACE_AGENTS, RACE_STEPS steps from a fresh start in this room: dirt cleaned, moves forward, score at this cost. */
+export function race(room, cost) {
+  return RACE_AGENTS.map((agent) => {
+    let s = fresh({ ...room, agent });
+    let moves = 0;
+    for (let i = 0; i < RACE_STEPS && !s.stopped; i += 1) {
+      s = step(s);
+      if (s.lastAction === 'Forward' || s.lastAction === 'Forward (bump!)' || s.lastAction?.startsWith('Move')) moves += 1;
+    }
+    return { agent, cleaned: s.cleaned.length, moves, score: scoreOf(s.cleaned.length, moves, cost) };
+  });
+}
+
 function derive(s) {
   const free = W * H - s.walls.length;
+  const scores = s.moveCost == null ? [] : race({ walls: s.walls, dirt: s.dirtStart, start: s.start }, s.moveCost);
+  const [a, b] = scores;
   return {
     cleanedCount: s.cleaned.length,
     dirtLeft: s.dirt.length,
@@ -168,6 +194,9 @@ function derive(s) {
     reflexCleaned: s.runs.reflex?.cleaned ?? null,
     randomCleaned: s.runs.random?.cleaned ?? null,
     modelCleaned: s.runs.model?.cleaned ?? null,
+    scores,
+    // The robot with the better score at this move cost ('tie' when equal, null when no cost is set).
+    winner: !a ? null : a.score === b.score ? 'tie' : a.score > b.score ? a.agent : b.agent,
   };
 }
 
@@ -176,6 +205,12 @@ function narrate(action, prev, next) {
   if (action.type === 'run') {
     if (next.stopped && !prev.stopped) return null;
     return `${next.steps} steps so far. Cleaned ${next.cleanedCount} of ${next.dirtStart.length}.`;
+  }
+  if (action.type === 'setMoveCost' && next.scores.length) {
+    const [a, b] = next.scores;
+    const name = { reflex: 'the simple reflex robot', random: 'the random-turn robot' };
+    const lead = next.winner === 'tie' ? 'A tie' : `${name[next.winner][0].toUpperCase()}${name[next.winner].slice(1)} wins`;
+    return `A move costs ${next.moveCost}. ${lead}: ${a.score} against ${b.score}.`;
   }
   if (action.type === 'step') {
     if (!next.lastPercept) return null;
