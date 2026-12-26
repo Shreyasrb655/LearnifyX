@@ -206,6 +206,63 @@ test('UNION ALL brings back the duplicate row (Karan) that UNION removes', () =>
   assert.equal(m.predict.answer, '5');
 });
 
+// Phase 4 point 2. The reference data of docs/PHASE4_GAPS.md, worked out by hand: students A, B, C; marks A 80, A 90, B 60.
+// marks >= 70: 2 rows. INNER JOIN: 3 rows. LEFT JOIN: 4 rows (C once, with mark NULL). COUNT(mark): A 2, B 1, C 0. COUNT(*) for C: 1.
+test('aggregates and LEFT JOIN on the reference data match the hand-worked numbers', () => {
+  const { aggregate, leftJoin } = sqlAggregate;
+  const students = [{ sid: 'A' }, { sid: 'B' }, { sid: 'C' }];
+  const marks = [{ m_sid: 'A', mark: 80 }, { m_sid: 'A', mark: 90 }, { m_sid: 'B', mark: 60 }];
+  assert.equal(marks.filter((m) => m.mark >= 70).length, 2);
+  const left = leftJoin(students, marks, (s, m) => s.sid === m.m_sid, ['m_sid', 'mark']);
+  assert.equal(left.length, 4);
+  assert.equal(left.filter((r) => r.mark != null).length, 3, 'the INNER JOIN rows');
+  const of = (sid) => left.filter((r) => r.sid === sid);
+  assert.deepEqual(['A', 'B', 'C'].map((sid) => aggregate(of(sid), 'count', 'mark')), [2, 1, 0]);
+  assert.deepEqual(['A', 'B', 'C'].map((sid) => aggregate(of(sid), 'count_star')), [2, 1, 1]);
+  // SUM, AVG, MIN, MAX skip NULL; with nothing left they are NULL, never 0.
+  assert.deepEqual(['sum', 'avg', 'min', 'max'].map((f) => aggregate(of('A'), f, 'mark')), [170, 85, 80, 90]);
+  assert.deepEqual(['sum', 'avg', 'min', 'max'].map((f) => aggregate(of('C'), f, 'mark')), [null, null, null, null]);
+});
+
+// Phase 4 point 2 on the scene's own table, by hand. Sales: Asha 42,000 + Ravi 46,000. Engineering: Meena 62,000 + John 51,000.
+// Research: Priya 47,000 + Karan 72,000. Marketing: nobody, so the LEFT JOIN gives it one row of NULLs.
+// SUM 88,000 / 113,000 / 119,000; MIN 42,000 / 51,000 / 47,000; MAX 46,000 / 62,000 / 72,000.
+// COUNT(*) 2 / 2 / 2 / 1 and COUNT(e.salary) 2 / 2 / 2 / 0.
+test('SUM, MIN, MAX and the two COUNTs per department match the hand-worked numbers', () => {
+  const at = (...actions) => full(sqlAggregate, actions.reduce((s, a) => sqlAggregate.reduce(s, a).state, sqlAggregate.init()));
+  const by = (d, key) => Object.fromEntries(d.groups.map((g) => [g.name, g[key]]));
+  const grouped = { type: 'group' };
+  assert.deepEqual(by(at(grouped, { type: 'setAgg', agg: 'sum' }), 'value'), { Sales: 88000, Engineering: 113000, Research: 119000 });
+  assert.deepEqual(by(at(grouped, { type: 'setAgg', agg: 'min' }), 'value'), { Sales: 42000, Engineering: 51000, Research: 47000 });
+  assert.deepEqual(by(at(grouped, { type: 'setAgg', agg: 'max' }), 'value'), { Sales: 46000, Engineering: 62000, Research: 72000 });
+  assert.deepEqual(by(at(grouped, { type: 'setAgg', agg: 'avg' }), 'value'), { Sales: 44000, Engineering: 56500, Research: 59500 });
+  assert.equal(at(grouped, { type: 'setAgg', agg: 'min' }).groups.toSorted((a, b) => b.value - a.value)[0].name, 'Engineering', 'the agg-7 prediction');
+  // Without GROUP BY: one number for all six. SUM 320,000; MIN 42,000; MAX 72,000.
+  assert.deepEqual(['sum', 'min', 'max'].map((agg) => at({ type: 'setAgg', agg }).overall), [320000, 42000, 72000]);
+
+  const counts = at({ type: 'startCounts' }, { type: 'toggleCount', which: 'star' }, { type: 'toggleCount', which: 'col' });
+  assert.deepEqual(by(counts, 'countStar'), { Sales: 2, Engineering: 2, Research: 2, Marketing: 1 });
+  assert.deepEqual(by(counts, 'countCol'), { Sales: 2, Engineering: 2, Research: 2, Marketing: 0 });
+  assert.deepEqual(counts.countsDiffer, ['Marketing']);
+  assert.equal(sqlAggregate.joinedRows(counts).length, 7, 'six employees and Marketing\'s NULL row');
+  // The inner join has no Marketing, so both counts agree everywhere.
+  const inner = at(grouped, { type: 'toggleCount', which: 'star' }, { type: 'toggleCount', which: 'col' });
+  assert.deepEqual(inner.groups.map((g) => g.name), ['Sales', 'Engineering', 'Research']);
+  assert.deepEqual(inner.countsDiffer, []);
+  // HAVING AVG > 50,000 with Marketing: its AVG is NULL, so it is dropped like Sales.
+  const having = at({ type: 'startCounts' }, { type: 'setAgg', agg: 'avg' }, { type: 'setHaving', value: 50000 });
+  assert.deepEqual(having.keptGroups, ['Engineering', 'Research']);
+  // The HAVING bar belongs to AVG: switching to MIN takes it away.
+  assert.equal(at(grouped, { type: 'setAgg', agg: 'avg' }, { type: 'setHaving', value: 50000 }, { type: 'setAgg', agg: 'min' }).having, null);
+  // A COUNT before GROUP BY is refused.
+  assert.ok(sqlAggregate.reduce(sqlAggregate.init(), { type: 'toggleCount', which: 'star' }).reject);
+  const line = sqlAggregate.narrate({ type: 'toggleCount' }, counts, counts);
+  assert.equal(line, 'Marketing: COUNT(*) is 1, COUNT(e.salary) is 0. COUNT(*) counts the row; COUNT(e.salary) skips the NULL.');
+  const m = scene.chapters.find((c) => c.id === 'ch-agg').missions;
+  assert.equal(m.find((x) => x.id === 'agg-6').predict.answer, 'one-zero');
+  assert.equal(m.find((x) => x.id === 'agg-7').predict.answer, 'engineering');
+});
+
 test('search: BFS, DFS and UCS return their documented paths', () => {
   const run = (mode) => full(searchRun, searchRun.reduce(searchRun.init({ mode }), { type: 'run' }).state);
   assert.deepEqual(run('bfs').path, ['S', 'B', 'G']);

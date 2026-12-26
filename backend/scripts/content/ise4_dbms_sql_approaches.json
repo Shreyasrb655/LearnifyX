@@ -1215,6 +1215,138 @@
                       ],
                       "answer": "having"
                     }
+                  },
+                  {
+                    "id": "we-sql-agg-count",
+                    "added_later": true,
+                    "arc": "twist",
+                    "goal": "Turn on COUNT(*) and COUNT(e.salary) and compare Marketing's numbers.",
+                    "on_start": {
+                      "type": "startCounts"
+                    },
+                    "success": {
+                      "path": "countsDiffer",
+                      "op": "includes",
+                      "value": "Marketing"
+                    },
+                    "steve": {
+                      "start": "The LEFT JOIN keeps Marketing, which has nobody: one row of NULLs. Turn on both counts.",
+                      "success": "Marketing: COUNT(*) 1, COUNT(e.salary) 0. COUNT(*) counts rows; COUNT of a column skips NULL.",
+                      "hint": "COUNT(*) and COUNT(e.salary) are in the second row of buttons."
+                    },
+                    "hint_target": "count-star",
+                    "demo": {
+                      "tap": "count-star"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "leftJoin",
+                          "op": "falsy"
+                        },
+                        "edge": true,
+                        "line": "Without the LEFT JOIN, Marketing is gone. Turn it back on.",
+                        "highlight": [
+                          "left-join-btn"
+                        ]
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Marketing has nobody, so its one row is all NULL. What do COUNT(*) and COUNT(e.salary) give?",
+                      "chips": [
+                        {
+                          "id": "one-zero",
+                          "label": "1 and 0"
+                        },
+                        {
+                          "id": "zero-zero",
+                          "label": "0 and 0"
+                        },
+                        {
+                          "id": "one-one",
+                          "label": "1 and 1"
+                        }
+                      ],
+                      "answer": "one-zero"
+                    },
+                    "concept_reveal": "COUNT(*) counts rows, COUNT(col) skips NULL"
+                  },
+                  {
+                    "id": "we-sql-agg-min",
+                    "added_later": true,
+                    "arc": "twist",
+                    "goal": "Switch the aggregate to MIN(salary) and read each department's lowest pay.",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "group"
+                      }
+                    ],
+                    "success": {
+                      "all": [
+                        {
+                          "path": "grouped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "agg",
+                          "op": "eq",
+                          "value": "min"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "SUM, MIN and MAX work like AVG: one value per group. Press MIN(salary).",
+                      "success": "Lowest pay: Sales 42,000, Engineering 51,000, Research 47,000. Engineering's lowest is the highest.",
+                      "hint": "MIN(salary) is next to AVG and SUM."
+                    },
+                    "hint_target": "agg-min",
+                    "demo": {
+                      "tap": "agg-min"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "agg",
+                              "op": "eq",
+                              "value": "min"
+                            },
+                            {
+                              "path": "grouped",
+                              "op": "falsy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That's one MIN for everyone. Turn GROUP BY back on.",
+                        "highlight": [
+                          "group-btn"
+                        ]
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Research has the highest average. Which department has the highest MIN salary?",
+                      "chips": [
+                        {
+                          "id": "sales",
+                          "label": "Sales"
+                        },
+                        {
+                          "id": "engineering",
+                          "label": "Engineering"
+                        },
+                        {
+                          "id": "research",
+                          "label": "Research"
+                        }
+                      ],
+                      "answer": "engineering"
+                    },
+                    "concept_reveal": "SUM, MIN, MAX: one value per group"
                   }
                 ]
               },
@@ -2746,6 +2878,142 @@
                       "answer": "a",
                       "explain": "HAVING compares each group's AVG with the bar; only Research clears it."
                     }
+                  },
+                  {
+                    "id": "pf-sql-agg-x2",
+                    "added_later": true,
+                    "arc": "twist",
+                    "goal": "Extra challenge: turn on both counts and compare Marketing's numbers.",
+                    "on_start": {
+                      "type": "startCounts"
+                    },
+                    "success": {
+                      "path": "countsDiffer",
+                      "op": "includes",
+                      "value": "Marketing"
+                    },
+                    "steve": {
+                      "start": "Extra challenge: COUNT(*) against COUNT(e.salary), with Marketing's NULL row.",
+                      "success": "1 and 0: COUNT(e.salary) skips the NULL.",
+                      "hint": "Tap COUNT(*), then COUNT(e.salary)."
+                    },
+                    "hint_target": "count-star",
+                    "demo": {
+                      "tap": "count-star"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "leftJoin",
+                          "op": "falsy"
+                        },
+                        "edge": true,
+                        "line": "Without the LEFT JOIN, Marketing is gone. Turn it back on.",
+                        "highlight": [
+                          "left-join-btn"
+                        ]
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Marketing has nobody, so its one row is all NULL. What do COUNT(*) and COUNT(e.salary) give?",
+                      "chips": [
+                        {
+                          "id": "one-zero",
+                          "label": "1 and 0"
+                        },
+                        {
+                          "id": "zero-zero",
+                          "label": "0 and 0"
+                        },
+                        {
+                          "id": "one-one",
+                          "label": "1 and 1"
+                        }
+                      ],
+                      "answer": "one-zero"
+                    },
+                    "concept_reveal": "COUNT(*) counts rows, COUNT(col) skips NULL",
+                    "challenge": true,
+                    "extra": true
+                  },
+                  {
+                    "id": "pf-sql-agg-x3",
+                    "added_later": true,
+                    "arc": "twist",
+                    "goal": "Extra challenge: switch the aggregate to MIN(salary).",
+                    "on_start": [
+                      {
+                        "type": "@init"
+                      },
+                      {
+                        "type": "group"
+                      }
+                    ],
+                    "success": {
+                      "all": [
+                        {
+                          "path": "grouped",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "agg",
+                          "op": "eq",
+                          "value": "min"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Extra challenge: SUM, MIN and MAX give one value per group, like AVG. Try MIN.",
+                      "success": "Engineering's lowest pay, 51,000, is the highest.",
+                      "hint": "Tap MIN(salary)."
+                    },
+                    "hint_target": "agg-min",
+                    "demo": {
+                      "tap": "agg-min"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "all": [
+                            {
+                              "path": "agg",
+                              "op": "eq",
+                              "value": "min"
+                            },
+                            {
+                              "path": "grouped",
+                              "op": "falsy"
+                            }
+                          ]
+                        },
+                        "edge": true,
+                        "line": "That's one MIN for everyone. Turn GROUP BY back on.",
+                        "highlight": [
+                          "group-btn"
+                        ]
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "Research has the highest average. Which department has the highest MIN salary?",
+                      "chips": [
+                        {
+                          "id": "sales",
+                          "label": "Sales"
+                        },
+                        {
+                          "id": "engineering",
+                          "label": "Engineering"
+                        },
+                        {
+                          "id": "research",
+                          "label": "Research"
+                        }
+                      ],
+                      "answer": "engineering"
+                    },
+                    "concept_reveal": "SUM, MIN, MAX: one value per group",
+                    "challenge": true,
+                    "extra": true
                   }
                 ]
               },
