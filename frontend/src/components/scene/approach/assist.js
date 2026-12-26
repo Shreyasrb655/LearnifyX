@@ -39,7 +39,7 @@ export function choicesFor({ approach, variant = null, available = [] } = {}) {
   out.push(onFull ? { id: 'again', label: 'Show me again' } : { id: 'simpler', label: 'Show me every step', approach: 'worked_example' });
   const other = ['discovery', 'story', 'recap_drill', 'problem_first'].find((a) => a !== approach && a !== 'worked_example' && available.includes(a));
   if (other) out.push({ id: 'other', label: 'Try another way', approach: other });
-  out.push({ id: 'topic', label: 'Back to the topic' });
+  out.push({ id: 'topic', label: 'Leave it for now' });
   out.push({ id: 'retry', label: 'I\'ll try again' });
   return out;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronLeft, LayoutList, ListChecks, Lock, PartyPopper, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -23,6 +23,8 @@ import { applyActions, chipMisconception, clearMisconception, nextMissionIndex, 
 import { DrillCard, MiniLessonBanner, RecapSummary, StoryFrame, StoryPanels, StoryStrip, WorkedPlayer } from './approach/Players';
 import ApproachBar from './approach/ApproachBar';
 import NextSteps from './approach/NextSteps';
+import { helpFor, LEVEL, mistakeKey, countMistake } from './approach/assist';
+import { hintAfterFor, isUnsure, lockedLine, pointerFor, predictChipsOf, revealLine, solvedClean, supportOf } from './approach/teach';
 import WatchOption from '../videos/WatchOption';
 
 // The scene lesson: a topic is a list of chapters; each chapter is one interactive scene and 3-5
@@ -122,6 +124,21 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // reactionFor(result) in engine/reactions.js, never from a scene.
   const [reaction, setReaction] = useState(null);
   const [helpOffer, setHelpOffer] = useState(false);
+  // Phase 3 (approach/assist.js): the same mistake again gets more help, for the whole visit; after a mini-lesson
+  // or a shown step, the student picks how to go on (choiceOffer holds those chips).
+  const mistakes = useRef({});
+  const remediated = useRef(new Set());
+  const [choiceOffer, setChoiceOffer] = useState(null);
+  const pendingChoice = useRef(null);
+  const playDemoRef = useRef(null);
+  const navigate = useNavigate();
+  // Phase 3 (approach/teach.js): full worked examples point at the place until a step is solved cleanly.
+  const support = supportOf(plan);
+  const cleanRun = useRef(false);
+  const supportRef = useRef(support);
+  useEffect(() => { supportRef.current = support; }, [support]);
+  const objectiveRef = useRef(check ? null : plan?.objectives ?? null);
+  useEffect(() => { objectiveRef.current = check ? null : plan?.objectives ?? null; }, [check, plan]);
   const wrongStreak = useRef(0);
   const lastCheer = useRef(-1);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -157,7 +174,13 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const resetStreak = useCallback(() => {
     wrongStreak.current = 0;
     setHelpOffer(false);
+    setChoiceOffer(null);
   }, []);
+  /** What the choice after a repeated mistake may offer: an easier start and the topic's other approaches. */
+  const choiceContext = useCallback(() => {
+    const p = personalRef.current;
+    return { approach, variant: approach === 'worked_example' ? plan?.variant ?? null : null, available: p?.onSwitch ? (p.available ?? []).map((a) => a.approach) : [] };
+  }, [approach, plan]);
   // Docked Steve strip on narrow screens (< 1024px, Tailwind's lg).
   const wide = useMediaQuery('(min-width: 1024px)');
   // B2: the docked Steve strip reports its height so the page can pad by exactly that much.
@@ -320,7 +343,11 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         setHighlight([]);
         return;
       }
-      const lead = inDetour && live.current.view.mission === 0 ? 'Hold on. ' : '';
+      // Phase 3: a mini-lesson opens with the reason (the misconception's explanation); a chapter's first step with its objective.
+      const first = live.current.view.mission === 0;
+      const goal = !inDetour && first ? objectiveRef.current?.[live.current.view.chapter] : null;
+      const lead = inDetour && first ? `Hold on. ${live.current.view.detour?.mc?.explain ? `${live.current.view.detour.mc.explain} ` : ''}` : goal ? `This chapter: ${goal} ` : '';
+      const lit = pointerFor(m, inDetour ? 'none' : supportRef.current, { clean: cleanRun.current });
       if (m.on_start) {
         const next = applyActions(live.current.module, sceneRef.current, m.on_start, live.current.spec.config);
         sceneRef.current = next;
@@ -332,8 +359,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         say(`${lead}${m.predict.prompt}`, { pose: 'think' });
       } else {
         setPredict({ pending: false, guess: null });
-        setHighlight(m.highlight ?? []);
-        say(`${lead}${m.steve.start}`, { pose: m.highlight?.length ? 'point' : 'talk' });
+        setHighlight(lit);
+        say(`${lead}${m.steve.start}`, { pose: lit.length ? 'point' : 'talk' });
       }
     }, reduceMotion ? 0 : 350);
     return () => clearTimeout(t);
@@ -365,14 +392,20 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     if (!id || live.current.view.detour) return;
     const local = trackMisconception(mcCounts.current, id);
     mcCounts.current = local.counts;
-    const want = (remediate) => { if (remediate && plan?.misconceptions?.[id]) pendingDetour.current = id; };
+    const known = plan?.misconceptions?.[id];
+    // Phase 3: the same misconception after its mini-lesson in this visit: the choice of how to go on (assist.js).
+    if (!check && known && remediated.current.has(id)) {
+      const h = helpFor(local.counts[id] ?? 1, { mc: { id, ...known }, remediated: remediated.current, ...choiceContext() });
+      if (h?.level === LEVEL.CHOICE) pendingChoice.current = { choices: h.choices, line: `${known.explain ?? ''} Let's try this another way. Pick one.`.trim() };
+    }
+    const want = (remediate) => { if (remediate && known && !remediated.current.has(id)) pendingDetour.current = id; };
     const p = personalRef.current;
     if (p?.onMisconception) {
       p.onMisconception({ misconception_id: id, mission_id: m?.id ?? null, approach })
         .then((r) => want(r?.remediate ?? local.remediate))
         .catch(() => want(local.remediate));
     } else want(local.remediate);
-  }, [plan, approach]);
+  }, [plan, approach, check, choiceContext]);
 
   /** Run a scene action for a player step (Steve's moves): no judging, no narration. */
   const applyAuto = useCallback((action) => {
@@ -384,14 +417,17 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const choosePrediction = useCallback((chipId) => {
     const m = live.current.mission;
     if (!m.predict || !live.current.predict.pending) return;
-    const chip = m.predict.chips.find((c) => c.id === chipId);
+    const chip = predictChipsOf(m.predict).find((c) => c.id === chipId);
+    if (!chip) return;
     markActivity();
     if (clock.current) clock.current.touched = true;
-    const mc = plan ? chipMisconception(plan, m, chip) : null;
+    // "Not sure yet" is an honest answer: never a mistake, never a misconception.
+    const mc = plan && !isUnsure(chipId) ? chipMisconception(plan, m, chip) : null;
     if (mc) fireMisconception(mc, m);
     setPredict({ pending: false, guess: chipId });
-    setHighlight(m.highlight ?? []);
-    say(`${chip.label}. Locked in! ${m.steve.start}`, { pose: m.highlight?.length ? 'point' : 'talk' });
+    const lit = pointerFor(m, live.current.view.detour ? 'none' : supportRef.current, { clean: cleanRun.current });
+    setHighlight(lit);
+    say(`${lockedLine(m.predict, chipId)} ${m.steve.start}`, { pose: lit.length ? 'point' : 'talk' });
   }, [markActivity, say, plan, fireMisconception]);
 
   // ---------- misconception detour ----------
@@ -418,6 +454,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const endDetour = useCallback(async (d) => {
     personalRef.current?.onMisconception?.({ misconception_id: d.id, approach, event: 'remediated' }).catch(() => {});
     mcCounts.current = clearMisconception(mcCounts.current, d.id);
+    remediated.current.add(d.id);
     const token = ++runToken.current;
     await say('Fixed! Back to where you were.', { pose: 'talk' });
     if (token !== runToken.current) return;
@@ -429,6 +466,35 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     introduced.current = null;
     setView(d.back.view);
   }, [approach, say, resetStreak]);
+  // Phase 3: a pending choice opens once Steve has finished the line about the wrong move.
+  useEffect(() => {
+    const t = setInterval(() => {
+      const c = pendingChoice.current;
+      const { view: v, speaking } = live.current;
+      if (!c || speaking) return;
+      pendingChoice.current = null;
+      if (v.detour || v.phase !== 'mission') return;
+      setHelpOffer(false);
+      setChoiceOffer(c.choices);
+      setHighlight(['predict-chips']);
+      say(c.line, { pose: 'think' });
+    }, 400);
+    return () => clearInterval(t);
+  }, [say]);
+  /** The student's pick after a repeated mistake. Nothing here marks a step right or changes a score. */
+  const pickChoice = useCallback((id) => {
+    const c = (choiceOffer ?? []).find((x) => x.id === id);
+    if (!c) return;
+    markActivity();
+    setChoiceOffer(null);
+    setHighlight([]);
+    const p = personalRef.current;
+    if ((id === 'simpler' || id === 'other') && p?.onSwitch) { p.onSwitch(c.approach); return; }
+    if (id === 'again') { enterChapter(live.current.view.chapter, { fresh: true }); return; }
+    if (id === 'topic') { navigate(`/subjects/${topic.subject_id}`); return; }
+    mistakes.current = {}; // a fresh try: the ladder starts again
+    say(`Okay, your turn. ${live.current.mission.goal}`, { pose: 'point' });
+  }, [choiceOffer, markActivity, enterChapter, navigate, topic.subject_id, say]);
   // A pending mini-lesson starts once Steve has finished the line about the wrong move.
   useEffect(() => {
     const t = setInterval(() => {
@@ -530,12 +596,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         concepts: counts && !hasConcept ? [...p.concepts, { chapter: ch.id, label: m.concept_reveal }] : p.concepts,
       };
     });
-    let pre = '';
-    if (m.predict && pr.guess) {
-      const ans = m.predict.chips.find((c) => c.id === m.predict.answer)?.label;
-      const got = m.predict.chips.find((c) => c.id === pr.guess)?.label;
-      pre = pr.guess === m.predict.answer ? `You called it: ${ans}! ` : `You guessed ${got}, but it's ${ans}. That's the surprise here. `;
-    }
+    const pre = m.predict ? revealLine(m.predict, pr.guess) : '';
+    // Phase 3: a step solved without a miss, a hint or the demo; full support then stops pointing until the next miss.
+    if (!v.detour && clock.current) cleanRun.current = solvedClean(clock.current);
     await sayAs(r, `${pre}${m.steve.success}`);
     if (token !== runToken.current) return;
     await sleep(reduceMotion ? 50 : 450);
@@ -627,13 +690,20 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   //   1st: the scene's correction line; 2nd: Steve leans in and points, and says the hint;
   //   3rd+: he offers the ghost-hand demo with Yes / No chips.
   const lastWrong = useRef(0);
-  const wrongMove = useCallback((line, hl) => {
+  const wrongMove = useCallback((line, hl, mc = null) => {
     const { mission: m, view: v } = live.current;
     lastWrong.current = Date.now();
     wrongStreak.current += 1;
+    cleanRun.current = false;
     if (clock.current) clock.current.wrong += 1;
+    // Phase 3 (assist.js): the same untagged mistake again in this visit. A tagged one is the misconception's (above).
+    const counted = countMistake(mistakes.current, mistakeKey({ mc, missionId: m.id, line }));
+    mistakes.current = counted.memo;
+    const assist = !mc && !v.detour && !check && !(m.challenge && !m.extra)
+      ? helpFor(counted.count, { line: line ?? m.steve.wrong ?? null, hint: m.steve.hint ?? null, hasDemo: Boolean(m.demo), ...choiceContext() }) : null;
     // Worked examples hint after the first wrong move (hint_after 1); otherwise after the second.
-    const r = react('wrong', { streak: wrongStreak.current + (plan?.hintAfter === 1 ? 1 : 0) });
+    const hintAfter = hintAfterFor(plan);
+    const r = react('wrong', { streak: wrongStreak.current + (hintAfter === 1 ? 1 : 0) });
     const ci = nextCheerUp(lastCheer.current);
     lastCheer.current = ci;
     const cheer = CHEER_UPS[ci];
@@ -641,6 +711,18 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       && openTheoryNow(`${cheer} Two misses. Let's build the theory first, then come back to this challenge.`, r)) return;
     const correction = line ?? m.steve.wrong ?? `Not quite. ${m.goal}`;
     const hintTarget = [targetOf(m)].filter(Boolean);
+    if (assist?.level === LEVEL.REASON) { // the reason, then Steve's hand shows the move once; the student does it
+      setHighlight(hintTarget.length ? hintTarget : hl ?? []);
+      const token = runToken.current;
+      sayAs(r, `${cheer} ${assist.say.join(' ')}`).then(() => { if (assist.worked === 'demo' && token === runToken.current) playDemoRef.current?.(); });
+      return;
+    }
+    if (assist?.level === LEVEL.CHOICE) {
+      setHighlight(hintTarget.length ? hintTarget : hl ?? []);
+      sayAs(r, `${cheer} ${correction}`);
+      pendingChoice.current = { choices: assist.choices, line: 'That one keeps tripping us up. How do you want to go on?' };
+      return;
+    }
     if (r.help === 'offer-demo' && m.demo) {
       setHighlight(hintTarget);
       setHelpOffer(true);
@@ -650,13 +732,13 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     if (r.help === 'hint' || r.help === 'offer-demo') {
       setHighlight(hintTarget.length ? hintTarget : hl ?? []);
       // Worked examples (hint after 1): the first miss keeps its specific correction and adds the hint.
-      if (plan?.hintAfter === 1 && wrongStreak.current === 1 && line && m.steve.hint) sayAs(r, `${line} ${m.steve.hint}`);
+      if (hintAfter === 1 && wrongStreak.current === 1 && line && m.steve.hint) sayAs(r, `${line} ${m.steve.hint}`);
       else sayAs(r, `${cheer} ${m.steve.hint ?? correction}`);
       return;
     }
     setHighlight(hl?.length ? hl : hintTarget);
     sayAs(r, `${cheer} ${correction}`);
-  }, [react, sayAs, plan, openTheoryNow]);
+  }, [react, sayAs, plan, openTheoryNow, check, choiceContext]);
 
   /** A right pick that doesn't finish the mission yet: a small celebrate, no XP. */
   const goodMove = useCallback((line) => {
@@ -681,7 +763,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     if (result === 'wrong') {
       const mc = why?.mc ?? (reject ? m.reject_mc?.[action.type] : null);
       if (mc) fireMisconception(mc, m);
-      wrongMove(why.line, why.highlight);
+      wrongMove(why.line, why.highlight, mc);
       return;
     }
     const line = m.narrate?.[action.type] ?? mod.narrate(action, P, N);
@@ -816,8 +898,10 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     setHighlight([]);
     setHelpOffer(false);
     say('Watch my hand. Then you try.', { pose: 'point' });
+    if (clock.current) clock.current.demo = true;
     setDemo({ ...m.demo, n: Date.now() });
   }, [giveHint, say]);
+  useEffect(() => { playDemoRef.current = playDemo; }, [playDemo]);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -965,6 +1049,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // "Mission N" counts missions only (a story's panels or a worked example aren't numbered).
   const missionNo = dotMissions.filter((m) => stepKind(m) === 'mission').indexOf(mission) + 1;
   const isPlayer = PLAYER_KINDS.has(kind);
+  const objective = !check && !detour ? plan?.objectives?.[view.chapter] ?? null : null;
   const canTeach = Boolean(plan) && kind === 'mission' && mission.challenge && !mission.extra && !detour && !tctx.theoryOpen
     && chapter.missions.some((m) => m.gate === 'theory');
   const STEP_LABEL = { worked: 'Worked example:', panels: 'Story:', summary: 'Recap:', drill: 'Drill:' };
@@ -972,7 +1057,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const vibrant = isVibrant(topic.id);
 
   const predictChips = phase === 'mission' && predict.pending && mission.predict
-    ? mission.predict.chips.map((c) => ({ id: c.id, label: c.label, onClick: () => choosePrediction(c.id) }))
+    ? predictChipsOf(mission.predict).map((c) => ({ id: c.id, label: c.label, onClick: () => choosePrediction(c.id) }))
+    : phase === 'mission' && choiceOffer
+      ? choiceOffer.map((c) => ({ id: `choice-${c.id}`, label: c.label, onClick: () => pickChoice(c.id) }))
     : phase === 'mission' && helpOffer
       ? [{ id: 'help-yes', label: 'Yes', onClick: () => answerHelp(true) }, { id: 'help-no', label: 'No', onClick: () => answerHelp(false) }]
       : phase === 'why' && mission.why
@@ -1062,6 +1149,12 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
               : phase === 'chapter_end' ? <><span className="text-scene-accent-ink mr-1.5">Chapter complete.</span>Ready for the next one?</>
                 : <><span className="text-scene-accent-ink mr-1.5">{check ? 'Check finished.' : 'Topic complete.'}</span>{check ? 'See what to do next.' : hasTest ? 'Time for the topic test.' : 'Now check yourself.'}</>}
         </p>
+        {/* Phase 3: the chapter's one objective, from the approaches content (plan.objectives). */}
+        {objective && (phase === 'mission' || phase === 'celebrate') && (
+          <p data-testid="chapter-objective" className={`text-[13px] text-scene-ink-soft ${vibrant ? 'px-3 sm:px-5 pb-2' : 'mt-1'}`}>
+            <span className="font-semibold text-scene-ink">Goal: </span>{objective}
+          </p>
+        )}
       </header>
 
       <div ref={rootRef} className="relative mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -1156,7 +1249,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
 
         <SteveStage layout={wide ? 'side' : 'dock'} reaction={shown} poseKey={poseKey} towards={stevePoint} caption={voice.caption} speaking={voice.speaking}
           settings={settings} onSettings={(patch) => { updateSettings(patch); if (patch.muted) cancelSpeech(); }}
-          mic={mic} chips={predictChips} chipsLabel={phase === 'chapter_end' ? 'Keep going' : phase === 'why' ? 'Why?' : helpOffer && !predict.pending ? 'Want me to show you?' : canTeach && !predict.pending ? 'Stuck?' : 'Your prediction'}
+          mic={mic} chips={predictChips} chipsLabel={phase === 'chapter_end' ? 'Keep going' : phase === 'why' ? 'Why?' : choiceOffer && !predict.pending ? 'How do you want to go on?' : helpOffer && !predict.pending ? 'Want me to show you?' : canTeach && !predict.pending ? 'Stuck?' : 'Your prediction'}
           quickChips={QUICK} onQuick={handleIntent} onAsk={() => setDrawerOpen(true)} onDockHeight={setDockH} />
 
         <SceneOverlay rootRef={rootRef} highlight={highlight} demo={demo} onDemoDone={() => setDemo(null)} />
