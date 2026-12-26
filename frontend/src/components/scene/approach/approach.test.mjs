@@ -541,3 +541,15 @@ for (const topic of TOPICS.filter((t) => TRANSFERS[t.name])) {
     assert.ok(story.chapters.every((ch) => !ch.missions.some((m) => m.transfer)), 'the story keeps its own ending');
   });
 }
+
+// Phase 3: every student path asks for at least one prediction in every chapter ("Not sure yet" is always offered).
+for (const topic of TOPICS) {
+  const lesson = { scene: topic.scene, approaches: topic.approaches };
+  test(`${topic.name}: every chapter asks a prediction on every path`, () => {
+    for (const [approach, variant] of [['discovery', null], ['worked_example', null], ['worked_example', 'guided'], ['problem_first', null]]) {
+      for (const ch of buildPlan(lesson, approach, SCENES, { variant }).chapters) {
+        assert.ok(ch.missions.some((m) => m.predict), `${approach}${variant ? `/${variant}` : ''} ${ch.id}: no prediction`);
+      }
+    }
+  });
+}

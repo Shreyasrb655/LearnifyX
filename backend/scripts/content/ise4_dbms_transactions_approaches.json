@@ -357,6 +357,21 @@
                     "hint_target": "btn-rollback",
                     "demo": {
                       "tap": "btn-rollback"
+                    },
+                    "predict": {
+                      "prompt": "The money left A but never reached B. Keep step 1, or undo it?",
+                      "chips": [
+                        {
+                          "id": "undo",
+                          "label": "Undo it"
+                        },
+                        {
+                          "id": "keep",
+                          "label": "Keep it",
+                          "mc": "txn.partial_commit"
+                        }
+                      ],
+                      "answer": "undo"
                     }
                   }
                 ]
@@ -506,6 +521,21 @@
                     "hint_target": "op-R1",
                     "demo": {
                       "tap": "op-R1"
+                    },
+                    "predict": {
+                      "prompt": "T1 aborts after T2 read its write. Is the value T2 read real?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "txn.interleave_safe"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
                     }
                   }
                 ]
@@ -650,6 +680,21 @@
                     },
                     "reject_mc": {
                       "work": "txn.lock_share"
+                    },
+                    "predict": {
+                      "prompt": "T2 holds y. What happens when T1 asks for y?",
+                      "chips": [
+                        {
+                          "id": "wait",
+                          "label": "T1 waits"
+                        },
+                        {
+                          "id": "share",
+                          "label": "T1 gets it too",
+                          "mc": "txn.lock_share"
+                        }
+                      ],
+                      "answer": "wait"
                     }
                   }
                 ]

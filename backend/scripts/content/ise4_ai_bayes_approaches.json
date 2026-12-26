@@ -483,7 +483,26 @@
                           "btn-group"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "Half as many people are sick now. Does a positive mean more, or less?",
+                      "chips": [
+                        {
+                          "id": "more",
+                          "label": "More"
+                        },
+                        {
+                          "id": "less",
+                          "label": "Less"
+                        },
+                        {
+                          "id": "same",
+                          "label": "The same: same test",
+                          "mc": "bayes.base_rate"
+                        }
+                      ],
+                      "answer": "less"
+                    }
                   }
                 ]
               },
@@ -748,7 +767,22 @@
                           "btn-group"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "At 5% prevalence, will most positives be real?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "bayes.base_rate"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
                   }
                 ]
               },
@@ -972,7 +1006,22 @@
                           "btn-group"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "A 99% test, but only 1 in 1,000 is sick. Is a positive 99% sure?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes",
+                          "mc": "bayes.inverse"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
                   }
                 ]
               }

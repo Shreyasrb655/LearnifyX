@@ -450,7 +450,25 @@
                           "emp-fk-6"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "Karan's dept_id is 30. Which department will it land on?",
+                      "chips": [
+                        {
+                          "id": "research",
+                          "label": "Research"
+                        },
+                        {
+                          "id": "engineering",
+                          "label": "Engineering"
+                        },
+                        {
+                          "id": "sales",
+                          "label": "Sales"
+                        }
+                      ],
+                      "answer": "research"
+                    }
                   }
                 ]
               },
@@ -599,7 +617,21 @@
                           "fold-name"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "Once you fold salary away, can WHERE still test it?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "yes"
+                    }
                   }
                 ]
               },
@@ -749,7 +781,22 @@
                           "run-inner"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "Which join gives exactly one row per employee?",
+                      "chips": [
+                        {
+                          "id": "inner",
+                          "label": "INNER JOIN with ON"
+                        },
+                        {
+                          "id": "cross",
+                          "label": "CROSS JOIN, no ON",
+                          "mc": "sql.join_no_on"
+                        }
+                      ],
+                      "answer": "inner"
+                    }
                   }
                 ]
               },
@@ -895,7 +942,21 @@
                           "flip-btn"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "Is Research EXCEPT high earners the same as high earners EXCEPT Research?",
+                      "chips": [
+                        {
+                          "id": "yes",
+                          "label": "Yes"
+                        },
+                        {
+                          "id": "no",
+                          "label": "No"
+                        }
+                      ],
+                      "answer": "no"
+                    }
                   }
                 ]
               },
@@ -1072,7 +1133,22 @@
                           "having-thumb"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "Which clause keeps only the best-paid department?",
+                      "chips": [
+                        {
+                          "id": "having",
+                          "label": "HAVING"
+                        },
+                        {
+                          "id": "where",
+                          "label": "WHERE",
+                          "mc": "sql.where_having"
+                        }
+                      ],
+                      "answer": "having"
+                    }
                   }
                 ]
               },
@@ -1188,7 +1264,22 @@
                           "alias-order"
                         ]
                       }
-                    ]
+                    ],
+                    "predict": {
+                      "prompt": "Highest average first: which direction?",
+                      "chips": [
+                        {
+                          "id": "desc",
+                          "label": "DESC"
+                        },
+                        {
+                          "id": "asc",
+                          "label": "ASC",
+                          "mc": "sql.order_dir"
+                        }
+                      ],
+                      "answer": "desc"
+                    }
                   }
                 ]
               }
