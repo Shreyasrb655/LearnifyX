@@ -79,6 +79,9 @@ const WRONG_MOVES = {
     [`${p}-tr-keys`, [['slot', 'room', 'course', 'day'].map((col) => ({ type: 'toggleCol', col })), null]],
     [`${p}-tr-er`, [[{ type: 'setCard', side: 'left', value: 'M' }, { type: 'setCard', side: 'right', value: 'N' }], null]],
     [`${p}-tr-map`, [[{ type: 'countTables' }], null]],
+    [`${p}-tr-files`, [[{ type: 'deleteRow', row: 'L1' }], null]],
+    [`${p}-tr-levels`, [[{ type: 'place', card: 'card-hash', level: 'external' }], null]],
+    [`${p}-tr-models`, [[{ type: 'tapNode', node: 'tree-Meera-Emma' }], null]],
   ])),
   'we-tr-logic-trap': [[{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'imp' }], 'logic.quant_conn'],
   'pf-tr-logic-trap': [[{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'imp' }], 'logic.quant_conn'],
@@ -544,9 +547,10 @@ const TRANSFERS = {
   ai_search: ['ch-search-map', 'ch-search-run', 'ch-search-ucs'], ai_informed: ['ch-inf-fgh', 'ch-inf-guess', 'ch-inf-lie'],
   ai_ml: ['ch-ml-boundary', 'ch-ml-metrics', 'ch-ml-overfit'], ai_agents: ['ch-agent-peas', 'ch-agent-reflex', 'ch-agent-model'], ai_logic: ['ch-logic-props', 'ch-logic-quant', 'ch-logic-trap'],
   dbms_normalization: ['ch-1nf', 'ch-2nf', 'ch-3nf'], dbms_er: ['ch-keys', 'ch-er', 'ch-map'],
+  dbms_intro: ['ch-files', 'ch-levels', 'ch-models'],
 };
 // Phase 4: the changed examples added to these chapters later (marked added_later, after every old step).
-const LATER = new Set(['ch-ml-overfit', 'ch-agent-peas', 'ch-1nf', 'ch-2nf', 'ch-3nf', 'ch-keys', 'ch-er', 'ch-map']);
+const LATER = new Set(['ch-ml-overfit', 'ch-agent-peas', 'ch-1nf', 'ch-2nf', 'ch-3nf', 'ch-keys', 'ch-er', 'ch-map', 'ch-files', 'ch-levels', 'ch-models']);
 for (const topic of TOPICS.filter((t) => TRANSFERS[t.name])) {
   const lesson = { scene: topic.scene, approaches: topic.approaches };
   test(`${topic.name}: the changed example is the last step of its chapters`, () => {

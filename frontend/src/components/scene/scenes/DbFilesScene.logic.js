@@ -13,11 +13,30 @@ export const FILE_ROWS = [
 export const RIYA_ROWS = ['O1', 'O2', 'O3'];
 export const NEW_PHONE = '98555 77001';
 
-const init = () => ({ dupTapped: [], editedRow: null, deleted: null, view: 'file', dbFixed: false });
+// Phase 4, the changed example (config.case 'library'): a library's loans file. Meera and Kabir have two
+// loans each; Tara has one, in the middle (L2), so deleting L2 loses Tara. Only the file is shown.
+// The rows keep the orders file's field names; cols gives the column names shown.
+export const CASES = {
+  orders: { file: 'orders_file', cols: FILE_COLUMNS, rows: FILE_ROWS, lonely: 'O5', contact: 'phone' },
+  library: {
+    file: 'loans_file', cols: ['loan_id', 'member', 'email', 'book', 'days'], lonely: 'L2', contact: 'email',
+    rows: [
+      { id: 'L1', student: 'Meera', phone: 'meera@mail.in', course: 'Dune', fee: 14 },
+      { id: 'L2', student: 'Tara', phone: 'tara@mail.in', course: 'Emma', fee: 7 },
+      { id: 'L3', student: 'Kabir', phone: 'kabir@mail.in', course: 'Odyssey', fee: 14 },
+      { id: 'L4', student: 'Meera', phone: 'meera@mail.in', course: 'Emma', fee: 21 },
+      { id: 'L5', student: 'Kabir', phone: 'kabir@mail.in', course: 'Dune', fee: 7 },
+    ],
+  },
+};
+export const caseOf = (s) => CASES[s.case] ?? CASES.orders;
+
+const init = (config = {}) => ({ case: CASES[config.case] ? config.case : 'orders', dupTapped: [], editedRow: null, deleted: null, view: 'file', dbFixed: false });
 
 function reduce(state, action) {
   switch (action.type) {
     case 'tapPhone': {
+      if (state.case !== 'orders') return { state };
       if (!RIYA_ROWS.includes(action.row)) {
         return { state, reject: { line: 'That phone is stored once. Riya\'s is the one the file repeats: find all her rows.', highlight: RIYA_ROWS.map((r) => `cell-phone-${r}`) } };
       }
@@ -25,6 +44,7 @@ function reduce(state, action) {
       return { state: { ...state, dupTapped: [...state.dupTapped, action.row] }, ok: true };
     }
     case 'editPhone': {
+      if (state.case !== 'orders') return { state };
       if (state.view === 'db') return { state: { ...state, dbFixed: true } };
       if (!RIYA_ROWS.includes(action.row)) {
         return { state, reject: { line: 'Riya is the one with the new number. Update one of her rows.', highlight: ['edit-O2'] } };
@@ -32,13 +52,18 @@ function reduce(state, action) {
       return { state: { ...state, editedRow: action.row }, ok: true };
     }
     case 'deleteRow': {
-      if (action.row !== 'O5') {
-        const who = FILE_ROWS.find((r) => r.id === action.row)?.student;
-        return { state, reject: { line: `${who} has other rows, so nothing is lost yet. Delete Diya's row: it's her only one.`, highlight: ['delete-O5'] } };
+      const { rows, lonely } = caseOf(state);
+      if (state.case !== 'orders' && (state.deleted || !rows.some((r) => r.id === action.row))) return { state };
+      if (action.row !== lonely) {
+        const who = rows.find((r) => r.id === action.row)?.student;
+        const last = rows.find((r) => r.id === lonely).student;
+        if (state.case !== 'orders') return { state, reject: { line: `${who} has another row, so nothing is lost. Whose name appears only once?`, highlight: rows.map((r) => `delete-${r.id}`) } };
+        return { state, reject: { line: `${who} has other rows, so nothing is lost yet. Delete ${last}'s row: it's her only one.`, highlight: [`delete-${lonely}`] } };
       }
-      return { state: { ...state, deleted: 'O5' }, ok: true };
+      return { state: { ...state, deleted: lonely }, ok: true };
     }
     case 'switchView':
+      if (state.case !== 'orders') return { state };
       return { state: { ...state, view: action.view ?? (state.view === 'file' ? 'db' : 'file') } };
     default:
       return { state };
@@ -49,7 +74,7 @@ function derive(s) {
   return {
     dupCount: s.dupTapped.length,
     inconsistent: s.editedRow != null,
-    lostStudent: s.deleted === 'O5',
+    lostStudent: s.deleted != null && s.deleted === caseOf(s).lonely,
     phoneOf: (row) => (s.view === 'db' ? null : s.editedRow === row.id ? NEW_PHONE : row.phone),
   };
 }

@@ -2,16 +2,18 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Eye, Layers, HardDrive, Play, Plus } from 'lucide-react';
 import { ToolButton } from './sceneUi';
-import { CARDS, LEVELS } from './DbLevelsScene.logic';
+import { LEVELS } from './DbLevelsScene.logic';
 
 // Intro ch2 "Three-schema architecture": three stacked levels. Tap a card, then tap the level it
 // belongs to. Then change the internal level (index) and the conceptual level (new attribute) and
-// see which levels care: data independence, drawn.
+// see which levels care: data independence, drawn. config.case 'hospital' (Phase 4): five other cards,
+// with no changes to make.
 
 const ICONS = { external: Eye, conceptual: Layers, internal: HardDrive };
 
-function DbLevelsScene({ state, dispatch }) {
+function DbLevelsScene({ state, derived, dispatch }) {
   const [held, setHeld] = useState(null);
+  const CARDS = derived.cards;
   const unplaced = CARDS.filter((c) => !state.placed[c.id]);
   const place = (level) => {
     if (!held) return;
@@ -69,7 +71,7 @@ function DbLevelsScene({ state, dispatch }) {
         })}
       </div>
 
-      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
+      {state.case === 'school' && <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="add-attr" onClick={() => dispatch({ type: 'addAttr' })} active={state.attrAdded}>
           <Plus className="h-4 w-4" /> Add email to the conceptual schema
         </ToolButton>
@@ -81,7 +83,7 @@ function DbLevelsScene({ state, dispatch }) {
             View unchanged: name and GPA, exactly as before.
           </motion.span>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

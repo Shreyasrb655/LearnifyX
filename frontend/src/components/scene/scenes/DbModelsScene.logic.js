@@ -22,15 +22,35 @@ export const DBMS_ENROLS = ['N1', 'N3'];
 // The two copies of DBMS in the tree: one under Riya, one under Arjun.
 export const DBMS_NODES = ['tree-Riya-DBMS', 'tree-Arjun-DBMS'];
 
-const init = () => ({ model: 'tree', dupTapped: [], relTapped: null, mnTried: false, pairsTapped: [] });
+// Phase 4, the changed example (config.case 'library'): members and the books they borrowed, as a tree only.
+// Dune is borrowed by all three members, so the tree stores it three times.
+export const CASES = {
+  school: { tree: TREE, dupNodes: DBMS_NODES, item: 'DBMS', parent: 'student' },
+  library: {
+    tree: [
+      { student: 'Meera', courses: ['Dune', 'Emma'] },
+      { student: 'Kabir', courses: ['Dune'] },
+      { student: 'Tara', courses: ['Odyssey', 'Dune'] },
+    ],
+    dupNodes: ['tree-Meera-Dune', 'tree-Kabir-Dune', 'tree-Tara-Dune'], item: 'Dune', parent: 'member',
+  },
+};
+export const caseOf = (s) => CASES[s.case] ?? CASES.school;
+
+const init = (config = {}) => ({ case: CASES[config.case] ? config.case : 'school', model: 'tree', dupTapped: [], relTapped: null, mnTried: false, pairsTapped: [] });
 
 function reduce(state, action) {
   switch (action.type) {
     case 'setModel':
+      if (state.case !== 'school') return { state };
       return { state: { ...state, model: action.model } };
     case 'tapNode': {
-      if (!DBMS_NODES.includes(action.node)) {
-        return { state, reject: { line: 'That node is stored once. DBMS is the course the tree copies: it sits under two students.', highlight: DBMS_NODES } };
+      const { dupNodes, item, parent } = caseOf(state);
+      if (!dupNodes.includes(action.node)) {
+        const line = state.case === 'school'
+          ? 'That node is stored once. DBMS is the course the tree copies: it sits under two students.'
+          : `That node is stored once. ${item} is the book the tree copies: it sits under every ${parent} who borrowed it.`;
+        return { state, reject: { line, highlight: dupNodes } };
       }
       if (state.dupTapped.includes(action.node)) return { state };
       return { state: { ...state, dupTapped: [...state.dupTapped, action.node] }, ok: true };
@@ -43,6 +63,7 @@ function reduce(state, action) {
       return { state: { ...state, relTapped: 'enrols' }, ok: true };
     }
     case 'tryMN': {
+      if (state.case !== 'school') return { state };
       if (state.model !== 'tree') {
         return { state, reject: { line: 'Switch back to the tree first: the second parent is a tree problem.', highlight: ['model-tree'] } };
       }
@@ -63,6 +84,7 @@ function reduce(state, action) {
 function derive(s) {
   return {
     dupCount: s.dupTapped.length,
+    dupAllFound: s.dupTapped.length === caseOf(s).dupNodes.length,
     onTables: s.model === 'tables',
     foundEnrols: s.relTapped === 'enrols',
     dbmsPairs: s.pairsTapped.length,
@@ -75,7 +97,10 @@ function narrate(action, prev, next) {
       ? 'Same data as three tables. Nothing is written twice: the links are rows of keys.'
       : 'The tree again: every student owns a copy of their courses.';
   }
-  if (action.type === 'tapNode' && next.dupCount === 1 && prev.dupCount === 0) return 'One copy. The tree has another: a course can\'t have two parents, so it gets copied.';
+  if (action.type === 'tapNode' && next.dupCount === 1 && prev.dupCount === 0) {
+    if (next.case !== 'school') return `One copy of ${caseOf(next).item}. A record can't have two parents, so each ${caseOf(next).parent} who borrowed it gets a copy.`;
+    return 'One copy. The tree has another: a course can\'t have two parents, so it gets copied.';
+  }
   if (action.type === 'tapPair' && next.dbmsPairs === 1 && prev.dbmsPairs === 0) return 'That row says "this student takes DBMS". One more pair mentions it.';
   return null;
 }

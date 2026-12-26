@@ -719,3 +719,34 @@ test('ER: the changed examples run on other data, checked by hand', () => {
   assert.deepEqual([full(erMap, s).tableCount, s.counted], [5, true]);
   assert.equal(erMap.reduce(erMap.init({ case: 'library' }), { type: 'makeTable', entity: 'Dept' }).state.tables.length, 0);
 });
+
+// Phase 4, the Introduction to DBMS changed examples, by hand.
+// Files, loans: L1 Meera, L2 Tara, L3 Kabir, L4 Meera, L5 Kabir. Only Tara has one row, so only deleting L2 loses a member.
+// Levels, hospital: 2 views (external), 1 schema (conceptual), hash index and sort order (internal): 2 + 1 + 2 = 5.
+// Models, library tree: Meera {Dune, Emma}, Kabir {Dune}, Tara {Odyssey, Dune}: Dune 3 times, Emma and Odyssey once.
+test('intro: the changed examples run on other data, counted by hand', () => {
+  let s = dbFiles.init({ case: 'library' });
+  for (const row of ['L1', 'L3', 'L4', 'L5']) assert.ok(dbFiles.reduce(s, { type: 'deleteRow', row }).reject, row);
+  s = dbFiles.reduce(s, { type: 'deleteRow', row: 'L2' }).state;
+  assert.deepEqual([s.deleted, full(dbFiles, s).lostStudent], ['L2', true]);
+  assert.equal(dbFiles.reduce(dbFiles.init({ case: 'library' }), { type: 'switchView', view: 'db' }).state.view, 'file');
+  assert.deepEqual([full(dbFiles, dbFiles.reduce(dbFiles.init(), { type: 'deleteRow', row: 'O5' }).state).lostStudent], [true]);
+
+  const placed = [['card-doctor-view', 'external'], ['card-billing-view', 'external'], ['card-patient', 'conceptual'], ['card-hash', 'internal'], ['card-sorted', 'internal']]
+    .reduce((x, [card, level]) => dbLevels.reduce(x, { type: 'place', card, level }).state, dbLevels.init({ case: 'hospital' }));
+  const d = full(dbLevels, placed);
+  assert.deepEqual([d.placedCount, d.allPlaced, d.perLevel], [5, true, { external: 2, conceptual: 1, internal: 2 }]);
+  assert.equal(dbLevels.reduce(dbLevels.init({ case: 'hospital' }), { type: 'place', card: 'card-sorted', level: 'conceptual' }).reject.line,
+    'How the records lie on disk is storage. No user query mentions it. Which level is that?');
+  assert.equal(full(dbLevels, dbLevels.init()).cards.length, 3);
+
+  let m = dbModels.init({ case: 'library' });
+  const nodes = dbModels.CASES.library.tree.flatMap((t) => t.courses);
+  assert.deepEqual(['Dune', 'Emma', 'Odyssey'].map((b) => nodes.filter((x) => x === b).length), [3, 1, 1]);
+  assert.ok(dbModels.reduce(m, { type: 'tapNode', node: 'tree-Meera-Emma' }).reject);
+  m = ['Meera', 'Kabir'].reduce((x, who) => dbModels.reduce(x, { type: 'tapNode', node: `tree-${who}-Dune` }).state, m);
+  assert.equal(full(dbModels, m).dupAllFound, false);
+  m = dbModels.reduce(m, { type: 'tapNode', node: 'tree-Tara-Dune' }).state;
+  assert.deepEqual([full(dbModels, m).dupCount, full(dbModels, m).dupAllFound], [3, true]);
+  assert.equal(dbModels.reduce(m, { type: 'setModel', model: 'tables' }).state.model, 'tree');
+});

@@ -394,6 +394,51 @@
                       "view": "db"
                     },
                     "from": "files-4"
+                  },
+                  {
+                    "id": "we-tr-files",
+                    "added_later": true,
+                    "goal": "A loans file: delete the row that takes a member with it.",
+                    "scene": {
+                      "kind": "db_files",
+                      "config": {
+                        "case": "library"
+                      }
+                    },
+                    "success": {
+                      "path": "lostStudent",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A library keeps every loan in one file. Find the row whose deletion makes a member vanish, and delete it.",
+                      "success": "Tara had one loan, so deleting it deleted Tara and her email too. In a file, a fact about a person lives only inside their rows.",
+                      "hint": "Look for the member whose name appears only once."
+                    },
+                    "hint_target": "delete-L2",
+                    "demo": {
+                      "tap": "delete-L2"
+                    },
+                    "predict": {
+                      "prompt": "Which member disappears from the file if their loan row is deleted?",
+                      "chips": [
+                        {
+                          "id": "meera",
+                          "label": "Meera"
+                        },
+                        {
+                          "id": "tara",
+                          "label": "Tara"
+                        },
+                        {
+                          "id": "kabir",
+                          "label": "Kabir"
+                        }
+                      ],
+                      "answer": "tara"
+                    },
+                    "concept_reveal": "Deletion anomaly",
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -535,6 +580,51 @@
                     },
                     "concept_reveal": "Logical data independence",
                     "from": "levels-4"
+                  },
+                  {
+                    "id": "we-tr-levels",
+                    "added_later": true,
+                    "goal": "A hospital database: place all five cards at their levels.",
+                    "scene": {
+                      "kind": "db_levels",
+                      "config": {
+                        "case": "hospital"
+                      }
+                    },
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A hospital database, five cards this time. Tap a card, then the level it belongs to.",
+                      "success": "Two views, one schema, two storage choices. A level can hold many things: each user group gets its own view, storage can change in many ways.",
+                      "hint": "Ask: is it what one group sees, the whole logical design, or how it is stored?"
+                    },
+                    "hint_target": "card-hash",
+                    "demo": {
+                      "tap": "card-hash"
+                    },
+                    "predict": {
+                      "prompt": "How many of these five cards belong at the internal level?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "concept_reveal": "Three levels, many views",
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -679,6 +769,51 @@
                     },
                     "concept_reveal": "M:N = a table of pairs",
                     "from": "models-4"
+                  },
+                  {
+                    "id": "we-tr-models",
+                    "added_later": true,
+                    "goal": "A library tree: tap every copy of the book Dune.",
+                    "scene": {
+                      "kind": "db_models",
+                      "config": {
+                        "case": "library"
+                      }
+                    },
+                    "success": {
+                      "path": "dupAllFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Members and the books they borrowed, as a tree. Tap every copy of Dune.",
+                      "success": "Three copies of Dune, one under each member. In a tree every record has one parent, so a shared book is copied; tables would store it once.",
+                      "hint": "Look under each member for Dune."
+                    },
+                    "hint_target": "tree-Meera-Dune",
+                    "demo": {
+                      "tap": "tree-Meera-Dune"
+                    },
+                    "predict": {
+                      "prompt": "Dune is borrowed by all three members. How many times does the tree store it?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Hierarchies copy shared records",
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               }
@@ -941,6 +1076,52 @@
                       "answer": "a",
                       "explain": "The file had nowhere else to keep Diya, so deleting her only order deleted her."
                     }
+                  },
+                  {
+                    "id": "pf-tr-files",
+                    "added_later": true,
+                    "goal": "Extra challenge: A loans file: delete the row that takes a member with it.",
+                    "scene": {
+                      "kind": "db_files",
+                      "config": {
+                        "case": "library"
+                      }
+                    },
+                    "success": {
+                      "path": "lostStudent",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A library keeps every loan in one file. Find the row whose deletion makes a member vanish, and delete it.",
+                      "success": "Tara had one loan, so deleting it deleted Tara and her email too. In a file, a fact about a person lives only inside their rows.",
+                      "hint": "Look for the member whose name appears only once."
+                    },
+                    "hint_target": "delete-L2",
+                    "demo": {
+                      "tap": "delete-L2"
+                    },
+                    "predict": {
+                      "prompt": "Which member disappears from the file if their loan row is deleted?",
+                      "chips": [
+                        {
+                          "id": "meera",
+                          "label": "Meera"
+                        },
+                        {
+                          "id": "tara",
+                          "label": "Tara"
+                        },
+                        {
+                          "id": "kabir",
+                          "label": "Kabir"
+                        }
+                      ],
+                      "answer": "tara"
+                    },
+                    "concept_reveal": "Deletion anomaly",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -1218,6 +1399,52 @@
                       "answer": "a",
                       "explain": "Physical data independence: storage can change without touching the logical design or the views."
                     }
+                  },
+                  {
+                    "id": "pf-tr-levels",
+                    "added_later": true,
+                    "goal": "Extra challenge: A hospital database: place all five cards at their levels.",
+                    "scene": {
+                      "kind": "db_levels",
+                      "config": {
+                        "case": "hospital"
+                      }
+                    },
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A hospital database, five cards this time. Tap a card, then the level it belongs to.",
+                      "success": "Two views, one schema, two storage choices. A level can hold many things: each user group gets its own view, storage can change in many ways.",
+                      "hint": "Ask: is it what one group sees, the whole logical design, or how it is stored?"
+                    },
+                    "hint_target": "card-hash",
+                    "demo": {
+                      "tap": "card-hash"
+                    },
+                    "predict": {
+                      "prompt": "How many of these five cards belong at the internal level?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "2"
+                    },
+                    "concept_reveal": "Three levels, many views",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -1485,6 +1712,52 @@
                       "answer": "a",
                       "explain": "Hierarchies allow one parent per record, so many-to-many needs copies."
                     }
+                  },
+                  {
+                    "id": "pf-tr-models",
+                    "added_later": true,
+                    "goal": "Extra challenge: A library tree: tap every copy of the book Dune.",
+                    "scene": {
+                      "kind": "db_models",
+                      "config": {
+                        "case": "library"
+                      }
+                    },
+                    "success": {
+                      "path": "dupAllFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Members and the books they borrowed, as a tree. Tap every copy of Dune.",
+                      "success": "Three copies of Dune, one under each member. In a tree every record has one parent, so a shared book is copied; tables would store it once.",
+                      "hint": "Look under each member for Dune."
+                    },
+                    "hint_target": "tree-Meera-Dune",
+                    "demo": {
+                      "tap": "tree-Meera-Dune"
+                    },
+                    "predict": {
+                      "prompt": "Dune is borrowed by all three members. How many times does the tree store it?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Hierarchies copy shared records",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               }

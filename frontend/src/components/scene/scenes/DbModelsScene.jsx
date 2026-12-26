@@ -1,12 +1,15 @@
 import { motion } from 'framer-motion';
 import { GitFork, Grid3x3, TriangleAlert } from 'lucide-react';
 import { SceneError, ToolButton } from './sceneUi';
-import { COURSES, ENROLS, TREE } from './DbModelsScene.logic';
+import { COURSES, ENROLS, caseOf } from './DbModelsScene.logic';
 
 // Intro ch3 "Data models": the same enrolments as a hierarchical tree (courses copied under each
-// student) and as relational tables (each fact once, links as rows of keys).
+// student) and as relational tables (each fact once, links as rows of keys). config.case 'library'
+// (Phase 4): members and their books, as a tree only.
 
 function Tree({ state, dispatch }) {
+  const { tree: TREE, item } = caseOf(state);
+  const school = state.case === 'school';
   return (
     <div className="scene-card p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft mb-3">Hierarchical: every record hangs under one parent</p>
@@ -22,7 +25,7 @@ function Tree({ state, dispatch }) {
                 return (
                   <button key={c} type="button" data-scene-id={nodeId} onClick={() => dispatch({ type: 'tapNode', node: nodeId })}
                     className={`px-3 py-1.5 rounded-xl border-2 text-sm font-semibold transition-colors ${on ? 'border-scene-frontier bg-scene-frontier-fill text-scene-ink' : 'border-scene-line text-scene-ink hover:border-scene-accent/60'}`}>
-                    {c}{c === 'DBMS' && on && <span className="ml-1 text-scene-frontier-ink">copy!</span>}
+                    {c}{c === item && on && <span className="ml-1 text-scene-frontier-ink">copy!</span>}
                   </button>
                 );
               })}
@@ -30,11 +33,11 @@ function Tree({ state, dispatch }) {
           </div>
         ))}
       </div>
-      <div className="mt-4 flex justify-center">
+      {school && <div className="mt-4 flex justify-center">
         <ToolButton id="try-mn" tone="warn" onClick={() => dispatch({ type: 'tryMN' })}>
           <TriangleAlert className="h-4 w-4" /> Give DBMS a second parent
         </ToolButton>
-      </div>
+      </div>}
       {state.mnTried && (
         <div className="mt-3">
           <SceneError id="mn-error">Can't: a hierarchical record has exactly one parent. DBMS must be copied under every student who takes it.</SceneError>
@@ -86,14 +89,14 @@ function Tables({ state, dispatch }) {
 function DbModelsScene({ state, dispatch }) {
   return (
     <div className="space-y-4">
-      <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
+      {state.case === 'school' && <div className="scene-card edge-controls px-3 py-2.5 flex flex-wrap items-center gap-2">
         <ToolButton id="model-tree" active={state.model === 'tree'} onClick={() => dispatch({ type: 'setModel', model: 'tree' })}>
           <GitFork className="h-4 w-4" /> Hierarchical tree
         </ToolButton>
         <ToolButton id="model-tables" active={state.model === 'tables'} onClick={() => dispatch({ type: 'setModel', model: 'tables' })}>
           <Grid3x3 className="h-4 w-4" /> Relational tables
         </ToolButton>
-      </div>
+      </div>}
       <motion.div key={state.model} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}>
         {state.model === 'tree' ? <Tree state={state} dispatch={dispatch} /> : <Tables state={state} dispatch={dispatch} />}
       </motion.div>
