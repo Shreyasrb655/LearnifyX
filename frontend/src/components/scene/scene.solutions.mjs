@@ -34,6 +34,7 @@ export const SOLUTIONS = {
   'order-3': [{ type: 'setSort', dir: 'desc' }],
   'order-4': [{ type: 'tryAlias', where: 'order' }],
   'order-5': [{ type: 'tryAlias', where: 'where' }],
+  'order-6': [{ type: 'toggleLimit' }, { type: 'play' }, ...Array(7).fill({ type: 'tick', auto: true })],
   // --- Intro to DBMS ---
   'files-1': ['O1', 'O2', 'O3'].map((row) => ({ type: 'tapPhone', row })),
   'files-2': [{ type: 'editPhone', row: 'O2' }],
@@ -193,6 +194,7 @@ export const WRONG_MOVES = {
   'order-3': [{ type: 'tapClause', clause: 'SELECT' }],
   'order-4': [{ type: 'tapClause', clause: 'SELECT' }],
   'order-5': [{ type: 'tapClause', clause: 'SELECT' }],
+  'order-6': [{ type: 'setSort', dir: 'asc' }],
   'files-1': [{ type: 'tapPhone', row: 'O4' }],
   'files-2': [{ type: 'tapPhone', row: 'O4' }],
   'files-3': [{ type: 'tapPhone', row: 'O4' }],

@@ -136,6 +136,8 @@ export const SOLUTIONS = {
   'we-sql-agg-min': [A('setAgg', { agg: 'min' })],
   'pf-sql-agg-x2': [A('toggleCount', { which: 'star' }), A('toggleCount', { which: 'col' })],
   'pf-sql-agg-x3': [A('setAgg', { agg: 'min' })],
+  'we-sql-order-limit': [A('toggleLimit'), A('play'), ...Array(7).fill(A('tick', { auto: true }))],
+  'pf-sql-order-x2': [A('toggleLimit'), A('play'), ...Array(7).fill(A('tick', { auto: true }))],
   'pf-sql-sets-x': [A('tryCompat')],
   'st-sql-tables-a': [A('tapRow', { id: 2 })],
   'st-sql-tables-b': [A('pickKey', { col: 'id' })],

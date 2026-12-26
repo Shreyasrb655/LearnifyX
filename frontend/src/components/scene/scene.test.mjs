@@ -263,6 +263,48 @@ test('SUM, MIN, MAX and the two COUNTs per department match the hand-worked numb
   assert.equal(m.find((x) => x.id === 'agg-7').predict.answer, 'engineering');
 });
 
+// Phase 4 point 3, by hand. WHERE salary > 45,000 drops Asha. Sales = Ravi 46,000; Engineering = (62,000 + 51,000) / 2 = 56,500;
+// Research = (47,000 + 72,000) / 2 = 59,500. HAVING AVG > 50,000 keeps Engineering and Research. DESC: Research, Engineering.
+// LIMIT 1 after ORDER BY keeps Research (ASC: Engineering). Run order: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT.
+test('LIMIT 1 runs last, after ORDER BY, and keeps the top row of the sorted result', () => {
+  const play = (...actions) => {
+    let s = actions.reduce((x, a) => sqlOrder.reduce(x, a).state, sqlOrder.init());
+    s = sqlOrder.reduce(s, { type: 'play' }).state;
+    for (let i = 0; i < 10; i++) s = sqlOrder.reduce(s, { type: 'tick', auto: true }).state;
+    return full(sqlOrder, s);
+  };
+  const desc = play({ type: 'startLimit' }, { type: 'toggleLimit' });
+  assert.deepEqual(desc.runOrder, ['FROM', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT', 'ORDER BY', 'LIMIT']);
+  assert.equal(desc.stage, 6, 'the run stops on its seventh clause, LIMIT');
+  assert.deepEqual(sqlOrder.stageRows(5, 'desc', 1).rows.map((r) => [r.a, r.b]), [['Research', '59,500'], ['Engineering', '56,500']], 'ORDER BY still sees both rows');
+  assert.deepEqual(desc.resultRows, ['Research']);
+  assert.equal(desc.limitRan, true);
+  const asc = play({ type: 'setSort', dir: 'asc' }, { type: 'toggleLimit' });
+  assert.deepEqual(asc.resultRows, ['Engineering']);
+  // Without LIMIT: both rows, six clauses, as before.
+  const off = play({ type: 'startLimit' });
+  assert.deepEqual(off.resultRows, ['Research', 'Engineering']);
+  assert.equal(off.runOrder.length, 6);
+  assert.equal(off.limitRan, false);
+  // Tapping the run order with LIMIT on: LIMIT is the seventh tap, and tapping it before ORDER BY is refused.
+  let s = sqlOrder.reduce(sqlOrder.init(), { type: 'toggleLimit' }).state;
+  for (const clause of ['FROM', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT']) s = sqlOrder.reduce(s, { type: 'tapClause', clause }).state;
+  const early = sqlOrder.reduce(s, { type: 'tapClause', clause: 'LIMIT' });
+  assert.ok(early.reject);
+  assert.deepEqual(early.reject.highlight, ['clause-ORDER-BY']);
+  s = sqlOrder.reduce(s, { type: 'tapClause', clause: 'ORDER BY' }).state;
+  s = sqlOrder.reduce(s, { type: 'tapClause', clause: 'LIMIT' }).state;
+  assert.equal(full(sqlOrder, s).tapsDone, true);
+  // Steve's lines: what he says for these moves.
+  const before = full(sqlOrder, sqlOrder.reduce(sqlOrder.init(), { type: 'startLimit' }).state);
+  const on = full(sqlOrder, sqlOrder.reduce(before, { type: 'toggleLimit' }).state);
+  assert.equal(sqlOrder.narrate({ type: 'toggleLimit' }, before, on), 'LIMIT 1 is on. Press play and watch where it runs.');
+  const lastTick = { ...desc, played: false, playing: true, stage: 5 };
+  assert.equal(sqlOrder.narrate({ type: 'tick' }, lastTick, desc), 'Done: ORDER BY sorts, then LIMIT runs last and keeps the top row: Research.');
+  const m = scene.chapters.find((c) => c.id === 'ch-order').missions.find((x) => x.id === 'order-6');
+  assert.equal(m.predict.answer, 'research');
+});
+
 test('search: BFS, DFS and UCS return their documented paths', () => {
   const run = (mode) => full(searchRun, searchRun.reduce(searchRun.init({ mode }), { type: 'run' }).state);
   assert.deepEqual(run('bfs').path, ['S', 'B', 'G']);

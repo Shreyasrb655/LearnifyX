@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Play, RotateCcw, TriangleAlert, Check } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Play, RotateCcw, Scissors, TriangleAlert, Check } from 'lucide-react';
 import { SceneError, ToolButton } from './sceneUi';
-import { CLAUSES, RUN_ORDER, STAGE_MS, stageRows } from './SqlOrderScene.logic';
+import { STAGE_MS, clausesOf, runOrderOf, stageRows } from './SqlOrderScene.logic';
 
 // Ch6 Logical order. The query is written SELECT-first, but runs FROM -> WHERE -> GROUP BY -> HAVING
 // -> SELECT -> ORDER BY. Press play: each clause block lights up in run order and the result panel
@@ -11,6 +11,8 @@ import { CLAUSES, RUN_ORDER, STAGE_MS, stageRows } from './SqlOrderScene.logic';
 
 function SqlOrderScene({ state, dispatch }) {
   const { playing, stage } = state;
+  const runOrder = runOrderOf(state);
+  const last = runOrder.length - 1;
   // Play: advance one stage at a time.
   useEffect(() => {
     if (!playing) return undefined;
@@ -18,17 +20,17 @@ function SqlOrderScene({ state, dispatch }) {
     return () => clearTimeout(t);
   }, [playing, stage, dispatch]);
 
-  const activeKey = playing || state.played ? RUN_ORDER[stage] : null;
-  const shown = stage >= 0 ? stageRows(stage, state.sortDir) : null;
+  const activeKey = playing || state.played ? runOrder[stage] : null;
+  const shown = stage >= 0 ? stageRows(stage, state.sortDir, state.limit) : null;
   const orderText = `ORDER BY avg_salary${state.sortDir ? ` ${state.sortDir.toUpperCase()}` : ''}`;
-  const panel = state.played && !playing ? stageRows(5, state.sortDir) : shown;
+  const panel = state.played && !playing ? stageRows(last, state.sortDir, state.limit) : shown;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
       <section className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">Written order (tap a block to build the run order)</p>
-        {CLAUSES.map((c) => {
-          const runIdx = RUN_ORDER.indexOf(c.key);
+        {clausesOf(state).map((c) => {
+          const runIdx = runOrder.indexOf(c.key);
           const tapped = state.taps.indexOf(c.key);
           const lit = activeKey === c.key;
           const ran = (playing || state.played) && runIdx <= stage;
@@ -51,6 +53,7 @@ function SqlOrderScene({ state, dispatch }) {
           {state.taps.length > 0 && <ToolButton id="reset-taps" onClick={() => dispatch({ type: 'resetTaps' })}><RotateCcw className="h-4 w-4" /> Clear my order</ToolButton>}
           <ToolButton id="sort-desc" active={state.sortDir === 'desc'} onClick={() => dispatch({ type: 'setSort', dir: 'desc' })}><ArrowDownWideNarrow className="h-4 w-4" /> DESC</ToolButton>
           <ToolButton id="sort-asc" active={state.sortDir === 'asc'} onClick={() => dispatch({ type: 'setSort', dir: 'asc' })}><ArrowUpNarrowWide className="h-4 w-4" /> ASC</ToolButton>
+          <ToolButton id="limit-btn" active={Boolean(state.limit)} onClick={() => dispatch({ type: 'toggleLimit' })}><Scissors className="h-4 w-4" /> LIMIT 1</ToolButton>
         </div>
         <div className="flex flex-wrap gap-2">
           <ToolButton id="alias-order" active={state.aliasOrder} onClick={() => dispatch({ type: 'tryAlias', where: 'order' })}>Use avg_salary in ORDER BY</ToolButton>
@@ -62,7 +65,7 @@ function SqlOrderScene({ state, dispatch }) {
       <section data-scene-id="stage-panel" className="scene-card edge-result overflow-hidden">
         <header className="px-4 py-2 border-b border-scene-line">
           <p className="text-xs font-semibold uppercase tracking-wide text-scene-ink-soft">
-            {panel ? `After ${RUN_ORDER[playing ? stage : 5]}` : 'Rows at each stage'}
+            {panel ? `After ${runOrder[playing ? stage : last]}` : 'Rows at each stage'}
           </p>
           {panel && <p className="text-sm text-scene-ink">{panel.note}</p>}
         </header>

@@ -607,6 +607,7 @@
             "id": "ch-order",
             "title": "Logical order & ORDER BY",
             "scene": { "kind": "sql_order" },
+            "max_missions": 6,
             "missions": [
               {
                 "id": "order-1",
@@ -695,6 +696,37 @@
                   "start": "Press Use avg_salary in WHERE.",
                   "hint": "It's the amber button next to the ORDER BY one.",
                   "success": "WHERE runs second and SELECT fifth, so the alias doesn't exist yet. Run order explains the rule."
+                }
+              },
+              {
+                "id": "order-6",
+                "added_later": true,
+                "arc": "predict",
+                "goal": "Add LIMIT 1, press play and see where LIMIT runs.",
+                "on_start": { "type": "startLimit" },
+                "success": { "path": "limitRan", "op": "truthy" },
+                "highlight": ["limit-btn"],
+                "demo": { "tap": "limit-btn" },
+                "concept_reveal": "LIMIT runs last, after ORDER BY",
+                "predict": {
+                  "prompt": "DESC puts Research (59,500) above Engineering (56,500). Which row will LIMIT 1 keep?",
+                  "chips": [
+                    { "id": "research", "label": "Research" },
+                    { "id": "engineering", "label": "Engineering" }
+                  ],
+                  "answer": "research"
+                },
+                "wrong": [
+                  {
+                    "when": { "path": "sortDir", "op": "eq", "value": "asc" },
+                    "line": "ASC puts the lowest first. Keep DESC to get the top average.",
+                    "highlight": ["sort-desc"]
+                  }
+                ],
+                "steve": {
+                  "start": "The result is sorted highest first. Press LIMIT 1, then play.",
+                  "hint": "LIMIT 1 is next to the sort buttons. Then press Play.",
+                  "success": "LIMIT ran seventh, after ORDER BY, so it kept the top row: Research. Sort first, then cut."
                 }
               }
             ]

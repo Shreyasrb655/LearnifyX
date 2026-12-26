@@ -1478,6 +1478,57 @@
                       ],
                       "answer": "desc"
                     }
+                  },
+                  {
+                    "id": "we-sql-order-limit",
+                    "added_later": true,
+                    "on_start": {
+                      "type": "startLimit"
+                    },
+                    "success": {
+                      "path": "limitRan",
+                      "op": "truthy"
+                    },
+                    "hint_target": "limit-btn",
+                    "demo": {
+                      "tap": "limit-btn"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "asc"
+                        },
+                        "edge": true,
+                        "line": "ASC puts the lowest first. Keep DESC to get the top average.",
+                        "highlight": [
+                          "sort-desc"
+                        ]
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "DESC puts Research (59,500) above Engineering (56,500). Which row will LIMIT 1 keep?",
+                      "chips": [
+                        {
+                          "id": "research",
+                          "label": "Research"
+                        },
+                        {
+                          "id": "engineering",
+                          "label": "Engineering"
+                        }
+                      ],
+                      "answer": "research"
+                    },
+                    "concept_reveal": "LIMIT runs last, after ORDER BY",
+                    "arc": "twist",
+                    "goal": "Add LIMIT 1, press play and see where LIMIT runs.",
+                    "steve": {
+                      "start": "The result is sorted highest first. Press LIMIT 1, then play, and watch when LIMIT runs.",
+                      "success": "LIMIT ran seventh, after ORDER BY, so it kept the top row: Research.",
+                      "hint": "LIMIT 1 is next to the sort buttons. Then press Play."
+                    }
                   }
                 ]
               }
@@ -3199,6 +3250,59 @@
                       "answer": "a",
                       "explain": "The alias is born in SELECT. Only clauses after it can use it."
                     }
+                  },
+                  {
+                    "id": "pf-sql-order-x2",
+                    "added_later": true,
+                    "on_start": {
+                      "type": "startLimit"
+                    },
+                    "success": {
+                      "path": "limitRan",
+                      "op": "truthy"
+                    },
+                    "hint_target": "limit-btn",
+                    "demo": {
+                      "tap": "limit-btn"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "sortDir",
+                          "op": "eq",
+                          "value": "asc"
+                        },
+                        "edge": true,
+                        "line": "ASC puts the lowest first. Keep DESC to get the top average.",
+                        "highlight": [
+                          "sort-desc"
+                        ]
+                      }
+                    ],
+                    "predict": {
+                      "prompt": "DESC puts Research (59,500) above Engineering (56,500). Which row will LIMIT 1 keep?",
+                      "chips": [
+                        {
+                          "id": "research",
+                          "label": "Research"
+                        },
+                        {
+                          "id": "engineering",
+                          "label": "Engineering"
+                        }
+                      ],
+                      "answer": "research"
+                    },
+                    "concept_reveal": "LIMIT runs last, after ORDER BY",
+                    "arc": "twist",
+                    "goal": "Extra challenge: add LIMIT 1 and play the query.",
+                    "steve": {
+                      "start": "Extra challenge: LIMIT 1. Add it and play.",
+                      "success": "LIMIT runs last: sort first, then cut. Research.",
+                      "hint": "Tap LIMIT 1, then Play."
+                    },
+                    "challenge": true,
+                    "extra": true
                   }
                 ]
               }
