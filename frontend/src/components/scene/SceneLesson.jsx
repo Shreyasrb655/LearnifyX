@@ -411,6 +411,13 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // Each mission opens with Steve: the prediction question first if it has one, else the intro line,
   // leaning toward where to start. Once per mission (the ref survives StrictMode's double effects).
   const introKey = `${chapter.id}:${mission.id}:${view.phase}`;
+  // A step begins with exactly the scene it was given, whatever was pressed after the step before.
+  useLayoutEffect(() => {
+    if (view.phase !== 'mission' || !landed.current) return;
+    sceneRef.current = landed.current;
+    setSceneState(landed.current);
+    landed.current = null;
+  }, [introKey, view.phase]);
   useEffect(() => {
     if (view.phase !== 'mission' || introduced.current === introKey) return undefined;
     const m = mission;
@@ -608,7 +615,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     if (v.detour) {
       if (v.mission + 1 < ch.missions.length) {
         const cleared = clearedFor(live.current.module, landed.current ?? sceneRef.current);
-        landed.current = null;
+        landed.current = cleared;
         sceneRef.current = cleared;
         setSceneState(cleared);
         setHighlight([]);
@@ -624,7 +631,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       clearTimeout(liveTimer.current);
       liveBase.current = null;
       const next = sceneFor(v, ch, nx.index);
-      landed.current = null;
+      landed.current = next; // until the step is on the screen (the effect at introKey): a press in between is still a press after the last step
       if (next !== sceneRef.current) {
         sceneRef.current = next;
         setSceneState(next);
@@ -726,6 +733,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     const { view: v, chapter: ch, mission: m, kind: k } = live.current;
     if (v.phase !== 'mission') return;
     const token = ++runToken.current;
+    landed.current = sceneRef.current; // Steve's part ends here: what the student presses from now on is not part of the next step
     recordMission('completed');
     setView((x) => ({ ...x, phase: 'celebrate' }));
     setHighlight([]);
@@ -935,7 +943,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     // After the mission is done (celebrating, chapter end) the scene stays playable, without judging. What the student tries then
     // does not go into the next step; a run that is still playing (auto) does.
     if (v.phase !== 'mission') {
-      if (auto && landed.current) landed.current = mod.reduce(landed.current, action).state;
+      if (!auto) landed.current ??= prev;
+      else if (landed.current) landed.current = mod.reduce(landed.current, action).state;
       return;
     }
     if (action.live) {

@@ -21,6 +21,8 @@ No change to the server, the database, scoring, mastery or SQL grading. Nothing 
 - The presses during Steve's praise stay immediate, and every check is kept.
 - Not fixed, known: a student who presses too early in that first moment sees the opening line and not "Not yet". The move is still held back and nothing gets stuck.
 
+**Added after `cfd75da` (`HOTFIX_DEMO_2.patch`, as written):** "Split" pressed right after "Your turn" reached the student's own step, because `finishStep` in `SceneLesson.jsx` did not keep the scene; now every step begins with exactly the scene it was given. Run again with it: scene and approach 573 of 573, build clean, the 3NF browser tests 3 of 3 (2 new, full and guided) and early-moves 7 of 7; the other results below are from before it.
+
 ## Results (this laptop, Windows 11, Node 24.24.0, local database)
 
 | Check | Result |
