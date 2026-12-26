@@ -44,3 +44,20 @@ Windows, Node 24, MariaDB, database `learnifyx_test`. No test was loosened, skip
 - Two rows of the table were read in the code but have no browser test: leaving in a mini-lesson, and leaving while Steve sends the student to the theory.
 - Two tabs in Safari (WebKit), two tabs that save in the same moment in a real browser (unit test only), and a page that comes back from the browser's cache.
 - TiDB. Nothing in this change touches the database.
+
+## GitHub, 26 December
+
+Run [51930700112](https://github.com/Shreyasrb655/LEARNIFYX/actions/runs/51930700112) on `46a35e3`, attempt 2 (attempt 1 never started, because of billing).
+
+- Round 2: green, all suites, 1,635 checks.
+- Round 1: every test passed, and the last gate was red. The API had one error 500 on `GET /api/notifications`, TiDB error 8133.
+
+**Cause.** The fault of GitHub's test database that `PHASE1_GITHUB_DATABASE_ERROR.md` describes: read newest first, an index shows rows saved after the read began.
+TiDB's own log shows it again. The read has the number 471408995962454017, and the notification it saw was saved later, at 471408995969794048. The navigation change does not touch this query.
+The same list made Phase 1C runs 36 and 40 red. They were run again then, without a fix.
+
+**Fix, `38f2c5c`.** The list reads the student's notification ids oldest first and takes the newest 30. It is the same list in the same order. `tests/db/notifications.test.mjs` has two tests:
+the list itself (passes before and after), and a notification saved during the read (fails before, passes after). On this computer it fails because the old query says `DESC`:
+MariaDB does not have the fault, so only GitHub can show error 8133 itself.
+
+**Still possible.** About 30 other queries read newest first. None of them has caused this error in a GitHub run so far. Testing on TiKV, the storage of TiDB Cloud, would end it for all of them.

@@ -48,8 +48,12 @@ export async function notify(userIds, { type, title, body = null, link = null, r
 
 export async function listNotifications(userId, limit = LIST_LIMIT) {
   const n = Math.min(100, Math.max(1, Number(limit) || LIST_LIMIT));
-  const [items] = await pool.execute(
-    `SELECT id, type, title, body, link, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ${n}`, [userId]);
+  // Read oldest first and turned round here. Read newest first, TiDB's test server fails with error 8133 when another
+  // notification is saved at that moment: docs/PHASE1_GITHUB_DATABASE_ERROR.md. The first read is of the index alone.
+  const [ids] = await pool.execute('SELECT id FROM notifications WHERE user_id = ? ORDER BY id', [userId]);
+  const newest = ids.slice(-n).map((r) => r.id);
+  const [items] = newest.length ? await pool.query('SELECT id, type, title, body, link, read_at, created_at FROM notifications WHERE id IN (?) ORDER BY id', [newest]) : [[]];
+  items.reverse();
   const [[c]] = await pool.execute('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', [userId]);
   return { unread: Number(c.n), items: items.map((r) => ({ ...r, read: r.read_at != null })) };
 }
