@@ -315,7 +315,7 @@ export async function nextStep(userId, topicId) {
   );
   if (!t) throw new ApiError(404, 'Topic not found');
   const [found] = await pool.execute(
-    `SELECT q.task_key, x.is_correct, x.partial_score, a.kind, a.completed_at AS done_at, ct.status, ct.starts_at, ct.duration_minutes
+    `SELECT q.task_key, x.is_correct, x.partial_score, x.rubric, a.kind, a.completed_at AS done_at, ct.status, ct.starts_at, ct.duration_minutes
      FROM assessment_answers x JOIN assessment_attempts a ON a.id = x.attempt_id JOIN assessment_questions q ON q.id = x.question_id
        LEFT JOIN class_tests ct ON ct.id = a.class_test_id
      WHERE a.user_id = ? AND a.status = 'completed' AND q.topic_id = ? AND q.task_key IS NOT NULL AND x.response IS NOT NULL AND x.self_report IS NULL

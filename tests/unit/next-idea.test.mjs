@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
 import { TASKS } from '../../backend/src/tasks/bank.js';
-import { TASK_IDEA, ideasOf, nextIdea, stepIdeas } from '../../backend/src/services/personalise/conceptRules.js';
+import { ORDER_IDEA, TASK_IDEA, ideasOf, nextIdea, orderOf, stepIdeas } from '../../backend/src/services/personalise/conceptRules.js';
+import { gradeResult } from '../../backend/src/tasks/logic/sqlTask.js';
 import { APPROACH_ORDER, buildCheck, buildPlan, chapterOf } from '../../frontend/src/components/scene/approach/approachPlan.js';
 import { stepLink } from '../../frontend/src/components/scene/approach/nextStep.js';
 
@@ -76,6 +77,22 @@ test('wrong, practised, checked again: needs work -> practised -> shown, and bac
   assert.equal(ask(SQL, { answers: again, missions: practice }).state['ch-join'], 'shown');
   assert.equal(ask(SQL, { answers: [...again].reverse(), missions: practice }).state['ch-join'], 'shown', 'the order they are read in does not matter');
   assert.equal(ask(SQL, { answers: [...again, ...took(day(4), { 'sql-2': 0 })], missions: practice }).state['ch-join'], 'needs_work');
+});
+
+test('P2-02: the marking of an SQL answer tells an ordering mistake apart, for any task that asks for an order', () => {
+  const key = { columns: 1, rows: [[3], [2], [1]], ordered: true }; const mark = (rows, k = key) => gradeResult(k, { columns: rows[0].length, rows }).rubric;
+  const down = mark([[3], [2], [1]]); const up = mark([[1], [2], [3]]);
+  assert.deepEqual([orderOf(down), orderOf(up), orderOf(JSON.stringify(up)), orderOf(mark([[1], [2]])), orderOf(mark([[1, 1]])), orderOf(gradeResult(key, { error: 'x' }).rubric), orderOf(mark([[1], [2], [3]], { ...key, ordered: false }))], ['right', 'wrong', 'wrong', null, null, null, null]);
+  for (const bad of [null, undefined, '', '{', 7, [], {}, { steps: 'x' }, { steps: [null, 3] }]) assert.equal(orderOf(bad), null);
+  assert.ok(SQL.scene.chapters.some((c) => c.id === ORDER_IDEA)); assert.ok(!Object.values(TASK_IDEA).includes(ORDER_IDEA), 'the topic test has no task about ordering alone');
+  const sql = (n, task_key, rubric, at = {}) => ({ task_key, rubric, is_correct: rubric === down ? 1 : 0, partial_score: rubric === down ? 1 : 0.5, at: day(n), kind: 'topic', ...at });
+  const states = (answers, missions = []) => { const s = ask(SQL, { answers, missions }).state; return [s['ch-filter'], s['ch-join'], s['ch-order']]; };
+  assert.deepEqual(states([sql(1, 'sql-1', up)]), ['shown', 'new', 'needs_work']); assert.deepEqual(states([sql(1, 'sql-2', up)]), ['new', 'shown', 'needs_work'], 'not only sql-1');
+  assert.deepEqual(states([sql(1, 'sql-1', up), sql(2, 'sql-1', down)]), ['shown', 'new', 'new']); assert.deepEqual(states([sql(1, 'sql-1', down), sql(2, 'sql-1', up)]), ['shown', 'new', 'needs_work']);
+  assert.deepEqual(states([sql(1, 'sql-1', up), sql(1, 'sql-2', down)]), ['shown', 'shown', 'needs_work'], 'one test: both must be right');
+  const drill = [...stepIdeas(SQL.scene, SQL.approaches.approaches)].find(([, s]) => s.check && s.idea === ORDER_IDEA)[0];
+  assert.equal(states([sql(1, 'sql-1', up)], [did(day(2), drill)])[2], 'shown'); assert.equal(states([sql(2, 'sql-1', up)], [did(day(1), drill)])[2], 'needs_work');
+  assert.equal(states([sql(2, 'sql-1', up), sql(3, 'sql-1', down)], [did(day(1), drill)])[2], 'shown', 'what was shown before the mistake is back');
 });
 
 test('two tasks of one test on the same idea: shown only when both are right', () => {

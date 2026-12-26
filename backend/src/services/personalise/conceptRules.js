@@ -8,6 +8,7 @@
 //   shown       the newest check was right, every question of it
 //   needs_work  the newest check was not right, and the idea has not been practised since
 //   practised   practised, and not checked since
+//   One right query with ORDER BY ends an ordering mistake, but does not show the whole idea of ordering.
 //   new         nothing yet. Not answered, or "I don't know this yet", is not a wrong answer: it stays new
 //
 // Next (first match wins, in the order of the lesson):  needs_work -> practise it  ·  new -> learn it  ·
@@ -23,6 +24,22 @@ export const TASK_IDEA = {
   'sql-1': 'ch-filter', 'sql-2': 'ch-join', 'sql-3': 'ch-agg', 'sql-e1': 'ch-filter', 'sql-e2': 'ch-agg',
   'norm-1': 'ch-2nf', 'norm-2': 'ch-3nf', 'norm-3': 'ch-3nf', 'norm-e1': 'ch-2nf', 'norm-e2': 'ch-3nf',
 };
+
+/** The idea behind ORDER BY. No task is about it alone, but the marking of a task that asks for an order tells it apart. */
+export const ORDER_IDEA = 'ch-order';
+
+/**
+ * What the stored marking of an SQL answer (assessment_answers.rubric, tasks/logic/sqlTask.js) says about its order: 'right', 'wrong'
+ * (the right columns and rows, in another order than asked), or null: no order was asked, more is wrong, or it cannot be read.
+ */
+export function orderOf(rubric) {
+  let r = rubric;
+  if (typeof r === 'string') try { r = JSON.parse(r); } catch { return null; }
+  if (!Array.isArray(r?.steps)) return null;
+  const ok = (label) => r.steps.find((x) => x?.label === label)?.ok;
+  if (ok('The query runs') !== true || ok('Right number of columns') !== true || ok('Right rows') !== true) return null;
+  return { true: 'right', false: 'wrong' }[ok('Rows in the asked order')] ?? null;
+}
 
 /** One drill over all ideas, in the order of the lesson ("Reasoning under Uncertainty"): its part for idea i has this id. */
 export const drillPart = (id, i) => `${id}#${i + 1}`;
@@ -51,16 +68,20 @@ export function stepIdeas(scene, approaches) {
 const time = (v) => new Date(v).getTime();
 
 /**
- * scene, approaches: the lesson's content. answers: [{ task_key, is_correct, partial_score, at, kind }], answered tasks of finished
+ * scene, approaches: the lesson's content. answers: [{ task_key, is_correct, partial_score, rubric, at, kind }], answered tasks of finished
  * tests. missions: [{ mission_id, wrong_moves, at }], finished lesson steps. Both in any order.
  */
 export function ideasOf({ scene, approaches, answers = [], missions = [] }) {
   const steps = stepIdeas(scene, approaches);
   const checks = new Map(); const practice = new Map();
   const newest = (map, id, x) => { const had = map.get(id); if (!had || time(x.at) >= time(had.at)) map.set(id, x); };
+  let misordered = null; // the newest answer with the right rows in the wrong order, until a later answer has the order right
   for (const a of [...answers].sort((p, q) => time(p.at) - time(q.at))) {
-    const id = TASK_IDEA[a.task_key];
-    const x = { at: a.at, from: a.kind, right: Boolean(a.is_correct), partly: !a.is_correct && Number(a.partial_score) > 0 };
+    const id = TASK_IDEA[a.task_key]; const order = id ? orderOf(a.rubric) : null;
+    if (order === 'wrong') misordered = { at: a.at, from: a.kind, right: false, order: true };
+    else if (order === 'right' && misordered && time(a.at) > time(misordered.at)) misordered = null;
+    // Only the order was wrong: what the task is about was right.
+    const x = { at: a.at, from: a.kind, right: Boolean(a.is_correct) || order === 'wrong', partly: !a.is_correct && Number(a.partial_score) > 0 };
     const had = checks.get(id);
     // Two tasks of one test on the same idea: it is shown when both are right.
     if (id && had && time(had.at) === time(a.at) && !had.right) continue;
@@ -75,11 +96,12 @@ export function ideasOf({ scene, approaches, answers = [], missions = [] }) {
     else if (s.check) newest(checks, s.idea, { at: m.at, from: 'drill', right, partly: true });
     else newest(practice, s.idea, { at: m.at });
   }
+  if (misordered) newest(checks, ORDER_IDEA, misordered);
   return (scene?.chapters ?? []).map((c) => {
     const check = checks.get(c.id); const done = practice.get(c.id);
     const since = done && (!check || time(done.at) > time(check.at));
     const state = check?.right ? 'shown' : since ? 'practised' : check ? 'needs_work' : 'new';
-    return { id: c.id, title: c.title, state, check: check ? { from: check.from, right: check.right, partly: check.partly, at: check.at } : null };
+    return { id: c.id, title: c.title, state, check: check ? { from: check.from, right: check.right, partly: check.partly, order: Boolean(check.order), at: check.at } : null };
   });
 }
 
@@ -87,6 +109,7 @@ const TEST_NAME = { topic: 'your topic test', class_test: 'your class test', eva
 
 function whyWork({ title, check }) {
   if (check.from === 'drill') return `You missed a question on "${title}" in your last check.`;
+  if (check.order) return `In ${TEST_NAME[check.from] ?? 'your last test'}, your rows were right, but not in the order that was asked.`;
   return `In ${TEST_NAME[check.from] ?? 'your last test'}, the task on "${title}" was ${check.partly ? 'only partly right' : 'not right yet'}.`;
 }
 
