@@ -337,6 +337,59 @@
                     },
                     "concept_reveal": "Rows grow, cells don't",
                     "from": "1nf-4"
+                  },
+                  {
+                    "id": "we-tr-1nf",
+                    "added_later": true,
+                    "goal": "New table: flag every cell holding a list, then split it into rows.",
+                    "scene": {
+                      "kind": "nf_atomic",
+                      "config": {
+                        "case": "clubs"
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "split",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "listsFound",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "A new table: students and their clubs. Flag every cell that holds a list, then split.",
+                      "success": "Kabir's three clubs became three rows, Tara's two became two: 6 rows, one club each. Count the values, not the rows you started with.",
+                      "hint": "Tap Kabir's clubs cell, then Tara's, then Split lists into rows."
+                    },
+                    "hint_target": "cell-phones-K1",
+                    "demo": {
+                      "tap": "cell-phones-K1"
+                    },
+                    "predict": {
+                      "prompt": "After the split, every cell holds one club. How many rows will the table have?",
+                      "chips": [
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        }
+                      ],
+                      "answer": "6"
+                    },
+                    "concept_reveal": "1NF: one row per value",
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -482,6 +535,51 @@
                     },
                     "concept_reveal": "2NF",
                     "from": "2nf-4"
+                  },
+                  {
+                    "id": "we-tr-2nf",
+                    "added_later": true,
+                    "goal": "New table: tap every row that writes P1's budget.",
+                    "scene": {
+                      "kind": "nf_partial",
+                      "config": {
+                        "case": "projects"
+                      }
+                    },
+                    "success": {
+                      "path": "feeAllFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A new table: who works on which project. The key is {emp_id, proj_id}. Find every row that writes P1's budget.",
+                      "success": "Three rows carry P1's budget, because budget depends on proj_id alone. In 2NF it moves to a projects table and is written once.",
+                      "hint": "Tap the budget in each row where proj_id is P1."
+                    },
+                    "hint_target": "fee-W1",
+                    "demo": {
+                      "tap": "fee-W1"
+                    },
+                    "predict": {
+                      "prompt": "P1 gets a bigger budget. How many rows must be rewritten?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Partial dependency: one fact, many rows",
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -657,6 +755,51 @@
                     },
                     "concept_reveal": "Lossless: the join gives the start back",
                     "from": "3nf-5"
+                  },
+                  {
+                    "id": "we-tr-3nf",
+                    "added_later": true,
+                    "goal": "New table: tap every row that repeats Pune's branch facts.",
+                    "scene": {
+                      "kind": "nf_transitive",
+                      "config": {
+                        "case": "staff"
+                      }
+                    },
+                    "success": {
+                      "path": "dupAllFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A new table: employees and their branch. city and manager follow branch_id. Find every row that repeats Pune's facts.",
+                      "success": "Three rows say Pune and Ms. Kale. A new manager means three rewrites; in 3NF the branches table holds it once.",
+                      "hint": "Tap each row where branch_id is B1."
+                    },
+                    "hint_target": "nf3-row-X1",
+                    "demo": {
+                      "tap": "nf3-row-X1"
+                    },
+                    "predict": {
+                      "prompt": "Pune gets a new manager. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Transitive dependency: facts of a fact",
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               }
@@ -912,6 +1055,60 @@
                       "answer": "a",
                       "explain": "Splitting to 1NF often leaves a composite key."
                     }
+                  },
+                  {
+                    "id": "pf-tr-1nf",
+                    "added_later": true,
+                    "goal": "Extra challenge: New table: flag every cell holding a list, then split it into rows.",
+                    "scene": {
+                      "kind": "nf_atomic",
+                      "config": {
+                        "case": "clubs"
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "split",
+                          "op": "truthy"
+                        },
+                        {
+                          "path": "listsFound",
+                          "op": "truthy"
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A new table: students and their clubs. Flag every cell that holds a list, then split.",
+                      "success": "Kabir's three clubs became three rows, Tara's two became two: 6 rows, one club each. Count the values, not the rows you started with.",
+                      "hint": "Tap Kabir's clubs cell, then Tara's, then Split lists into rows."
+                    },
+                    "hint_target": "cell-phones-K1",
+                    "demo": {
+                      "tap": "cell-phones-K1"
+                    },
+                    "predict": {
+                      "prompt": "After the split, every cell holds one club. How many rows will the table have?",
+                      "chips": [
+                        {
+                          "id": "3",
+                          "label": "3"
+                        },
+                        {
+                          "id": "5",
+                          "label": "5"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        }
+                      ],
+                      "answer": "6"
+                    },
+                    "concept_reveal": "1NF: one row per value",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -1185,6 +1382,52 @@
                       "answer": "a",
                       "explain": "A partial dependency stores a course fact once per enrolment."
                     }
+                  },
+                  {
+                    "id": "pf-tr-2nf",
+                    "added_later": true,
+                    "goal": "Extra challenge: New table: tap every row that writes P1's budget.",
+                    "scene": {
+                      "kind": "nf_partial",
+                      "config": {
+                        "case": "projects"
+                      }
+                    },
+                    "success": {
+                      "path": "feeAllFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A new table: who works on which project. The key is {emp_id, proj_id}. Find every row that writes P1's budget.",
+                      "success": "Three rows carry P1's budget, because budget depends on proj_id alone. In 2NF it moves to a projects table and is written once.",
+                      "hint": "Tap the budget in each row where proj_id is P1."
+                    },
+                    "hint_target": "fee-W1",
+                    "demo": {
+                      "tap": "fee-W1"
+                    },
+                    "predict": {
+                      "prompt": "P1 gets a bigger budget. How many rows must be rewritten?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Partial dependency: one fact, many rows",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },
@@ -1499,6 +1742,52 @@
                         "type": "@clear"
                       }
                     ]
+                  },
+                  {
+                    "id": "pf-tr-3nf",
+                    "added_later": true,
+                    "goal": "Extra challenge: New table: tap every row that repeats Pune's branch facts.",
+                    "scene": {
+                      "kind": "nf_transitive",
+                      "config": {
+                        "case": "staff"
+                      }
+                    },
+                    "success": {
+                      "path": "dupAllFound",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A new table: employees and their branch. city and manager follow branch_id. Find every row that repeats Pune's facts.",
+                      "success": "Three rows say Pune and Ms. Kale. A new manager means three rewrites; in 3NF the branches table holds it once.",
+                      "hint": "Tap each row where branch_id is B1."
+                    },
+                    "hint_target": "nf3-row-X1",
+                    "demo": {
+                      "tap": "nf3-row-X1"
+                    },
+                    "predict": {
+                      "prompt": "Pune gets a new manager. How many rows must change?",
+                      "chips": [
+                        {
+                          "id": "1",
+                          "label": "1"
+                        },
+                        {
+                          "id": "2",
+                          "label": "2"
+                        },
+                        {
+                          "id": "3",
+                          "label": "3"
+                        }
+                      ],
+                      "answer": "3"
+                    },
+                    "concept_reveal": "Transitive dependency: facts of a fact",
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               }

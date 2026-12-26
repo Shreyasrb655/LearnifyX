@@ -33,13 +33,39 @@ export function compareRows(before, after, cols) {
   return { lost, extra: left };
 }
 
-const init = () => ({ dupRows: [], arrows: [], hodUpdated: false, split: false, rejoined: false });
+// Phase 4, the changed example (config.case 'staff'): employees and their branch. emp_id -> branch_id ->
+// city, manager. Pune's facts ride along in three rows (X1, X3, X4), not two. The rows keep the field
+// names of the students table; labels gives the column names shown.
+export const CASES = {
+  students: {
+    table: 'students', rows: STUDENT_ROWS, repeatRows: ISE_ROWS, newHod: NEW_HOD,
+    labels: { usn: 'usn', name: 'name', dept_id: 'dept_id', dept_name: 'dept_name', hod: 'hod' }, parts: ['students', 'depts'],
+    update: 'ISE gets a new HOD', group: 'ISE and Dr. Rao',
+    dupLine: 'Diya is the only CSE student, so nothing repeats in her row yet. Which rows carry the SAME department facts?',
+  },
+  staff: {
+    table: 'employees', repeatRows: ['X1', 'X3', 'X4'], newHod: 'Mr. Shah',
+    rows: [
+      { id: 'X1', usn: 'E1', name: 'Asha', dept_id: 'B1', dept_name: 'Pune', hod: 'Ms. Kale' },
+      { id: 'X2', usn: 'E2', name: 'Ravi', dept_id: 'B2', dept_name: 'Goa', hod: 'Mr. Dias' },
+      { id: 'X3', usn: 'E3', name: 'Neha', dept_id: 'B1', dept_name: 'Pune', hod: 'Ms. Kale' },
+      { id: 'X4', usn: 'E4', name: 'Om', dept_id: 'B1', dept_name: 'Pune', hod: 'Ms. Kale' },
+    ],
+    labels: { usn: 'emp_id', name: 'name', dept_id: 'branch_id', dept_name: 'city', hod: 'manager' }, parts: ['employees', 'branches'],
+    update: 'Pune gets a new manager', group: 'Pune and Ms. Kale',
+    dupLine: 'Ravi is the only one at the Goa branch, so nothing repeats in his row. Which rows carry the SAME branch facts?',
+  },
+};
+export const caseOf = (s) => CASES[s.case] ?? CASES.students;
+
+const init = (config = {}) => ({ case: CASES[config.case] ? config.case : 'students', dupRows: [], arrows: [], hodUpdated: false, split: false, rejoined: false });
 
 function reduce(state, action) {
   switch (action.type) {
     case 'tapDupRow': {
-      if (!ISE_ROWS.includes(action.row)) {
-        return { state, reject: { line: 'Diya is the only CSE student, so nothing repeats in her row yet. Which rows carry the SAME department facts?', highlight: ISE_ROWS.map((r) => `nf3-row-${r}`) } };
+      const { repeatRows, dupLine } = caseOf(state);
+      if (!repeatRows.includes(action.row)) {
+        return { state, reject: { line: dupLine, highlight: repeatRows.map((r) => `nf3-row-${r}`) } };
       }
       if (state.dupRows.includes(action.row)) return { state };
       return { state: { ...state, dupRows: [...state.dupRows, action.row] }, ok: true };
@@ -47,7 +73,8 @@ function reduce(state, action) {
     case 'drawArrow': {
       const a = CHAIN.find((x) => x.id === action.arrow);
       if (!a) {
-        return { state, reject: { line: 'That arrow points the wrong way. Follow the data: usn fixes dept_id, and dept_id fixes the department\'s facts.', highlight: CHAIN.map((x) => x.id) } };
+        const L = caseOf(state).labels;
+        return { state, reject: { line: `That arrow points the wrong way. Follow the data: ${L.usn} fixes ${L.dept_id}, and ${L.dept_id} fixes the ${state.case === 'staff' ? 'branch' : 'department'}'s facts.`, highlight: CHAIN.map((x) => x.id) } };
       }
       if (state.arrows.includes(a.id)) return { state };
       return { state: { ...state, arrows: [...state.arrows, a.id] }, ok: true };
@@ -58,7 +85,7 @@ function reduce(state, action) {
     }
     case 'split': {
       if (state.arrows.length < CHAIN.length) {
-        return { state, reject: { line: 'Draw both arrows first: the split cuts the chain at dept_id.', highlight: CHAIN.map((x) => x.id) } };
+        return { state, reject: { line: `Draw both arrows first: the split cuts the chain at ${caseOf(state).labels.dept_id}.`, highlight: CHAIN.map((x) => x.id) } };
       }
       return { state: { ...state, split: true } };
     }
@@ -73,7 +100,8 @@ function reduce(state, action) {
 
 // The table as it stands (with the new HOD once it was changed), and the two tables the split makes of it.
 function startRows(s) {
-  return STUDENT_ROWS.map((r) => ({ ...r, hod: s.hodUpdated && ISE_ROWS.includes(r.id) ? NEW_HOD : r.hod }));
+  const { rows, repeatRows, newHod } = caseOf(s);
+  return rows.map((r) => ({ ...r, hod: s.hodUpdated && repeatRows.includes(r.id) ? newHod : r.hod }));
 }
 function splitTables(s) {
   const rows = startRows(s);
@@ -86,10 +114,12 @@ function derive(s) {
   const { students, depts } = splitTables(s);
   const joined = s.rejoined ? joinOn(students, depts, 'dept_id') : [];
   const diff = compareRows(startRows(s), joined, COLUMNS);
+  const D = caseOf(s);
   return {
     dupCount: s.dupRows.length,
+    dupAllFound: s.dupRows.length === D.repeatRows.length,
     chainDone: s.arrows.length === CHAIN.length,
-    hodOf: (row) => (s.hodUpdated && ISE_ROWS.includes(row) ? NEW_HOD : STUDENT_ROWS.find((r) => r.id === row)?.hod),
+    hodOf: (row) => (s.hodUpdated && D.repeatRows.includes(row) ? D.newHod : D.rows.find((r) => r.id === row)?.hod),
     students, depts,
     joinedRows: joined,
     joinedCount: joined.length,
@@ -101,11 +131,15 @@ function derive(s) {
 }
 
 function narrate(action, prev, next) {
-  if (action.type === 'tapDupRow' && next.dupCount === 1 && prev.dupCount === 0) return 'ISE and Dr. Rao, written out in full. Now find the other row saying exactly the same thing.';
+  if (action.type === 'tapDupRow' && next.dupCount === 1 && prev.dupCount === 0) {
+    const D = caseOf(next);
+    if (next.case !== 'students') return `${D.group}, written out in full. ${D.repeatRows.length - 1} more rows say exactly the same thing.`;
+    return 'ISE and Dr. Rao, written out in full. Now find the other row saying exactly the same thing.';
+  }
   if (action.type === 'drawArrow' && !next.chainDone) return 'One arrow. The chain needs its second hop.';
   if (action.type === 'split') return null;
   if (action.type === 'rejoin' && next.rejoined) {
-    return `Joined on dept_id: ${next.joinedCount} rows, the same ${STUDENT_ROWS.length} we started with. None lost, none extra: the split lost nothing.`;
+    return `Joined on ${caseOf(next).labels.dept_id}: ${next.joinedCount} rows, the same ${caseOf(next).rows.length} we started with. None lost, none extra: the split lost nothing.`;
   }
   return null;
 }

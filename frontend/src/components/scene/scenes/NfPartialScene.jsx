@@ -1,21 +1,22 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, KeyRound, Scissors } from 'lucide-react';
 import { ToolButton } from './sceneUi';
-import { DEP_TARGETS, ENROL_ROWS, KEY_COLS } from './NfPartialScene.logic';
+import { DEP_TARGETS, caseOf, splitTables } from './NfPartialScene.logic';
 
 // Normalization ch2 "2NF": the enrol table with a composite key. Tap the key columns, point each
 // non-key column at the part of the key it depends on, tap the repeated fee, split to 2NF.
+// config.case 'projects' (Phase 4): works_on with other data; the columns keep enrol's ids.
 
 const th = 'px-2 sm:px-3 py-1.5 text-left font-mono text-xs';
 const td = 'px-2 sm:px-3 py-2 font-mono text-sm text-scene-ink';
 const COLS = ['usn', 'course_id', 'student_name', 'fee', 'marks'];
-const TARGET_LABEL = { usn: 'usn', course_id: 'course_id', both: 'the whole key' };
-
 function DepRow({ attr, state, dispatch }) {
   const assigned = state.deps[attr];
+  const L = caseOf(state).labels;
+  const TARGET_LABEL = { usn: L.usn, course_id: L.course_id, both: 'the whole key' };
   return (
     <div className="flex flex-wrap items-center gap-2" data-scene-id={`dep-row-${attr}`}>
-      <span className="w-28 font-mono text-sm text-scene-ink">{attr}</span>
+      <span className="w-28 font-mono text-sm text-scene-ink">{L[attr]}</span>
       <ArrowRight className="h-4 w-4 text-scene-ink-soft" />
       {['usn', 'course_id', 'both'].map((t) => (
         <button key={t} type="button" data-scene-id={`dep-${attr}-${t}`} onClick={() => dispatch({ type: 'assignDep', attr, target: t })}
@@ -30,13 +31,14 @@ function DepRow({ attr, state, dispatch }) {
 }
 
 function NfPartialScene({ state, derived, dispatch }) {
+  const D = caseOf(state);
   return (
     <div className="space-y-4">
       {!state.split ? (
         <section className="scene-card overflow-hidden">
           <header className="px-4 py-2 border-b border-scene-line flex items-center gap-2">
-            <span className="font-mono font-semibold text-scene-ink">enrol</span>
-            <span className="text-xs text-scene-ink-soft ml-auto">key = {'{usn, course_id}'} — tap the key columns</span>
+            <span className="font-mono font-semibold text-scene-ink">{D.table}</span>
+            <span className="text-xs text-scene-ink-soft ml-auto">key = {`{${D.labels.usn}, ${D.labels.course_id}}`} — tap the key columns</span>
           </header>
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead>
@@ -45,14 +47,14 @@ function NfPartialScene({ state, derived, dispatch }) {
                   <th key={c} className={`${th} ${state.keyTapped.includes(c) ? 'text-scene-accent-ink' : 'text-scene-ink-soft'}`}>
                     <button type="button" data-scene-id={`enrol-head-${c}`} onClick={() => dispatch({ type: 'tapKeyCol', col: c })}
                       className="inline-flex items-center gap-1 hover:text-scene-ink">
-                      {state.keyTapped.includes(c) && <KeyRound className="h-3 w-3" />}{c}
+                      {state.keyTapped.includes(c) && <KeyRound className="h-3 w-3" />}{D.labels[c]}
                     </button>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {ENROL_ROWS.map((r) => (
+              {D.rows.map((r) => (
                 <tr key={r.id} data-scene-id={`enrol-row-${r.id}`} className="border-b border-scene-line/60 last:border-0">
                   <td className={td}>{r.usn}</td>
                   <td className={td}>{r.course_id}</td>
@@ -71,11 +73,7 @@ function NfPartialScene({ state, derived, dispatch }) {
         </section>
       ) : (
         <div className="grid gap-3 md:grid-cols-3" data-scene-id="split-result">
-          {[
-            { name: 'students', cols: 'usn, student_name', rows: ['S1 · Riya', 'S2 · Arjun'] },
-            { name: 'courses', cols: 'course_id, fee', rows: ['C1 · 4,500', 'C2 · 5,000'] },
-            { name: 'enrol', cols: 'usn, course_id, marks', rows: ['S1 C1 · 88', 'S1 C2 · 74', 'S2 C1 · 91'] },
-          ].map((t) => (
+          {splitTables(state).map((t) => ({ ...t, cols: t.keys.map((k) => D.labels[k]).join(', ') })).map((t) => (
             <motion.section key={t.name} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
               className="scene-card edge-result overflow-hidden">
               <header className="px-4 py-2 border-b border-scene-line font-mono font-semibold text-scene-ink">{t.name}({t.cols})</header>
@@ -84,7 +82,7 @@ function NfPartialScene({ state, derived, dispatch }) {
               </ul>
             </motion.section>
           ))}
-          <p className="md:col-span-3 text-sm text-scene-accent-ink font-semibold">2NF: every fee and name is stored once; marks keep the whole key they depend on.</p>
+          <p className="md:col-span-3 text-sm text-scene-accent-ink font-semibold">2NF: every {D.labels.fee} and name is stored once; {D.labels.marks} keep the whole key they depend on.</p>
         </div>
       )}
 

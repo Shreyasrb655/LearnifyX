@@ -645,3 +645,43 @@ test('agents: the PEAS changed example is a taxi with its own cards', () => {
   assert.equal(agentPeas.reduce(s, { type: 'switchOn' }).state.on, false);
   assert.deepEqual([agentPeas.init().agent, agentPeas.init({ agent: 'nope' }).agent], ['robot', 'robot']);
 });
+
+// Phase 4, the Normalization changed examples, by hand.
+// 1NF clubs: Kabir {Chess, Drama, Music}, Meera {Chess}, Tara {Music, Coding}: lists in K1 and K3; 3 + 1 + 2 = 6 rows.
+// 2NF projects: P1's budget 200,000 is in W1, W3, W4 (3 rows); split: employees E1 Asha, E2 Ravi, E3 Neha;
+//   projects P1 200,000, P2 500,000; works_on keeps all 4 rows with their hours.
+// 3NF staff: B1 Pune Ms. Kale in X1, X3, X4 (3 rows); a new manager rewrites 3 rows; the split and join give 4 rows back.
+test('normalization: the changed examples run on other data, counted by hand', () => {
+  const go = (mod, s, acts) => acts.reduce((x, a) => mod.reduce(x, a).state, s);
+  let s = nfAtomic.init({ case: 'clubs' });
+  assert.equal(nfAtomic.reduce(s, { type: 'split' }).reject.line, 'Flag every cell that holds a list first, then split.');
+  assert.ok(nfAtomic.reduce(s, { type: 'flagCell', row: 'K2' }).reject);
+  s = go(nfAtomic, s, [{ type: 'flagCell', row: 'K1' }, { type: 'flagCell', row: 'K3' }, { type: 'split' }]);
+  let d = full(nfAtomic, s);
+  assert.deepEqual([d.rowCount, d.listsFound, nfAtomic.atomicRows(s).map((r) => r.phone)], [6, true, ['Chess', 'Drama', 'Music', 'Chess', 'Music', 'Coding']]);
+  assert.equal(go(nfAtomic, s, [{ type: 'addPhone' }]).phoneAdded, false);
+  // The original chapter still splits without flags into 5 rows.
+  assert.equal(full(nfAtomic, go(nfAtomic, nfAtomic.init(), [{ type: 'split' }])).rowCount, 5);
+
+  s = nfPartial.init({ case: 'projects' });
+  assert.equal(nfPartial.reduce(s, { type: 'tapFeeRow', row: 'W2' }).reject.line, 'That row is for project P2. Find every row that writes P1\'s budget.');
+  s = go(nfPartial, s, ['W1', 'W3'].map((row) => ({ type: 'tapFeeRow', row })));
+  assert.equal(full(nfPartial, s).feeAllFound, false);
+  s = go(nfPartial, s, [{ type: 'tapFeeRow', row: 'W4' }]);
+  assert.deepEqual([full(nfPartial, s).feeDupCount, full(nfPartial, s).feeAllFound], [3, true]);
+  assert.deepEqual(nfPartial.splitTables(s).map((t) => [t.name, t.rows]), [
+    ['employees', ['E1 · Asha', 'E2 · Ravi', 'E3 · Neha']], ['projects', ['P1 · 200,000', 'P2 · 500,000']],
+    ['works_on', ['E1 P1 · 10', 'E1 P2 · 6', 'E2 P1 · 12', 'E3 P1 · 8']]]);
+  assert.deepEqual(nfPartial.splitTables(nfPartial.init()).map((t) => t.rows), [['S1 · Riya', 'S2 · Arjun'], ['C1 · 4,500', 'C2 · 5,000'], ['S1 C1 · 88', 'S1 C2 · 74', 'S2 C1 · 91']]);
+
+  s = nfTransitive.init({ case: 'staff' });
+  assert.ok(nfTransitive.reduce(s, { type: 'tapDupRow', row: 'X2' }).reject);
+  s = go(nfTransitive, s, ['X1', 'X3', 'X4'].map((row) => ({ type: 'tapDupRow', row })));
+  assert.deepEqual([full(nfTransitive, s).dupCount, full(nfTransitive, s).dupAllFound], [3, true]);
+  s = go(nfTransitive, s, [{ type: 'updateHod' }]);
+  assert.deepEqual(['X1', 'X2', 'X3', 'X4'].map((r) => full(nfTransitive, s).hodOf(r)), ['Mr. Shah', 'Mr. Dias', 'Mr. Shah', 'Mr. Shah']);
+  s = go(nfTransitive, s, [{ type: 'drawArrow', arrow: 'arrow-usn-dept' }, { type: 'drawArrow', arrow: 'arrow-dept-name' }, { type: 'split' }, { type: 'rejoin' }]);
+  d = full(nfTransitive, s);
+  assert.deepEqual([d.depts.map((x) => `${x.dept_id} ${x.dept_name} ${x.hod}`), d.joinedCount, d.lossless], [['B1 Pune Mr. Shah', 'B2 Goa Mr. Dias'], 4, true]);
+  assert.equal(full(nfTransitive, nfTransitive.init()).dupAllFound, false);
+});

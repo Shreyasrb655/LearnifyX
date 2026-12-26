@@ -37,6 +37,12 @@ export const SOLUTIONS = {
   'pf-tr-ml-overfit': [A('setModel', { model: 'line' }), A('setT', { value: 5, live: true })],
   'we-tr-agent-peas': [['cameras', 'S'], ['gps', 'S'], ['steering', 'A'], ['pedals', 'A'], ['safe-arrival', 'P'], ['rating', 'P'], ['roads', 'E'], ['pedestrians', 'E']].flatMap(([card, slot]) => [A('select', { card }), A('place', { slot })]),
   'pf-tr-agent-peas': [['cameras', 'S'], ['gps', 'S'], ['steering', 'A'], ['pedals', 'A'], ['safe-arrival', 'P'], ['rating', 'P'], ['roads', 'E'], ['pedestrians', 'E']].flatMap(([card, slot]) => [A('select', { card }), A('place', { slot })]),
+  // Phase 4: the Normalization changed examples, on other data.
+  ...Object.fromEntries(['we', 'pf'].flatMap((p) => [
+    [`${p}-tr-1nf`, [A('flagCell', { row: 'K1' }), A('flagCell', { row: 'K3' }), A('split')]],
+    [`${p}-tr-2nf`, ['W1', 'W3', 'W4'].map((row) => A('tapFeeRow', { row }))],
+    [`${p}-tr-3nf`, ['X1', 'X3', 'X4'].map((row) => A('tapDupRow', { row }))],
+  ])),
   'pf-tr-ml-metrics': [A('setT', { value: 7, live: true })],
   'we-tr-agent-reflex': [A('run', { n: 20 })],
   'pf-tr-agent-reflex': [A('run', { n: 20 })],
