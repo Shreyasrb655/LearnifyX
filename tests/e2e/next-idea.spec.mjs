@@ -1,6 +1,9 @@
 // "What to do next", "Check yourself", and what a student finds in a lesson: on the page, for a student.
 // The rules are in tests/unit/next-idea.test.mjs, what the database holds in tests/db/next-idea.test.mjs.
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
+import { BACKEND } from '../lib/env.mjs';
 import { ok } from '../lib/client.mjs';
 import { answersFor, closeDb, db, student } from '../lib/users.mjs';
 import { cutOff, looksRight, signInAs, watch } from './lib.mjs';
@@ -262,3 +265,19 @@ test('P2-07: a tab that only hears the other one does not write its own place ov
   await two.reload(); await expect(lesson(two)).toHaveAttribute('data-chapter', 'ch-3nf'); await expect(two.getByTestId('lesson-xp')).toHaveText('10');
   await play(page, first.slice(0, 1)); await at(page, '1nf-2', 'mission'); const p = await record(page, u, t); expect([p.chapter, [...p.done].sort(), p.xp]).toEqual([0, ['1nf-1', '3nf-1'], 20]); w.check(); await ctx.close(); // working here again: this tab's place
 });
+
+/** Steve's own opening line of a step (steve.start in the content) is on the screen. It comes a moment after the step, and would take the place of a line said before it. */
+const START = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(BACKEND, 'scripts/content/ise4_dbms_normalization_scene.json'), 'utf8')).topics[0].scene.chapters.flatMap((c) => c.missions).map((m) => [m.id, m.steve.start]));
+const opened = (page, mission) => { expect(START[mission]).toBeTruthy(); return expect(page.getByTestId('steve-caption').filter({ hasText: START[mission] }).first()).toBeAttached({ timeout: 15000 }); };
+
+test('3NF: "Split" pressed before the HOD change, or while Steve still praises the step before, never blocks the step', async ({ browser }) => {
+  const { u, t, ctx, page, w } = await withRecord(browser); await page.goto(`/topics/${t}?chapter=ch-3nf`);
+  for (const [m, line] of [['3nf-1', 'tap the rows that repeat'], ['3nf-2', 'draw the two arrows first']]) {
+    await at(page, m, 'mission'); await opened(page, m); await tap(page, 'split-3nf'); await expect(page.getByTestId('steve-caption').filter({ hasText: line }).first()).toBeAttached({ timeout: 15000 }); await play(page, [m]);
+  }
+  await tap(page, 'split-3nf'); await at(page, '3nf-3', 'mission'); // too soon: pressed during the praise
+  await opened(page, '3nf-3'); await tap(page, 'split-3nf'); await expect(page.getByTestId('steve-caption').filter({ hasText: 'change the HOD first' }).first()).toBeAttached({ timeout: 15000 }); await at(page, '3nf-3', 'mission');
+  await tap(page, 'update-hod'); await at(page, '3nf-4', 'mission'); await play(page, ['3nf-4']);
+  const p = await record(page, u, t); expect(p.done).toEqual(expect.arrayContaining(['3nf-1', '3nf-2', '3nf-3', '3nf-4'])); w.check(); await ctx.close();
+});
+

@@ -54,14 +54,14 @@ function stageRows(stage, sortDir) {
     .filter((g) => g.members.length)
     .map((g) => ({ ...g, avg: avg(g.members.map((m) => m.salary)) }));
   const having = groups.filter((g) => g.avg > 50000);
-  const sorted = sortDir ? [...having].sort((a, b) => (sortDir === 'desc' ? b.avg - a.avg : a.avg - b.avg)) : having;
+  const sorted = [...having].sort((a, b) => (sortDir === 'desc' ? b.avg - a.avg : a.avg - b.avg)); // no direction written: SQL sorts ASC
   switch (RUN_ORDER[stage]) {
     case 'FROM': return { kind: 'rows', note: `${joined.length} joined rows`, rows: joined.map((e) => ({ k: e.id, a: e.name, b: `${e.dept} · ${fmt(e.salary)}` })) };
     case 'WHERE': return { kind: 'rows', note: `${where.length} rows earn over 45,000 (Asha is out)`, rows: where.map((e) => ({ k: e.id, a: e.name, b: `${e.dept} · ${fmt(e.salary)}` })) };
     case 'GROUP BY': return { kind: 'groups', note: `${groups.length} groups`, rows: groups.map((g) => ({ k: g.dept, a: g.dept, b: g.members.map((m) => m.name).join(', ') })) };
     case 'HAVING': return { kind: 'groups', note: `${having.length} groups have AVG over 50,000 (Sales is out at ${fmt(groups.find((g) => g.dept === 'Sales')?.avg)})`, rows: having.map((g) => ({ k: g.dept, a: g.dept, b: `AVG ${fmt(g.avg)}` })) };
     case 'SELECT': return { kind: 'result', note: '2 columns: dept_name, avg_salary', rows: having.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
-    case 'ORDER BY': return { kind: 'result', note: sortDir ? `sorted ${sortDir === 'desc' ? 'highest' : 'lowest'} first` : 'no direction chosen, so order isn\'t guaranteed', rows: sorted.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
+    case 'ORDER BY': return { kind: 'result', note: `sorted ${sortDir === 'desc' ? 'highest' : 'lowest'} first${sortDir ? '' : ' (no direction written means ASC)'}`, rows: sorted.map((g) => ({ k: g.dept, a: g.dept, b: fmt(g.avg) })) };
     default: return null;
   }
 }
@@ -82,7 +82,7 @@ function narrate(action, prev, next) {
       return n === 1 ? 'FROM first: the rows come before anything else.' : `${next.taps[n - 1]} is step ${n}.`;
     }
     case 'setSort':
-      if (!next.sortDir) return 'ORDER BY has no direction now, so the database may return rows in any order.';
+      if (!next.sortDir) return `No direction written: SQL then sorts ASC, lowest first: ${next.finalOrder.join(', then ')}.`;
       return next.sortDir === 'desc'
         ? `DESC: ${next.finalOrder.join(', then ')}. ORDER BY sorts the final rows, last of all.`
         : `ASC: ${next.finalOrder.join(', then ')}. Lowest average first.`;

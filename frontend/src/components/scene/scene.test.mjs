@@ -381,3 +381,23 @@ test('reactions: cheer-up lines never repeat back to back', () => {
   }
   for (const r of [0, 0.2, 0.5, 0.99]) for (let l = 0; l < CHEER_UPS.length; l += 1) assert.notEqual(nextCheerUp(l, () => r), l);
 });
+
+// ---------- a step the student can still finish, whatever is pressed first ----------
+test('3NF: a move that belongs to a later step waits for it, so the HOD can always be changed', () => {
+  const [rows, chain, hod, cut] = sceneOf('ise4_dbms_normalization_scene.json').chapters[2].missions; assert.deepEqual([rows, chain, hod, cut].map((m) => m.id), ['3nf-1', '3nf-2', '3nf-3', '3nf-4']);
+  const early = (m, s, a) => nfTransitive.tooEarly(m, full(nfTransitive, s), a)?.line ?? null; const draw = ['arrow-usn-dept', 'arrow-dept-name'].map((arrow) => ({ type: 'drawArrow', arrow }));
+  let s = nfTransitive.init({}); for (const a of [...SOLUTIONS['3nf-1'], ...draw]) s = nfTransitive.reduce(s, a).state;
+  // What is held back: once the table is split, the HOD cannot change any more and the step could not be finished.
+  const gone = nfTransitive.reduce(nfTransitive.reduce(s, { type: 'split' }).state, { type: 'updateHod' }).state; assert.equal(evaluate(hod.success, full(nfTransitive, gone)), false);
+  assert.match(early(hod, s, { type: 'split' }), /change the HOD first/); assert.match(early(chain, s, { type: 'split' }), /arrows first/);
+  for (const a of [draw[0], { type: 'updateHod' }, { type: 'split' }]) assert.match(early(rows, s, a), /rows that repeat/, a.type);
+  // The step's own move and every earlier one is free; so is the split where the step asks for it (the problem-first challenge starts with it).
+  for (const [m, a] of [[rows, { type: 'tapDupRow', row: 'T3' }], [chain, draw[0]], [hod, { type: 'updateHod' }], [hod, draw[0]], [cut, { type: 'split' }], [cut, { type: 'updateHod' }]]) assert.equal(early(m, s, a), null, `${m.id} ${a.type}`);
+});
+
+test('ORDER BY without a direction is ASC, in the rows, the note and what Steve says', () => {
+  const s = sqlOrder.init(); assert.deepEqual(sqlOrder.derive(s).finalOrder, ['Engineering', 'Research']); // 56,500 before 59,500
+  assert.match(sqlOrder.stageRows(5, null).note, /lowest first \(no direction written means ASC\)/); assert.deepEqual(sqlOrder.stageRows(5, 'desc').rows.map((r) => r.a), ['Research', 'Engineering']);
+  const on = sqlOrder.reduce(s, { type: 'setSort', dir: 'desc' }).state; const off = sqlOrder.reduce(on, { type: 'setSort', dir: 'desc' }).state; assert.equal(off.sortDir, null);
+  assert.match(sqlOrder.narrate({ type: 'setSort' }, full(sqlOrder, on), full(sqlOrder, off)), /sorts ASC, lowest first: Engineering, then Research/);
+});

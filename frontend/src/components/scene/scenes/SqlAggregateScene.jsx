@@ -13,8 +13,9 @@ function SqlAggregateScene({ state, dispatch, derived }) {
   const maxAvg = H_MAX;
   return (
     <div className="space-y-4">
+      {/* Without GROUP BY an AVG makes one row for everyone: a name beside it is not allowed. */}
       <QueryCard lines={[
-        { id: 'sql-select', text: `SELECT ${grouped ? 'd.dept_name' : 'e.name'}${agg === 'avg' ? ', AVG(e.salary)' : grouped ? '' : ', e.salary'}` },
+        { id: 'sql-select', text: `SELECT ${grouped ? `d.dept_name${agg === 'avg' ? ', AVG(e.salary)' : ''}` : agg === 'avg' ? 'AVG(e.salary)' : 'e.name, e.salary'}` },
         { id: 'sql-from', text: 'FROM employees e JOIN departments d ON e.dept_id = d.id' },
         ...(state.whereAvgTried ? [{ id: 'sql-where', text: 'WHERE AVG(e.salary) > 50000', error: true }] : []),
         { id: 'sql-group', text: grouped ? 'GROUP BY d.dept_name' : 'GROUP BY  (off)', active: grouped, dim: !grouped },

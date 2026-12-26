@@ -49,6 +49,23 @@ function reduce(state, action) {
   }
 }
 
+/**
+ * The steps in the order the lesson takes them. A move that belongs to a later step than the one on the screen is held back: it would use up
+ * what that step asks for (once the table is split, the HOD change can no longer be shown and the step could not be finished). It is no
+ * mistake and changes nothing. A step whose goal is the split itself may go straight to it.
+ */
+const STAGE = { tapDupRow: 1, drawArrow: 2, updateHod: 3, split: 4 };
+const ASKS = { dupCount: 1, dupAllFound: 1, chainDone: 2, hodUpdated: 3, split: 4 };
+function tooEarly(mission, _state, action) {
+  const asks = ASKS[mission.success?.path];
+  if (!asks || !(STAGE[action.type] > asks)) return null;
+  return {
+    1: { line: 'Not yet: first tap the rows that repeat the same facts.', highlight: [] },
+    2: { line: 'Not yet: draw the two arrows first. They show where the table has to be cut.', highlight: CHAIN.map((x) => x.id) },
+    3: { line: 'Not yet: change the HOD first. Watch how one fact rewrites every ISE row, then split the table.', highlight: ['update-hod'] },
+  }[asks] ?? null;
+}
+
 function derive(s) {
   return {
     dupCount: s.dupRows.length,
@@ -67,4 +84,4 @@ function narrate(action, prev, next) {
 // New mission: tapped rows were that mission's answer; arrows, the HOD change and the split stay.
 const clearSelection = (s) => ({ ...s, dupRows: [] });
 
-export { init, clearSelection, reduce, derive, narrate };
+export { init, clearSelection, reduce, derive, narrate, tooEarly };

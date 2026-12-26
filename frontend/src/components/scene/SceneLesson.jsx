@@ -223,6 +223,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const personalRef = useRef(personal);
   useEffect(() => { personalRef.current = personal; }, [personal]);
   const sceneRef = useRef(sceneState);
+  const landed = useRef(null); // the scene as it was when the step was solved, until the next step begins
   const runToken = useRef(0);
 
   // While this page is open, Steve lives in it (the floating companion hides).
@@ -275,7 +276,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   /** The scene that step begins with. Back at a challenge after its theory: the challenge's scene starts fresh. */
   const sceneFor = useCallback((v, ch, index) => {
     const sp = specOf(ch, index);
-    return index <= v.mission || sp !== specOf(ch, v.mission) ? SCENES[sp.kind].init(sp.config ?? {}) : clearedFor(live.current.module, sceneRef.current);
+    return index <= v.mission || sp !== specOf(ch, v.mission) ? SCENES[sp.kind].init(sp.config ?? {}) : clearedFor(live.current.module, landed.current ?? sceneRef.current);
   }, []);
   /**
    * This chapter was played to its end: the only place where a chapter becomes done. Returns the progress after it.
@@ -302,7 +303,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const snapshotChapter = useCallback(() => {
     const { view: v, chapter: ch, mission: m } = live.current;
     if (!ch || v.phase === 'topic_end') return known();
-    const keep = (snap) => { chapterSnaps.current[v.chapter] = { state: sceneRef.current, mission: v.mission, ...snap }; return known(); };
+    const keep = (snap) => { chapterSnaps.current[v.chapter] = { state: landed.current ?? sceneRef.current, mission: v.mission, ...snap }; return known(); };
     if (v.detour) return keep({ state: v.detour.back.state, mission: v.detour.back.view.mission }); // back to where the mini-lesson began
     if (v.phase === 'chapter_end') return keep({ done: true });
     if (v.phase === 'mission') {
@@ -360,6 +361,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     // A done chapter of a finished topic is played again, or its pick would only show the end screen. Done is what the progress says, never the snapshot alone.
     const snap = left?.done && (next < 0 || !now.chapters.includes(ch.id)) ? null : left;
     const sp = specOf(ch, at ?? snap?.mission ?? 0);
+    landed.current = null;
     const s = snap ? snap.state : SCENES[sp.kind].init(sp.config ?? {});
     if (!snap) cleanRun.current = false; // a new idea: full support points at its first step again
     sceneRef.current = s;
@@ -545,6 +547,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     const token = ++runToken.current;
     await say('Fixed! Back to where you were.', { pose: 'talk' });
     if (token !== runToken.current) return;
+    landed.current = null;
     sceneRef.current = d.back.state;
     setSceneState(d.back.state);
     setPredict({ pending: false, guess: null });
@@ -604,7 +607,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const advance = useCallback((v, ch) => {
     if (v.detour) {
       if (v.mission + 1 < ch.missions.length) {
-        const cleared = clearedFor(live.current.module, sceneRef.current);
+        const cleared = clearedFor(live.current.module, landed.current ?? sceneRef.current);
+        landed.current = null;
         sceneRef.current = cleared;
         setSceneState(cleared);
         setHighlight([]);
@@ -620,6 +624,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       clearTimeout(liveTimer.current);
       liveBase.current = null;
       const next = sceneFor(v, ch, nx.index);
+      landed.current = null;
       if (next !== sceneRef.current) {
         sceneRef.current = next;
         setSceneState(next);
@@ -656,6 +661,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const completeMission = useCallback(async () => {
     const { view: v, chapter: ch, mission: m, predict: pr } = live.current;
     const token = ++runToken.current;
+    landed.current = sceneRef.current;
     recordMission('completed');
     setView((x) => ({ ...x, phase: 'celebrate' }));
     setHighlight([]);
@@ -914,12 +920,24 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         return;
       }
     }
+    // Too early for this step: the move would take away what the step asks for (3NF: split before the HOD changes). It does nothing,
+    // it is no mistake, and Steve says what comes first.
+    const early = !auto && v.phase === 'mission' ? mod.tooEarly?.(live.current.mission, sceneRef.current, action) : null;
+    if (early) {
+      setHighlight(early.highlight ?? []);
+      say(early.line, { pose: 'point' });
+      return;
+    }
     const prev = sceneRef.current;
     const { state: next, reject, ok } = mod.reduce(prev, action);
     sceneRef.current = next;
     if (next !== prev) setSceneState(next);
-    // After the mission is done (celebrating, chapter end) the scene stays playable, without judging.
-    if (v.phase !== 'mission') return;
+    // After the mission is done (celebrating, chapter end) the scene stays playable, without judging. What the student tries then
+    // does not go into the next step; a run that is still playing (auto) does.
+    if (v.phase !== 'mission') {
+      if (auto && landed.current) landed.current = mod.reduce(landed.current, action).state;
+      return;
+    }
     if (action.live) {
       if (!liveBase.current) liveBase.current = prev;
       liveAction.current = action;
