@@ -404,6 +404,54 @@
                     },
                     "concept_reveal": "Partially observable",
                     "from": "agent-4"
+                  },
+                  {
+                    "id": "we-tr-agent-peas",
+                    "added_later": true,
+                    "goal": "A self-driving taxi: sort its eight cards into P, E, A and S.",
+                    "scene": {
+                      "kind": "agent_peas",
+                      "config": {
+                        "agent": "taxi"
+                      }
+                    },
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "A different agent: a self-driving taxi. Same four slots. Tap a card, then its slot.",
+                      "success": "Cameras and GPS sense, steering and pedals act, roads and people are the world, and we score the trip. PEAS fits any agent.",
+                      "hint": "Ask of each card: does the taxi read it, use it, drive in it, or get graded by it?"
+                    },
+                    "hint_target": "card-rating",
+                    "demo": {
+                      "tap": "card-rating"
+                    },
+                    "predict": {
+                      "prompt": "The taxi gets a passenger rating after each trip. Which slot does it go in?",
+                      "chips": [
+                        {
+                          "id": "P",
+                          "label": "P: Performance"
+                        },
+                        {
+                          "id": "E",
+                          "label": "E: Environment"
+                        },
+                        {
+                          "id": "A",
+                          "label": "A: Actuators"
+                        },
+                        {
+                          "id": "S",
+                          "label": "S: Sensors"
+                        }
+                      ],
+                      "answer": "P"
+                    },
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               },
@@ -1165,6 +1213,55 @@
                       "answer": "a",
                       "explain": "The performance measure belongs to the designer, not to the agent's percepts."
                     }
+                  },
+                  {
+                    "id": "pf-tr-agent-peas",
+                    "added_later": true,
+                    "goal": "Extra challenge: A self-driving taxi: sort its eight cards into P, E, A and S.",
+                    "scene": {
+                      "kind": "agent_peas",
+                      "config": {
+                        "agent": "taxi"
+                      }
+                    },
+                    "success": {
+                      "path": "allPlaced",
+                      "op": "truthy"
+                    },
+                    "steve": {
+                      "start": "Extra challenge. A different agent: a self-driving taxi. Same four slots. Tap a card, then its slot.",
+                      "success": "Cameras and GPS sense, steering and pedals act, roads and people are the world, and we score the trip. PEAS fits any agent.",
+                      "hint": "Ask of each card: does the taxi read it, use it, drive in it, or get graded by it?"
+                    },
+                    "hint_target": "card-rating",
+                    "demo": {
+                      "tap": "card-rating"
+                    },
+                    "predict": {
+                      "prompt": "The taxi gets a passenger rating after each trip. Which slot does it go in?",
+                      "chips": [
+                        {
+                          "id": "P",
+                          "label": "P: Performance"
+                        },
+                        {
+                          "id": "E",
+                          "label": "E: Environment"
+                        },
+                        {
+                          "id": "A",
+                          "label": "A: Actuators"
+                        },
+                        {
+                          "id": "S",
+                          "label": "S: Sensors"
+                        }
+                      ],
+                      "answer": "P"
+                    },
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               },

@@ -609,3 +609,39 @@ test('logic: all four rows of P → Q, and only P true with Q false is false', (
   const m = props.missions.at(-1);
   assert.deepEqual([m.id, m.added_later, m.predict.answer], ['logic-rows', true, 'tf']);
 });
+
+// Phase 4, the changed example for overfitting, by hand. The emails "odd": 14 training, 8 new.
+// Memorizer (nearest training email) on the new ones: 7.2,4.6 and 8,5.4 are nearest 7.6,5 (normal), so both
+// spam are missed; 2.8,3.4 and 2,2.8 are nearest 2.4,3.2 (spam), so both normal are flagged; the other four
+// are nearest an email of their own kind. 4 of 8 = 50%; on training it is 14 of 14.
+// Line x > t: at t = 5 the two odd training emails are wrong, 12 of 14; every new email is right, 8 of 8.
+// At t = 3 the new normal email 3.4,6 is flagged: 7 of 8. All 8 need 3.4 <= t < 6.8.
+test('ml: the changed example for overfitting, by hand', () => {
+  const at = (cfg, acts = []) => full(mlBoundary, acts.reduce((s, a) => mlBoundary.reduce(s, a).state, mlBoundary.init({ data: 'odd', ...cfg })));
+  const memo = at({ t: 3, model: 'memorize', showTest: true });
+  assert.deepEqual([memo.model, memo.showTest, memo.accuracy, memo.testAccuracy], ['memorize', true, 1, 0.5]);
+  const line = (t) => at({ t, model: 'memorize', showTest: true }, [{ type: 'setModel', model: 'line' }]);
+  assert.deepEqual([line(5).accuracy, line(5).testAccuracy, line(5).errors], [12 / 14, 1, [6, 13]]);
+  assert.equal(line(3).testAccuracy, 7 / 8);
+  assert.deepEqual([3.3, 3.4, 6.7, 6.8].map((t) => line(t).testAccuracy), [7 / 8, 1, 1, 7 / 8]);
+  assert.deepEqual([memo.lineTestAccuracy, memo.memorizeTestAccuracy], [7 / 8, 0.5]);
+  // Without the new options a scene still starts as before.
+  assert.deepEqual([mlBoundary.init({ data: 'noisy' }).model, mlBoundary.init({ data: 'noisy' }).showTest], ['line', false]);
+});
+
+// Phase 4, the changed example for PEAS: a self-driving taxi, 8 cards, 2 to each slot. Passenger rating is P:
+// the taxi is scored by it after the trip and does not act on it. A taxi has no "switch on" view.
+test('agents: the PEAS changed example is a taxi with its own cards', () => {
+  let s = agentPeas.init({ agent: 'taxi' });
+  const wrong = agentPeas.reduce(agentPeas.reduce(s, { type: 'select', card: 'rating' }).state, { type: 'place', slot: 'S' });
+  assert.equal(wrong.reject.line, 'Not Sensors. The passenger rates the trip afterwards to score the taxi; it does not steer by it: a PERFORMANCE measure.');
+  assert.equal(agentPeas.reduce(s, { type: 'select', card: 'wheels' }).state.selected, null); // a robot card is not a taxi card
+  for (const [card, slot] of [['cameras', 'S'], ['gps', 'S'], ['steering', 'A'], ['pedals', 'A'], ['safe-arrival', 'P'], ['rating', 'P'], ['roads', 'E'], ['pedestrians', 'E']]) {
+    s = agentPeas.reduce(agentPeas.reduce(s, { type: 'select', card }).state, { type: 'place', slot }).state;
+  }
+  const d = full(agentPeas, s);
+  assert.deepEqual([d.sensors, d.actuators, d.performance, d.environment, d.placedCount, d.allPlaced],
+    [['cameras', 'gps'], ['steering', 'pedals'], ['safe-arrival', 'rating'], ['roads', 'pedestrians'], 8, true]);
+  assert.equal(agentPeas.reduce(s, { type: 'switchOn' }).state.on, false);
+  assert.deepEqual([agentPeas.init().agent, agentPeas.init({ agent: 'nope' }).agent], ['robot', 'robot']);
+});

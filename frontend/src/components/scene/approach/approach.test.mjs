@@ -67,6 +67,10 @@ const MC = { wh: 'sql.where_having', on: 'sql.join_no_on', pc: 'txn.partial_comm
 // the misconception it must fire (null = a wrong move with no misconception tag).
 const WRONG_MOVES = {
   // Phase 3: the changed examples.
+  'we-tr-ml-overfit': [[{ type: 'setT', value: 5, live: true }], null],
+  'pf-tr-ml-overfit': [[{ type: 'setT', value: 5, live: true }], null],
+  'we-tr-agent-peas': [[{ type: 'select', card: 'rating' }, { type: 'place', slot: 'S' }], null],
+  'pf-tr-agent-peas': [[{ type: 'select', card: 'rating' }, { type: 'place', slot: 'S' }], null],
   'we-tr-logic-trap': [[{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'imp' }], 'logic.quant_conn'],
   'pf-tr-logic-trap': [[{ type: 'setQuant', quant: 'exists' }, { type: 'setConn', conn: 'imp' }], 'logic.quant_conn'],
   'we-tr-srch-map': [[{ type: 'tapNode', node: 'S' }], null],
@@ -529,8 +533,10 @@ for (const topic of TOPICS) {
 // It runs on changed data (its own scene config), or, where the scene has one fixed map, on a new case of it.
 const TRANSFERS = {
   ai_search: ['ch-search-map', 'ch-search-run', 'ch-search-ucs'], ai_informed: ['ch-inf-fgh', 'ch-inf-guess', 'ch-inf-lie'],
-  ai_ml: ['ch-ml-boundary', 'ch-ml-metrics'], ai_agents: ['ch-agent-reflex', 'ch-agent-model'], ai_logic: ['ch-logic-props', 'ch-logic-quant', 'ch-logic-trap'],
+  ai_ml: ['ch-ml-boundary', 'ch-ml-metrics', 'ch-ml-overfit'], ai_agents: ['ch-agent-peas', 'ch-agent-reflex', 'ch-agent-model'], ai_logic: ['ch-logic-props', 'ch-logic-quant', 'ch-logic-trap'],
 };
+// Phase 4: the changed examples added to these chapters later (marked added_later, after every old step).
+const LATER = new Set(['ch-ml-overfit', 'ch-agent-peas']);
 for (const topic of TOPICS.filter((t) => TRANSFERS[t.name])) {
   const lesson = { scene: topic.scene, approaches: topic.approaches };
   test(`${topic.name}: the changed example is the last step of its chapters`, () => {
@@ -539,8 +545,10 @@ for (const topic of TOPICS.filter((t) => TRANSFERS[t.name])) {
       plan.chapters.forEach((ch, i) => {
         // Phase 4: a step added to a chapter later goes after every old step, the changed example too (Shreyas, 26 Dec).
         const old = ch.missions.filter((m) => !m.added_later);
-        const last = old.at(-1);
-        assert.ok(ch.missions.slice(ch.missions.indexOf(last) + 1).every((m) => m.added_later), `${ch.id}: an old step after a step added later`);
+        assert.ok(ch.missions.slice(ch.missions.indexOf(old.at(-1)) + 1).every((m) => m.added_later), `${ch.id}: an old step after a step added later`);
+        const later = LATER.has(topic.scene.chapters[i].id);
+        const last = later ? ch.missions.find((m) => m.transfer) : old.at(-1);
+        if (later) assert.ok(last && last.added_later && !old.some((m) => m.transfer), `${ch.id}: the changed example is one step, added later`);
         const want = TRANSFERS[topic.name].includes(topic.scene.chapters[i].id);
         assert.equal(Boolean(last.transfer), want, `${approach}${variant ? `/${variant}` : ''} ${ch.id}: transfer ${want ? 'missing' : 'unexpected'}`);
         if (!want) return;

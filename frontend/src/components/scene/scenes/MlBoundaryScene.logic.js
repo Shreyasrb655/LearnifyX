@@ -31,6 +31,16 @@ export const DATASETS = {
       [6.8, 6.8, 1], [3.2, 2.8, 0], [7.2, 8.2, 1], [4.4, 4.6, 0],
     ],
   },
+  // Phase 4, the changed example for overfitting: other emails, with one odd email on each side.
+  // A normal email at 7.6,5 among the spam and a spam at 2.4,3.2 among the normal ones; the new emails
+  // sit right next to those two.
+  odd: {
+    train: [
+      [6.5, 1.5, 1], [8, 3, 1], [9, 6, 1], [7, 8, 1], [6.2, 9, 1], [8.6, 8.6, 1], [7.6, 5, 0],
+      [1, 1, 0], [3, 2, 0], [2, 5, 0], [3.8, 7, 0], [1.5, 9, 0], [4, 4.2, 0], [2.4, 3.2, 1],
+    ],
+    test: [[7.2, 4.6, 1], [8, 5.4, 1], [2.8, 3.4, 0], [2, 2.8, 0], [8.2, 8, 1], [1.6, 7.6, 0], [6.8, 2.2, 1], [3.4, 6, 0]],
+  },
 };
 
 export const T_MIN = 0;
@@ -41,8 +51,8 @@ const init = (config = {}) => ({
   data: config.data ?? 'tilted',
   t: config.t ?? 2,
   tilt: config.tilt ?? 0,
-  model: 'line',          // line | memorize
-  showTest: false,
+  model: config.model === 'memorize' ? 'memorize' : 'line',   // line | memorize
+  showTest: Boolean(config.showTest),
   tapped: [],             // training point indexes the student tapped
   allowTilt: Boolean(config.allowTilt),
 });

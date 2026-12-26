@@ -32,6 +32,11 @@ export const SOLUTIONS = {
   'we-tr-ml-boundary': [A('setT', { value: 5, live: true })],
   'pf-tr-ml-boundary': [A('setT', { value: 5, live: true })],
   'we-tr-ml-metrics': [A('setT', { value: 7, live: true })],
+  // Phase 4: the changed example for overfitting starts on the memorizer.
+  'we-tr-ml-overfit': [A('setModel', { model: 'line' }), A('setT', { value: 5, live: true })],
+  'pf-tr-ml-overfit': [A('setModel', { model: 'line' }), A('setT', { value: 5, live: true })],
+  'we-tr-agent-peas': [['cameras', 'S'], ['gps', 'S'], ['steering', 'A'], ['pedals', 'A'], ['safe-arrival', 'P'], ['rating', 'P'], ['roads', 'E'], ['pedestrians', 'E']].flatMap(([card, slot]) => [A('select', { card }), A('place', { slot })]),
+  'pf-tr-agent-peas': [['cameras', 'S'], ['gps', 'S'], ['steering', 'A'], ['pedals', 'A'], ['safe-arrival', 'P'], ['rating', 'P'], ['roads', 'E'], ['pedestrians', 'E']].flatMap(([card, slot]) => [A('select', { card }), A('place', { slot })]),
   'pf-tr-ml-metrics': [A('setT', { value: 7, live: true })],
   'we-tr-agent-reflex': [A('run', { n: 20 })],
   'pf-tr-agent-reflex': [A('run', { n: 20 })],

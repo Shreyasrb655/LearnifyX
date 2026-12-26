@@ -6,7 +6,7 @@ import { sc, tint } from './sceneColors';
 
 // Introduction to Machine Learning: a spam filter over two features. Drag the boundary (or use the
 // arrow keys on its handle); everything right of the line is called spam. The confusion matrix and
-// the three metrics update live. config: { data, t, allowTilt, allowModel }
+// the three metrics update live. config: { data, t, allowTilt, allowModel, model, showTest }
 
 const X0 = 50;
 const X1 = 610;

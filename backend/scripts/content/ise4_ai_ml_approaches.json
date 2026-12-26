@@ -864,6 +864,77 @@
                     },
                     "concept_reveal": "Judge models on unseen data",
                     "from": "ml-12"
+                  },
+                  {
+                    "id": "we-tr-ml-overfit",
+                    "added_later": true,
+                    "goal": "New emails: pick the model that does best on emails it never saw.",
+                    "scene": {
+                      "kind": "ml_boundary",
+                      "config": {
+                        "data": "odd",
+                        "t": 3,
+                        "allowModel": true,
+                        "model": "memorize",
+                        "showTest": true
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "model",
+                          "op": "eq",
+                          "value": "line"
+                        },
+                        {
+                          "path": "testAccuracy",
+                          "op": "eq",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Other emails, with one odd email on each side. The memorizer gets every training email right. Look at the new ones.",
+                      "success": "The line misses the two odd training emails, 12 of 14, but gets all 8 new ones. The memorizer got only 4 of 8: it learned the two odd emails as rules.",
+                      "hint": "Tap Simple line, then drag the handle toward the middle."
+                    },
+                    "hint_target": "model-line",
+                    "demo": {
+                      "tap": "model-line"
+                    },
+                    "predict": {
+                      "prompt": "The memorizer is 100% right on these training emails. How many of the 8 new emails will it get right?",
+                      "chips": [
+                        {
+                          "id": "8",
+                          "label": "All 8"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        },
+                        {
+                          "id": "4",
+                          "label": "4"
+                        }
+                      ],
+                      "answer": "4"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "model",
+                          "op": "eq",
+                          "value": "memorize"
+                        },
+                        "line": "The memorizer is still on: 100% on training, 4 of 8 new emails. Try the simple line.",
+                        "highlight": [
+                          "model-line"
+                        ]
+                      }
+                    ],
+                    "arc": "predict",
+                    "transfer": true
                   }
                 ]
               }
@@ -1813,6 +1884,78 @@
                       "answer": "a",
                       "explain": "Simpler models don't bend around odd points."
                     }
+                  },
+                  {
+                    "id": "pf-tr-ml-overfit",
+                    "added_later": true,
+                    "goal": "Extra challenge: New emails: pick the model that does best on emails it never saw.",
+                    "scene": {
+                      "kind": "ml_boundary",
+                      "config": {
+                        "data": "odd",
+                        "t": 3,
+                        "allowModel": true,
+                        "model": "memorize",
+                        "showTest": true
+                      }
+                    },
+                    "success": {
+                      "all": [
+                        {
+                          "path": "model",
+                          "op": "eq",
+                          "value": "line"
+                        },
+                        {
+                          "path": "testAccuracy",
+                          "op": "eq",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "steve": {
+                      "start": "Extra challenge. Other emails, with one odd email on each side. The memorizer gets every training email right. Look at the new ones.",
+                      "success": "The line misses the two odd training emails, 12 of 14, but gets all 8 new ones. The memorizer got only 4 of 8: it learned the two odd emails as rules.",
+                      "hint": "Tap Simple line, then drag the handle toward the middle."
+                    },
+                    "hint_target": "model-line",
+                    "demo": {
+                      "tap": "model-line"
+                    },
+                    "predict": {
+                      "prompt": "The memorizer is 100% right on these training emails. How many of the 8 new emails will it get right?",
+                      "chips": [
+                        {
+                          "id": "8",
+                          "label": "All 8"
+                        },
+                        {
+                          "id": "6",
+                          "label": "6"
+                        },
+                        {
+                          "id": "4",
+                          "label": "4"
+                        }
+                      ],
+                      "answer": "4"
+                    },
+                    "wrong": [
+                      {
+                        "when": {
+                          "path": "model",
+                          "op": "eq",
+                          "value": "memorize"
+                        },
+                        "line": "The memorizer is still on: 100% on training, 4 of 8 new emails. Try the simple line.",
+                        "highlight": [
+                          "model-line"
+                        ]
+                      }
+                    ],
+                    "arc": "predict",
+                    "transfer": true,
+                    "extra": true
                   }
                 ]
               }

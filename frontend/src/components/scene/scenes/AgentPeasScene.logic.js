@@ -15,7 +15,17 @@ export const CARDS = [
   { id: 'room', label: 'Rooms, dust and dirt', slot: 'E' },
   { id: 'furniture', label: 'Furniture and walls', slot: 'E' },
 ];
-const byId = Object.fromEntries(CARDS.map((c) => [c.id, c]));
+// Phase 4, the changed example: the same four slots for a self-driving taxi (config.agent 'taxi').
+export const TAXI_CARDS = [
+  { id: 'cameras', label: 'Cameras', slot: 'S' },
+  { id: 'gps', label: 'GPS', slot: 'S' },
+  { id: 'steering', label: 'Steering', slot: 'A' },
+  { id: 'pedals', label: 'Brake and accelerator', slot: 'A' },
+  { id: 'safe-arrival', label: 'Safe arrival on time', slot: 'P' },
+  { id: 'rating', label: 'Passenger rating', slot: 'P' },
+  { id: 'roads', label: 'Roads and traffic', slot: 'E' },
+  { id: 'pedestrians', label: 'Pedestrians and weather', slot: 'E' },
+];
 
 const WHY = {
   'dirt-sensor': 'A dirt sensor tells the robot something: that\'s a SENSOR.',
@@ -26,27 +36,41 @@ const WHY = {
   battery: 'Battery used is part of how we score the robot: a PERFORMANCE measure.',
   room: 'The rooms and their dirt are the world the robot lives in: ENVIRONMENT.',
   furniture: 'Furniture is part of the world the robot moves through: ENVIRONMENT, even though it bumps into it.',
+  cameras: 'Cameras tell the taxi what is around it: a SENSOR.',
+  gps: 'GPS tells the taxi where it is: a SENSOR.',
+  steering: 'Steering changes where the taxi goes: an ACTUATOR.',
+  pedals: 'Brake and accelerator change its speed: an ACTUATOR.',
+  'safe-arrival': 'Arriving safely and on time is how WE judge the taxi: the PERFORMANCE measure.',
+  rating: 'The passenger rates the trip afterwards to score the taxi; it does not steer by it: a PERFORMANCE measure.',
+  roads: 'Roads and traffic are the world the taxi drives in: ENVIRONMENT.',
+  pedestrians: 'Pedestrians and weather are part of the world it must cope with: ENVIRONMENT.',
 };
 
-const init = () => ({ placed: {}, selected: null, on: false });
+export const AGENTS = { robot: CARDS, taxi: TAXI_CARDS };
+export const cardsOf = (s) => AGENTS[s.agent] ?? CARDS;
+const findCard = (s, id) => cardsOf(s).find((c) => c.id === id);
+
+const init = (config = {}) => ({ agent: AGENTS[config.agent] ? config.agent : 'robot', placed: {}, selected: null, on: false });
 
 function reduce(state, action) {
   switch (action.type) {
     case 'select': {
-      if (!byId[action.card] || state.placed[action.card]) return { state };
+      if (!findCard(state, action.card) || state.placed[action.card]) return { state };
       return { state: { ...state, selected: state.selected === action.card ? null : action.card } };
     }
     case 'place': {
       const card = action.card ?? state.selected;
-      if (!card || !byId[card] || !SLOTS.includes(action.slot)) {
+      const c = card && findCard(state, card);
+      if (!c || !SLOTS.includes(action.slot)) {
         return { state, reject: card ? undefined : { line: 'Pick a card first, then tap the slot it belongs in.', highlight: ['cards'] } };
       }
-      if (byId[card].slot !== action.slot) {
-        return { state: { ...state, selected: null }, reject: { line: `Not ${SLOT_NAME[action.slot]}. ${WHY[card]}`, highlight: [`slot-${byId[card].slot}`] } };
+      if (c.slot !== action.slot) {
+        return { state: { ...state, selected: null }, reject: { line: `Not ${SLOT_NAME[action.slot]}. ${WHY[card]}`, highlight: [`slot-${c.slot}`] } };
       }
       return { state: { ...state, placed: { ...state.placed, [card]: action.slot }, selected: null }, ok: true };
     }
     case 'switchOn': {
+      if (state.agent !== 'robot') return { state };
       const missing = CARDS.filter((c) => !state.placed[c.id]);
       if (missing.length) return { state, reject: { line: `The robot isn't fully described yet: ${missing.length} card${missing.length === 1 ? '' : 's'} still to place.`, highlight: ['cards'] } };
       return { state: { ...state, on: true } };
@@ -57,20 +81,24 @@ function reduce(state, action) {
 }
 
 function derive(s) {
-  const inSlot = (slot) => CARDS.filter((c) => s.placed[c.id] === slot).map((c) => c.id);
+  const cards = cardsOf(s);
+  const inSlot = (slot) => cards.filter((c) => s.placed[c.id] === slot).map((c) => c.id);
   return {
+    cards,
+    performance: inSlot('P'),
+    environment: inSlot('E'),
     sensors: inSlot('S'),
     actuators: inSlot('A'),
     sensorsOk: inSlot('S').length === 2,
     actuatorsOk: inSlot('A').length === 2,
     placedCount: Object.keys(s.placed).length,
-    allPlaced: Object.keys(s.placed).length === CARDS.length,
+    allPlaced: Object.keys(s.placed).length === cards.length,
   };
 }
 
 function narrate(action, prev, next) {
   if (action.type === 'place' && next.placedCount > prev.placedCount) {
-    const card = CARDS.find((c) => next.placed[c.id] && !prev.placed[c.id]);
+    const card = next.cards.find((c) => next.placed[c.id] && !prev.placed[c.id]);
     return card ? `${card.label}: ${SLOT_NAME[next.placed[card.id]]}.` : null;
   }
   return null;

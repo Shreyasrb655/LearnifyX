@@ -1,13 +1,15 @@
 import { Bot, Power } from 'lucide-react';
 import { ToolButton } from './sceneUi';
-import { CARDS, SLOTS, SLOT_NAME } from './AgentPeasScene.logic';
+import { SLOTS, SLOT_NAME } from './AgentPeasScene.logic';
 
 // Intelligent Agents ch1 "PEAS": tap a card, then the slot it belongs in. Once all eight are placed,
 // switch the robot on: the room goes dark except the one square its dirt sensor can read.
+// config.agent 'taxi' (Phase 4): the same slots for a self-driving taxi, with no switch.
 
 const SLOT_TONE = { P: 'border-scene-frontier/60', E: 'border-scene-done/50', A: 'border-scene-active/60', S: 'border-scene-special/60' };
 
 function AgentPeasScene({ state, derived, dispatch }) {
+  const CARDS = derived.cards;
   const free = CARDS.filter((c) => !state.placed[c.id]);
   return (
     <div className="space-y-4">
@@ -40,7 +42,7 @@ function AgentPeasScene({ state, derived, dispatch }) {
       </div>
 
       <div className="flex flex-wrap items-start gap-4">
-        <ToolButton id="btn-on" active={state.on} onClick={() => dispatch({ type: 'switchOn' })}><Power className="h-4 w-4" /> Switch the robot on</ToolButton>
+        {state.agent === 'robot' && <ToolButton id="btn-on" active={state.on} onClick={() => dispatch({ type: 'switchOn' })}><Power className="h-4 w-4" /> Switch the robot on</ToolButton>}
         <span className="text-sm text-scene-ink-soft self-center">{derived.placedCount} of {CARDS.length} cards placed</span>
       </div>
 
