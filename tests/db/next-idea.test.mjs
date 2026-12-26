@@ -12,7 +12,7 @@ before(async () => {
   s = await openServices('nextidea'); db = s.db; useDb(db);
   const dir = path.join(BACKEND, 'scripts/content');
   for (const k of ['dbms', 'ai']) assert.equal((await s.script('load_content.mjs', [path.join(dir, `ise4_${k}.json`)])).code, 0);
-  for (const k of ['dbms_sql', 'dbms_transactions', 'ai_search']) for (const f of ['scene', 'approaches']) { const r = await s.script('load_content.mjs', [path.join(dir, `ise4_${k}_${f}.json`)]); assert.equal(r.code, 0, r.out); }
+  for (const k of ['dbms_sql', 'dbms_normalization', 'dbms_transactions', 'ai_search']) for (const f of ['scene', 'approaches']) { const r = await s.script('load_content.mjs', [path.join(dir, `ise4_${k}_${f}.json`)]); assert.equal(r.code, 0, r.out); }
   P = await import('../../backend/src/services/personalise/personaliseService.js');
 });
 after(() => s?.drop());
@@ -141,6 +141,14 @@ test('P2-02: an ordering mistake ends with a right answer or a right check; prac
   await step(u, SQL, drill, { approach: 'recap_drill' }); r = await next(u); assert.equal(r.state['ch-order'], 'shown', 'a right check without help');
   const v = await person(db); await sqlTest(v, { 'sql-1': ASC }); await later(v); await sqlTest(v); r = await next(v);
   assert.deepEqual([three(r), r.next.idea], [['shown', 'shown', 'shown', 'new'], 'ch-tables'], 'the mistake is gone; one right query does not show the whole idea');
+});
+
+test('the topic test on normalization with only the BCNF task wrong: 3NF was right and stays right', async () => {
+  const NORM = 43; const [[t]] = await db.query('SELECT name FROM topics WHERE id = ?', [NORM]); assert.equal(t.name, 'Normalization');
+  for (const [right, state] of [[['norm-1', 'norm-2'], 'shown'], [['norm-1', 'norm-3'], 'needs_work'], [['norm-1', 'norm-2', 'norm-3'], 'shown']]) {
+    const u = await person(db); await topicTest(u, { right, topic: NORM }); const r = await next(u, NORM); assert.deepEqual([r.state['ch-2nf'], r.state['ch-3nf']], ['shown', state], right.join());
+    if (right.length === 2) assert.equal(r.next.idea, state === 'shown' ? 'ch-1nf' : 'ch-3nf');
+  }
 });
 
 test('P2-02: an old or broken record of the marking is read as before: the idea of the task', async () => {

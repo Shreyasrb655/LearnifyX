@@ -186,3 +186,24 @@ test('P2-01: Replay after the end goes on with the second chapter and takes noth
   await page.getByTestId('recap-replay').click(); await play(page, first); await expect(page.getByTestId('next-chapter')).toContainText('Second normal form', { timeout: 20000 }); await expect(page.getByTestId('lesson-xp')).toHaveText('120');
   expect((await record(page, u, t)).chapters).toEqual(['ch-1nf', 'ch-2nf', 'ch-3nf']); w.check(); await ctx.close();
 });
+
+test('a refresh after going on from a linked chapter opens the chapter the student is in, not the link again; Back and Forward keep the place', async ({ browser }) => {
+  const { u, t, ctx, page, w } = await withRecord(browser); await page.goto(`/topics/${t}?chapter=ch-3nf`); await play(page, third.slice(0, 1)); await expect(lesson(page)).toHaveAttribute('data-mission', '3nf-2', { timeout: 20000 });
+  await page.goBack(); await expect(page).toHaveURL(/dashboard/); await page.goForward(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-3nf', { timeout: 20000 }); await play(page, third);
+  await page.getByTestId('next-chapter').click({ timeout: 20000 }); await play(page, first.slice(0, 2)); await expect(lesson(page)).toHaveAttribute('data-mission', '1nf-3', { timeout: 20000 });
+  await page.reload(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf', { timeout: 20000 }); await expect(page).toHaveURL(new RegExp(`/topics/${t}$`));
+  const p = await record(page, u, t); expect([p.chapters, p.xp]).toEqual([['ch-3nf'], 60]); w.check(); await ctx.close();
+});
+
+test('the same lesson in two tabs: a chapter finished in one is not lost by the other', async ({ browser }) => {
+  const { u, t, ctx, page, w } = await withRecord(browser); await page.goto(`/topics/${t}`); const two = await ctx.newPage(); await two.goto(`/topics/${t}?chapter=ch-3nf`);
+  await play(page, first); await expect(page.getByTestId('chapter-end')).toBeVisible({ timeout: 20000 }); await play(two, third); await expect(two.getByTestId('chapter-end')).toBeVisible({ timeout: 20000 });
+  const p = await record(page, u, t); expect([[...p.chapters].sort(), p.xp]).toEqual([['ch-1nf', 'ch-3nf'], 80]); await two.reload(); await expect(two.getByTestId('lesson-xp')).toHaveText('80'); w.check(); await ctx.close();
+});
+
+test('another way of teaching, chosen after going on from a linked chapter, opens at its own place, not at the link again', async ({ browser }) => {
+  const { t, ctx, page, w } = await withRecord(browser); await page.goto(`/topics/${t}?chapter=ch-3nf`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-3nf');
+  await page.getByTestId('chapter-menu').click(); await page.getByTestId('chapter-item-0').click(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf');
+  await page.getByTestId('approach-switch').click(); await page.getByTestId('approach-item-story').click();
+  await expect(lesson(page)).toHaveAttribute('data-approach', 'story'); await expect(lesson(page)).toHaveAttribute('data-chapter', 'st-ch-1nf'); w.check(); await ctx.close();
+});

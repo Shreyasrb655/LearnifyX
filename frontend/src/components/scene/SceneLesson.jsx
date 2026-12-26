@@ -8,7 +8,7 @@ import SteveChatPanel from '../steve/SteveChatPanel';
 import { MasteryBadge } from '../assessment/MasteryBadge';
 import { SCENES } from './scenes/registry';
 import { usableChapters } from './engine/usableChapters';
-import { chapterAfter, chaptersLeft, EMPTY, isFinished, loadSceneProgress, placeOf, saveSceneProgress, sceneId, withChapter } from './engine/sceneProgress';
+import { chapterAfter, chaptersLeft, EMPTY, isFinished, loadSceneProgress, placeOf, saveSceneProgress, sceneId, withChapter, XP_PER_MISSION } from './engine/sceneProgress';
 import { useSteveVoice } from './engine/useSteveVoice';
 import { useMediaQuery } from './engine/useMediaQuery';
 import SceneOverlay from './engine/SceneOverlay';
@@ -38,7 +38,6 @@ import WatchOption from '../videos/WatchOption';
 // approach choice for the header and the event callbacks (missions, misconceptions) for the profile.
 // startAt: open at this chapter (a link to one idea). plan.check: "Check yourself", which is not saved as lesson progress.
 
-const XP_PER_MISSION = 10;
 const IDLE_HINT_MS = 8000;
 const IDLE_DEMO_MS = 10000;
 const LIVE_SETTLE_MS = 700;
@@ -95,7 +94,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     // A link to one chapter opens it in the menu too, but the student's own place stays where it was.
     return { ...p, maxChapter: Math.max(p.maxChapter ?? 0, p.chapter, startAt ?? 0) };
   });
-  useEffect(() => { if (!check) saveSceneProgress(progressId, progress); }, [check, progressId, progress]);
+  useEffect(() => { if (!check) saveSceneProgress(progressId, progress, chapters); }, [check, progressId, progress, chapters]);
   const finished = isFinished(progress, chapters);
   // Replay from the end of the topic: chapter after chapter again, although nothing is missing.
   const replay = useRef(false);
@@ -237,6 +236,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     liveBase.current = null;
     snapshotChapter();
     if (live.current.view.phase === 'topic_end') replay.current = fresh;
+    // Opened by a link to one chapter and going on with another: from now on a refresh opens the student's place, not the link again.
+    if (startAt != null && i !== startAt) { const url = new URL(window.location.href); url.searchParams.delete('chapter'); window.history.replaceState(window.history.state, '', url); personalRef.current?.onLeftLink?.(); }
     if (fresh) { // from here on everything is played again: nothing counts as done already, and a drill asks all its questions
       const again = chapters.slice(i).flatMap((c) => c.missions.map((m) => m.id));
       for (const k of Object.keys(chapterSnaps.current)) if (Number(k) >= i) delete chapterSnaps.current[k];
@@ -268,7 +269,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     setProgress((p) => ({ ...p, chapter: Math.max(p.chapter ?? 0, i), maxChapter: Math.max(p.maxChapter ?? 0, i) }));
     setChapterMenu(false);
     markActivity();
-  }, [chapters, markActivity, snapshotChapter, resetStreak]);
+  }, [chapters, markActivity, snapshotChapter, resetStreak, startAt]);
 
   /** Chapter menu pick: locked chapters and the current one do nothing. */
   const pickChapter = useCallback((i) => {

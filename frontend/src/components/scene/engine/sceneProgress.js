@@ -7,6 +7,7 @@
 // id: sceneId(user, topic). The student is part of it: two students on one computer each have their own place.
 const keyFor = (id) => `learnifyx.scene.${id}`;
 export const sceneId = (userId, topicId) => `u${userId ?? 'anon'}.${topicId}`;
+export const XP_PER_MISSION = 10;
 export const EMPTY = { chapter: 0, mission: 0, done: [], chapters: [], concepts: [], xp: 0 };
 
 /** The chapters of this plan that were not played to their end yet, in the order of the lesson. */
@@ -48,9 +49,24 @@ export function loadSceneProgress(id, chapters) {
   }
 }
 
-export function saveSceneProgress(id, progress) {
+/** Two tabs with the same lesson: what the other one finished meanwhile stays. Story panels and recap slides give no XP. */
+export function mergeProgress(mine, kept, chapters = []) {
+  const free = new Set(chapters.flatMap((c) => c.missions).filter((m) => m.kind === 'panels' || m.kind === 'summary').map((m) => m.id));
+  if (!kept || typeof kept !== 'object') return mine;
+  const both = (key) => [...new Set([...(Array.isArray(mine[key]) ? mine[key] : []), ...(Array.isArray(kept[key]) ? kept[key] : [])])];
+  const has = (c) => mine.concepts.some((x) => x.chapter === c.chapter && x.label === c.label);
+  const done = both('done');
+  return {
+    ...mine, done, chapters: both('chapters'), concepts: [...mine.concepts, ...(Array.isArray(kept.concepts) ? kept.concepts : []).filter((c) => c && !has(c))],
+    maxChapter: Math.max(mine.maxChapter ?? 0, kept.maxChapter ?? 0), xp: mine.xp + XP_PER_MISSION * done.filter((m) => !mine.done.includes(m) && !free.has(m)).length,
+  };
+}
+
+export function saveSceneProgress(id, progress, chapters) {
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(keyFor(id)) ?? 'null'); } catch { /* broken: this one takes its place */ }
   try {
-    localStorage.setItem(keyFor(id), JSON.stringify(progress));
+    localStorage.setItem(keyFor(id), JSON.stringify(mergeProgress(progress, kept, chapters)));
   } catch {
     /* not remembered */
   }

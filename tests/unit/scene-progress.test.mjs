@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
-import { chapterAfter, chaptersLeft, EMPTY, isFinished, loadSceneProgress, placeOf, saveSceneProgress, sceneId, withChapter } from '../../frontend/src/components/scene/engine/sceneProgress.js';
+import { chapterAfter, chaptersLeft, EMPTY, isFinished, loadSceneProgress, mergeProgress, placeOf, saveSceneProgress, sceneId, withChapter } from '../../frontend/src/components/scene/engine/sceneProgress.js';
 import { APPROACH_ORDER, buildPlan } from '../../frontend/src/components/scene/approach/approachPlan.js';
 
 const store = new Map(); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
@@ -57,4 +57,22 @@ test('each student and each approach has a record of its own', () => {
   const c = norm(); const [a, b] = [sceneId(1, 43), sceneId(2, 43)];
   saveSceneProgress(a, withChapter(withChapter(EMPTY, 'ch-1nf'), 'ch-3nf')); assert.deepEqual(loadSceneProgress(b, c), { ...EMPTY }); saveSceneProgress(b, withChapter(EMPTY, 'ch-2nf'));
   assert.deepEqual([loadSceneProgress(a, c).chapters, loadSceneProgress(b, c).chapters, loadSceneProgress(`${a}.story`, c).chapters], [['ch-1nf', 'ch-3nf'], ['ch-2nf'], []]);
+});
+
+test('two tabs with the same lesson: what the other one finished stays, XP counts each mission once, a broken record is replaced', () => {
+  const id = sceneId(7, 43); const chapters = norm(); store.clear(); const ids = (i) => chapters[i].missions.map((m) => m.id); const xp = (n) => n * 10;
+  const tab = (i) => ({ ...withChapter(EMPTY, chapters[i].id), chapter: i, maxChapter: i, done: ids(i), xp: xp(ids(i).length), concepts: [{ chapter: chapters[i].id, label: `c${i}` }] });
+  saveSceneProgress(id, tab(0)); saveSceneProgress(id, tab(2)); saveSceneProgress(id, tab(2)); const p = loadSceneProgress(id, chapters);
+  assert.deepEqual([[...p.chapters].sort(), p.done.length, p.xp, p.maxChapter, p.concepts.length], [[chapters[0].id, chapters[2].id].sort(), 8, 80, 2, 2]); assert.equal(isFinished(p, chapters), false);
+  assert.equal(mergeProgress(tab(1), null).xp, 40); store.set(`learnifyx.scene.${id}`, '{broken'); saveSceneProgress(id, tab(1)); assert.deepEqual(loadSceneProgress(id, chapters).chapters, [chapters[1].id]); store.clear();
+});
+
+test('two tabs: story panels and recap slides give no lesson XP, so the other tab\'s do not either', () => {
+  for (const a of ['story', 'recap_drill', 'worked_example']) {
+    const id = sceneId(8, 43); const chapters = norm(a); store.clear(); const xp = (ms) => 10 * ms.filter((m) => !['panels', 'summary'].includes(m.kind)).length;
+    const tab = (c) => ({ ...withChapter(EMPTY, c.id), done: c.missions.map((m) => m.id), xp: xp(c.missions) });
+    saveSceneProgress(id, tab(chapters[0]), chapters); saveSceneProgress(id, tab(chapters[1]), chapters);
+    assert.equal(loadSceneProgress(id, chapters).xp, xp([...chapters[0].missions, ...chapters[1].missions]), a);
+  }
+  store.clear();
 });
