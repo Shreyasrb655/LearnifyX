@@ -1,0 +1,60 @@
+// How far a student is in a lesson (frontend/src/components/scene/engine/sceneProgress.js), with the real lessons: P2-01.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from '../lib/env.mjs';
+import { chapterAfter, chaptersLeft, EMPTY, isFinished, loadSceneProgress, placeOf, saveSceneProgress, sceneId, withChapter } from '../../frontend/src/components/scene/engine/sceneProgress.js';
+import { APPROACH_ORDER, buildPlan } from '../../frontend/src/components/scene/approach/approachPlan.js';
+
+const store = new Map(); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+const dir = path.join(ROOT, 'backend/scripts/content'); const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).topics[0];
+const LESSONS = fs.readdirSync(dir).filter((f) => /^ise4_.*_scene\.json$/.test(f)).map((f) => { const s = read(f); return { name: s.name, scene: s.scene, approaches: read(f.replace('_scene', '_approaches')).approaches }; });
+const SCENES = new Proxy({}, { get: () => ({}) });
+const PLANS = LESSONS.flatMap((l) => APPROACH_ORDER.map((a) => ({ name: `${l.name} ${a}`, chapters: buildPlan(l, a, SCENES).chapters })));
+const norm = (a = 'discovery') => PLANS.find((p) => p.name === `Normalization ${a}`).chapters;
+/** Plays these chapters (by place) to their end: after each one, the place of the next chapter (-1: the topic is finished). */
+const played = (chapters, order, p = EMPTY) => order.map((i) => { p = withChapter(p, chapters[i].id); return chapterAfter(p, chapters, i); });
+const orders = (n) => (n === 0 ? [[]] : orders(n - 1).flatMap((o) => Array.from({ length: n }, (_, i) => [...o.slice(0, i), n - 1, ...o.slice(i)])));
+
+test('every lesson, every approach: the topic is finished when every chapter was played, in any order, and not one earlier', () => {
+  for (const { name, chapters } of PLANS) {
+    for (const o of chapters.length <= 4 ? orders(chapters.length) : [[...chapters.keys()], [...chapters.keys()].reverse()]) {
+      const next = played(chapters, o); assert.equal(next.at(-1), -1, name);
+      next.slice(0, -1).forEach((n, k) => assert.equal(n, Math.min(...o.slice(k + 1)), `${name}: after ${o.slice(0, k + 1)}`));
+    }
+  }
+});
+
+test('only the last or the middle chapter, the same chapter twice, a lesson of one chapter', () => {
+  const c = norm(); assert.deepEqual([played(c, [2]), played(c, [1]), played(c, [2, 2]), played(c, [1, 0, 2])], [[0], [0], [0, 0], [0, 2, -1]]);
+  assert.equal(withChapter(withChapter(EMPTY, 'ch-3nf'), 'ch-3nf').chapters.length, 1); assert.deepEqual(played(c.slice(0, 1), [0]), [-1]);
+  assert.deepEqual(chaptersLeft(withChapter(EMPTY, 'ch-3nf'), c).map((x) => x.id), ['ch-1nf', 'ch-2nf']);
+});
+
+test('a replay goes chapter by chapter to the end, although nothing is missing', () => {
+  const c = norm(); const all = c.reduce((p, x) => withChapter(p, x.id), EMPTY);
+  assert.deepEqual([0, 1, 2].map((i) => chapterAfter(all, c, i, { replay: true })), [1, 2, -1]); assert.ok(isFinished(all, c));
+});
+
+test('the lesson opens at the student\'s own place; when that chapter is done, at the first one that is missing', () => {
+  const c = norm(); const at = (chapter, ...ids) => placeOf({ ...EMPTY, chapter, chapters: ids }, c);
+  assert.deepEqual([at(0), at(0, 'ch-3nf'), at(1, 'ch-1nf'), at(0, 'ch-1nf'), at(2, 'ch-3nf'), at(1, 'ch-1nf', 'ch-2nf')], [0, 0, 1, 1, 0, 2]);
+});
+
+test('a record from before counts what its missions prove, never its "finished"; theory that may be skipped is not needed', () => {
+  const load = (chapters, raw) => { store.set('learnifyx.scene.x', typeof raw === 'string' ? raw : JSON.stringify(raw)); return loadSceneProgress('x', chapters); };
+  const ids = (cs) => cs.flatMap((x) => x.missions.map((m) => m.id)); const c = norm();
+  const wrong = load(c, { chapter: 2, done: ids([c[2]]), xp: 40, finished: true }); assert.deepEqual([wrong.chapters, wrong.xp, isFinished(wrong, c), placeOf(wrong, c), 'finished' in wrong], [['ch-3nf'], 40, false, 0, false]);
+  assert.equal(isFinished(load(c, { chapter: 2, done: ids(c), finished: true }), c), true); assert.deepEqual(load(c, { done: ids(c).slice(0, 3), finished: true }).chapters, []);
+  const pf = norm('problem_first'); assert.deepEqual(load(pf, { done: ['pf-1nf-4', 'pf-1nf-3'] }).chapters, ['pf-ch-1nf']); assert.deepEqual(load(pf, { done: ['pf-1nf-1', 'pf-1nf-2'] }).chapters, []);
+  const we = norm('worked_example'); assert.deepEqual(load(we, { done: ids([we[1]]) }).chapters, ['we-ch-2nf']);
+  assert.deepEqual(load(c, { chapter: 2, done: ids(c), chapters: ['ch-1nf'] }).chapters, ['ch-1nf'], 'a new record says it itself');
+  for (const raw of ['', 'null', '{', '7', '{"done":3,"chapters":"x"}']) assert.deepEqual(load(c, raw).chapters, [], raw);
+});
+
+test('each student and each approach has a record of its own', () => {
+  const c = norm(); const [a, b] = [sceneId(1, 43), sceneId(2, 43)];
+  saveSceneProgress(a, withChapter(withChapter(EMPTY, 'ch-1nf'), 'ch-3nf')); assert.deepEqual(loadSceneProgress(b, c), { ...EMPTY }); saveSceneProgress(b, withChapter(EMPTY, 'ch-2nf'));
+  assert.deepEqual([loadSceneProgress(a, c).chapters, loadSceneProgress(b, c).chapters, loadSceneProgress(`${a}.story`, c).chapters], [['ch-1nf', 'ch-3nf'], ['ch-2nf'], []]);
+});

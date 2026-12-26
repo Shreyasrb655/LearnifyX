@@ -60,6 +60,7 @@ for (const width of [390, 1366]) test(`a topic without a topic test: "Check your
     }
     return 'on';
   }, { timeout: 120000, intervals: [250] }).toBe('end');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('learnifyx.scene.')))).toEqual([]); // a check is no lesson progress
   const box = page.getByTestId('next-steps'); await expect(box).toHaveAttribute('data-idea', 'ch-interleave'); await expect(page.getByTestId('idea-ch-acid')).toHaveAttribute('data-state', 'shown');
   await expect(page.getByTestId('next-reason')).toContainText('You missed a question on'); await fits(page, width);
   await page.getByTestId('recap-replay').click(); await expect(page.getByTestId('drill-card')).toHaveAttribute('data-question', all[0].id); await expect(page.getByTestId('drill-progress')).toContainText('0 of'); // "Check again" asks everything again
@@ -110,4 +111,78 @@ test('no page offers a topic test for a topic that has none', async ({ browser }
     const n = await page.locator(`a[href="/assessments/topic/${t}"]`).count(); expect(n > 0, `topic ${t}`).toBe(has.has(String(t)));
   }
   await ctx.close();
+});
+
+// ---------- P2-01: one chapter finished is not the whole topic ----------
+const NORM = async () => (await db().query("SELECT id FROM topics WHERE name = 'Normalization'"))[0][0].id;
+const tap = (page, id) => page.locator(`[data-scene-id="${id}"]`).first().click();
+const PLAY = {
+  '1nf-1': ['cell-phones-A1', 'cell-phones-A3'], '1nf-2': ['split-btn'], '1nf-3': ['nf-key-order_id', 'nf-key-phone'], '1nf-4': ['chip:One', 'add-phone'],
+  '3nf-1': ['nf3-row-T1', 'nf3-row-T2'], '3nf-2': ['arrow-usn-dept', 'arrow-dept-name'], '3nf-3': ['update-hod'], '3nf-4': ['chip:One', 'split-3nf'],
+};
+/** Plays these missions of the discovery lesson with the mouse. */
+async function play(page, missions) {
+  for (const m of missions) {
+    await expect(lesson(page)).toHaveAttribute('data-mission', m, { timeout: 20000 }); await expect(lesson(page)).toHaveAttribute('data-phase', 'mission');
+    for (const x of PLAY[m]) if (x.startsWith('chip:')) await page.getByRole('button', { name: x.slice(5), exact: true }).first().click(); else await tap(page, x);
+  }
+}
+const third = ['3nf-1', '3nf-2', '3nf-3', '3nf-4']; const first = ['1nf-1', '1nf-2', '1nf-3', '1nf-4'];
+const record = (page, u, t) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `learnifyx.scene.u${u.id}.${t}`);
+
+for (const width of [390, 1366]) test(`P2-01: the last chapter, opened from "What to do next", finishes that chapter only, ${width} px`, async ({ browser }) => {
+  const u = await student({ cleared: false }); const t = await NORM();
+  const at = await ok('POST', '/assessments/evaluation/start', { token: u.token }); const keys = await Promise.all(at.questions.map((q) => keyOf(q.question_id))); expect(keys).toContain('norm-e2');
+  await ok('POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(at.questions, (i) => keys[i] !== 'norm-e2') } });
+  await ok('PUT', `/personalise/topics/${t}/approach`, { token: u.token, body: { approach: 'discovery' } });
+  const got = await ok('GET', `/personalise/topics/${t}/next`, { token: u.token }); expect([got.next.kind, got.next.title]).toEqual(['practise', 'Third normal form']);
+  const { ctx, page, w } = await open(browser, u, width); await page.goto(`/topics/${t}?chapter=${got.next.idea}`); await play(page, third.slice(0, 1));
+  await expect(lesson(page)).toHaveAttribute('data-mission', '3nf-2', { timeout: 20000 }); await page.reload(); await play(page, third); // a refresh in the middle
+  await expect(page.getByTestId('chapter-end')).toBeVisible({ timeout: 20000 }); await expect(page.getByTestId('topic-end')).toHaveCount(0);
+  await expect(page.getByTestId('chapters-left')).toContainText('First normal form'); await expect(page.getByTestId('chapters-left')).toContainText('Second normal form'); await expect(page.getByTestId('next-chapter')).toContainText('First normal form'); await fits(page, width);
+  // Leave, and open the topic again: not complete, and at the place the student had.
+  await page.goto('/dashboard'); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf'); await expect(lesson(page)).toHaveAttribute('data-phase', 'mission');
+  const p = await record(page, u, t); expect([p.chapters, p.chapter, p.finished, p.xp]).toEqual([['ch-3nf'], 0, undefined, 40]);
+  const now = await ok('GET', `/personalise/topics/${t}/next`, { token: u.token }); expect(now.ideas.map((x) => x.state)[2]).toBe('practised');
+  if (width > 1000) { // the first chapter, played on: the second is next, not the end; then another student on this computer
+    await play(page, first); await expect(page.getByTestId('next-chapter')).toContainText('Second normal form', { timeout: 20000 }); await page.getByTestId('next-chapter').click(); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-2nf');
+    expect((await record(page, u, t)).chapters).toEqual(['ch-3nf', 'ch-1nf']); const b = await student(); await ok('PUT', `/personalise/topics/${t}/approach`, { token: b.token, body: { approach: 'discovery' } });
+    const as = (x) => page.evaluate(([k, d]) => { localStorage.setItem('token', k); if (d) localStorage.setItem('lx_device_id', d); }, [x.token, x.device_id ?? null]);
+    await as(b); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf'); await expect(page.getByTestId('lesson-xp')).toHaveText('0');
+    await as(u); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-2nf'); await expect(page.getByTestId('lesson-xp')).toHaveText('80');
+  }
+  w.check(); await ctx.close();
+});
+
+/** The Normalization lesson in discovery, and put(record): what this browser remembers of it. */
+async function withRecord(browser) {
+  const u = await student(); const t = await NORM(); await ok('PUT', `/personalise/topics/${t}/approach`, { token: u.token, body: { approach: 'discovery' } });
+  const { ctx, page, w } = await open(browser, u); await page.goto('/dashboard');
+  const put = (done, over = {}) => page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [`learnifyx.scene.u${u.id}.${t}`, { chapter: 2, mission: 0, done, concepts: [], xp: done.length * 10, finished: true, maxChapter: 2, ...over }]);
+  return { u, t, ctx, page, w, put };
+}
+const second = ['2nf-1', '2nf-2', '2nf-3', '2nf-4'];
+
+test('P2-01: an old record counts what was done, not its "finished"; a check and an unknown chapter change nothing', async ({ browser }) => {
+  const { u, t, ctx, page, w, put } = await withRecord(browser);
+  await put(third); await page.goto(`/topics/${t}`); await expect(lesson(page)).toHaveAttribute('data-chapter', 'ch-1nf'); await expect(lesson(page)).toHaveAttribute('data-phase', 'mission');
+  await put([...first, ...second, ...third]); await page.goto(`/topics/${t}`); await expect(page.getByTestId('topic-end')).toBeVisible();
+  const before = await record(page, u, t); expect(before.chapters).toEqual(['ch-1nf', 'ch-2nf', 'ch-3nf']);
+  await page.goto(`/topics/${t}?check=1`); await expect(page.getByTestId('check-bar')).toBeVisible(); expect(await record(page, u, t)).toEqual(before);
+  await page.goto(`/topics/${t}?chapter=no-such`); await expect(page.getByTestId('topic-end')).toBeVisible(); w.check(); await ctx.close();
+});
+
+const end = async (page) => { await expect(page.getByTestId('topic-end')).toBeVisible({ timeout: 20000 }); await expect(page.getByTestId('recap-xp')).toHaveText('+120'); };
+
+test('P2-01: the last missing chapter completes the topic; played again from the menu it gives no XP twice', async ({ browser }) => {
+  const { t, ctx, page, w, put } = await withRecord(browser);
+  await put([...first, ...second], { finished: false }); await page.goto(`/topics/${t}?chapter=ch-3nf`); await play(page, third); await end(page);
+  await page.getByTestId('chapter-menu').click(); await page.getByTestId('chapter-item-2').click(); await expect(lesson(page)).toHaveAttribute('data-phase', 'mission'); await play(page, third); await end(page);
+  w.check(); await ctx.close();
+});
+
+test('P2-01: Replay after the end goes on with the second chapter and takes nothing away', async ({ browser }) => {
+  const { u, t, ctx, page, w, put } = await withRecord(browser); await put([...first, ...second, ...third]); await page.goto(`/topics/${t}`); await end(page);
+  await page.getByTestId('recap-replay').click(); await play(page, first); await expect(page.getByTestId('next-chapter')).toContainText('Second normal form', { timeout: 20000 }); await expect(page.getByTestId('lesson-xp')).toHaveText('120');
+  expect((await record(page, u, t)).chapters).toEqual(['ch-1nf', 'ch-2nf', 'ch-3nf']); w.check(); await ctx.close();
 });

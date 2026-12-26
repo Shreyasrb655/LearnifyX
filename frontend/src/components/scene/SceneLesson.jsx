@@ -8,7 +8,7 @@ import SteveChatPanel from '../steve/SteveChatPanel';
 import { MasteryBadge } from '../assessment/MasteryBadge';
 import { SCENES } from './scenes/registry';
 import { usableChapters } from './engine/usableChapters';
-import { EMPTY, loadSceneProgress, saveSceneProgress, sceneId } from './engine/sceneProgress';
+import { chapterAfter, chaptersLeft, EMPTY, isFinished, loadSceneProgress, placeOf, saveSceneProgress, sceneId, withChapter } from './engine/sceneProgress';
 import { useSteveVoice } from './engine/useSteveVoice';
 import { useMediaQuery } from './engine/useMediaQuery';
 import SceneOverlay from './engine/SceneOverlay';
@@ -92,14 +92,17 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // ---------- progress + where we are ----------
   const [progress, setProgress] = useState(() => {
     const p = check ? EMPTY : loadSceneProgress(progressId, chapters); // a check always starts at its first challenge
-    const chapter = Math.max(p.chapter, startAt ?? 0);
-    return { ...p, chapter, maxChapter: Math.max(p.maxChapter ?? 0, chapter) };
+    // A link to one chapter opens it in the menu too, but the student's own place stays where it was.
+    return { ...p, maxChapter: Math.max(p.maxChapter ?? 0, p.chapter, startAt ?? 0) };
   });
   useEffect(() => { if (!check) saveSceneProgress(progressId, progress); }, [check, progressId, progress]);
+  const finished = isFinished(progress, chapters);
+  // Replay from the end of the topic: chapter after chapter again, although nothing is missing.
+  const replay = useRef(false);
   const hasTest = (test.visual_question_count ?? 0) > 0; // not every topic has a topic test
   // Resume at the start of the saved chapter (a chapter's scene state isn't saved, so its missions replay).
   const [view, setView] = useState(() => (startAt != null ? { chapter: startAt, mission: 0, phase: 'mission' }
-    : { chapter: progress.chapter, mission: 0, phase: progress.finished ? 'topic_end' : 'mission' }));
+    : finished ? { chapter: chapters.length - 1, mission: 0, phase: 'topic_end' } : { chapter: placeOf(progress, chapters), mission: 0, phase: 'mission' }));
   // A misconception detour runs its mini-lesson chapter in place of the current one, then comes back.
   const detour = view.detour ?? null;
   const chapter = detour ? detour.chapter : chapters[view.chapter];
@@ -166,7 +169,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // Latest values for async handlers and timers.
   const live = useRef({ view, chapter, mission, module, spec, predict, kind, speaking: false });
   useLayoutEffect(() => {
-    live.current = { view, chapter, mission, module, spec, predict, kind, speaking: voice.speaking };
+    live.current = { view, chapter, mission, module, spec, predict, kind, progress, speaking: voice.speaking };
   });
   // Phase 11 bookkeeping: problem-first theory state per chapter, the current mission's clock (for the
   // profile's pace / effectiveness), misconception counts and a pending mini-lesson, drill memory.
@@ -233,6 +236,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     clearTimeout(liveTimer.current);
     liveBase.current = null;
     snapshotChapter();
+    if (live.current.view.phase === 'topic_end') replay.current = fresh;
     if (fresh) { // from here on everything is played again: nothing counts as done already, and a drill asks all its questions
       const again = chapters.slice(i).flatMap((c) => c.missions.map((m) => m.id));
       for (const k of Object.keys(chapterSnaps.current)) if (Number(k) >= i) delete chapterSnaps.current[k];
@@ -244,7 +248,9 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     }
     clock.current = null;
     const ch = chapters[i];
-    const snap = fresh || at != null ? null : chapterSnaps.current[i];
+    const next = chapterAfter(live.current.progress, chapters, i, { replay: replay.current });
+    const left = fresh || at != null ? null : chapterSnaps.current[i];
+    const snap = left?.done && next < 0 ? null : left; // a done chapter of a finished topic is played again, or its pick would only show the end screen
     const sp = specOf(ch, at ?? snap?.mission ?? 0);
     const s = snap ? snap.state : SCENES[sp.kind].init(sp.config ?? {});
     sceneRef.current = s;
@@ -255,9 +261,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     setReaction(null);
     resetStreak();
     introduced.current = null;
-    const last = i + 1 >= chapters.length;
     setView(snap?.done
-      ? { chapter: i, mission: ch.missions.length - 1, phase: last ? 'topic_end' : 'chapter_end' }
+      ? { chapter: i, mission: ch.missions.length - 1, phase: 'chapter_end', next }
       : { chapter: i, mission: at ?? snap?.mission ?? 0, phase: 'mission' });
     // Never lowers how far the student got: the saved resume point only moves forward.
     setProgress((p) => ({ ...p, chapter: Math.max(p.chapter ?? 0, i), maxChapter: Math.max(p.maxChapter ?? 0, i) }));
@@ -267,12 +272,12 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
 
   /** Chapter menu pick: locked chapters and the current one do nothing. */
   const pickChapter = useCallback((i) => {
-    const open = i <= (progress.maxChapter ?? 0) || progress.finished;
+    const open = i <= (progress.maxChapter ?? 0) || finished;
     if (!open) return;
     setChapterMenu(false);
     if (i === live.current.view.chapter && live.current.view.phase !== 'topic_end') return;
     enterChapter(i);
-  }, [progress.maxChapter, progress.finished, enterChapter]);
+  }, [progress.maxChapter, finished, enterChapter]);
 
   // Escape or a click outside closes the chapter menu.
   useEffect(() => {
@@ -480,15 +485,18 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         return add.length ? { ...p, concepts: [...p.concepts, ...add] } : p;
       });
     }
-    if (v.chapter + 1 < chapters.length) {
-      setView({ chapter: v.chapter, mission: v.mission, phase: 'chapter_end' });
-      setProgress((p) => ({ ...p, maxChapter: Math.max(p.maxChapter ?? 0, v.chapter + 1) }));
-      const next = chapters[v.chapter + 1];
-      sayAs(react('correct'), `Chapter ${v.chapter + 1} done! Look at what you found. Ready for ${next.title}? Say yes, or tap Next chapter.`);
+    // This chapter is done; the topic only when no chapter of the plan is missing.
+    const now = withChapter(live.current.progress, ch.id);
+    const next = chapterAfter(now, chapters, v.chapter, { replay: replay.current });
+    setProgress((p) => ({ ...withChapter(p, ch.id), maxChapter: Math.max(p.maxChapter ?? 0, next) }));
+    if (next >= 0) {
+      setView({ chapter: v.chapter, mission: v.mission, phase: 'chapter_end', next });
+      const left = next === v.chapter + 1 ? '' : ` ${chaptersLeft(now, chapters).length === 1 ? 'One chapter is' : `${chaptersLeft(now, chapters).length} chapters are`} left in this topic.`;
+      sayAs(react('correct'), `Chapter ${v.chapter + 1} done! Look at what you found.${left} Ready for ${chapters[next].title}? Say yes, or tap Next chapter.`);
       return;
     }
+    replay.current = false;
     setView({ chapter: v.chapter, mission: v.mission, phase: 'topic_end' });
-    setProgress((p) => ({ ...p, finished: true }));
     if (check) sayAs(react('correct'), 'That was the check. Look at what you showed on your own, and what to do next.');
     else sayAs(react('correct'), `That's all of ${topic.name}! Here's everything you discovered. When you're ready, ${hasTest ? 'the topic test checks it for real and updates your mastery' : 'check yourself: a few questions on each idea, without my help'}.`);
   }, [chapters, sayAs, react, topic.name, plan, endDetour, setTheory, check, hasTest]);
@@ -846,8 +854,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   // ---------- talking back: mic, tap chips, Ask Steve ----------
   const nextChapter = useCallback(() => {
     const v = live.current.view;
-    if (v.chapter + 1 < chapters.length) enterChapter(v.chapter + 1);
-  }, [chapters.length, enterChapter]);
+    if (v.phase === 'chapter_end' && v.next >= 0) enterChapter(v.next);
+  }, [enterChapter]);
 
   const handleIntent = useCallback((intent) => {
     const { view: v, mission: m, predict: pr } = live.current;
@@ -970,7 +978,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
       : phase === 'why' && mission.why
         ? mission.why.chips.map((c) => ({ id: `why-${c.id}`, label: c.label, onClick: () => answerWhy(c.id) }))
       : phase === 'chapter_end'
-      ? [{ id: 'next', label: `Next chapter: ${chapters[view.chapter + 1]?.title}`, onClick: nextChapter }]
+      ? [{ id: 'next', label: `Next chapter: ${chapters[view.next]?.title}`, onClick: nextChapter }]
       : phase === 'mission' && canTeach
         ? [{ id: 'teach', label: 'Teach me first', onClick: () => openTheoryNow('Good call. Theory first, then back to the challenge.') }]
       : null;
@@ -996,7 +1004,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
             {chapterMenu && (
               <div role="menu" data-testid="chapter-menu-list" className="absolute z-50 mt-1 w-72 rounded-xl border border-scene-line bg-scene-panel shadow-xl p-1">
                 {chapters.map((c, i) => {
-                  const open = i <= (progress.maxChapter ?? 0) || progress.finished;
+                  const open = i <= (progress.maxChapter ?? 0) || finished;
                   const current = i === view.chapter && phase !== 'topic_end';
                   return (
                     <button key={c.id} type="button" role="menuitem" disabled={!open} aria-disabled={!open} aria-current={current ? 'true' : undefined}
@@ -1133,10 +1141,13 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
                   </motion.span>
                 ))}
               </div>
+              {!check && !finished && (
+                <p className="mt-4 text-sm text-scene-ink" data-testid="chapters-left"><b>Still to do in this topic:</b> {chaptersLeft(progress, chapters).map((c) => c.title).join(', ')}</p>
+              )}
               <div className="mt-auto pt-6">
                 <button type="button" data-scene-id="next-chapter" data-testid="next-chapter" onClick={nextChapter}
                   className="scene-primary inline-flex items-center gap-2 px-6 py-3 rounded-full bg-scene-accent text-scene-on-accent font-semibold hover:bg-scene-accent/90">
-                  Next chapter: {chapters[view.chapter + 1]?.title} <ArrowRight className="h-4 w-4" />
+                  Next chapter: {chapters[view.next]?.title} <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </motion.div>
