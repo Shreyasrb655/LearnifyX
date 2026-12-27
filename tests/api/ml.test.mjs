@@ -119,8 +119,8 @@ test('after a semester change: the model still lists old topics, the roadmap and
   assert.equal(direct.status, 200, 'the old lesson by its link, as before');
   const ct = await classTest(a, { branch: 'CV', semester: 3 });
   const joined = await ok('POST', `/class-tests/${ct.id}/join`, { token: u.token });
-  const done = await ok('POST', `/assessments/${joined.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(joined.questions, (i) => i === 0) } });
-  assert.equal(done.correct_count, 1, 'a class test of the new class');
+  await ok('POST', `/assessments/${joined.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(joined.questions, (i) => i === 0) } });
+  assert.equal((await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === joined.attempt_id).correct, 1, 'a class test of the new class');
 
   await move(u, 'ISE', 5); // no topics there: an empty catalogue, not a failure
   const none = await get('/ml/reco/me?limit=5', u);

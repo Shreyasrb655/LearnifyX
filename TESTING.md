@@ -28,6 +28,7 @@ First time on a computer: `npm install` (root, `backend/`, `frontend/`), the ML 
 | `npm run test:ml` | ML service (pytest): every endpoint, KT range and monotonic, evaluation starts equal Node's, at-risk/KNN shape and determinism, empty DB | ~30 s |
 | `npm run test:e2e` | Browser (Playwright): every page per role at 360/390/768/1366 px, the new-student journey and two devices on one test (Chrome and iPhone WebKit), teacher class test, announcements and bell, Ask Steve, sleeping server, axe accessibility, built-app secrets | ~8 min |
 | `npm run test:network` | Optional, needs the internet: every curated video still answers YouTube oEmbed. Not part of test:all | ~5 s |
+| `node tests/run.mjs lessons` | Optional, long (about 40 min): all 55 lessons (11 topics, 5 ways of teaching) played to the end with wrong answers, jumps between chapters and help, on the dev server. `--width=390`, `--topics=42,43`. Not part of test:all, not on GitHub | ~40 min |
 | (part of test:all) gates | Coverage gates, below | ~5 s |
 
 Options for any of them: `--db=tidb` (a real TiDB in Docker, see CI), `--only=<text in a file name>`,

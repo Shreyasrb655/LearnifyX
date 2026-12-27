@@ -1,4 +1,5 @@
 import pool from '../../config/database.js';
+import { withTransaction } from '../../utils/transaction.js';
 import { ktState } from '../ktRequests.js';
 import { evaluationStartsOf } from '../evaluationStarts.js';
 import { ktStateOrFallback } from '../ktStateStore.js';
@@ -275,10 +276,18 @@ export async function recordMission(userId, topicId, e) {
   await requireTopic(topicId);
   const str = (v, n = 64) => String(v ?? '').slice(0, n);
   const int = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
-  await pool.execute(
-    `INSERT INTO mission_events (user_id, topic_id, approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [userId, topicId, e.approach, str(e.chapter_id), str(e.mission_id), e.outcome, int(e.duration_ms, MAX_MISSION_MS), int(e.wrong_moves, 999), int(e.hints, 999)],
-  );
+  const step = [userId, topicId, e.approach, str(e.chapter_id), str(e.mission_id), e.outcome, int(e.duration_ms, MAX_MISSION_MS), int(e.wrong_moves, 999), int(e.hints, 999)];
+  const add = (db) => db.execute(
+    `INSERT INTO mission_events (user_id, topic_id, approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, step);
+  if (e.resend !== true) await add(pool);
+  // The page sends this step again because it got no answer (stepQueue.js): added only if it is not there yet, one at a time per student.
+  // The time and the misses are part of the comparison: the same step played again is another step, and counts.
+  else await withTransaction(async (conn) => {
+    await conn.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+    const [[there]] = await conn.execute(
+      `SELECT id FROM mission_events WHERE user_id = ? AND topic_id = ? AND approach = ? AND chapter_id = ? AND mission_id = ? AND outcome = ? AND duration_ms = ? AND wrong_moves = ? AND hints = ? LIMIT 1`, step);
+    if (!there) await add(conn);
+  });
   const { profile } = await computeProfile(userId, topicId);
   return { profile };
 }

@@ -46,9 +46,9 @@ test('the row follows the student: device, task, answered, score, focus, submit'
   c = await card(monitor, x.id, (k) => k.question.index === 3);
   await answer(x, x.sock, 1, null); // cleared again
   await card(monitor, x.id, (k) => k.answered === 1);
-  const r = await post(`/assessments/${x.id}/submit`, x.u, { answers: right });
+  await post(`/assessments/${x.id}/submit`, x.u, { answers: right });
   c = await card(monitor, x.id, (k) => k.status === 'submitted');
-  assert.equal(c.final_score, r.overall_pct); assert.equal(c.answered, 4);
+  assert.equal(c.final_score, (await ok('GET', `/admin/class-tests/${x.ct.id}/results`, { token: a.token })).rows.find((q) => q.attempt_id === x.id).score_pct); assert.equal(c.answered, 4);
   assert.ok(!x.sock.seen.some((e) => e.event === 'live:card'), 'a student received the monitor’s card');
   // a reload of the monitor shows the same row
   const again = (await ok('GET', '/admin/live-tests', { token: a.token })).cards.find((k) => k.attempt_id === x.id);

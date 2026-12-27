@@ -112,6 +112,15 @@ export async function startWeb({ port, apiUrl }) {
   return { url, child };
 }
 
+/** The Vite dev server (for "lessons": the lesson's dev hook exists in dev builds only). */
+export async function startDev({ port, apiUrl }) {
+  const child = launch('web-dev', process.execPath, [viteBin(), '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+    cwd: FRONTEND, env: { ...baseEnv(), VITE_PROXY_TARGET: apiUrl } });
+  const url = `http://127.0.0.1:${port}`;
+  await until(`${url}/`, child, 'web-dev', 120000);
+  return { url, child };
+}
+
 /** The addresses of the servers the runner started, as seen by a test process. */
 export const services = () => ({
   api: process.env.TEST_API_URL, ml: process.env.TEST_ML_URL, web: process.env.TEST_WEB_URL, smtpPort: Number(process.env.TEST_SMTP_PORT),

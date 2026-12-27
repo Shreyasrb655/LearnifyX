@@ -40,6 +40,12 @@ async function row(id, conn = pool) {
   return ct ?? null;
 }
 
+/** May the students see the results of this class test now? */
+export async function classTestResultsOpen(id) {
+  const ct = await row(id);
+  return Boolean(ct) && resultsOpen(ct);
+}
+
 function publicTest(ct, extra = {}) {
   return {
     id: ct.id,

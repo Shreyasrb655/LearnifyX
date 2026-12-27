@@ -19,6 +19,6 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit-iphone', use: { ...devices['iPhone 13'] }, testMatch: /journey\.spec\.mjs$/ },
-    { name: 'webkit-two-devices', use: { ...devices['iPhone 13'] }, testMatch: /(stale|one)-page\.spec\.mjs$/, grep: /@phone/ },
+    { name: 'webkit-two-devices', use: { ...devices['iPhone 13'] }, testMatch: /((stale|one)-page|release-recovery)\.spec\.mjs$/, grep: /@phone/ },
   ],
 });

@@ -78,7 +78,8 @@ test('a student’s whole class test: join, resume, late joiner’s time, submit
   const l = await join(late, ct);
   assert.ok(l.time_limit_seconds <= 125 && l.time_limit_seconds > 90, `the late joiner got ${l.time_limit_seconds} s`);
   const r = await post(`/assessments/${at.attempt_id}/submit`, x, { answers: await answersFor(at.questions, (i) => i !== 0) });
-  assert.equal(r.correct_count, 3); assert.ok(!r.xp_awarded);
+  const score = (await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((q) => q.student.id === x.id); // the student's reply has none yet (class-test-score.test.mjs)
+  assert.equal(score.correct, 3); assert.ok(!r.xp_awarded);
   await fails('POST', `/class-tests/${ct.id}/join`, { token: x.token }, 409); // one attempt
   const wait = await get(`/class-tests/${ct.id}/result`, x);
   assert.equal(wait.ready, false); assert.ok(wait.ready_at); assert.ok(!('overall_pct' in wait) && !('topics' in wait), 'the score leaks before the test is over');
@@ -86,10 +87,10 @@ test('a student’s whole class test: join, resume, late joiner’s time, submit
   await setClock(ct, 11);
   await fails('POST', `/class-tests/${ct.id}/join`, { token: absent.token }, 409, /finished/);
   const res = await get(`/class-tests/${ct.id}/result`, x);
-  assert.equal(res.ready, true); assert.equal(res.overall_pct, r.overall_pct);
+  assert.equal(res.ready, true); assert.equal(res.overall_pct, score.score_pct);
   const table = await get(`/admin/class-tests/${ct.id}/results`, a);
   const row = (u) => table.rows.find((q) => q.student.id === u.id);
-  assert.equal(Number(row(x).score_pct), r.overall_pct); assert.equal(row(absent).status, 'not_joined'); assert.equal(Number(row(late).score_pct), 0);
+  assert.equal(Number(row(x).score_pct), score.score_pct); assert.equal(row(absent).status, 'not_joined'); assert.equal(Number(row(late).score_pct), 0);
   const trace = await get(`/admin/class-tests/${ct.id}/attempts/${at.attempt_id}/trace`, a);
   assert.ok(JSON.stringify(trace).length > 200);
   await fails('GET', `/admin/class-tests/${ct.id}/attempts/999999/trace`, { token: a.token }, 404);

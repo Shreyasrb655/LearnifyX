@@ -21,17 +21,22 @@ async function mixed(questions) {
   answers[i] = { ...answers[i], response: { ...r, [f]: r[f].slice(0, -1) } };
   return answers.filter((_, k) => k !== (i + 1) % answers.length);
 }
-/** Taken the way the page does it: each answer live, then the hand-in. */
-async function take(u, at, answers) {
+/** Taken the way the page does it: each answer live, then the hand-in. ct: a class test, whose score only the teacher has until its results open. */
+async function take(u, at, answers, ct = null) {
   const sock = await connect(u.token);
   assert.equal((await ask(sock, 'test:join', { attemptId: at.attempt_id })).ok, true);
   for (const x of answers) assert.equal((await ask(sock, 'test:answer', { attemptId: at.attempt_id, questionId: x.question_id, index: at.questions.findIndex((q) => q.question_id === x.question_id), response: x.response })).ok, true);
   const card = async () => (await get('/admin/live-tests', a)).cards.find((c) => c.attempt_id === at.attempt_id);
   const running = await card();
-  const res = await post(`/assessments/${at.attempt_id}/submit`, u, { answers }); sock.close();
-  const again = await get(`/assessments/${at.attempt_id}`, u); const done = await card();
+  let res = await post(`/assessments/${at.attempt_id}/submit`, u, { answers }); sock.close();
+  if (ct) {
+    const row = (await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === at.attempt_id); const early = await get(`/assessments/${at.attempt_id}`, u);
+    for (const x of [res, early]) assert.ok(!('overall_pct' in x) && !('correct_count' in x) && !('topics' in x), 'the student knows it early');
+    res = { ...res, overall_pct: row.score_pct, correct_count: row.correct };
+  }
+  const again = ct ? null : await get(`/assessments/${at.attempt_id}`, u); const done = await card();
   const of = (x) => [x.overall_pct, x.correct_count, x.total_questions, x.topics.map((t) => [t.topic_id, t.score, t.answered, t.count, t.correct])];
-  assert.deepEqual(of(again), of(res), 'the reload');
+  if (again) assert.deepEqual(of(again), of(res), 'the reload');
   assert.equal(res.answered_count, answers.length);
   assert.deepEqual([running.live_score.pct_of_total, running.answered, running.live_score.correct], [res.overall_pct, res.answered_count, res.correct_count], 'the teacher’s row while it runs');
   assert.deepEqual([done.live_score.pct_of_total, done.final_score, done.answered, done.live_score.correct], [res.overall_pct, res.overall_pct, res.answered_count, res.correct_count], 'the teacher’s row afterwards');
@@ -71,7 +76,7 @@ test('evaluation, two topic tests and a class test of one student: every page te
   const xp = (await get('/rewards', u)).total_xp; assert.equal(before.page.total_xp, xp);
 
   const ct = await classTest(a, { subject_id: 411, topic_ids: [45, 46], task_count: 6 });
-  const cAt = await post(`/class-tests/${ct.id}/join`, u); const cls = await take(u, cAt, await mixed(cAt.questions));
+  const cAt = await post(`/class-tests/${ct.id}/join`, u); const cls = await take(u, cAt, await mixed(cAt.questions), ct);
   const results = async () => (await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === cAt.attempt_id);
   const row = await results();
   assert.deepEqual([row.score_pct, row.correct, row.answered, row.total_questions], [cls.overall_pct, cls.correct_count, cls.answered_count, cls.total_questions], 'the class results');
@@ -83,6 +88,8 @@ test('evaluation, two topic tests and a class test of one student: every page te
   await db().query('UPDATE class_tests SET starts_at = starts_at - INTERVAL 1 DAY WHERE id = ?', [ct.id]); // its window closes
   const own = await get(`/class-tests/${ct.id}/result`, u);
   assert.deepEqual([own.ready, own.overall_pct, own.correct_count, own.answered_count, own.total_questions], [true, cls.overall_pct, cls.correct_count, cls.answered_count, cls.total_questions], 'the student’s own result');
+  const reload = await get(`/assessments/${cAt.attempt_id}`, u); assert.deepEqual([reload.overall_pct, reload.correct_count, reload.total_questions], [cls.overall_pct, cls.correct_count, cls.total_questions], 'the reload');
+  assert.deepEqual([reload.topics.reduce((n, t) => n + t.correct, 0), reload.topics.reduce((n, t) => n + t.answered, 0), reload.topics.reduce((n, t) => n + t.count, 0)], [cls.correct_count, cls.answered_count, cls.total_questions], 'the reload, by topic');
   assert.equal((await results()).score_pct, cls.overall_pct);
 
   // A class test changes nothing else: the same knowledge, history, mastery and points as before it.

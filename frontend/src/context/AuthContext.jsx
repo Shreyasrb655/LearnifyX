@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
+import { personaliseService } from '../services/personaliseService';
 
 export const AuthContext = createContext();
 
@@ -38,6 +39,16 @@ export const AuthProvider = ({ children }) => {
     fetchUser();
     return () => { alive = false; clearTimeout(again); };
   }, [token]);
+
+  // Lesson steps that did not reach the server go out when the app opens or the student signs in, and when the connection is back.
+  const student = user?.role === 'STUDENT' ? user.id : null;
+  useEffect(() => {
+    if (!student) return undefined;
+    const send = () => { personaliseService.sendWaitingSteps(student); };
+    send();
+    window.addEventListener('online', send);
+    return () => window.removeEventListener('online', send);
+  }, [student]);
 
   const login = async (email, password) => {
     const res = await authService.login({ email, password });

@@ -125,7 +125,9 @@ test('class test: the teacher’s results, CSV, step view and live card show the
   const at = await post(`/class-tests/${ct.id}/join`, u);
   const answers = await Promise.all(at.questions.map(async (q, i) => ({ question_id: q.question_id, response: await withExtras(q.question_id, i + 1), time_taken: 20 })));
   const live = await answerLive(u, at, answers);
-  const res = await post(`/assessments/${at.attempt_id}/submit`, u, { answers });
+  await post(`/assessments/${at.attempt_id}/submit`, u, { answers });
+  await db().query('UPDATE class_tests SET starts_at = starts_at - INTERVAL 1 DAY WHERE id = ?', [ct.id]); // the student's own score comes when the results open
+  const res = await get(`/assessments/${at.attempt_id}`, u);
   assert.equal(res.correct_count, 0); assert.ok(res.overall_pct > 0 && res.overall_pct < 100);
   const row = (await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === at.attempt_id);
   assert.deepEqual([row.score_pct, row.correct], [res.overall_pct, 0]);
@@ -143,10 +145,10 @@ test('class test: the teacher’s results, CSV, step view and live card show the
 test('a total on a rounding boundary shows the same percentage at the hand-in, saved, after a reload and on the live monitor', async () => {
   // agent-2 has 7 steps: 1 of 7 is 0.143 and 4 of 7 is 0.571, out of 4 tasks.
   for (const [steps, others, marks, want] of [[1, true, [0.143, 1, 1, 1], 78.58], [4, false, [0, 0, 0, 0.571], 14.28]]) {
-    let u; let at; let robot;
+    let u; let at; let robot; let ct;
     for (let n = 0; n < 20 && !robot; n += 1) { // each student gets their own 4 of the 6 tasks
       u = await student();
-      const ct = await classTest(a, { subject_id: 411, topic_ids: [45, 46], task_count: 4 });
+      ct = await classTest(a, { subject_id: 411, topic_ids: [45, 46], task_count: 4 });
       at = await post(`/class-tests/${ct.id}/join`, u);
       const [rows] = await db().query('SELECT id, task_key FROM assessment_questions WHERE id IN (?)', [at.questions.map((q) => q.question_id)]);
       robot = rows.find((r) => r.task_key === 'agent-2')?.id;
@@ -159,11 +161,12 @@ test('a total on a rounding boundary shows the same percentage at the hand-in, s
       return { question_id: q.question_id, response: r, time_taken: 20 };
     }));
     const live = await answerLive(u, at, answers);
-    const res = await post(`/assessments/${at.attempt_id}/submit`, u, { answers });
+    await post(`/assessments/${at.attempt_id}/submit`, u, { answers }); // the score at the hand-in is the teacher's: the student gets it when the results open
+    const handIn = (await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === at.attempt_id).score_pct;
     assert.deepEqual((await saved(at.attempt_id)).map((r) => r.partial_score).sort(), marks);
     const [[row]] = await db().execute('SELECT score_pct FROM assessment_attempts WHERE id = ?', [at.attempt_id]);
-    const again = await get(`/assessments/${at.attempt_id}`, u); const done = await cardOf(at);
-    assert.deepEqual({ handIn: res.overall_pct, saved: Number(row.score_pct), reload: again.overall_pct, live: live.live_score.pct_of_total, liveAfter: done.live_score.pct_of_total, final: done.final_score },
+    const done = await cardOf(at); await db().query('UPDATE class_tests SET starts_at = starts_at - INTERVAL 1 DAY WHERE id = ?', [ct.id]); const again = await get(`/assessments/${at.attempt_id}`, u);
+    assert.deepEqual({ handIn, saved: Number(row.score_pct), reload: again.overall_pct, live: live.live_score.pct_of_total, liveAfter: done.live_score.pct_of_total, final: done.final_score },
       { handIn: want, saved: want, reload: want, live: want, liveAfter: want, final: want });
   }
 });

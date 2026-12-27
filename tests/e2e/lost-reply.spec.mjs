@@ -45,6 +45,11 @@ for (const [kind, { open, cleared }] of Object.entries(KINDS)) {
     if (kind === 'class test') await expect(page.locator('main')).toContainText(/submitted|handed in|result/i);
     else await expect(page.locator('main')).toContainText(`${Math.round(Number(was.score_pct) * 10) / 10}%`);
     expect(await saved()).toEqual([was]); expect(await paid()).toEqual(xp);
+    if (kind === 'class test') { // its score is the teacher's until the results open, then the student's as well
+      const [[{ id }]] = await db().query('SELECT class_test_id AS id FROM assessment_attempts WHERE id = ?', [was.id]);
+      const { rows } = await ok('GET', `/admin/class-tests/${id}/results`, { token: (await admin()).token }); expect(rows.find((r) => r.attempt_id === was.id).score_pct).toBe(Number(was.score_pct));
+      await db().query('UPDATE class_tests SET starts_at = starts_at - INTERVAL 1 DAY WHERE id = ?', [id]);
+    }
     const { overall_pct: shown } = await ok('GET', `/assessments/${was.id}`, { token: u.token });
     expect(shown).toBe(Number(was.score_pct));
     await page.context().close();

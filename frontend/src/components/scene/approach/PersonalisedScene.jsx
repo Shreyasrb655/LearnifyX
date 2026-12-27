@@ -34,12 +34,12 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     setState({ status: 'ready', data: { ...data, approach } });
   }, [canRun]);
 
-  const start = useCallback((rev) => personaliseService.start(topic.id, { revision: rev })
+  const start = useCallback((rev) => personaliseService.start(userId, topic.id, { revision: rev })
     .then(applyData)
     .catch(() => setState({
       status: 'ready',
       data: { approach: 'discovery', choice: { approach: 'discovery', source: 'offline', reason: 'Discovery: personalisation is unavailable right now, so you explore the scene yourself' }, recommended: null, available: canRun.map((a) => ({ approach: a })) },
-    })), [topic.id, applyData, canRun]);
+    })), [userId, topic.id, applyData, canRun]);
 
   useEffect(() => { start(readRevision(userId)); }, [start, userId]);
 
@@ -56,13 +56,13 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     setResumeAt(null);
     setBusy(true);
     try {
-      applyData(await personaliseService.switchApproach(topic.id, approach));
+      applyData(await personaliseService.switchApproach(userId, topic.id, approach));
     } catch {
       setState((s) => ({ ...s, data: { ...s.data, approach, choice: { approach, source: 'student', reason: `${APPROACH_META[approach].label}: you chose this approach yourself` } } }));
     } finally {
       setBusy(false);
     }
-  }, [topic.id, applyData, setParams, at, params]);
+  }, [userId, topic.id, applyData, setParams, at, params]);
 
   const onRevision = useCallback(async (on) => {
     if (on || leftLink.current === at) setParams({}, { replace: true }); // like a switch to the recap: a link to one idea would keep showing that idea
@@ -71,7 +71,7 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     setBusy(true);
     // Revision mode is a rule input: the server re-runs the rules with it (over any earlier choice).
     try {
-      applyData(await personaliseService.start(topic.id, { revision: on }));
+      applyData(await personaliseService.start(userId, topic.id, { revision: on }));
     } catch { /* keep the current approach */ }
     setBusy(false);
   }, [userId, topic.id, applyData, setParams, at]);
@@ -125,10 +125,10 @@ export default function PersonalisedScene({ topic, lesson, mastery, test }) {
     onResumed,
     canCheck: Boolean(check),
     saved,
-    onMission: (evt) => { const sent = personaliseService.mission(topic.id, evt).catch(() => null); lastStep.current = Promise.all([lastStep.current, sent]); return sent; },
-    onMissionUnload: (evt) => personaliseService.missionOnUnload(topic.id, evt),
-    onMisconception: (evt) => personaliseService.misconception(topic.id, evt),
-  }), [data, canRun, revision, busy, onSwitch, onRevision, onLeftLink, onHelp, help, helpBack, onResumed, topic.id, check, saved, oneIdea, plan.approach]);
+    onMission: (evt) => { const sent = personaliseService.mission(userId, topic.id, evt); lastStep.current = Promise.all([lastStep.current, sent]); return sent; },
+    onMissionUnload: (evt) => personaliseService.missionOnUnload(userId, topic.id, evt),
+    onMisconception: (evt) => personaliseService.misconception(userId, topic.id, evt),
+  }), [data, canRun, revision, busy, onSwitch, onRevision, onLeftLink, onHelp, help, helpBack, onResumed, topic.id, userId, check, saved, oneIdea, plan.approach]);
 
   if (state.status === 'loading') {
     return (

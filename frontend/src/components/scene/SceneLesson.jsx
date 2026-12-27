@@ -202,8 +202,10 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
 
   // Latest values for async handlers and timers.
   const live = useRef({ view, chapter, mission, module, spec, predict, kind, speaking: false });
+  const sceneModule = useRef(module); // the scene that sceneRef belongs to: ahead of live.current.module until the next step is on the screen
   useLayoutEffect(() => {
     live.current = { view, chapter, mission, module, spec, predict, kind, progress, speaking: voice.speaking };
+    sceneModule.current = module;
   });
   // Phase 11 bookkeeping: problem-first theory state per chapter, the current mission's clock (for the
   // profile's pace / effectiveness), misconception counts and a pending mini-lesson, drill memory.
@@ -365,6 +367,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     const s = snap ? snap.state : SCENES[sp.kind].init(sp.config ?? {});
     if (!snap) cleanRun.current = false; // a new idea: full support points at its first step again
     sceneRef.current = s;
+    sceneModule.current = SCENES[sp.kind];
     setSceneState(s);
     setPredict({ pending: false, guess: null });
     setHighlight([]);
@@ -538,6 +541,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     const back = { view: { chapter: v.chapter, mission: v.mission, phase: 'mission' }, state: sceneRef.current };
     const s = SCENES[mc.chapter.scene.kind].init(mc.chapter.scene.config ?? {});
     sceneRef.current = s;
+    sceneModule.current = SCENES[mc.chapter.scene.kind];
     setSceneState(s);
     setPredict({ pending: false, guess: null });
     setHighlight([]);
@@ -556,13 +560,14 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
     if (token !== runToken.current) return;
     landed.current = null;
     sceneRef.current = d.back.state;
+    sceneModule.current = SCENES[specOf(chapters[d.back.view.chapter], d.back.view.mission).kind];
     setSceneState(d.back.state);
     setPredict({ pending: false, guess: null });
     setHighlight([]);
     resetStreak();
     introduced.current = null;
     setView(d.back.view);
-  }, [approach, say, resetStreak]);
+  }, [approach, chapters, say, resetStreak]);
   // Phase 3: a pending choice opens once Steve has finished the line about the wrong move.
   useEffect(() => {
     const t = setInterval(() => {
@@ -636,6 +641,7 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
         sceneRef.current = next;
         setSceneState(next);
       }
+      sceneModule.current = SCENES[specOf(ch, nx.index).kind];
       setHighlight([]);
       setDemo(null);
       setView({ chapter: v.chapter, mission: nx.index, phase: 'mission' });
@@ -882,6 +888,8 @@ export default function SceneLesson({ topic, lesson, mastery, test, plan = null,
   const dispatch = useCallback((action) => {
     const { view: v, module: mod, predict: pr, kind: k } = live.current;
     const auto = Boolean(action.auto);
+    // The next step has another scene and is not on the screen yet (a slow phone): a move of the scene still shown has nothing to act on.
+    if (sceneModule.current !== mod) return;
     // Player steps: the scene is Steve's to drive (worked example, panels, summary); in a drill the
     // student may explore it, unjudged.
     if (v.phase === 'mission' && k !== 'mission') {

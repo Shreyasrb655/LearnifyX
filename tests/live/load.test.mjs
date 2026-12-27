@@ -36,11 +36,12 @@ test(`${N} students at once: no errors, the monitor is right, quick enough`, asy
       times.answer.push(performance.now() - started);
       assert.equal(r.ok, true, r.message);
     }
-    const res = await call('submit', 'POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers } });
-    assert.equal(res.correct_count, n % 5);
-    return [at.attempt_id, res.overall_pct];
+    await call('submit', 'POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers } });
+    return [at.attempt_id, n % 5];
   }));
-  for (const [id, pct] of score) {
+  const { rows } = await ok('GET', `/admin/class-tests/${ct.id}/results`, { token: a.token }); // the students' own replies have no score yet
+  for (const [id, right] of score) {
+    const { correct, score_pct: pct } = rows.find((r) => r.attempt_id === id); assert.equal(correct, right);
     const { card } = await until(monitor, 'live:card', (p) => p.card.attempt_id === id && p.card.status === 'submitted');
     assert.equal(card.final_score, pct); assert.equal(card.answered, 4);
   }

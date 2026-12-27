@@ -5,7 +5,7 @@ import { currentApproach } from '../services/personalise/personaliseService.js';
 import { orderQuestions, testOrderFor } from '../services/personalise/profileRules.js';
 import { handIn, onStarted, onSubmitted } from '../services/liveTestService.js';
 import { evaluationGateStatus } from '../services/evaluationGate.js';
-import { onClassTestSubmitted } from '../services/classTestService.js';
+import { classTestResultsOpen, onClassTestSubmitted } from '../services/classTestService.js';
 import { wakeMl } from '../services/mlService.js';
 
 /** eval-gate: is this student through the evaluation gate? (admins always are) */
@@ -46,6 +46,16 @@ export const getTopicTestPools = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Topic test pools fetched successfully');
 });
 
+/**
+ * A graded attempt as its student may see it. A class test whose results are not open yet: that it is handed in, and nothing
+ * that tells how it went. The teacher's view, the events and the saved score never come through here.
+ */
+const HANDED_IN = ['attempt_id', 'kind', 'class_test_id', 'total_questions', 'answered_count', 'late'];
+async function forStudent(data) {
+  if (data.kind !== 'class_test' || await classTestResultsOpen(data.class_test_id).catch(() => false)) return data;
+  return Object.fromEntries(HANDED_IN.filter((k) => k in data).map((k) => [k, data[k]]));
+}
+
 export const submitAttempt = catchAsync(async (req, res) => {
   const { result: data, ended } = await handIn(req.user.id, req.params.attemptId, req.body.answers, req.body.use_saved ?? [],
     { page: req.body.page ?? null, savedOnly: req.body.saved_only === true, timeLimit: req.body.time_limit ?? null, no: req.body.no ?? null });
@@ -53,12 +63,12 @@ export const submitAttempt = catchAsync(async (req, res) => {
   if (data.kind === 'evaluation') wakeMl();
   if (!ended) await onSubmitted(req.params.attemptId, data); // Phase 13 C: no-op for unmonitored tests
   if (data.kind === 'class_test') await onClassTestSubmitted(req.params.attemptId).catch(() => {});
-  ApiResponse.success(res, data, 'Attempt graded');
+  ApiResponse.success(res, await forStudent(data), 'Attempt graded');
 });
 
 export const getAttemptResult = catchAsync(async (req, res) => {
   const data = await assessmentService.getAttemptResult(req.user.id, req.params.attemptId);
-  ApiResponse.success(res, data, 'Attempt result fetched successfully');
+  ApiResponse.success(res, await forStudent(data), 'Attempt result fetched successfully');
 });
 
 export const getMastery = catchAsync(async (req, res) => {

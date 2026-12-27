@@ -187,7 +187,7 @@ test('A6: class tests keep the one-action rule and stay out of knowledge tracing
   const at = await post(`/class-tests/${ct.id}/join`, u);
   const res = await submit(u, at, await answersFor(at.questions, (i) => (i === 0 ? 'fragment' : i === 1 ? true : null)));
   assert.equal(res.answered_count, 2, 'a class-test fragment is still an answer');
-  assert.equal(res.correct_count, 1);
+  assert.equal((await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === at.attempt_id).correct, 1);
   assert.deepEqual(await seen(), before_, 'a class test changed the knowledge estimate');
 });
 

@@ -1,13 +1,14 @@
 // The one command behind npm run test:*. Builds learnifyx_test from nothing, starts the services,
 // runs the suites, prints a summary and writes test-results/ (JUnit per suite, index.html, coverage).
-//   node tests/run.mjs <all|unit|db|api|live|content|ml|e2e|network> [--db=local|tidb] [--only=<text in file name>] [--grep=<test name>]
+//   node tests/run.mjs <all|unit|db|api|live|content|ml|e2e|network|lessons> [--db=local|tidb] [--only=<text in file name>] [--grep=<test name>]
+//   lessons (not in all, not on GitHub): every lesson played to the end on the dev server; [--width=390] [--topics=40,41]
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { BACKEND, DB_NAME, FRONTEND, ML, RESULTS, ROOT, RUN_DIR, TIDB_IMAGE, TIDB_SQL_MODE, baseEnv, dbTarget, mlEnv, pythonExe } from './lib/env.mjs';
 import { connect, migrateFromEmpty } from './lib/db.mjs';
-import { buildWeb, freePort, startApi, startMl, startWeb, stop } from './lib/services.mjs';
+import { buildWeb, freePort, startApi, startDev, startMl, startWeb, stop } from './lib/services.mjs';
 import { startSmtp } from './lib/smtp.mjs';
 import { EXPECTED, missingTests } from './lib/expected-tests.mjs';
 import { seed } from './fixtures/seed.mjs';
@@ -28,9 +29,10 @@ const SUITES = [
   { name: 'ml', what: 'ML service (pytest)', needs: ['ml'] },
   { name: 'e2e', what: 'Browser journeys and pages (Playwright)', needs: ['ml', 'api', 'web'] },
   { name: 'network', what: 'Real YouTube oEmbed (optional)', needs: [], optional: true },
+  { name: 'lessons', what: 'Every lesson played to the end (dev server; not in all)', needs: ['ml', 'api', 'dev'], optional: true },
   { name: 'gates', what: 'Coverage gates over the whole run', needs: [], allOnly: true },
 ];
-const unknown = args.slice(1).concat(args[0]?.startsWith('--') ? args[0] : []).filter((a) => !/^--(db|only|grep)=|^--web$/.test(a));
+const unknown = args.slice(1).concat(args[0]?.startsWith('--') ? args[0] : []).filter((a) => !/^--(db|only|grep|width|topics)=|^--(web|dev)$/.test(a));
 const picked = wanted === 'all' ? SUITES.filter((s) => !s.optional) : SUITES.filter((s) => s.name === wanted);
 if (unknown.length || (!picked.length && wanted !== 'serve') || !['local', 'tidb'].includes(target)) {
   console.error(`Usage: node tests/run.mjs <${['all', ...SUITES.map((s) => s.name)].join('|')}> [--db=local|tidb]`);
@@ -97,6 +99,10 @@ async function runSuite(s, env, log) {
   if (s.name === 'ml') {
     return run(pythonExe(), ['-m', 'pytest', path.join(ROOT, 'tests/ml'), '-q', '-p', 'no:cacheprovider', `--junitxml=${junitFile('ml')}`, ...(grep ? ['-k', grep] : [])], { cwd: ML, env: { ...mlEnv(env.db), ...env.vars, PYTHONPATH: ML }, log });
   }
+  if (s.name === 'lessons') {
+    const extra = { ...(option('width') ? { WIDTH: option('width') } : {}), ...(option('topics') ? { TOPICS: option('topics') } : {}) };
+    return run(process.execPath, [path.join(ROOT, 'node_modules/@playwright/test/cli.js'), 'test', '-c', path.join(ROOT, 'tests/lessons/playwright.config.mjs'), '--trace', 'off', ...(grep ? ['-g', grep] : [])], { cwd: ROOT, env: { ...process.env, ...env.vars, ...extra }, log });
+  }
   if (s.name === 'e2e') {
     return run(process.execPath, [path.join(ROOT, 'node_modules/@playwright/test/cli.js'), 'test', '-c', path.join(ROOT, 'tests/e2e/playwright.config.mjs'), '--trace', 'off', ...(only ? [only] : []), ...(grep ? ['-g', grep] : [])], { cwd: ROOT, env: { ...process.env, ...env.vars }, log });
   }
@@ -154,7 +160,7 @@ process.on('SIGINT', () => { cleanup().finally(() => process.exit(130)); });
 try {
   fs.rmSync(RESULTS, { recursive: true, force: true, maxRetries: 5 });
   fs.mkdirSync(path.join(RESULTS, 'junit'), { recursive: true }); fs.mkdirSync(RUN_DIR, { recursive: true });
-  const needs = new Set(wanted === 'serve' ? ['ml', 'api', ...(args.includes('--web') ? ['web'] : [])] : picked.flatMap((s) => s.needs));
+  const needs = new Set(wanted === 'serve' ? ['ml', 'api', ...(args.includes('--web') ? ['web'] : []), ...(args.includes('--dev') ? ['dev'] : [])] : picked.flatMap((s) => s.needs));
   const coverage = path.join(RUN_DIR, 'v8');
   const vars = { TEST_DB_TARGET: target, NODE_V8_COVERAGE: coverage, TEST_RUN_ALL: wanted === 'all' && !only && !grep ? '1' : '', FORCE_COLOR: process.env.FORCE_COLOR ?? (process.stdout.isTTY ? '1' : '0') };
   if (needs.size || picked.some((s) => s.name === 'db')) {
@@ -185,8 +191,9 @@ try {
       children.push((await startApi({ db, port: apiPort, mlUrl, webUrl, smtpPort, coverage })).child);
     }
     if (needs.has('web')) { await building; children.push((await startWeb({ port: webPort, apiUrl })).child); }
+    if (needs.has('dev')) { const dev = await startDev({ port: await freePort(), apiUrl }); children.push(dev.child); vars.TEST_DEV_URL = dev.url; }
     Object.assign(vars, { TEST_ML_URL: mlUrl, TEST_API_URL: apiUrl, TEST_WEB_URL: webUrl, TEST_SMTP_PORT: String(smtpPort) });
-    console.log(`  API ${apiUrl}  ML ${mlUrl}${needs.has('web') ? `  web ${webUrl}` : ''}`);
+    console.log(`  API ${apiUrl}  ML ${mlUrl}${needs.has('web') ? `  web ${webUrl}` : ''}${vars.TEST_DEV_URL ? `  dev ${vars.TEST_DEV_URL}` : ''}`);
   }
   if (wanted === 'serve') await serve(vars);
   for (const s of picked) {
