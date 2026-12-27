@@ -31,13 +31,18 @@ async function start(page, u) {
   const [rows] = await db().query('SELECT id, task_key FROM assessment_questions WHERE id IN (?)', [t.questions.map((q) => q.question_id)]); const keys = new Map(rows.map((r) => [r.id, r.task_key]));
   return { id: t.attempt_id, questions: t.questions.map((q) => ({ ...q, key: keys.get(q.question_id) })) };
 }
+/** Hands in, waits for the server's reply, and closes the pop-ups that come with it. On TiDB the reply can take 10 s: the page has just saved all its answers at once. */
+async function submit(page) {
+  const reply = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/submit'), { timeout: 60000 });
+  await takeTest(page, { n: 0 }); expect((await reply).status()).toBe(200); await closePopups(page);
+}
 /** These answers are put into the page's own draft, the page is opened again, and the student hands them in with its button. */
 async function handIn(page, test_, answers) {
   const key = `learnifyx.assessment.${test_.id}`; await expect.poll(() => page.evaluate((k) => !!localStorage.getItem(k), key)).toBe(true);
   await page.evaluate(([k, list]) => { const d = JSON.parse(localStorage.getItem(k)); for (const a of list) d.answers[a.question_id] = a.response; localStorage.setItem(k, JSON.stringify(d)); }, [key, answers]);
   await page.reload(); await page.getByTestId('start-test').or(page.getByTestId('question-card')).first().waitFor();
   if (await page.getByTestId('start-test').isVisible().catch(() => false)) await page.getByTestId('start-test').click();
-  await expect(page.getByTestId('question-card')).toBeVisible(); await takeTest(page, { n: 0 }); await closePopups(page);
+  await expect(page.getByTestId('question-card')).toBeVisible(); await submit(page);
 }
 /** Seven questions "I don't know this yet", then hand in. */
 async function unsure(page) {
@@ -122,7 +127,7 @@ test('an empty hand-in: the evaluation opens nothing and gives nothing; an empty
   expect((await attempts(u)).map((a) => [a.kind, a.ended_reason])).toEqual([['evaluation', 'not_accepted']]); expect(await xpOf(u)).toBe(0);
   await page.goto(`/topics/${NORM}?chapter=ch-3nf`); await expect(page).toHaveURL(/\/assessments\/evaluation$/);
   const ev = await start(page, u); await handIn(page, ev, await allRight(ev.questions)); const before = (await next(u, NORM)).ideas;
-  await page.goto(`/assessments/topic/${NORM}`); await start(page, u); await takeTest(page, { n: 0 }); await closePopups(page);
+  await page.goto(`/assessments/topic/${NORM}`); await start(page, u); await submit(page);
   const done = await result(page, u, NORM); expect(done.score).toBe(0); expect(done.said.ideas.map((i) => i.id)).toEqual(before.map((i) => i.id));
   const xp = await xpOf(u); await page.reload(); await page.waitForLoadState('networkidle'); await dashboard(page, u); expect(await xpOf(u)).toBe(xp); expect(await attempts(u)).toHaveLength(3); w.check();
 });
