@@ -55,6 +55,14 @@ All four are in the code of `2182e98`, so also on the live site. They were repro
 - `.github/workflows/tests.yml` allows 90 minutes instead of 60. The last rounds took 39 to 52, and the new tests add about 15.
 - The lesson player from the starter was corrected: it no longer waits for ever for a button that is gone, it undoes its own wrong moves, and it has 10 minutes per lesson. An unfinished lesson is always a FAIL.
 
+## The first GitHub run
+
+Commit `320bcdb`: one test failed, the same one in both rounds, all others passed.
+
+- **What happened:** the test puts 11 answers into the page and loads it again, so the page saves all 11 in the same moment. On TiDB these saves held each other up for 9 to 10 seconds, and the hand-in waited for them. The badge pop-up then came after the test had stopped looking for it (6 seconds), and it covered the button the test wanted to press.
+- **Fix, in the test only:** it waits for the reply to the hand-in, then closes the pop-ups. With a reply that is 8 seconds late, the old test fails on the laptop in the same way and the new one passes.
+- **For students:** nothing is lost, and it is not new. A student who answers many questions without a connection can wait about 10 seconds for the result after coming back. Not changed here.
+
 ## Which lessons were played when
 
 - **Before the two last changes** (faults 2 and 4), with faults 1 and 3 fixed: all 55 at 1366 px, 55 passed; 21 of 35 at 390 px, 21 passed, 14 NOT RUN.

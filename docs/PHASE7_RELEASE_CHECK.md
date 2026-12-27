@@ -28,14 +28,23 @@ On 27 December in the evening two last fixes went in: a class test's score stays
 (2) The class test case first read its score from the student's reply. It now reads the same number from the teacher's results.
 (3) Normalization, Discovery was then played once more, with a new exact check: no step is saved twice for one time played. PASS. The other three were played before that check was written.
 
-## Not run again on the final code
+## On GitHub, commit `320bcdb` ([run](https://github.com/Shreyasrb655/LearnifyX/actions/runs/52126312329))
+
+| Suite | Round 1 | Round 2 |
+|---|---|---|
+| unit 377, db 238, api 135, live 63, content 650, ml 28, gates 7 | PASS | PASS |
+| Browser, 381 | **FAIL**, 380 passed | **FAIL**, 380 passed |
+
+The one that failed, in both rounds: `release-journey`, "one mistake", Chromium. The fault was in the test (see `PHASE6_REPORT.md`, "The first GitHub run"). The next commit corrects this test and changes nothing in the app. Its two rounds are on its own run page.
+
+## Not run again on the laptop on the final code
 
 | Case | Result | Last result, before the two fixes |
 |---|---|---|
 | New student from sign-up on, in four ways (`release-journey`) | NOT RUN: time; GitHub runs it | PASS, L and W |
 | Double taps, reduced motion, keyboard only, chapter change, a tap between two scenes, at 390 and 1366 px (`release-controls`) | NOT RUN: time; GitHub runs it | PASS, L, before the queue of steps; at 1366 px all but the chapter change also before the fix of fault 3 |
 | `next-idea`, `concept-help`, `early-moves`, `bcnf`, `phase3-teaching` | NOT RUN: time; GitHub runs them | PASS, 50 of 50, L, before the queue of steps |
-| Lessons and tasks (content), 623 | NOT RUN: time; GitHub runs them | Not run on this branch |
+| Lessons and tasks (content), 650 | NOT RUN: time; GitHub runs them | Not run on the laptop on this branch |
 | All other API, database, live, ML and browser tests | NOT RUN: they run on GitHub | |
 | All 55 lessons at 1366 px | NOT RUN: Shreyas asked for four only | PASS, 55 of 55 at the first try |
 | 35 lessons at 390 px (seven topics) | NOT RUN: as above | 21 of 21 PASS, then stopped on request; 14 not played |
