@@ -4,6 +4,8 @@ Branch `phase6-release`. **L** = this laptop (Windows, Node 24, MariaDB, Chromiu
 
 On 27 December in the evening two last fixes went in: a class test's score stays hidden, and an old lesson tab sends nothing for another student. After them only the tests they touch were run again, to be ready by 21:00. Every other row is **NOT RUN** on the final code, with its last result before the two fixes. The full suite on GitHub runs all of them except the lessons.
 
+After the second GitHub run the queue of steps got one more small fix (see `PHASE6_REPORT.md`, "The second GitHub run"). After it these were run again on the laptop: `step-queue`, `resend-step`, all of `release-recovery` (L, W), all unit tests, build and lint. Nothing else in the app was changed.
+
 ## On the final code
 
 | Case | Env. | Expected | Result | Test |
@@ -20,7 +22,7 @@ On 27 December in the evening two last fixes went in: a class test's score stays
 | Every chapter, scene and mini-lesson reachable | L | Nothing unreachable | PASS | `lesson-inventory` |
 | Class tests, live monitor, 30 students at once | L | As before, with the score from the teacher's view | PASS | `class-tests`, `monitor`, `load` |
 | Scores and grading, one fact on every page, assessment, fair start, semester change | L | As before | PASS | `grading-scores`, `one-fact`, `assessment`, `fair-start`, `ml` |
-| All unit tests, 377 | L | | PASS (1) | |
+| All unit tests, 378 | L | | PASS (1) | |
 | Production build, lint | L | No error | PASS, only the warnings from before | |
 | Normalization and SQL played to the end, Discovery and Worked example, 1366 px | L | The end is reached, XP and concepts once, nothing in the console | PASS, 4 of 4 (3) | `all-lessons` |
 
@@ -35,7 +37,16 @@ On 27 December in the evening two last fixes went in: a class test's score stays
 | unit 377, db 238, api 135, live 63, content 650, ml 28, gates 7 | PASS | PASS |
 | Browser, 381 | **FAIL**, 380 passed | **FAIL**, 380 passed |
 
-The one that failed, in both rounds: `release-journey`, "one mistake", Chromium. The fault was in the test (see `PHASE6_REPORT.md`, "The first GitHub run"). The next commit corrects this test and changes nothing in the app. Its two rounds are on its own run page.
+The one that failed, in both rounds: `release-journey`, "one mistake", Chromium. The fault was in the test (see `PHASE6_REPORT.md`, "The first GitHub run"). The next commit, `22184bb`, corrects this test and changes nothing in the app.
+
+## On GitHub, commit `22184bb` ([run](https://github.com/Shreyasrb655/LearnifyX/actions/runs/52136527996))
+
+| Suite | Round 1 | Round 2 |
+|---|---|---|
+| unit 377, db 238, api 135, live 63, content 650, ml 28, gates 7 | PASS | PASS |
+| Browser, 381 | **FAIL**, 380 passed | PASS |
+
+The one that failed: `release-recovery`, "two tabs come back online together", WebKit. This was a real, small fault in the new queue of steps (see `PHASE6_REPORT.md`, "The second GitHub run"). The next commit fixes it. Its two rounds are on its own run page.
 
 ## Not run again on the laptop on the final code
 

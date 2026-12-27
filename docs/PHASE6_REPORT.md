@@ -18,7 +18,7 @@ Changed in the API, both approved by Shreyas on 27 December: a lesson step may c
 | `tests/e2e/release-controls.spec.mjs` | 25 | Double taps, reduced motion, keyboard only, a chapter change during a run, a tap between two scenes |
 | `tests/live/class-test-score.test.mjs` | 4 | Nothing tells a class test's score early |
 | `tests/api/resend-step.test.mjs` | 6 | The server and a step that is sent again |
-| `tests/unit/step-queue`, `routing-borders`, `lesson-inventory` | 11, 6, 5 | The queue of steps; 44, 45, 61, 62, 79, 80; every chapter, scene and mini-lesson can be reached |
+| `tests/unit/step-queue`, `routing-borders`, `lesson-inventory` | 12, 6, 5 | The queue of steps; 44, 45, 61, 62, 79, 80; every chapter, scene and mini-lesson can be reached |
 | `tests/lessons/all-lessons.spec.mjs` | 55 | Every lesson played to its end: `node tests/run.mjs lessons`, not in the GitHub run |
 
 ## Step 4: faults
@@ -62,6 +62,15 @@ Commit `320bcdb`: one test failed, the same one in both rounds, all others passe
 - **What happened:** the test puts 11 answers into the page and loads it again, so the page saves all 11 in the same moment. On TiDB these saves held each other up for 9 to 10 seconds, and the hand-in waited for them. The badge pop-up then came after the test had stopped looking for it (6 seconds), and it covered the button the test wanted to press.
 - **Fix, in the test only:** it waits for the reply to the hand-in, then closes the pop-ups. With a reply that is 8 seconds late, the old test fails on the laptop in the same way and the new one passes.
 - **For students:** nothing is lost, and it is not new. A student who answers many questions without a connection can wait about 10 seconds for the result after coming back. Not changed here.
+
+## The second GitHub run
+
+Commit `22184bb`: round 2 passed. In round 1 one test failed, all others passed: `release-recovery`, "two tabs come back online together", WebKit.
+
+- **What happened:** a finished step was sent twice, once by each tab. The second time it carried `resend`, so the server added nothing: one row for each step, as it should be.
+- **Cause, in the queue of steps (fault 1, not live):** the first tab removes a step that has arrived and lets the second tab in. In WebKit the second tab may still see the removed step for a moment. Measured on the laptop: in 5 of 100 such changes, for up to 30 ms.
+- **Fix:** `stepQueue.js`. A tab that finds a step which another tab may have sent waits half a second and looks again. The lesson does not wait for this. A step that is sent for the first time goes out at once, as before.
+- **Tests:** a new unit test failed before the fix and passes now; the test that failed on GitHub is unchanged. The queue in two real WebKit tabs, 3600 steps each: before the fix 5 were sent twice, after it none. All arrived in both.
 
 ## Which lessons were played when
 
