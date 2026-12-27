@@ -19,10 +19,10 @@ const login = (id) => (id == null ? store.delete('token') : store.set('token', `
 const kept = () => [...store.keys()].filter((k) => k !== 'token').sort();
 const step = (id, over = {}) => ({ approach: 'discovery', chapter_id: 'c', mission_id: id, outcome: 'completed', duration_ms: 5, wrong_moves: 0, hints: 0, ...over });
 const refused = (status) => Object.assign(new Error('refused'), status ? { response: { status } } : {});
-/** A page: its queue, and what it sent as "mission" or "mission again". fails: the errors of its next requests, in order. */
-function tab(fails = [], wait = 0) {
+/** A page: its queue, and what it sent as "mission" or "mission again". fails: the errors of its next requests, in order. hear: the wait, short here. */
+function tab(fails = [], wait = 0, hear = [5]) {
   const sent = [];
-  const q = stepQueue(async (topic, s) => { sent.push(`${s.mission_id}${s.resend ? ' again' : ''}`); if (wait) await new Promise((r) => setTimeout(r, wait)); const e = fails.shift(); if (e) throw e; });
+  const q = stepQueue(async (topic, s) => { sent.push(`${s.mission_id}${s.resend ? ' again' : ''}`); if (wait) await new Promise((r) => setTimeout(r, wait)); const e = fails.shift(); if (e) throw e; }, ...hear);
   return { ...q, sent };
 }
 beforeEach(() => { store.clear(); globalThis.localStorage = storage; browser(makeLocks()); login(7); });
@@ -69,6 +69,14 @@ test('two tabs at once: one sends, the other finds nothing left; a step made mea
   const off = tab([refused(), refused()]); await off.add(7, 42, step('a')); await off.add(7, 42, step('b'));
   const x = tab([], 5); const y = tab([], 5); await Promise.all([x.send(7), y.send(7)]); assert.deepEqual([[...x.sent, ...y.sent], kept()], [['a again', 'b again'], []]);
   const z = tab([], 5); await Promise.all([x.add(7, 42, step('c')), z.add(7, 42, step('d'))]); assert.deepEqual([[...x.sent.slice(2), ...z.sent].map((s) => s.slice(0, 1)).sort(), kept()], [['c', 'd'], []]); assert.ok([...x.sent, ...z.sent].includes('d again'));
+});
+
+// WebKit (iPhone, Safari): measured at 5 of 100 handovers, the other tab gets the lock up to 30 ms before it hears that the entry is gone.
+test('another tab hears late that a step is gone: it does not send that step again, and its own step still goes', async () => {
+  const late = { ...storage, get length() { return store.size; }, removeItem: (k) => { setTimeout(() => store.delete(k), 60); } }; globalThis.localStorage = late;
+  const one = tab([], 20, []); const two = tab([], 0, []); /* with the app's own wait */ const sending = one.add(7, 42, step('a')); await Promise.all([sending, two.send(7)]); assert.deepEqual([one.sent, two.sent], [['a'], []], 'the second tab waited for the lock');
+  await one.add(7, 42, step('b')); await two.send(7); assert.deepEqual([one.sent, two.sent], [['a', 'b'], []], 'the lock was free again');
+  await one.add(7, 42, step('c')); await two.add(7, 42, step('d')); await new Promise((r) => setTimeout(r, 100)); assert.deepEqual([one.sent, two.sent.map((x) => x.split(' ')[0]), kept()], [['a', 'b', 'c'], ['d'], []]);
 });
 
 test('the connection comes back while a request is still failing: it is tried again', async () => {

@@ -9,6 +9,7 @@ const ALL = 'learnifyx.steps.u';
 const MOST = 50; // steps of one student
 const OLDEST_MS = 7 * 24 * 3600e3;
 const WAIT_MS = 25000; // the longest anybody waits for the queue (as long as one request may take)
+const HEAR_MS = 500; // until a tab has surely heard which steps another tab removed (WebKit: up to 30 ms after it got the lock)
 
 /** The student (user id) whose login this browser holds now, or null. */
 export function signedIn() {
@@ -45,17 +46,21 @@ async function alone(name, work) {
 const atMost = (job) => { let t; return Promise.race([job, new Promise((r) => { t = setTimeout(r, WAIT_MS); })]).finally(() => clearTimeout(t)); };
 
 /** post(topicId, step) sends one step and rejects as axios does. add and send never reject. */
-export function stepQueue(post) {
+export function stepQueue(post, hearMs = HEAR_MS) {
   const fresh = new Set(); // made on this page and not sent yet
   const done = new Set(); // answered: never again from this page, also when the browser would not let go of the entry
   const runs = new Map(); // student -> the run that is sending
   let last = 0;
 
   async function sendAll(student, free) {
+    let heard = false;
     for (;;) {
       const key = waiting(student).find((k) => !done.has(k));
       if (!key) return;
-      const entry = read(key); const first = fresh.delete(key) && free;
+      const first = free && fresh.has(key);
+      // Another tab may have sent this step just now: look again after a moment. While this tab has the lock, nobody else sends.
+      if (!first && !heard) { await new Promise((r) => { setTimeout(r, hearMs); }); heard = true; continue; }
+      fresh.delete(key); const entry = read(key);
       if (entry?.step) {
         if (String(signedIn()) !== student) break; // read in the same moment as the token that goes out
         try {
