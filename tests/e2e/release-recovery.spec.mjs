@@ -9,7 +9,7 @@ import { BACKEND, dbTarget } from '../lib/env.mjs';
 import { classTest, closeSockets } from '../lib/live.mjs';
 import { freePort, services, startApi, stop } from '../lib/services.mjs';
 import { admin, answersFor, closeDb, db, student } from '../lib/users.mjs';
-import { signInAs, watch } from './lib.mjs';
+import { signInAs, signOut, watch } from './lib.mjs';
 
 test.afterAll(async () => { closeSockets(); await closeDb(); });
 test.setTimeout(150000);
@@ -126,7 +126,7 @@ test('a student\'s waiting step never goes out with another student\'s login, an
   await signIn(b); await page.goto(`/topics/${SQL}`); await at(page, 'tables-1'); await part(page, 'emp-row-1').click(); await at(page, 'tables-2'); await part(page, 'emp-col-salary').click(); await at(page, 'tables-3');
   await expect.poll(() => order(b)).toEqual(['tables-1', 'tables-2']); await page.waitForTimeout(1500);
   expect([await order(a), await order(b), await kept(page)]).toEqual([[], ['tables-1', 'tables-2'], 1]); expect(sent.every((x) => x.login === b.id)).toBe(true);
-  await page.getByRole('button', { name: 'Sign Out' }).click(); await expect(page).toHaveURL(/\/login$/); await signIn(a);
+  await signOut(page); await signIn(a);
   await expect.poll(() => order(a), { timeout: 10000 }).toEqual(['tables-1']); await expect.poll(() => kept(page)).toBe(0); expect(await order(b)).toEqual(['tables-1', 'tables-2']);
   expect(sent.at(-1)).toEqual({ id: 'tables-1', event: made, login: a.id }); await ctx.close();
 });
@@ -150,7 +150,7 @@ test('another student signs in in a second tab, then a mistake, a finished step 
   await at(page, 'agg-2'); await page.getByTestId('predict-chip-research').first().click(); await part(page, 'agg-avg').click(); await at(page, 'agg-3');
   const bar = part(page, 'htick-50000'); await bar.scrollIntoViewIfNeeded(); const box = await bar.boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await at(page, 'agg-4'); await expect.poll(() => order(a)).toEqual(['agg-1', 'agg-2', 'agg-3']); await page.waitForLoadState('networkidle');
-  const second = await ctx.newPage(); await second.goto('/dashboard'); await second.getByRole('button', { name: 'Sign Out' }).click(); await expect(second).toHaveURL(/\/login$/);
+  const second = await ctx.newPage(); await second.goto('/dashboard'); await signOut(second);
   await signInOn(second, b); await second.waitForLoadState('networkidle'); const before = [await has(a), await has(b)];
 
   await page.bringToFront(); const sent = writes(page);
@@ -161,7 +161,7 @@ test('another student signs in in a second tab, then a mistake, a finished step 
   const closed = page.waitForEvent('close'); await page.close({ runBeforeUnload: !webkit }); await closed; await second.waitForTimeout(1500);
   expect({ sent, a: await has(a), b: await has(b) }).toEqual({ sent: [], a: before[0], b: before[1] }); expect(await kept(second)).toBe(1);
 
-  await second.getByRole('button', { name: 'Sign Out' }).click(); await expect(second).toHaveURL(/\/login$/); await signInOn(second, a);
+  await signOut(second); await signInOn(second, a);
   const all = ['agg-1', 'agg-2', 'agg-3', 'agg-4']; await expect.poll(() => order(a), { timeout: 10000 }).toEqual(all); await expect.poll(() => kept(second), { timeout: 10000 }).toBe(0); await second.waitForTimeout(1500); // the row is there before the page has its reply
   expect({ a: await order(a), waits: await kept(second), b: await has(b) }).toEqual({ a: all, waits: 0, b: before[1] }); await ctx.close();
 });

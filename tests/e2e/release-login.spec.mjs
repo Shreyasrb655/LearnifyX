@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { api, ok } from '../lib/client.mjs';
 import { closeDb, db, signIn, student } from '../lib/users.mjs';
-import { signInAs } from './lib.mjs';
+import { signInAs, signOut } from './lib.mjs';
 
 test.afterAll(closeDb);
 test.setTimeout(120000);
@@ -20,7 +20,6 @@ const login = async (page) => mark(await token(page));
 const waits = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('learnifyx.steps.')).length);
 const idOf = (t) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).id;
 const works = async (t) => (await api('GET', '/auth/me', { token: t })).status;
-const signOut = async (page) => { await page.getByRole('button', { name: 'Sign Out' }).click(); await expect(page).toHaveURL(/\/login$/); };
 const signInOn = async (page, u) => { await page.goto('/login'); await page.getByLabel('Email').fill(u.email); await page.getByLabel('Password', { exact: true }).fill(u.password); await page.getByRole('button', { name: /^Sign in/i }).click(); await expect(page.getByRole('button', { name: 'Sign Out' })).toBeVisible({ timeout: 20000 }); return token(page); };
 /** Holds the first request to `url` of this page. came: it is there; go(answer): lets it go on to the server, or answers it. */
 async function hold(page, url, method = 'POST') {
@@ -118,14 +117,14 @@ test('the app opens and asks who is signed in; B signs in before A\'s data comes
 test('Sign Out in an old tab of A while B is signed in: A\'s session ends, B stays signed in @phone', async ({ browser }) => {
   const { a, b, ctx, page } = await oneComputer(browser); await page.goto('/dashboard'); await page.waitForLoadState('networkidle');
   const second = await ctx.newPage(); await second.goto('/login'); await second.evaluate((t) => localStorage.setItem('token', t), b.token);
-  const said = page.waitForRequest('**/api/auth/logout'); await page.getByRole('button', { name: 'Sign Out' }).click(); expect(idOf((await said).headers().authorization)).toBe(a.id);
-  await expect.poll(() => works(a.token)).toBe(401); await page.waitForLoadState('networkidle');
+  const said = page.waitForRequest('**/api/auth/logout'); const loaded = page.waitForEvent('load'); await page.getByRole('button', { name: 'Sign Out' }).click(); expect(idOf((await said).headers().authorization)).toBe(a.id);
+  await expect.poll(() => works(a.token)).toBe(401); await loaded; await page.waitForLoadState('networkidle');
   expect([await login(second), await works(b.token)]).toEqual([mark(b.token), 200]); await second.goto('/dashboard'); await expect(second.getByRole('button', { name: 'Sign Out' })).toBeVisible(); await ctx.close();
 });
 test('B signs in in a second tab while A\'s Sign Out is still on its way: B stays signed in', async ({ browser }) => {
   const { a, b, ctx, page } = await oneComputer(browser); await page.goto('/dashboard'); await page.waitForLoadState('networkidle'); const held = await hold(page, '**/api/auth/logout');
-  await page.getByRole('button', { name: 'Sign Out' }).click(); await held.came; await page.evaluate((t) => localStorage.setItem('token', t), b.token);
-  await held.go(); await expect.poll(() => works(a.token)).toBe(401); await page.waitForLoadState('networkidle'); expect([await login(page), await works(b.token)]).toEqual([mark(b.token), 200]); await ctx.close();
+  const loaded = page.waitForEvent('load'); await page.getByRole('button', { name: 'Sign Out' }).click(); await held.came; await page.evaluate((t) => localStorage.setItem('token', t), b.token);
+  await held.go(); await expect.poll(() => works(a.token)).toBe(401); await loaded; await page.waitForLoadState('networkidle'); expect([await login(page), await works(b.token)]).toEqual([mark(b.token), 200]); await ctx.close();
 });
 test('Sign Out in an old tab, after the same student has signed in again in another one: that student is signed out', async ({ browser }) => {
   const { a, ctx, page } = await oneComputer(browser); await page.goto('/dashboard'); await page.waitForLoadState('networkidle');

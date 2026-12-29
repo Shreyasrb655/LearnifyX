@@ -20,6 +20,12 @@ export async function signInAs(page, user) {
   }, [user.token, user.device_id ?? null, user.id]);
 }
 
+/** Presses Sign Out and waits until the sign-in page has loaded. The address says /login a moment before: the app shows that page first, then loads it anew. */
+export async function signOut(page) {
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Sign Out' }).click()]);
+  await expect(page).toHaveURL(/\/login$/);
+}
+
 /** Starts collecting console errors, failed requests and API errors; check() asserts there were none. */
 export function watch(page, { allow = [] } = {}) {
   const problems = [];
