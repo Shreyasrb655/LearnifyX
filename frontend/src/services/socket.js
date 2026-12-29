@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 import { API_BASE } from './apiBase';
-import { currentToken, tokenOf, userOf } from './session.js';
+import { currentToken, tabAccount, tokenOf, userOf } from './session.js';
 
 /**
  * Phase 13 C: one Socket.IO connection per page, authenticated with the same JWT as the API.
@@ -13,7 +13,7 @@ const socketOrigin = () => {
 };
 
 export function openSocket() {
-  const opener = userOf(currentToken()); // a connection that breaks comes back as the same user, never as whoever is signed in by then
+  const opener = tabAccount() ?? userOf(currentToken()); // the account of this tab, also when the connection breaks and comes back: never whoever is signed in by then
   return io(socketOrigin(), {
     path: '/socket.io',
     auth: (cb) => cb({ token: opener == null ? currentToken() : tokenOf(opener) }),

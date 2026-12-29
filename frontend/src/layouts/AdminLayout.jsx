@@ -1,4 +1,5 @@
 import WakingBanner from '../components/ui/WakingBanner';
+import AccountChangedBar from '../components/ui/AccountChangedBar';
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router';
 import { BookOpen, Users, LayoutDashboard, Book, Menu, X, LogOut, ShieldAlert, Settings, Sun, Moon, Activity, MonitorPlay, Radio, CalendarClock, Megaphone } from 'lucide-react';
@@ -107,6 +108,7 @@ const AdminLayout = () => {
           </div>
         </header>
         <WakingBanner />
+        <AccountChangedBar />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="max-w-7xl mx-auto">
             <Outlet />

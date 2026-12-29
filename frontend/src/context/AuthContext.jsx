@@ -1,7 +1,7 @@
-import React, { createContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useState, useEffect, useRef } from 'react';
 import { authService } from '../services/authService';
 import { personaliseService } from '../services/personaliseService';
-import { begin, currentToken, endLogin, leaveLogin, renewLogin, stillCounts, takeLogin, tokenOf, userOf } from '../services/session.js';
+import { begin, currentToken, endLogin, leaveLogin, renewLogin, showsAccount, stillCounts, takeLogin, tokenOf, userOf } from '../services/session.js';
 
 export const AuthContext = createContext();
 
@@ -9,7 +9,9 @@ export const AuthContext = createContext();
 const overtaken = () => Object.assign(new Error('Somebody signed in or out in another tab after this, so this sign-in was not used. Sign in again to use this account.'), { overtaken: true });
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, show] = useState(null);
+  /** Whom this tab shows. Its requests know at once, before any page of that account asks for something. */
+  const setUser = useCallback((next) => { showsAccount(next?.id); show(next); }, []);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem('token'));
 
@@ -54,7 +56,7 @@ export const AuthProvider = ({ children }) => {
 
     fetchUser();
     return () => { alive = false; clearTimeout(again); };
-  }, [token]);
+  }, [token, setUser]);
 
   // Lesson steps that did not reach the server go out when the app opens or the student signs in, and when the connection is back.
   const student = user?.role === 'STUDENT' ? user.id : null;

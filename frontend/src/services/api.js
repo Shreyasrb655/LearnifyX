@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { API_BASE } from './apiBase';
-import { currentToken, sentWith, withToken } from './session.js';
+import { ACCOUNT_CHANGED, currentToken, sentWith, someoneElse, tabAccount, withToken } from './session.js';
 import { EVALUATION_PATH, isGatedStudentPath } from '../components/evaluation/evaluationGatePaths';
 
 const api = axios.create({
@@ -23,13 +23,21 @@ const setWaking = (delta) => {
 const notAnswering = (error) => !error.response
   || ([502, 503, 504].includes(error.response.status) && typeof error.response.data?.success !== 'boolean');
 const SIGN_IN = /\/auth\/login$/;
+const FOR_ANYBODY = /\/(auth\/(login|register|forgot-password|verify-reset-token|reset-password)|subjects\/by-selection)$/; // the pages before signing in
+/** Not sent, and to the pages the same as a refusal of the server: they show the message, keep what they have and do not repeat it. */
+const notThisAccount = (config) => new axios.AxiosError(ACCOUNT_CHANGED, 'ACCOUNT_CHANGED', config, null,
+  { status: 403, statusText: '', headers: {}, config, data: { success: false, code: 'ACCOUNT_CHANGED', message: ACCOUNT_CHANGED } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 api.interceptors.request.use(
   (config) => {
     // The header stays on the config: it tells later which login this request was asked with. One that the caller gave
     // (session.js, withToken) is never replaced, and neither is that of a read that is sent again.
-    if (config.headers.get('Authorization') == null) config.headers.set(withToken(currentToken()).headers);
+    if (config.headers.get('Authorization') == null) {
+      const login = currentToken(); // looked at once: this one is checked, and this one goes out
+      if (someoneElse(tabAccount(), login) && !FOR_ANYBODY.test(config.url ?? '')) throw notThisAccount(config);
+      config.headers.set(withToken(login).headers);
+    }
     return config;
   },
   (error) => Promise.reject(error)

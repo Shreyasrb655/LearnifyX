@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { currentToken, sameSignIn } from '../services/session.js';
+import { ACCOUNT_CHANGED, currentToken, sameSignIn } from '../services/session.js';
 import { useAuth } from './useAuth.js';
 
-export const ACCOUNT_CHANGED = 'Your signed-in account has changed. Refresh this page to continue.';
+export { ACCOUNT_CHANGED };
 
 /**
  * For a page about one account (Profile, Your devices): it belongs to the sign-in it was opened with. If this browser is signed in

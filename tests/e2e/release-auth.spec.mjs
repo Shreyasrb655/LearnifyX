@@ -1,11 +1,13 @@
-// P6-04, P6-05 and P6-06: the sign-in whose button was pressed last counts, whichever answer comes last; and a page about an account acts
-// for the sign-in it was opened with, or not at all. The server has done its work before an answer is held; the test decides when it arrives.
+// P6-04, P6-05 and P6-06: the sign-in whose button was pressed last counts, whichever answer comes last; a page about an account acts
+// for the sign-in it was opened with, or not at all; and no tab asks or sends anything for another account than the one it shows. The server has done its work before an answer is held; the test decides when it arrives.
 // Who is signed in: the user id and session in the browser's login, what the server says of it, and the name on the page. @phone: also in WebKit.
 import { createHash, randomBytes } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { api, ok } from '../lib/client.mjs';
 import { admin, closeDb, db, PASSWORD, signIn, student, unique } from '../lib/users.mjs';
-import { signInAs, signOut } from './lib.mjs';
+import { classTest } from '../lib/live.mjs';
+import { signOut } from './lib.mjs';
+import { answer } from './steps.mjs';
 
 test.afterAll(closeDb);
 test.setTimeout(120000);
@@ -239,4 +241,44 @@ test('the form on A\'s old Profile tab while B is signed in: Save changes nothin
 test('the form on the Profile page of the student who is signed in saves as always', async ({ browser }) => {
   const { a, ctx, page } = await profile(browser); const said = []; page.on('dialog', (d) => { said.push(d.message()); return d.accept(); }); await page.locator('#profile-firstName').fill('Anna'); await page.getByRole('button', { name: 'Save Changes' }).click();
   await expect.poll(() => said).toEqual(['Profile updated successfully!']); expect((await db().query('SELECT first_name FROM users WHERE id = ?', [a.id]))[0][0].first_name).toBe('Anna'); await ctx.close();
+});
+
+// ---------- One account per tab: whatever is pressed in A's old tab while B is signed in, nothing is asked, sent or shown for B ----------
+/** Whose login each request of this page had, from now on (without what the browser asks before signing in). */
+const logins = (page) => { const list = []; page.on('request', (r) => { const h = r.headers().authorization; if (r.url().includes('/api/') && h) list.push(claims(h).id); }); return list; };
+const attempts = async (u) => (await db().query('SELECT kind, status FROM assessment_attempts WHERE user_id = ? ORDER BY id', [u.id]))[0].map((x) => `${x.kind} ${x.status}`);
+const bar = (page) => page.getByTestId('account-changed');
+
+for (const [what, path, button] of [['a class test @phone', null, 'Join test'], ['a topic test', '/assessments/topic/42', 'Start test'], ['the evaluation, again', '/assessments/evaluation', 'Start test']]) test(`A's old tab shows ${what}, B signs in in a second tab, then the button is pressed in A's tab: no test is started for B or A, and the page says why`, async ({ browser }) => {
+  const { a, b, ctx } = await oneBrowser(browser); const at = path ?? `/class-tests/${(await classTest(await admin())).id}`; const page = await ctx.newPage(); await signInOn(page, a); await page.goto(at); const start = page.getByRole('button', { name: button }); await expect(start).toBeEnabled(); await page.waitForLoadState('networkidle'); await deaf(page);
+  const two = await ctx.newPage(); await two.goto('/login'); const mine = await signInOn(two, b); const list = logins(page); await start.click(); await expect(page.locator('main').getByText(CHANGED).first()).toBeVisible();
+  expect(list.filter((id) => id !== a.id)).toEqual([]); expect([await attempts(a), await attempts(b)]).toEqual([[], []]); await isSignedIn(b, mine, [two]);
+  await page.goto(at); await page.getByRole('button', { name: button }).click(); await expect.poll(() => attempts(b)).toHaveLength(1); await ctx.close(); // loaded anew, the tab is B's, and B can start it
+});
+
+test('A is in a topic test, B signs in in a second tab, A hands in: nothing is handed in for B, A is told why, keeps the answer, and hands it in once A is signed in again @phone', async ({ browser }) => {
+  const { a, b, ctx } = await oneBrowser(browser); const page = await ctx.newPage(); await signInOn(page, a);
+  // A class test of another test file rings every bell. In the moment when nobody is signed in, the bell's question would send this page to the sign-in page, as in any signed-out browser.
+  await page.route('**/api/notifications*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"data":{"unread":0,"items":[]}}' }));
+  await page.goto('/assessments/topic/42'); await page.getByTestId('start-test').click(); const dots = page.locator('button[aria-label^="Question "]'); await dots.first().click(); await answer(page); await dots.last().click();
+  let loaded = false; page.on('load', () => { loaded = true; }); const two = await ctx.newPage(); await two.goto('/login'); await signInOn(two, b); await expect(bar(page)).toBeVisible(); const list = logins(page);
+  const handIn = async () => { await page.getByRole('button', { name: /^Submit test/ }).first().click(); const sure = page.getByRole('button', { name: /Submit anyway/ }); await sure.click(); };
+  await handIn(); await expect(page.getByRole('alert')).toContainText(CHANGED); expect(list.filter((id) => id !== a.id)).toEqual([]); expect([await attempts(a), await attempts(b)]).toEqual([['topic in_progress'], []]);
+  await signOut(two); await signInOn(two, a); await expect(bar(page)).toHaveCount(0); await handIn(); await expect.poll(() => attempts(a)).toEqual(['topic completed']); expect(await attempts(b)).toEqual([]); expect(loaded).toBe(false);
+  expect((await db().query('SELECT COUNT(*) AS n FROM assessment_answers x JOIN assessment_attempts t ON t.id = x.attempt_id WHERE t.user_id = ? AND x.response IS NOT NULL', [a.id]))[0][0].n).toBe(1); await ctx.close();
+});
+
+test('A walks through the old tab while B is signed in: every page says the account has changed, and nothing of B is asked for or shown', async ({ browser }) => {
+  const { a, b, ctx } = await oneBrowser(browser); const page = await ctx.newPage(); await signInOn(page, a); const two = await ctx.newPage(); await two.goto('/login'); const mine = await signInOn(two, b); const list = logins(page); await expect(bar(page)).toHaveText(CHANGED);
+  for (const name of ['Subjects', 'Progress Report', 'Profile', 'Home']) { await page.getByRole('link', { name, exact: true }).first().click(); await page.waitForLoadState('networkidle'); await expect(bar(page)).toBeVisible(); await expect(page.getByText('Berta')).toHaveCount(0); await expect(page.getByText(b.email)).toHaveCount(0); }
+  expect(list).toEqual([]); await isSignedIn(b, mine, [two]); await page.reload(); await expect(bar(page)).toHaveCount(0); await expect(page.getByText('Berta').first()).toBeVisible(); await ctx.close();
+});
+
+test('a teacher\'s old tab while another teacher is signed in: an announcement written there is not sent under the other name, its text stays, and the live page connects as nobody else', async ({ browser }) => {
+  const { ctx } = await oneBrowser(browser); const [t, u] = [await admin(), await admin()]; const page = await ctx.newPage(); const said = [];
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => { const server = ws.connectToServer(); ws.onMessage((m) => { if (/^40/.test(String(m))) { const x = /"token":"([^"]+)"/.exec(String(m)); said.push(x ? claims(x[1]).id : null); } server.send(m); }); });
+  await signInOn(page, t); await page.getByRole('link', { name: 'Announcements', exact: true }).first().click(); const form = page.getByTestId('announcement-form'); const title = `Old tab ${unique()}`; await form.getByLabel('Title').fill(title); await form.getByLabel('Message').fill('Written before'); await page.waitForLoadState('networkidle');
+  const two = await ctx.newPage(); await two.goto('/login'); await signInOn(two, u); await expect(bar(page)).toBeVisible(); const list = logins(page); expect(new Set(said)).toEqual(new Set([t.id])); const before = said.length;
+  await form.locator('[data-action=send]').click(); await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click(); await expect(form.getByText(CHANGED)).toBeVisible(); await expect(form.getByLabel('Title')).toHaveValue(title); expect((await db().query('SELECT COUNT(*) AS n FROM announcements WHERE title = ?', [title]))[0][0].n).toBe(0);
+  await page.getByRole('link', { name: 'Live tests', exact: true }).first().click(); await expect.poll(() => said.length).toBeGreaterThan(before); expect(said).not.toContain(u.id); expect(list).toEqual([]); await ctx.close();
 });

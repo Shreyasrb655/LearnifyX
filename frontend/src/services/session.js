@@ -24,6 +24,14 @@ export function tokenOf(student) {
   return now != null && String(now) === String(student) ? token : null;
 }
 
+// ---- One account per tab ----
+// A tab belongs to the account it shows, a student or a teacher. With somebody else signed in in this browser it asks and sends nothing for
+// them: no test, no answer, no page of theirs in a tab of the first one (api.js, socket.js). The same student signed in again is the same account.
+export const ACCOUNT_CHANGED = 'Your signed-in account has changed. Refresh this page to continue.';
+let account = null; // the user id this tab shows
+export const showsAccount = (id) => { account = id ?? null; };
+export const tabAccount = () => account;
+
 /** Request settings that send exactly this login (none: without a login). api.js leaves them as they are. */
 export const withToken = (token) => ({ headers: { Authorization: token ? `Bearer ${token}` : false } });
 

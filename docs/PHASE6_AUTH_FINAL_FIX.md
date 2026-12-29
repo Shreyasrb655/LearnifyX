@@ -22,6 +22,8 @@ Each is reproduced as reported in `tests/e2e/release-auth.spec.mjs`. On the appl
 
 - **A Sign Out still on its way** (found in the last review, with the correction already in place). Somebody presses Sign Out and the server is slow. An older sign-in of another tab is answered in that time: it was let in, and stayed signed in after the Sign Out. The Sign Out now counts from the moment it is pressed (`leaveLogin`).
 
+- **Tests started in an old tab were saved for the wrong student** (found in the review of `580041e`). A's page of a class test stays open, B signs in in a second tab, somebody presses "Join test" in A's tab and submits: B has a class test with 0%. The same with a topic test and the evaluation, and in smaller ways with videos, rewards, Steve's chat and the teacher's pages. It is the fault of P6-06 on the other pages, and it is older than Phase 6. It is corrected for all of them in one place, see 4.
+
 ## The policy
 
 **1. The sign-in or sign-out whose button was pressed last counts** (`session.js`: `begin`, `stillCounts`, `takeLogin`, `leaveLogin`, `endLogin`).
@@ -35,7 +37,14 @@ Each is reproduced as reported in `tests/e2e/release-auth.spec.mjs`. On the appl
 
 **2. A new token belongs to the sign-in it was asked by** (`renewLogin`). It is stored only if the browser still holds that very sign-in (user id and session id), and never over a newer token of it. If the answer comes too late, the devices the server has logged out stay logged out; only this browser's login is left alone.
 
-**3. A page about an account acts for the sign-in it was opened with, or not at all** (`hooks/useOwnLogin.js`, used by Your devices and by the profile form, for students and teachers). It looks at the login once, sends with exactly that one, and looks again before it shows or stores the answer. Otherwise it sends nothing, shows no devices, switches its buttons off and says "Your signed-in account has changed. Refresh this page to continue." It also hears at once when another tab signs in. It loads nothing anew by itself, and no other page listens: a test or a draft in another tab is not touched.
+**3. A page about an account acts for the sign-in it was opened with, or not at all** (`hooks/useOwnLogin.js`, used by Your devices and by the profile form, for students and teachers). It looks at the login once, sends with exactly that one, and looks again before it shows or stores the answer. Otherwise it sends nothing, shows no devices, switches its buttons off and says "Your signed-in account has changed. Refresh this page to continue." It also hears at once when another tab signs in. It loads nothing anew by itself: a test or a draft in another tab is not touched.
+
+**4. A tab belongs to the account it shows** (`session.js`: `showsAccount`; `api.js`; `socket.js`). `api.js` gives every request the login of the browser. It now looks first whose login that is. If somebody else than the student or teacher of this tab is signed in, the request is not sent, and the page gets a refusal with the message of 3 (code `ACCOUNT_CHANGED`), as if the server had said no. So nothing is done for B, and nothing of B is shown in A's tab.
+
+- A running test goes on. If A hands in while B is signed in, A sees the message and keeps the answers. Once A is signed in again in this browser, the same button hands them in. Nothing is loaded anew, sent later by itself or deleted.
+- A bar at the top says it on every page of a student or teacher (`AccountChangedBar.jsx`), and goes away when A is signed in again.
+- The same student signed in again is the same account here: lessons and tests in the old tab go on, as before. Only Profile and Your devices ask for a refresh then (3).
+- Requests that name their login themselves are not touched (lesson steps, Sign Out, the study session), nor are the pages before signing in.
 
 "Log out this device" and Sign Out in an old tab end the session of that tab's own student, as agreed before.
 
@@ -59,6 +68,7 @@ Two entries are new in `localStorage`: `learnifyx.signin` (the number that count
 | `frontend/src/context/AuthContext.jsx` | sign in, sign up, Sign Out and `replaceToken` use it |
 | `frontend/src/services/api.js` | a repeated sign-in keeps its number; no reload on the sign-in and sign-up pages |
 | `frontend/src/services/authService.js` | explicit logins for the device requests; the device id |
+| `api.js`, `socket.js`, `AuthContext.jsx`, `components/ui/AccountChangedBar.jsx` (new), `StudentLayout.jsx`, `AdminLayout.jsx` | one account per tab |
 | `frontend/src/hooks/useOwnLogin.js` (new) | the sign-in a page belongs to |
 | `YourDevices.jsx`, `ProfilePage.jsx` | use it |
 | `LoginPage.jsx`, `RegisterPage.jsx` | what they say when a sign-in was not used |
@@ -71,4 +81,5 @@ Two entries are new in `localStorage`: `learnifyx.signin` (the number that count
 - The same student signs in in two tabs, and the server handles them in the other order: the device lock ends the session that counts in the browser. The student is signed out and signs in again.
 - "Log out all other devices" ends the old token at once. If the server refuses another request with it before the new token has arrived (the button pressed in two tabs at the same moment, or a check in the background), this browser is signed out, as before. Signing in again is enough.
 - A page opened before this release has no numbers. A sign-in from such a page is respected, but such a page itself still behaves as before, until it is loaded again.
-- As before: an old tab still uses the login that is in the browser now for reading other pages, video answers, Steve's chat and tests.
+- A shares the browser with B during a test: while B is signed in, A cannot hand in. The time goes on, and what the server has saved is kept.
+- While nobody at all is signed in, any request of an open tab still sends it to the sign-in page, as before. A test can be resumed after signing in: the server and the browser keep its answers.
