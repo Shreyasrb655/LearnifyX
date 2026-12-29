@@ -1,5 +1,7 @@
 # Phase 6: the combined version
 
+**This is the state of `b8d9e39`.** The corrections after it, among them the id that replaced `resend`, are in `PHASE6_FINAL_CORRECTIONS.md` and `PHASE7_FINAL_VERIFICATION.md`.
+
 Branch `phase6-release`: `db913e7` (Phase 4) with `2182e98` (the live hotfix) merged in. Results per case: `PHASE7_RELEASE_CHECK.md`. Nothing here is live, and nothing was done on the live site or its database.
 
 Unchanged: the 60% rule, scoring, SQL grading and retry, eligibility, rewards, the database (no migration), lesson texts and looks.

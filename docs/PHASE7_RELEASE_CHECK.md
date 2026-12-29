@@ -1,5 +1,7 @@
 # Phase 7: release check
 
+**This is the state of `b8d9e39`.** The corrections after it, among them the id that replaced `resend`, are in `PHASE6_FINAL_CORRECTIONS.md` and `PHASE7_FINAL_VERIFICATION.md`.
+
 Branch `phase6-release`. **L** = this laptop (Windows, Node 24, MariaDB, Chromium). **W** = this laptop, WebKit with an iPhone's screen. **G** = GitHub (Linux, TiDB, Chromium and WebKit, two rounds, on the pushed commit): its result is on the run page and in the thread, because this file is part of the commit it tests.
 
 On 27 December in the evening two last fixes went in: a class test's score stays hidden, and an old lesson tab sends nothing for another student. After them only the tests they touch were run again, to be ready by 21:00. Every other row is **NOT RUN** on the final code, with its last result before the two fixes. The full suite on GitHub runs all of them except the lessons.
