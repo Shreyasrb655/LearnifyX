@@ -51,8 +51,9 @@ api.interceptors.response.use(
         cfg.__retry += 1;
         await sleep(delay);
         try {
-          // Another login meanwhile (signed out, another student, a new session): the answer is for nobody any more.
-          if (!SIGN_IN.test(cfg.url ?? '') && sentWith(cfg) !== currentToken()) throw error;
+          // Another login meanwhile (signed out, another student, a new session): the answer is for nobody any more. A sign-in brings
+          // its own question (AuthContext): sent again, it is still the one that began when the button was pressed.
+          if (!(cfg.wanted ?? (() => sentWith(cfg) === currentToken()))()) throw error;
           return await api.request(cfg);
         } finally {
           if (first) setWaking(-1);
@@ -66,7 +67,8 @@ api.interceptors.response.use(
     const stillSignedIn = sentWith(cfg) === currentToken();
     if (error.response && error.response.status === 401 && !signingIn && stillSignedIn) {
       localStorage.removeItem('token');
-      window.location.href = '/login';
+      // On the sign-in and sign-up pages there is nothing to leave: it would empty the form, or cut off a sign-in that is on its way.
+      if (!/^\/(login|register)$/.test(window.location.pathname)) window.location.href = '/login';
     }
     // eval-gate: the route guard normally redirects first; this catches a learning page that got
     // past it (e.g. a stale status). Profile and Settings may see this 403 and just carry on.

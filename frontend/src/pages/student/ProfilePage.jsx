@@ -5,12 +5,15 @@ import api from '../../services/api';
 import { assessmentService } from '../../services/assessmentService';
 import RewardsShowcase from '../../components/rewards/RewardsShowcase';
 import YourDevices from '../../components/account/YourDevices.jsx';
+import { ACCOUNT_CHANGED, useOwnLogin } from '../../hooks/useOwnLogin.js';
+import { withToken } from '../../services/session.js';
 
 const ProfilePage = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  
+  const { own, changed } = useOwnLogin();
+
   const [profile, setProfile] = useState({
     firstName: '',
     lastName: '',
@@ -23,8 +26,9 @@ const ProfilePage = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await api.get('/students/profile');
-        const data = res.data.data;
+        const got = await own((login) => api.get('/students/profile', withToken(login)));
+        if (!got) return;
+        const data = got.data.data.data;
         // Older accounts may only have the legacy single-name column
         const nameParts = data.name ? data.name.split(' ') : [''];
         setProfile({
@@ -42,7 +46,7 @@ const ProfilePage = () => {
       }
     };
     fetchProfile();
-  }, []);
+  }, [own]);
 
   // The evaluation is one-time onboarding; Profile is the only place to retake it.
   const [evaluationDone, setEvaluationDone] = useState(false);
@@ -60,12 +64,12 @@ const ProfilePage = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.put('/students/profile', {
+      const got = await own((login) => api.put('/students/profile', {
         first_name: profile.firstName.trim(),
         last_name: profile.lastName.trim(),
         email: profile.email
-      });
-      alert("Profile updated successfully!");
+      }, withToken(login)));
+      if (got) alert("Profile updated successfully!");
     } catch (err) {
       alert("Failed to update profile: " + (err.response?.data?.message || err.message));
     } finally {
@@ -165,9 +169,10 @@ const ProfilePage = () => {
           </div>
           <p className="text-xs text-text-muted -mt-4">USN, branch and semester are set at signup and can't be changed here.</p>
 
+          {changed && <p role="status" className="text-sm text-text-main">{ACCOUNT_CHANGED}</p>}
           <div className="flex justify-end pt-4">
             <button 
-              type="submit" disabled={saving}
+              type="submit" disabled={saving || changed}
               className="game-btn disabled:opacity-70"
             >
               {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}

@@ -8,12 +8,12 @@ import { deviceLabel } from '../utils/userAgent.js';
 import { env } from '../config/environment.js';
 
 // logic-fixes 3.2: the browser's device id comes from the request body (localStorage) or the httpOnly
-// cookie, whichever survived.
+// cookie, whichever survived. Last, the id a browser without one offers: only for a student who is not registered yet.
 const DEVICE_COOKIE = 'lx_device';
 function loginContext(req) {
   const ctx = requestContext(req);
   const cookie = String(req.headers.cookie || '').split(';').map((p) => p.trim()).find((p) => p.startsWith(`${DEVICE_COOKIE}=`))?.slice(DEVICE_COOKIE.length + 1);
-  const ids = [req.body?.device_id, cookie].filter((v) => typeof v === 'string' && DEVICE_ID.test(v));
+  const ids = [req.body?.device_id, cookie, req.body?.device_offer].filter((v) => typeof v === 'string' && DEVICE_ID.test(v));
   return { ...ctx, device: { ids, label: deviceLabel(req.body?.device, ctx.userAgent), ip: ctx.ip } };
 }
 function keepDevice(res, data) {

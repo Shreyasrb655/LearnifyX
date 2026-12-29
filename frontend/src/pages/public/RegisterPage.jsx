@@ -10,6 +10,8 @@ import { subjectService } from '../../services/subjectService';
 import { AuthCard } from '../../components/design/AuthCard';
 import { StepIndicator } from '../../components/design/StepIndicator';
 
+const OVERTAKEN = 'Your account was created. But somebody signed in or out in another tab meanwhile, so you are not signed in here. Go to Sign In to use your new account.';
+
 // Mirrors the register API rules (backend/src/validators/authValidators.js)
 const BRANCHES = ['CSE', 'CSAI', 'CSDS', 'CSBS', 'ISE', 'CE', 'CSE-AIML', 'CSE-IOT', 'CV', 'ECE', 'ME'];
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -190,7 +192,7 @@ function AdminRegisterForm({ onBack }) {
       navigate('/admin/monitor');
     } catch (err) {
       const status = err.response?.status;
-      const message = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Registration failed. Please try again.';
+      const message = err.overtaken ? OVERTAKEN : err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Registration failed. Please try again.';
       if (status === 403) setServerErrors({ admin_access_code: message });
       else if (status === 409) setServerErrors({ email: message });
       else setSubmitError(message);
@@ -392,7 +394,7 @@ function StudentRegisterForm({ onChangeType }) {
       else setStep(3);
     } catch (err) {
       const status = err.response?.status;
-      const message = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Registration failed. Please try again.';
+      const message = err.overtaken ? OVERTAKEN : err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Registration failed. Please try again.';
       if (status === 409) {
         const field = /usn/i.test(message) ? 'usn' : 'email';
         setServerErrors({ [field]: message });

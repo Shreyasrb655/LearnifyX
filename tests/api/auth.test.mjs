@@ -198,6 +198,16 @@ test('device lock: off lets any device in, on again locks again; teachers are ne
   assert.equal(await me(a.token), 200, 'a teacher’s other device was signed out');
 });
 
+test('the id a browser without one offers counts last: it registers a new student, never lets a registered one in, and a cookie goes before it', async () => {
+  const free = async (u) => { await db().execute('UPDATE users SET device_hash = NULL, device_label = NULL, device_registered_at = NULL WHERE id = ?', [u.id]); };
+  const go = (u, body, headers) => api('POST', '/auth/login', { body: { email: u.email, password: PASSWORD, ...body }, headers }); const [a, b, c] = [await student(), await student(), await student()]; const offer = DEVICE();
+  assert.equal((await go(a, { device_offer: offer })).status, 403, 'registered to another device');
+  await free(a); await free(b); for (const u of [a, b]) { const r = await go(u, { device_offer: offer }); assert.deepEqual([r.status, r.json.data.device_id], [200, offer], 'two students, one browser, one id'); }
+  const cookie = `lx_device=${c.device_id}`; const kept = await go(c, { device_offer: offer }, { Cookie: cookie }); assert.deepEqual([kept.status, kept.json.data.device_id], [200, c.device_id]);
+  await free(b); assert.equal((await go(b, { device_offer: offer }, { Cookie: cookie })).json.data.device_id, c.device_id, 'the cookie of this browser is older than its offer');
+  await free(a); const odd = await go(a, { device_offer: 'x' }); assert.equal(odd.status, 200); assert.notEqual(odd.json.data.device_id, 'x');
+});
+
 test('device ids that are not ids are ignored, not stored', async () => {
   const s = await student();
   for (const device_id of ['x', '<script>alert(1)</script>xxxxxxxx', 'a'.repeat(500), { a: 1 }, 5]) {

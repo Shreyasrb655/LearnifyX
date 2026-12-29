@@ -1,9 +1,12 @@
 import React, { createContext, useState, useEffect, useRef } from 'react';
 import { authService } from '../services/authService';
 import { personaliseService } from '../services/personaliseService';
-import { currentToken, tokenOf, userOf } from '../services/session.js';
+import { begin, currentToken, endLogin, leaveLogin, renewLogin, stillCounts, takeLogin, tokenOf, userOf } from '../services/session.js';
 
 export const AuthContext = createContext();
+
+/** A sign-in that was overtaken: somebody signed in or out in this browser after its button was pressed. Nothing was changed. */
+const overtaken = () => Object.assign(new Error('Somebody signed in or out in another tab after this, so this sign-in was not used. Sign in again to use this account.'), { overtaken: true });
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -63,39 +66,39 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('online', send);
   }, [student]);
 
-  const login = async (email, password) => {
-    const res = await authService.login({ email, password });
-    const { token: userToken, user: userObj } = res.data;
-    localStorage.setItem('token', userToken);
-    setToken(userToken);
-    setUser(userObj);
-    return userObj;
+  /** Uses the answer of the server, if this sign-in is still the newest one (session.js); otherwise ends the session it began and says so. */
+  const enter = (op, data) => {
+    if (!takeLogin(op, data.token)) { authService.logout(data.token).catch(() => {}); throw overtaken(); }
+    authService.keepDevice(data);
+    setToken(data.token);
+    setUser(data.user);
+    return data.user;
   };
 
-  const register = async (userData) => {
-    const { token: userToken, user: userObj } = await authService.register(userData);
-    localStorage.setItem('token', userToken);
-    setToken(userToken);
-    setUser(userObj);
-    return userObj;
+  const login = async (email, password) => {
+    const op = begin(); const wanted = () => stillCounts(op);
+    try { return enter(op, await authService.login({ email, password }, wanted)); }
+    catch (error) { throw error.isAxiosError && !error.response && !wanted() ? overtaken() : error; } // no answer, and nobody waits for it now
   };
+
+  const register = async (userData) => { const op = begin(); return enter(op, await authService.register(userData)); };
 
   // Phase 13: tell the server so this device's session is revoked (best effort), then clear locally.
   const logout = async () => {
     // This tab's own student, not whoever signed in in another tab. Signed in again elsewhere, the same student is signed out there too.
-    const mine = tokenOf(userOf(token)) ?? token;
+    const op = begin(); const mine = tokenOf(userOf(token)) ?? token; leaveLogin(op, mine);
     try { if (mine) await authService.logout(mine); } catch { /* already signed out */ }
-    if (currentToken() === mine) localStorage.removeItem('token'); // not the login of a student who came meanwhile
+    endLogin(op, mine); // not the login of a student who came meanwhile
     setToken(null);
     setUser(null);
     window.location.href = '/login';
   };
 
-  /** Swaps in a re-issued token for this device (after "Log out all other devices"). */
-  const replaceToken = (next) => {
-    if (!next) return;
-    localStorage.setItem('token', next);
+  /** Swaps in a re-issued token for this device (after "Log out all other devices" of the login `from`). False: that login is not the one here now. */
+  const replaceToken = (from, next) => {
+    if (!renewLogin(from, next)) return false;
     setToken(next);
+    return true;
   };
 
   const isAuthenticated = !!token;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Laptop, Smartphone, Tablet, MonitorSmartphone, LogOut, Loader2, ShieldCheck } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth.js';
+import { ACCOUNT_CHANGED, useOwnLogin } from '../../hooks/useOwnLogin.js';
 
 // Phase 13 A2: the account's signed-in devices, with "Log out" per device, "Log out this device"
 // and "Log out all other devices". Used on the student Profile and the admin Profile.
@@ -23,6 +24,7 @@ function timeAgo(value, now = Date.now()) {
 
 export default function YourDevices() {
   const { logout, replaceToken } = useAuth();
+  const { own, changed, renewed } = useOwnLogin();
   const [sessions, setSessions] = useState(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
@@ -30,26 +32,28 @@ export default function YourDevices() {
 
   const load = useCallback(async () => {
     try {
-      setSessions(await authService.sessions());
+      const got = await own(authService.sessions);
+      if (!got) return;
+      setSessions(got.data);
       setError('');
     } catch {
       setError("Couldn't load your devices.");
     }
-  }, []);
+  }, [own]);
 
   useEffect(() => {
     let alive = true;
-    authService.sessions()
-      .then((rows) => { if (alive) setSessions(rows); })
+    own(authService.sessions)
+      .then((got) => { if (alive && got) setSessions(got.data); })
       .catch(() => { if (alive) setError("Couldn't load your devices."); });
     return () => { alive = false; };
-  }, []);
+  }, [own]);
 
   const revoke = async (s) => {
     if (s.current) { setBusy('current'); await logout(); return; }
     setBusy(s.id);
     try {
-      await authService.revokeSession(s.id);
+      if (!await own((login) => authService.revokeSession(s.id, login))) return;
       setNote(`${s.device_label} was logged out.`);
       await load();
     } catch {
@@ -62,8 +66,10 @@ export default function YourDevices() {
   const logoutOthers = async () => {
     setBusy('others');
     try {
-      const res = await authService.logoutOthers();
-      replaceToken(res.token);
+      const got = await own(authService.logoutOthers);
+      if (!got) return;
+      const res = got.data;
+      if (replaceToken(got.login, res.token)) renewed(res.token);
       setNote(res.revoked ? `Logged out ${res.revoked} other device${res.revoked === 1 ? '' : 's'}.` : 'No other devices were signed in.');
       await load();
     } catch {
@@ -87,7 +93,7 @@ export default function YourDevices() {
         <button
           type="button"
           onClick={logoutOthers}
-          disabled={!sessions || others === 0 || busy !== null}
+          disabled={changed || !sessions || others === 0 || busy !== null}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border border-card-border text-text-main hover:bg-app-bg disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {busy === 'others' ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
@@ -95,16 +101,17 @@ export default function YourDevices() {
         </button>
       </div>
 
-      {(error || note) && (
+      {changed && <p role="status" className="p-5 sm:p-8 text-sm text-text-main">{ACCOUNT_CHANGED}</p>}
+      {!changed && (error || note) && (
         <p role="status" className={`px-5 sm:px-8 pt-4 text-sm ${error ? 'text-red-500' : 'text-text-muted'}`}>{error || note}</p>
       )}
 
       {/* Phase 15: on a narrow card the Log out button moves under the device text */}
       <ul className="@container divide-y divide-card-border">
-        {!sessions && !error && (
+        {!changed && !sessions && !error && (
           <li className="p-5 sm:p-8"><div className="h-10 bg-card-border/50 animate-pulse rounded-xl" /></li>
         )}
-        {sessions?.map((s) => {
+        {!changed && sessions?.map((s) => {
           const Icon = ICONS[s.device_type] || ICONS.unknown;
           return (
             <li key={s.id} data-session={s.current ? 'current' : 'other'} className="px-5 sm:px-8 py-4 flex flex-wrap items-start @md:flex-nowrap @md:items-center gap-x-3 gap-y-2 @md:gap-4">
