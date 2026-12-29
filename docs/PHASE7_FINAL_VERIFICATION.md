@@ -70,7 +70,7 @@ Branch `phase6-release`, corrections from `b8d9e39`. What was changed and why: `
 
 ## Run on the laptop
 
-All on the corrected code, before the commit. The browser tests on the pushed commit run on GitHub.
+All on the app code of `8de0d61`, which has not changed since. The browser tests on the pushed commit run on GitHub.
 
 | What | Result |
 |---|---|
@@ -81,14 +81,25 @@ All on the corrected code, before the commit. The browser tests on the pushed co
 | `release-login`, Chromium and WebKit | 18 of 18, and 6 of 6 |
 | `release-recovery`, Chromium and WebKit | 21 of 21, and 11 of 11 |
 | New student: `journey`, `beginner-journey`, `release-journey`, Chromium | 13 of 13 (1) |
-| `lost-reply` (4), `reconnect` (1), the first 16 of `next-idea`, Chromium | 21 of 21 |
-| The rest of `next-idea`, `second-device`, `stale-page`, `one-page`, `teacher` in the browser | Not finished when this was pushed, to save time: GitHub runs them |
+| `release-login`, `lost-reply`, `reconnect`, `second-device`, `next-idea`, `stale-page`, `teacher`, Chromium | 78 of 78 |
+| `release-recovery`, `stale-page`, `one-page`, WebKit | 18 of 18 |
 | SQL, Discovery, played to its end, 1366 px | PASS |
 | Production build; lint | No error; 89 warnings, as before |
 
 (1) In a first run, with three groups of tests at once on this laptop, 5 of the 13 failed: the recommendation service answered 503 or the page was too slow. Alone, on the same code, all 13 passed. The 5 are counted here as passed because of the second run.
 
 A run on 28 December was cut by a lost connection to the laptop (3 failures of `release-recovery` in those minutes). The whole file was run again: 21 of 21. In the same run three WebKit tests of `release-login` stopped because Sign Out is not in view on a phone's screen. This was a fault in the new test: it now uses a wide window.
+
+## On GitHub, commit `a238af7` ([run](https://github.com/Shreyasrb655/LearnifyX/actions/runs/52505065849))
+
+| Suite | Round 1 | Round 2 |
+|---|---|---|
+| unit 400, db 246, api 139, live 63, content 650, ml 28, gates 7 | PASS | PASS |
+| Browser, 407 | PASS | **FAIL**, 406 passed |
+
+The one that failed: `release-login`, A10 in Chromium, a new test. After Sign Out the app shows the sign-in page and then loads it anew. The test only waited for the address and looked at the page in between, and on GitHub the page was replaced at that moment. Measured on the laptop in the same test: the old wait ends 0.3 s before the page has loaded, and there is only this one load. The exact error message did not appear on the laptop.
+
+**Fix, in the tests only:** wherever a test signs out and then uses that page, it now waits until the sign-in page has loaded. Afterwards on the laptop: the 17 runs that sign out or change the student passed (Chromium and WebKit), and the four Sign Out tests of `release-login` passed 8 times each. The two rounds of the commit with this fix are on its own run page.
 
 ## Not run
 
