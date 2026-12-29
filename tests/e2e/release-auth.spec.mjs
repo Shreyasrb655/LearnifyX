@@ -111,6 +111,32 @@ for (const who of ['another student', 'the same student']) test(`L08: an older s
   await press(two, b); await inside(two); await isSignedIn(b, await token(two), [two, one]); await ctx.close();
 });
 
+/** The change that counts in this browser: its number and id. */
+const counts = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('learnifyx.signin')));
+/** This page's bell is answered here: in the moment when nobody is signed in, a class test of another test file would ring it, and the page would go to the sign-in page. */
+const quietBell = (page) => page.route('**/api/notifications*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"data":{"unread":0,"items":[]}}' }));
+/** From now on this page's requests, except Sign Out, get no answer: one from the background (a class test of another test file) would be refused after a Sign Out elsewhere, and send the page to the sign-in page before its turn. */
+const quiet = async (page) => { await page.waitForLoadState('networkidle'); await page.route('**/api/**', (r) => (r.request().url().endsWith('/auth/logout') ? r.fallback() : r.abort('connectionfailed'))); };
+for (const [how, { locks = true, close = false } = {}] of [['200 @phone'], ['401'], ['no answer at all'], ['200', { locks: false }], ['200', { close: true }]]) test(`P6-07 as reported: Sign Out in A's first tab is slow, B's sign-in begins, Sign Out in A's second tab is done; then the first one gets ${how}${locks ? '' : ', in a browser without Web Locks'}${close ? ', with the second tab closed' : ''}, and B's answer comes last: nobody is signed in`, async ({ browser }) => {
+  const { a, b, ctx } = await oneBrowser(browser, { locks }); const [one, two, three] = [await ctx.newPage(), await ctx.newPage(), await ctx.newPage()]; await signInOn(one, a); await two.goto('/dashboard'); await inside(two); await three.goto('/login'); for (const p of [one, two]) await quiet(p);
+  let pressed; const out = new Promise((r) => { pressed = r; }); let free; const gate = new Promise((r) => { free = r; });
+  await one.route('**/api/auth/logout', async (r) => { if (how.startsWith('200')) { const response = await r.fetch(); expect(response.status()).toBe(200); pressed(); await gate; return r.fulfill({ response }); } pressed(); await gate; return how === '401' ? r.continue() : r.abort('connectionfailed'); });
+  await one.getByRole('button', { name: 'Sign Out' }).click(); await out; const first = await counts(three); // N1
+  const held = await holdAnswer(three, '**/api/auth/login'); await press(three, b); const { status, body } = await held.answered; expect(status).toBe(200); // N2
+  await signOut(two); expect(await login(three)).toBe(null); const newest = await counts(three); expect(newest.n).toBeGreaterThan(first.n + 1); if (close) await two.close(); // N3
+  const said = how === '401' ? one.waitForResponse('**/api/auth/logout') : null; const loaded = one.waitForEvent('load'); free(); if (said) expect((await said).status()).toBe(401); await loaded; await expect(one).toHaveURL(/\/login$/); expect(await counts(three)).toEqual(newest); expect(await login(three)).toBe(null);
+  await held.go(); await expect(three.getByText(OVERTAKEN)).toBeVisible(); await expect(three).toHaveURL(/\/login$/); expect(await login(three)).toBe(null); expect(await counts(three)).toEqual(newest); await expect.poll(() => works(body.data.token)).toBe(401);
+  for (const p of ctx.pages()) { await p.unroute('**/api/**'); await p.reload(); expect(await login(p)).toBe(null); await p.goto('/dashboard'); await expect(p).toHaveURL(/\/login$/); await expect(p.getByRole('button', { name: 'Sign Out' })).toHaveCount(0); }
+  await three.unroute('**/api/auth/login'); const mine = await signInOn(three, b); await isSignedIn(b, mine, ctx.pages().filter((p) => p !== one)); await ctx.close();
+});
+
+test('two Sign Outs of A are on their way, and the tab of the newer one is closed: the older one gets no answer from the server, and still signs this browser out', async ({ browser }) => {
+  const { a, ctx } = await oneBrowser(browser); const [one, two] = [await ctx.newPage(), await ctx.newPage()]; await signInOn(one, a); await two.goto('/dashboard'); await inside(two); for (const p of [one, two]) await quiet(p); let free; const gate = new Promise((r) => { free = r; });
+  for (const p of [one, two]) await p.route('**/api/auth/logout', async (r) => { await gate; return r.abort('connectionfailed').catch(() => {}); }); const asked = [one, two].map((p) => p.waitForRequest('**/api/auth/logout'));
+  await one.getByRole('button', { name: 'Sign Out' }).click(); await asked[0]; await two.getByRole('button', { name: 'Sign Out' }).click(); await asked[1]; const newest = await counts(one); await two.close(); expect(await login(one)).not.toBe(null);
+  const loaded = one.waitForEvent('load'); free(); await loaded; expect(await login(one)).toBe(null); expect(await counts(one)).toEqual(newest); await one.unroute('**/api/**'); await one.goto('/dashboard'); await expect(one).toHaveURL(/\/login$/); await isSignedIn(a, await signInOn(one, a), [one]); await ctx.close();
+});
+
 test('L09: the answer to a registration arrives after B has signed in: B stays, the page says the account exists, and it can be used', async ({ browser }) => {
   const { b, ctx } = await oneBrowser(browser); const id = unique('r'); const page = await ctx.newPage(); await page.goto('/register'); await page.getByRole('button', { name: /^Student/ }).click();
   for (const [label, value] of [['First name', 'Rita'], ['Last name', 'Register'], ['Email', `${id}@test.local`], ['Age', '19'], ['USN', id.toUpperCase().slice(0, 20)]]) await page.getByLabel(label).fill(value);
@@ -258,8 +284,7 @@ for (const [what, path, button] of [['a class test @phone', null, 'Join test'], 
 
 test('A is in a topic test, B signs in in a second tab, A hands in: nothing is handed in for B, A is told why, keeps the answer, and hands it in once A is signed in again @phone', async ({ browser }) => {
   const { a, b, ctx } = await oneBrowser(browser); const page = await ctx.newPage(); await signInOn(page, a);
-  // A class test of another test file rings every bell. In the moment when nobody is signed in, the bell's question would send this page to the sign-in page, as in any signed-out browser.
-  await page.route('**/api/notifications*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"data":{"unread":0,"items":[]}}' }));
+  await quietBell(page);
   await page.goto('/assessments/topic/42'); await page.getByTestId('start-test').click(); const dots = page.locator('button[aria-label^="Question "]'); await dots.first().click(); await answer(page); await dots.last().click();
   let loaded = false; page.on('load', () => { loaded = true; }); const two = await ctx.newPage(); await two.goto('/login'); await signInOn(two, b); await expect(bar(page)).toBeVisible(); const list = logins(page);
   const handIn = async () => { await page.getByRole('button', { name: /^Submit test/ }).first().click(); const sure = page.getByRole('button', { name: /Submit anyway/ }); await sure.click(); };

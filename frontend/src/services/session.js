@@ -50,10 +50,13 @@ let mine = null; // the change this tab made, while it is the one that counts: {
 const read = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const counted = () => { try { return read(localStorage.getItem(COUNTS)); } catch { return null; } };
 const after = (a, b) => a.n > b.n || (a.n === b.n && a.id > b.id);
+/** The one place that changes who counts, and it only goes up: a change with a lower number than the one that counts is not written. */
 function write(op, token) {
+  const now = counted(); if (now && after(now, op)) return false;
   if (token) localStorage.setItem('token', token); else localStorage.removeItem('token');
   localStorage.setItem(COUNTS, JSON.stringify({ n: op.n, id: op.id })); // last: whoever hears of it finds the login that goes with it
   mine = { op, token };
+  return true;
 }
 globalThis.addEventListener?.('storage', (e) => {
   const other = e.key === COUNTS && mine ? read(e.newValue) : null; // what the other tab wrote, not what is there by now
@@ -75,18 +78,20 @@ export function stillCounts(op) {
 }
 /** The server signed somebody in. True: this browser is signed in with it now. False: something newer counts, and nothing was changed. */
 export function takeLogin(op, token) {
-  if (!token || !stillCounts(op)) return false;
-  write(op, token); return true;
+  return Boolean(token) && stillCounts(op) && write(op, token);
 }
 /** Sign Out was pressed: it counts from now on, although the login stays until the server has ended the session. A sign-in begun before it comes too late. */
 export function leaveLogin(op, token) {
   const now = currentToken();
   if (!now || sameSignIn(now, token)) write(op, now);
 }
-/** Sign Out of the login `token`. Somebody else who signed in meanwhile stays signed in. */
+/**
+ * Sign Out of the login `token`. Somebody else who signed in meanwhile stays signed in. If a newer Sign Out counts, it goes on counting, so that no
+ * sign-in begun between the two gets in (P6-07); the login goes all the same: the tab of the newer one may be closed.
+ */
 export function endLogin(op, token) {
   const now = currentToken();
-  if (!now || sameSignIn(now, token)) write(op, null);
+  if ((!now || sameSignIn(now, token)) && !write(op, null)) localStorage.removeItem('token');
 }
 /** A new token for the sign-in `from` ("Log out all other devices"): only if the browser still holds that very sign-in, and no newer token of it. */
 export function renewLogin(from, token) {

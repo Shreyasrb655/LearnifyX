@@ -24,6 +24,8 @@ Each is reproduced as reported in `tests/e2e/release-auth.spec.mjs`. On the appl
 
 - **Tests started in an old tab were saved for the wrong student** (found in the review of `580041e`). A's page of a class test stays open, B signs in in a second tab, somebody presses "Join test" in A's tab and submits: B has a class test with 0%. The same with a topic test and the evaluation, and in smaller ways with videos, rewards, Steve's chat and the teacher's pages. It is the fault of P6-06 on the other pages, and it is older than Phase 6. It is corrected for all of them in one place, see 4.
 
+- **An older Sign Out over a newer one** (P6-07, found in the review of `ffa8718`): see `PHASE6_P607_FINAL_FIX.md`.
+
 ## The policy
 
 **1. The sign-in or sign-out whose button was pressed last counts** (`session.js`: `begin`, `stillCounts`, `takeLogin`, `leaveLogin`, `endLogin`).

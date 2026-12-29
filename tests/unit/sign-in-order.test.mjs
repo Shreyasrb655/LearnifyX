@@ -81,3 +81,57 @@ test('nothing about a person or a login is kept beside the token', async () => {
   const one = await tab(); one.takeLogin(one.begin(), A); assert.deepEqual([...store.keys()].sort(), ['learnifyx.signin', 'learnifyx.signin.n', 'token']);
   assert.match(store.get('learnifyx.signin'), /^\{"n":\d+,"id":"\w+"\}$/); assert.match(store.get('learnifyx.signin.n'), /^\d+$/);
 });
+
+test('P6-07 as reported: a Sign Out that finishes after a newer one has finished lets no sign-in back in that was begun between them', async () => {
+  for (const kept of [A, null]) { // null: the login was gone already when the first Sign Out was pressed
+    store.clear(); const [one, two, three] = [await tab(), await tab(), await tab()]; if (kept) store.set('token', kept);
+    const first = one.begin(); one.leaveLogin(first, A); const b = three.begin(); const newest = two.begin(); two.leaveLogin(newest, A); two.endLogin(newest, A); assert.equal(here(), null);
+    one.endLogin(first, A); assert.equal(JSON.parse(store.get('learnifyx.signin')).id, newest.id, 'the newest one still counts'); assert.equal(three.takeLogin(b, B), false); assert.equal(here(), null);
+    assert.ok(three.takeLogin(three.begin(), B), 'one begun afterwards is as good as ever'); one.endLogin(first, A); assert.equal(here(), B);
+  }
+});
+
+test('two Sign Outs of one login, and the tab of the newer one is closed before it is done: the older one still signs the browser out, and the newer one still counts', async () => {
+  const [one, two, three] = [await tab(), await tab(), await tab()]; store.set('token', A); const first = one.begin(); one.leaveLogin(first, A); const b = three.begin(); const newest = two.begin(); two.leaveLogin(newest, A);
+  one.endLogin(first, A); assert.equal(here(), null); assert.equal(three.takeLogin(b, B), false); assert.equal(here(), null);
+});
+
+/** What should happen, in the plainest form: the highest number that has counted, and whose sign-in is there. */
+function plain(start) {
+  let top = 0; let now = start;
+  return { get now() { return now; }, get top() { return top; },
+    press(o) { if (o.out && (!now || now === o.out)) top = Math.max(top, o.n); }, // a Sign Out counts when it is pressed, unless somebody else is signed in
+    done(o) { if (o.out) { if (now && now !== o.out) return; now = null; top = Math.max(top, o.n); } else if (o.enters && o.n > top) { now = whose(o.enters); top = o.n; } } };
+}
+const whose = (t) => { if (!t) return null; const { id, sid } = JSON.parse(Buffer.from(t.split('.')[1], 'base64url')); return `${id}.${sid}`; };
+/** Every order in which `count` things can each be pressed and later be answered, the presses in the order 0, 1, 2 ... */
+function* orders(count, pressed = 0, open = [], so = []) {
+  if (so.length === 2 * count) { yield so; return; }
+  if (pressed < count) yield* orders(count, pressed + 1, [...open, pressed], [...so, ['press', pressed]]);
+  for (const i of open) yield* orders(count, pressed, open.filter((x) => x !== i), [...so, ['answer', i]]);
+}
+test('up to four sign-ins, Sign Outs and new tokens in four tabs, in every order they can be pressed and answered: always what the plain rule says, and the number that counts never goes down', async () => {
+  const PRESS = { // what is pressed, and in which tab
+    'B signs in': (i) => ({ enters: login(8, `b${i}`) }), 'A signs in again': (i) => ({ enters: login(7, `a${i}`) }), 'a refused sign-in': () => ({}),
+    'Sign Out in a tab of A': () => ({ shows: A }), 'Sign Out in an old tab of B': () => ({ shows: B }), 'Log out all other devices': () => ({ renews: true }) };
+  const names = Object.keys(PRESS); const t = [await tab(), await tab(), await tab(), await tab()]; let played = 0; // the numbers go on from one round to the next
+  for (const count of [2, 3, 4]) for (const so of orders(count)) for (let pick = 0; pick < names.length ** count; pick += 1) for (const start of count < 4 ? [A, null] : [A]) {
+    store.delete('token'); store.delete('learnifyx.signin'); if (start) store.set('token', start); log = []; const rule = plain(whose(start)); const what = []; let top = 0;
+    const did = Array.from({ length: count }, (_, i) => { const name = names[Math.floor(pick / names.length ** i) % names.length]; return { name, ...PRESS[name](i) }; });
+    for (const [step, i] of so) {
+      const o = did[i]; what.push(`${step} ${i}: ${o.name}`);
+      if (step === 'press' && o.renews) { o.from = here(); if (o.from) { const { id, sid } = JSON.parse(Buffer.from(o.from.split('.')[1], 'base64url')); o.next = login(id, sid, i + 1); } } // the same sign-in, a new token
+      else if (step === 'press') {
+        o.op = t[i].begin(); o.n = o.op.n;
+        if (o.shows) { const ends = t[i].tokenOf(t[i].userOf(o.shows)) ?? o.shows; o.out = whose(ends); o.ends = ends; t[i].leaveLogin(o.op, ends); } // as AuthContext.logout does it
+        rule.press(o);
+      } else if (o.renews) { if (o.from) t[i].renewLogin(o.from, o.next); } else { if (o.out) t[i].endLogin(o.op, o.ends); else if (o.enters) t[i].takeLogin(o.op, o.enters); rule.done(o); }
+      const n = JSON.parse(store.get('learnifyx.signin') ?? '{"n":0}').n; const wrong = () => assert.fail(`${what.join('; ')}. There: ${whose(here())}, ${n}. Right: ${rule.now}, ${rule.top}`);
+      if (whose(here()) !== rule.now || n !== rule.top || n < top) wrong(); top = n;
+      const news = log.filter(([k]) => k === 'learnifyx.signin'); log = []; for (const [k, v] of news) for (const [j, x] of t.entries()) if (j !== i) x.hear([k, v]);
+      if (whose(here()) !== rule.now) wrong(); // a tab that heard of it changed something
+    }
+    played += 1;
+  }
+  assert.equal(played, 2 * 3 * 6 ** 2 + 2 * 15 * 6 ** 3 + 105 * 6 ** 4);
+});
