@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_BASE } from './apiBase';
+import { currentToken, sentWith, withToken } from './session.js';
 import { EVALUATION_PATH, isGatedStudentPath } from '../components/evaluation/evaluationGatePaths';
 
 const api = axios.create({
@@ -21,14 +22,14 @@ const setWaking = (delta) => {
 // the ML service is down), so it is shown straight away and not treated as the server sleeping.
 const notAnswering = (error) => !error.response
   || ([502, 503, 504].includes(error.response.status) && typeof error.response.data?.success !== 'boolean');
+const SIGN_IN = /\/auth\/login$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    // The header stays on the config: it tells later which login this request was asked with. One that the caller gave
+    // (session.js, withToken) is never replaced, and neither is that of a read that is sent again.
+    if (config.headers.get('Authorization') == null) config.headers.set(withToken(currentToken()).headers);
     return config;
   },
   (error) => Promise.reject(error)
@@ -40,7 +41,7 @@ api.interceptors.response.use(
     const cfg = error.config;
     // final-pass B10: signing in is retried too (a sleeping Render server made the first sign-in of the
     // day fail at once with "Failed to sign in"). Safe to repeat: a second sign-in just replaces the first.
-    const retryable = (cfg?.method ?? 'get').toLowerCase() === 'get' || /\/auth\/login$/.test(cfg?.url ?? '');
+    const retryable = (cfg?.method ?? 'get').toLowerCase() === 'get' || SIGN_IN.test(cfg?.url ?? '');
     if (cfg && retryable && notAnswering(error) && !axios.isCancel(error)) {
       const first = cfg.__retry === undefined; // the outermost call owns the "waking" banner
       cfg.__retry = cfg.__retry ?? 0;
@@ -50,6 +51,8 @@ api.interceptors.response.use(
         cfg.__retry += 1;
         await sleep(delay);
         try {
+          // Another login meanwhile (signed out, another student, a new session): the answer is for nobody any more.
+          if (!SIGN_IN.test(cfg.url ?? '') && sentWith(cfg) !== currentToken()) throw error;
           return await api.request(cfg);
         } finally {
           if (first) setWaking(-1);
@@ -59,13 +62,15 @@ api.interceptors.response.use(
     // final-pass B8: a 401 from signing in ("Invalid email or password") is an answer for the form,
     // not an expired session: reloading /login here wiped the message before anyone could read it.
     const signingIn = /\/auth\/(login|register|forgot-password|verify-reset-token|reset-password)$/.test(cfg?.url ?? '');
-    if (error.response && error.response.status === 401 && !signingIn) {
+    // A refusal counts for the login it was asked with: an old request never signs out, or moves, whoever is signed in now.
+    const stillSignedIn = sentWith(cfg) === currentToken();
+    if (error.response && error.response.status === 401 && !signingIn && stillSignedIn) {
       localStorage.removeItem('token');
       window.location.href = '/login';
     }
     // eval-gate: the route guard normally redirects first; this catches a learning page that got
     // past it (e.g. a stale status). Profile and Settings may see this 403 and just carry on.
-    if (error.response?.status === 403 && error.response.data?.code === 'EVALUATION_REQUIRED'
+    if (error.response?.status === 403 && error.response.data?.code === 'EVALUATION_REQUIRED' && stillSignedIn
       && isGatedStudentPath(window.location.pathname)) {
       window.location.assign(EVALUATION_PATH);
     }

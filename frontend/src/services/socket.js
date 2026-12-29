@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
 import { API_BASE } from './apiBase';
+import { currentToken, tokenOf, userOf } from './session.js';
 
 /**
  * Phase 13 C: one Socket.IO connection per page, authenticated with the same JWT as the API.
@@ -12,9 +13,10 @@ const socketOrigin = () => {
 };
 
 export function openSocket() {
+  const opener = userOf(currentToken()); // a connection that breaks comes back as the same user, never as whoever is signed in by then
   return io(socketOrigin(), {
     path: '/socket.io',
-    auth: (cb) => cb({ token: localStorage.getItem('token') }),
+    auth: (cb) => cb({ token: opener == null ? currentToken() : tokenOf(opener) }),
     // class-fix Part 1: websocket first with no fallback could hang on "Connecting..." behind a proxy
     // that refuses the upgrade. Try websocket, and fall back to long-polling (then upgrade) if it fails.
     transports: ['websocket', 'polling'],

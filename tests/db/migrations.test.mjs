@@ -3,9 +3,10 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { BACKEND, ROOT, baseEnv, dbTarget } from '../lib/env.mjs';
+import { BACKEND, ROOT, baseEnv, dbEnv, dbTarget } from '../lib/env.mjs';
 import { MIGRATIONS_DIR, connect, describeSchema, migrateFromEmpty, migrationFiles, runFile, splitSql, translate } from '../lib/db.mjs';
 import { seed } from '../fixtures/seed.mjs';
 import { secondsDown } from '../../backend/src/utils/time.js';
@@ -99,6 +100,43 @@ for (const [what, { files, added }] of Object.entries(PHASE_1C)) test(`Phase 1C 
   }
   assert.deepEqual(await describeSchema(conn), first, 'the same tables as a new database');
   await conn.query('DELETE FROM assessment_attempts WHERE id IN (?, ?)', [a.insertId, a.insertId + 1]);
+});
+
+/** Migration 32: the id of a finished lesson step. */
+const EVENT_ID = ['32_mission_event_id.sql', 'tidb_32_mission_event_id.sql'];
+const before32 = async () => { await conn.query('DROP INDEX uq_me_user_event ON mission_events'); await conn.query('ALTER TABLE mission_events DROP COLUMN event_id'); };
+/** The INSERT of the version that is live (2182e98), word for word: a rollback runs it on the new table. */
+const LIVE_INSERT = 'INSERT INTO mission_events (user_id, topic_id, approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+const steps = async () => (await conn.query('SELECT * FROM mission_events ORDER BY id'))[0].map((r) => ({ ...r }));
+test('migration 32 on a database with finished steps: an empty column and its index, no row changes, also when run again and when it stopped after the first statement', async () => { // on the rows seeded above
+  const [users] = await conn.query("SELECT id FROM users WHERE role = 'STUDENT' LIMIT 2"); const [[t]] = await conn.query('SELECT id FROM topics LIMIT 1');
+  const same = (u) => [u.id, t.id, 'discovery', 'ch-tables', 'tables-1', 'completed', 900000, 0, 1];
+  await before32(); for (const u of [users[0], users[0], users[1]]) await conn.execute(LIVE_INSERT, same(u)); const old = await steps(); // two of them the same in everything
+  const check = async (what) => { assert.deepEqual(await steps(), old.map((r) => ({ ...r, event_id: null })), what); assert.deepEqual(await describeSchema(conn), first, `${what}: the same tables as a new database`); };
+  for (const f of EVENT_ID) {
+    const parts = splitSql(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8')).flatMap((x) => translate(x, db.target)); assert.equal(parts.length, 2, `${f}: the column, then the index`);
+    for (const x of parts) await conn.query(x); await check(f); await runFile(conn, f, db.target); await check(`${f}, run again`);
+    await before32(); await conn.query(parts[0]); await conn.execute(LIVE_INSERT, same(users[0])); const [late] = (await steps()).slice(-1); await conn.query('DELETE FROM mission_events WHERE id = ?', [late.id]); // the live version goes on meanwhile
+    await runFile(conn, f, db.target); await check(`${f}, stopped after the column and run again`);
+    await before32();
+  }
+  await runFile(conn, EVENT_ID[0], db.target);
+  // The rule itself, and the live version on the new table.
+  const withId = (u, x) => conn.execute(LIVE_INSERT.replace('hints)', 'hints, event_id)').replace(/\?\)$/, '?, ?)'), [...same(u), x]);
+  await withId(users[0], 'one-step-1'); await withId(users[1], 'one-step-1'); await assert.rejects(withId(users[0], 'one-step-1'), (e) => e.code === 'ER_DUP_ENTRY' && /uq_me_user_event/.test(e.message));
+  for (let i = 0; i < 2; i += 1) await conn.execute(LIVE_INSERT, same(users[0])); assert.equal((await steps()).length, old.length + 4);
+  await conn.query('DELETE FROM mission_events WHERE user_id IN (?, ?)', users.map((u) => u.id));
+});
+
+test('deploy.ps1 step 3d: the deploy tool reports the column and the index of tidb_32 as added, and as already there the next time', async () => {
+  const script = fs.readFileSync(path.join(ROOT, 'deploy.ps1'), 'utf8'); const part = script.slice(script.indexOf('# ---------------- 3d.'), script.indexOf('# ---------------- 4. tasks'));
+  assert.match(part, /tidb_32_mission_event_id\.sql/); const patterns = [...part.matchAll(/-cmatch '([^']+)'/g)].map((m) => new RegExp(m[1])); assert.equal(patterns.length, 2, 'added, already'); assert.match(part, /\$added \+ \$already -ne 2/);
+  assert.match(script, /foreach \(\$file in @\([^)]*\$EventMigration\)\)/, 'the file is checked before anything starts');
+  // The tool runs the file as it stands, "USE learnifyx_db" included, so it gets a copy without that line: never the real database.
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'learnifyx-32-')), 'tidb_32.sql'); const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, EVENT_ID[1]), 'utf8'); fs.writeFileSync(file, sql.replace(/^USE .*$/m, '')); assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /^\s*USE /im);
+  const run = () => { const r = spawnSync(process.execPath, [path.join(BACKEND, 'scripts/deploy_db.mjs'), 'migrate', file], { cwd: BACKEND, env: { ...baseEnv(), ...dbEnv(db, NAME) }, encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout + r.stderr); const lines = r.stdout.split('\n'); return patterns.map((p) => lines.filter((l) => p.test(l)).length); };
+  await before32(); assert.deepEqual(run(), [2, 0]); assert.deepEqual(run(), [0, 2]);
+  await conn.query('DROP INDEX uq_me_user_event ON mission_events'); assert.deepEqual(run(), [1, 1], 'stopped after the column'); assert.deepEqual(await describeSchema(conn), first);
 });
 
 test('a file that says it can run again is never on the run-once list', () => {

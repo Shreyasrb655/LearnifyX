@@ -3,24 +3,25 @@
 // sent once and never retried (api.js).
 //  - One queue per student: learnifyx.steps.u<student>.<time>.<random>, one entry per step, so two tabs never overwrite each other's.
 //    There is no token in it, and a step only goes out with the login of the student who made it.
-//  - Oldest first, and one tab at a time (Web Locks). A step that may have been sent before carries resend: true: the server then looks
-//    for it first. Where the browser has no Web Locks (before 2022), every step carries it.
+//  - Every play of a step has an id of its own (event_id), so the server can tell a second try from a second play.
+//  - Oldest first, and one tab at a time (Web Locks). While steps wait, the page tries again by itself.
+import { someoneElse, currentToken, tokenOf } from './session.js';
+
 const ALL = 'learnifyx.steps.u';
 const MOST = 50; // steps of one student
 const OLDEST_MS = 7 * 24 * 3600e3;
 const WAIT_MS = 25000; // the longest anybody waits for the queue (as long as one request may take)
+const AGAIN_MS = [30e3, 60e3, 120e3, 300e3]; // while steps wait: the next try after so long, the last one again and again
 const HEAR_MS = 500; // until a tab has surely heard which steps another tab removed (WebKit: up to 30 ms after it got the lock)
 
-/** The student (user id) whose login this browser holds now, or null. */
-export function signedIn() {
-  try { return JSON.parse(atob(localStorage.getItem('token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).id ?? null; } catch { return null; }
+/** The id of one play of a step: made once, kept with the step, sent with every try. The database keeps one row per student and id. */
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID(); // only on https and localhost
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
 }
-
-/** Is somebody else signed in now than the student a page was opened by? Whatever that page sends would go out with their login. */
-export function someoneElse(student) {
-  const now = signedIn();
-  return student != null && now != null && String(now) !== String(student);
-}
+/** For an entry without an id: <time>.<random> of its key, the same in every tab. */
+const idFromKey = (key) => key.split('.').slice(3).join('.');
 
 const madeAt = (key) => Number(key.split('.')[3]);
 /** The keys of this student's steps, oldest first. Steps that are too old (anybody's) or too many are dropped here. */
@@ -45,12 +46,17 @@ async function alone(name, work) {
 }
 const atMost = (job) => { let t; return Promise.race([job, new Promise((r) => { t = setTimeout(r, WAIT_MS); })]).finally(() => clearTimeout(t)); };
 
-/** post(topicId, step) sends one step and rejects as axios does. add and send never reject. */
+/** No answer, a server fault, signed out, or "not now" (408, 429): the step waits. Any other refusal is final. */
+const maybeLater = (status) => !status || status >= 500 || [401, 408, 429].includes(status);
+
+/** post(topicId, step, token) sends one step with this login and rejects as axios does. add and send never reject. */
 export function stepQueue(post, hearMs = HEAR_MS) {
   const fresh = new Set(); // made on this page and not sent yet
   const done = new Set(); // answered: never again from this page, also when the browser would not let go of the entry
   const runs = new Map(); // student -> the run that is sending
   let last = 0;
+  let alarm = null; // the one timer for the next try: { student, timer }
+  let tries = 0; // how many of them went off since the queue was last empty
 
   async function sendAll(student, free) {
     let heard = false;
@@ -62,17 +68,27 @@ export function stepQueue(post, hearMs = HEAR_MS) {
       if (!first && !heard) { await new Promise((r) => { setTimeout(r, hearMs); }); heard = true; continue; }
       fresh.delete(key); const entry = read(key);
       if (entry?.step) {
-        if (String(signedIn()) !== student) break; // read in the same moment as the token that goes out
+        const token = tokenOf(student); // looked at once: the step goes out with exactly this login
+        if (!token) break;
         try {
-          await post(entry.topicId, first ? entry.step : { ...entry.step, resend: true });
+          await post(entry.topicId, entry.step.event_id ? entry.step : { ...entry.step, event_id: idFromKey(key) }, token);
         } catch (error) {
-          const status = error?.response?.status;
-          if (!status || status >= 500 || status === 401) break; // no answer, a server fault, or signed out: it waits. Any other refusal is final.
+          if (maybeLater(error?.response?.status)) break;
         }
       }
       done.add(key); drop(key);
     }
     fresh.clear(); // from now on another tab may send what is left
+  }
+
+  /** After every run: a timer while steps of the student who is signed in wait, none otherwise. */
+  function setAlarm(student) {
+    const waits = tokenOf(student) && waiting(student).some((k) => !done.has(k));
+    if (waits && alarm?.student === student) return;
+    if (alarm) { clearTimeout(alarm.timer); alarm = null; }
+    if (!waits) { tries = 0; return; }
+    const timer = setTimeout(() => { alarm = null; tries += 1; send(student); }, AGAIN_MS[Math.min(tries, AGAIN_MS.length - 1)]);
+    alarm = { student, timer };
   }
 
   /** Sends what waits for this student. Called when the app opens, when the connection is back and with every new step. */
@@ -84,19 +100,23 @@ export function stepQueue(post, hearMs = HEAR_MS) {
     run.over = (async () => {
       try {
         do { run.again = false; await alone(`${ALL}${id}`, (free) => sendAll(id, free)); } while (run.again);
-      } catch { /* no lock to be had: the steps wait */ } finally { runs.delete(id); }
+      } catch { /* no lock to be had: the steps wait */ } finally { runs.delete(id); setAlarm(id); }
     })();
     return atMost(run.over);
   }
 
   /** A step the student has just done. Resolves when it was tried, whatever came of it. */
-  function add(student, topicId, step) {
+  function add(student, topicId, played) {
+    const step = { ...played, event_id: newId() };
     last = Math.max(Date.now(), last + 1); // two steps never share a time, and the order stays
     const key = `${ALL}${student}.${last}.${Math.random().toString(36).slice(2, 8)}`;
     try {
       if (student == null || step.outcome !== 'completed') throw new Error('not for the queue');
       localStorage.setItem(key, JSON.stringify({ topicId, step }));
-    } catch { return someoneElse(student) ? Promise.resolve() : post(topicId, step).then(() => undefined, () => undefined); } // or no room for it: sent once, as every write
+    } catch { // or no room for it: sent once, as every write
+      const token = currentToken();
+      return someoneElse(student, token) ? Promise.resolve() : post(topicId, step, token).then(() => undefined, () => undefined);
+    }
     fresh.add(key);
     return send(student);
   }

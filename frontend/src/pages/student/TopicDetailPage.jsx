@@ -2,11 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router';
 import { FileText, Play, BrainCircuit, RefreshCcw, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import { topicService } from '../../services/topicService.js';
+import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api.js';
 import { API_BASE } from '../../services/apiBase.js';
+import { currentToken, someoneElse, tokenOf, userOf, withToken } from '../../services/session.js';
 
 const TopicDetailPage = () => {
   const { topicId } = useParams();
+  const student = useAuth().user?.id;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [topic, setTopic] = useState(null);
@@ -30,10 +33,12 @@ const TopicDetailPage = () => {
   // Session Tracking
   useEffect(() => {
     let sessionId = null;
+    const opener = currentToken(); // the study session ends with the login of the student who began it
+    if (someoneElse(student, opener)) return undefined; // an old tab: it would be counted for the student who is signed in now
 
     const startSession = async () => {
       try {
-        const res = await api.post('/sessions/start', { topic_id: topicId });
+        const res = await api.post('/sessions/start', { topic_id: topicId }, withToken(opener));
         sessionId = res.data.data.session_id;
       } catch (err) {
         console.error('Failed to start session', err);
@@ -46,7 +51,7 @@ const TopicDetailPage = () => {
         fetch(`${API_BASE}/sessions/${sessionId}/end`, {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
+            'Authorization': `Bearer ${tokenOf(userOf(opener)) ?? opener}`,
             'Content-Type': 'application/json'
           },
           keepalive: true
@@ -62,7 +67,7 @@ const TopicDetailPage = () => {
       window.removeEventListener('beforeunload', endSession);
       endSession();
     };
-  }, [topicId]);
+  }, [topicId, student]);
 
   if (loading) {
     return (

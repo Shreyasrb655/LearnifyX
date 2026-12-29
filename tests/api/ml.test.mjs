@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { api, fails, ok, shape } from '../lib/client.mjs';
 import { admin, answersFor, closeDb, db, signIn, student } from '../lib/users.mjs';
 import { dbTarget } from '../lib/env.mjs';
-import { classTest } from '../lib/live.mjs';
+import { classTest, openResults } from '../lib/live.mjs';
 import { freePort, services, startApi, stop } from '../lib/services.mjs';
 
 let s; let a; let at;
@@ -121,6 +121,7 @@ test('after a semester change: the model still lists old topics, the roadmap and
   const joined = await ok('POST', `/class-tests/${ct.id}/join`, { token: u.token });
   await ok('POST', `/assessments/${joined.attempt_id}/submit`, { token: u.token, body: { answers: await answersFor(joined.questions, (i) => i === 0) } });
   assert.equal((await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === joined.attempt_id).correct, 1, 'a class test of the new class');
+  assert.equal((await openResults(ct, u, joined.attempt_id)).correct_count, 1, 'and the student is told the same once the results are open');
 
   await move(u, 'ISE', 5); // no topics there: an empty catalogue, not a failure
   const none = await get('/ml/reco/me?limit=5', u);

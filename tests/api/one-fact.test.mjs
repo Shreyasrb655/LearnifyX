@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { api, ok } from '../lib/client.mjs';
 import { admin, allRight, closeDb, db, student } from '../lib/users.mjs';
 import { ask, classTest, closeSockets, connect } from '../lib/live.mjs';
+import { sameTopics, savedAnswers, topicsOf } from '../lib/topic-scores.mjs';
 
 let a;
 const get = (p, u) => ok('GET', p, { token: u.token });
@@ -76,7 +77,7 @@ test('evaluation, two topic tests and a class test of one student: every page te
   const xp = (await get('/rewards', u)).total_xp; assert.equal(before.page.total_xp, xp);
 
   const ct = await classTest(a, { subject_id: 411, topic_ids: [45, 46], task_count: 6 });
-  const cAt = await post(`/class-tests/${ct.id}/join`, u); const cls = await take(u, cAt, await mixed(cAt.questions), ct);
+  const cAt = await post(`/class-tests/${ct.id}/join`, u); const cGiven = await mixed(cAt.questions); const cls = await take(u, cAt, cGiven, ct);
   const results = async () => (await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === cAt.attempt_id);
   const row = await results();
   assert.deepEqual([row.score_pct, row.correct, row.answered, row.total_questions], [cls.overall_pct, cls.correct_count, cls.answered_count, cls.total_questions], 'the class results');
@@ -88,7 +89,16 @@ test('evaluation, two topic tests and a class test of one student: every page te
   await db().query('UPDATE class_tests SET starts_at = starts_at - INTERVAL 1 DAY WHERE id = ?', [ct.id]); // its window closes
   const own = await get(`/class-tests/${ct.id}/result`, u);
   assert.deepEqual([own.ready, own.overall_pct, own.correct_count, own.answered_count, own.total_questions], [true, cls.overall_pct, cls.correct_count, cls.answered_count, cls.total_questions], 'the student’s own result');
-  const reload = await get(`/assessments/${cAt.attempt_id}`, u); assert.deepEqual([reload.overall_pct, reload.correct_count, reload.total_questions], [cls.overall_pct, cls.correct_count, cls.total_questions], 'the reload');
+  // Every topic of the class test, against the saved answers; and those against the answers that were given: right ones, one that misses
+  // its last step (part of the marks), one left out.
+  const given = await savedAnswers(cAt.attempt_id); const right = new Map((await allRight(cAt.questions)).map((x) => [x.question_id, JSON.stringify(x.response)]));
+  for (const x of given) {
+    const mine = cGiven.find((y) => y.question_id === x.question_id); const all = mine && JSON.stringify(mine.response) === right.get(x.question_id);
+    assert.deepEqual([x.given, x.is_correct], [Boolean(mine), Boolean(all)], `question ${x.question_id}`); if (all || !mine) assert.equal(x.partial_score, all ? 1 : 0); else assert.ok(x.partial_score > 0 && x.partial_score < 1, `part of the marks: ${x.partial_score}`);
+  }
+  assert.equal(given.length, 6); assert.equal(given.filter((x) => x.partial_score > 0 && x.partial_score < 1).length, 1);
+  const byTopic = topicsOf(given); assert.deepEqual(byTopic.map((t) => t.topic_id), [45, 46]);
+  const reload = await get(`/assessments/${cAt.attempt_id}`, u); sameTopics(reload.topics, byTopic, 'the reload, topic by topic'); assert.deepEqual([reload.overall_pct, reload.correct_count, reload.total_questions], [cls.overall_pct, cls.correct_count, cls.total_questions], 'the reload');
   assert.deepEqual([reload.topics.reduce((n, t) => n + t.correct, 0), reload.topics.reduce((n, t) => n + t.answered, 0), reload.topics.reduce((n, t) => n + t.count, 0)], [cls.correct_count, cls.answered_count, cls.total_questions], 'the reload, by topic');
   assert.equal((await results()).score_pct, cls.overall_pct);
 

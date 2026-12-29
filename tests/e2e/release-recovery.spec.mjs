@@ -55,15 +55,16 @@ for (const [what, fail] of [['the save fails (no connection)', noConnection], ['
 }
 // ---------- a step that is not saved waits in the browser and is sent again (frontend/src/services/stepQueue.js); @phone: also in WebKit ----------
 const order = async (u) => (await db().query('SELECT mission_id FROM mission_events WHERE user_id = ? ORDER BY id', [u.id]))[0].map((r) => r.mission_id);
+const keptId = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('learnifyx.steps.')))).step.event_id);
 const kept = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('learnifyx.steps.')).length);
 const firstTwo = async (page) => {
   await at(page, 'tables-1'); await part(page, 'emp-row-1').click();
   await at(page, 'tables-2'); await part(page, 'emp-col-salary').click(); await at(page, 'tables-3');
 };
-/** What this browser context sends to save a step: mission, whether it is marked as sent again, and whose login it used. */
+/** What this browser context sends to save a step: mission, the id of this play, and whose login it used. */
 const listen = (ctx) => {
   const sent = [];
-  ctx.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/missions')) { const b = r.postDataJSON(); sent.push({ id: b.mission_id, again: b.resend === true, login: JSON.parse(Buffer.from(r.headers().authorization.split('.')[1], 'base64url')).id }); } });
+  ctx.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/missions')) { const b = r.postDataJSON(); sent.push({ id: b.mission_id, event: b.event_id, login: JSON.parse(Buffer.from(r.headers().authorization.split('.')[1], 'base64url')).id }); } });
   return sent;
 };
 /** Signs in on the page, as a student does. */
@@ -86,8 +87,14 @@ test('a step that was saved while its reply got lost is sent again, and there is
   const u = await student(); await discovery(u); const { ctx, page } = await open(browser, u); const sent = listen(ctx); let first = true;
   await page.route(`**/api/personalise/topics/${SQL}/missions`, async (r) => { if (!first) return r.continue(); first = false; await r.fetch(); return r.abort('connectionreset'); });
   await page.goto(`/topics/${SQL}`); await firstTwo(page);
-  await expect.poll(() => sent.map((x) => `${x.id}${x.again ? ' again' : ''}`), { timeout: 10000 }).toEqual(['tables-1', 'tables-1 again', 'tables-2']);
+  await expect.poll(() => sent.map((x) => x.id), { timeout: 10000 }).toEqual(['tables-1', 'tables-1', 'tables-2']); expect(sent[0].event).toMatch(/^[\w.-]{8,64}$/); expect(sent[1].event).toBe(sent[0].event); expect(sent[2].event).not.toBe(sent[0].event);
   await expect.poll(() => order(u)).toEqual(['tables-1', 'tables-2']); await ctx.close();
+});
+test('P6-02: the first request is still under way when its second try is saved, and arrives after it: one step @phone', async ({ browser }) => {
+  const u = await student(); await discovery(u); const { ctx, page } = await open(browser, u); let late = null;
+  await page.route(`**/api/personalise/topics/${SQL}/missions`, (r) => { if (late) return r.continue(); late = r.request().postDataJSON(); return r.abort('timedout'); }); // the page gives up on it
+  await page.goto(`/topics/${SQL}`); await firstTwo(page); await expect.poll(() => order(u), { timeout: 10000 }).toEqual(['tables-1', 'tables-2']);
+  await ok('POST', `/personalise/topics/${SQL}/missions`, { token: u.token, body: late }); expect(await order(u)).toEqual(['tables-1', 'tables-2']); await ctx.close();
 });
 test('the same step played twice without a connection counts twice @phone', async ({ browser }) => {
   const u = await student(); await discovery(u); const { ctx, page } = await open(browser, u); let lost = true;
@@ -115,13 +122,13 @@ test('a student\'s waiting step never goes out with another student\'s login, an
   await ctx.setOffline(true); await part(page, 'emp-row-1').click(); await at(page, 'tables-2');
   const signIn = (u) => signInOn(page, u);
   await page.getByRole('button', { name: 'Sign Out' }).click(); await expect.poll(() => old.evaluate(() => localStorage.getItem('token'))).toBe(null);
-  sent.length = 0; await ctx.setOffline(false); await old.close();
+  const made = await keptId(old); sent.length = 0; await ctx.setOffline(false); await old.close();
   await signIn(b); await page.goto(`/topics/${SQL}`); await at(page, 'tables-1'); await part(page, 'emp-row-1').click(); await at(page, 'tables-2'); await part(page, 'emp-col-salary').click(); await at(page, 'tables-3');
   await expect.poll(() => order(b)).toEqual(['tables-1', 'tables-2']); await page.waitForTimeout(1500);
   expect([await order(a), await order(b), await kept(page)]).toEqual([[], ['tables-1', 'tables-2'], 1]); expect(sent.every((x) => x.login === b.id)).toBe(true);
   await page.getByRole('button', { name: 'Sign Out' }).click(); await expect(page).toHaveURL(/\/login$/); await signIn(a);
   await expect.poll(() => order(a), { timeout: 10000 }).toEqual(['tables-1']); await expect.poll(() => kept(page)).toBe(0); expect(await order(b)).toEqual(['tables-1', 'tables-2']);
-  expect(sent.at(-1)).toEqual({ id: 'tables-1', again: true, login: a.id }); await ctx.close();
+  expect(sent.at(-1)).toEqual({ id: 'tables-1', event: made, login: a.id }); await ctx.close();
 });
 test('another student signed in in a second tab: the lesson still open in the first tab sends nothing with that login @phone', async ({ browser }) => {
   const a = await student(); const b = await student({ device_id: a.device_id }); await discovery(a);

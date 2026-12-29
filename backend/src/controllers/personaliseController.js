@@ -23,7 +23,7 @@ export const switchApproach = catchAsync(async (req, res) => {
   ApiResponse.success(res, data, 'Approach switched');
 });
 
-// POST /api/personalise/topics/:topicId/missions  { approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints }
+// POST /api/personalise/topics/:topicId/missions  { approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints, event_id? }
 export const mission = catchAsync(async (req, res) => {
   const data = await personalise.recordMission(req.user.id, topicId(req), req.body ?? {});
   ApiResponse.success(res, data, 'Mission recorded');

@@ -41,6 +41,7 @@ $Workflow = 'tests.yml'         # .github/workflows/tests.yml, name: tests
 $Migration = Join-Path $Root 'database\migrations\tidb_29_logic_fixes.sql'
 $BeginnerMigration = Join-Path $Root 'database\migrations\tidb_30_beginner_access.sql'   # Phase 1C: six nullable columns
 $OrderMigration = Join-Path $Root 'database\migrations\tidb_31_answer_order.sql'   # Phase 1C: two nullable columns
+$EventMigration = Join-Path $Root 'database\migrations\tidb_32_mission_event_id.sql'   # Phase 6: one nullable column and its unique index
 $LocalConfig = Join-Path $Root 'deploy.local.json'
 $TidbSqlMode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
 $SecretVars = @('DB_PASSWORD', 'SMOKE_ADMIN_EMAIL', 'SMOKE_ADMIN_PASSWORD')
@@ -201,8 +202,8 @@ try {
   if ($dirty) { Stop-Deploy "the working tree has uncommitted changes:`n$dirty`nCommit or stash them first." }
   $untracked = @((Get-Git @('ls-files', '--others', '--exclude-standard')).Out -split "`n" | Where-Object { $_ })
   Write-Log ("  ok   working tree clean (untracked files ignored: {0})" -f $untracked.Count)
-  foreach ($file in @($Migration, $BeginnerMigration, $OrderMigration)) { if (-not (Test-Path $file)) { Stop-Deploy "migration file missing: $file" } }
-  Write-Log "  ok   migrations to run: $(Split-Path -Leaf $Migration), $(Split-Path -Leaf $BeginnerMigration), $(Split-Path -Leaf $OrderMigration)"
+  foreach ($file in @($Migration, $BeginnerMigration, $OrderMigration, $EventMigration)) { if (-not (Test-Path $file)) { Stop-Deploy "migration file missing: $file" } }
+  Write-Log "  ok   migrations to run: $(Split-Path -Leaf $Migration), $(Split-Path -Leaf $BeginnerMigration), $(Split-Path -Leaf $OrderMigration), $(Split-Path -Leaf $EventMigration)"
   if ((Get-Git @('merge-base', '--is-ancestor', 'master', $Branch)).Code -ne 0) { Stop-Deploy "master is not an ancestor of $Branch, so master cannot fast-forward to it" }
   Write-Log "  ok   master is an ancestor of $Branch (fast-forward possible)"
   if ($DryRun -or [Console]::IsInputRedirected) { $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never' }   # never wait for a sign-in nobody can answer
@@ -393,6 +394,19 @@ try {
   $m31Ok = $(if ($added -eq 0) { 'already applied' } else { "$added column(s) added" + $(if ($already) { ", $already already there" } else { '' }) })
   Write-Log "  ok   tidb_31: $m31Ok"
   Set-State 'migration' "tidb_29: $mOk; tidb_30: $m30Ok; tidb_31: $m31Ok"
+
+  # ---------------- 3d. migration 32 ----------------
+  # New with Phase 6, after 31: the id of a finished lesson step, and the index that keeps one row per student and id.
+  # Counted both: a column without its index would let a step in twice. The live version never writes the column (NULLs do not collide).
+  Start-Step '3d' 'Migration tidb_32_mission_event_id.sql'
+  $m32 = Invoke-Logged 'node' @('scripts/deploy_db.mjs', 'migrate', $EventMigration) $Backend
+  if ($m32.Code -ne 0) { Stop-Deploy "tidb_32 stopped at a statement that failed (see ERROR above). Nothing is pushed; the live site is unchanged and works with or without this column and index. Running the deploy again is safe. The backup is in $backupDir." }
+  $added = @($m32.Text -split "`n" | Where-Object { $_ -cmatch '^OK\s+\[.*\b(ADD COLUMN|UNIQUE INDEX)\b' }).Count
+  $already = @($m32.Text -split "`n" | Where-Object { $_ -cmatch '^ALREADY\s+\[.*\b(ADD COLUMN|UNIQUE INDEX)\b' }).Count
+  if ($added + $already -ne 2) { Stop-Deploy "tidb_32 should add a column and an index or find them there, but reported $added added and $already already applied. Stopping before any push; the backup is in $backupDir." }
+  $m32Ok = $(if ($added -eq 0) { 'already applied' } else { "$added of column and index added" + $(if ($already) { ", $already already there" } else { '' }) })
+  Write-Log "  ok   tidb_32: $m32Ok"
+  Set-State 'migration' "tidb_29: $mOk; tidb_30: $m30Ok; tidb_31: $m31Ok; tidb_32: $m32Ok"
 
   # ---------------- 4. tasks ----------------
   Start-Step '4' 'Tasks and TiDB audit'

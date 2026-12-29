@@ -88,6 +88,7 @@ test('a student’s whole class test: join, resume, late joiner’s time, submit
   await fails('POST', `/class-tests/${ct.id}/join`, { token: absent.token }, 409, /finished/);
   const res = await get(`/class-tests/${ct.id}/result`, x);
   assert.equal(res.ready, true); assert.equal(res.overall_pct, score.score_pct);
+  const mine = await get(`/assessments/${at.attempt_id}`, x); assert.deepEqual([mine.correct_count, mine.overall_pct], [3, score.score_pct], 'the attempt as the student reads it now');
   const table = await get(`/admin/class-tests/${ct.id}/results`, a);
   const row = (u) => table.rows.find((q) => q.student.id === u.id);
   assert.equal(Number(row(x).score_pct), score.score_pct); assert.equal(row(absent).status, 'not_joined'); assert.equal(Number(row(late).score_pct), 0);

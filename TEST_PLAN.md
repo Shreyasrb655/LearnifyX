@@ -194,7 +194,7 @@ From the server (6): `live:card`, `notification:new`, `test:message`, `test:move
 - `GET /reco/student/{user_id}`
 - `POST /atrisk/train`
 
-### Migrations (34)
+### Migrations (36)
 
 - `schema.sql`
 - `01_add_interests_to_student_profiles.sql`
@@ -225,11 +225,13 @@ From the server (6): `live:card`, `notification:new`, `test:message`, `test:move
 - `27_tab_switch_policy.sql`
 - `30_beginner_access.sql`
 - `31_answer_order.sql`
+- `32_mission_event_id.sql`
 - `tidb_25_26_class_tests.sql`
 - `tidb_27_tab_switch_policy.sql`
 - `tidb_29_logic_fixes.sql`
 - `tidb_30_beginner_access.sql`
 - `tidb_31_answer_order.sql`
+- `tidb_32_mission_event_id.sql`
 
 ### Lessons: 11 topics x 5 approaches
 
@@ -238,14 +240,14 @@ From the server (6): `live:card`, `notification:new`, `test:message`, `test:move
 | Intelligent Agents | worked_example, problem_first, story, recap_drill, discovery | agent.peas, agent.reflex_done |
 | Problem Solving and Search | worked_example, problem_first, story, recap_drill, discovery | search.fewest, search.order |
 | Informed Search and Heuristics | worked_example, problem_first, story, recap_drill, discovery | inf.admissible, inf.greedy |
-| Knowledge Representation and Logic | worked_example, problem_first, story, recap_drill, discovery | logic.false_if, logic.quant_conn |
+| Knowledge Representation and Logic | worked_example, problem_first, story, recap_drill, discovery | logic.false_if, logic.quant_conn, logic.neg_quant |
 | Reasoning under Uncertainty | worked_example, problem_first, story, recap_drill, discovery | bayes.inverse, bayes.base_rate |
-| Introduction to Machine Learning | worked_example, problem_first, story, recap_drill, discovery | ml.accuracy, ml.train_score |
+| Introduction to Machine Learning | worked_example, problem_first, story, recap_drill, discovery | ml.accuracy, ml.train_score, ml.prec_recall |
 | Introduction to DBMS and Data Models | worked_example, problem_first, story, recap_drill, discovery | db.copies, db.levels |
-| The Relational Model and ER Modelling | worked_example, problem_first, story, recap_drill, discovery | er.superkey, er.fk_place |
-| SQL and Relational Algebra | worked_example, problem_first, story, recap_drill, discovery | sql.where_having, sql.join_no_on |
+| The Relational Model and ER Modelling | worked_example, problem_first, story, recap_drill, discovery | er.superkey, er.fk_place, er.weak_entity |
+| SQL and Relational Algebra | worked_example, problem_first, story, recap_drill, discovery | sql.where_having, sql.join_no_on, sql.order_dir |
 | Normalization | worked_example, problem_first, story, recap_drill, discovery | nf.list_cell, nf.wrong_key |
-| Transactions and Concurrency Control | worked_example, problem_first, story, recap_drill, discovery | txn.partial_commit, txn.interleave_safe |
+| Transactions and Concurrency Control | worked_example, problem_first, story, recap_drill, discovery | txn.partial_commit, txn.interleave_safe, txn.lock_share |
 
 Topics with a text lesson only: Simple Stresses and Strains, Shear Force and Bending Moment, Bending Stresses in Beams, Torsion of Circular Shafts, Columns and Struts, Introduction and Principles of Surveying, Linear Measurement and Chaining, Compass Surveying, Levelling, Theodolite Surveying and Traversing.
 

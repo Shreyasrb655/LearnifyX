@@ -6,7 +6,7 @@ import path from 'node:path';
 import { api, ok } from '../lib/client.mjs';
 import { RUN_DIR } from '../lib/env.mjs';
 import { admin, answersFor, closeDb, student } from '../lib/users.mjs';
-import { ask, classTest, closeSockets, connect, until } from '../lib/live.mjs';
+import { ask, classTest, closeSockets, connect, until, openResults } from '../lib/live.mjs';
 
 const N = 30;
 // The time limit for the p95 of each step. 5 s on a developer's machine; 10 s in CI, where GitHub's shared
@@ -37,7 +37,7 @@ test(`${N} students at once: no errors, the monitor is right, quick enough`, asy
       assert.equal(r.ok, true, r.message);
     }
     await call('submit', 'POST', `/assessments/${at.attempt_id}/submit`, { token: u.token, body: { answers } });
-    return [at.attempt_id, n % 5];
+    return [at.attempt_id, n % 5, u];
   }));
   const { rows } = await ok('GET', `/admin/class-tests/${ct.id}/results`, { token: a.token }); // the students' own replies have no score yet
   for (const [id, right] of score) {
@@ -50,6 +50,7 @@ test(`${N} students at once: no errors, the monitor is right, quick enough`, asy
   const out = { students: N, limit_ms: P95_LIMIT_MS, ci: process.env.CI === 'true', p95_ms: Object.fromEntries(Object.entries(times).map(([k, v]) => [k, p95(v)])) };
   fs.writeFileSync(path.join(RUN_DIR, 'load.json'), JSON.stringify(out));
   t.diagnostic(`p95: ${JSON.stringify(out.p95_ms)} ms`);
+  for (const [id, right, u] of score) { const r = await openResults(ct, u, id); assert.deepEqual([r.correct_count, r.overall_pct], [right, rows.find((x) => x.attempt_id === id).score_pct], 'the student is told the same once the results are open'); }
   for (const [k, v] of Object.entries(out.p95_ms)) assert.ok(v < P95_LIMIT_MS, `${k} p95 is ${v} ms (limit ${P95_LIMIT_MS} ms${out.ci ? ' in CI' : ''})`);
 });
 

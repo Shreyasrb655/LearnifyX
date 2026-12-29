@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, fails, ok } from '../lib/client.mjs';
 import { admin, answersFor, closeDb, db, fromJson, student } from '../lib/users.mjs';
-import { classTest } from '../lib/live.mjs';
+import { classTest, openResults } from '../lib/live.mjs';
 
 let a;
 const get = (p, u) => ok('GET', p, { token: u.token });
@@ -188,6 +188,7 @@ test('A6: class tests keep the one-action rule and stay out of knowledge tracing
   const res = await submit(u, at, await answersFor(at.questions, (i) => (i === 0 ? 'fragment' : i === 1 ? true : null)));
   assert.equal(res.answered_count, 2, 'a class-test fragment is still an answer');
   assert.equal((await get(`/admin/class-tests/${ct.id}/results`, a)).rows.find((r) => r.attempt_id === at.attempt_id).correct, 1);
+  assert.equal((await openResults(ct, u, at.attempt_id)).correct_count, 1, 'the student is told the same once the results are open');
   assert.deepEqual(await seen(), before_, 'a class test changed the knowledge estimate');
 });
 

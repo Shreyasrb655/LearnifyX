@@ -3,7 +3,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, fails, ok } from '../lib/client.mjs';
 import { admin, answersFor, closeDb, db, fromJson, student } from '../lib/users.mjs';
-import { ask, card, classTest, closeSockets, connect, until } from '../lib/live.mjs';
+import { ask, card, classTest, closeSockets, connect, until, openResults } from '../lib/live.mjs';
 
 let a; let monitor;
 const post = (p, u, body) => ok('POST', p, { token: u.token, body });
@@ -53,6 +53,7 @@ test('the row follows the student: device, task, answered, score, focus, submit'
   // a reload of the monitor shows the same row
   const again = (await ok('GET', '/admin/live-tests', { token: a.token })).cards.find((k) => k.attempt_id === x.id);
   assert.equal(again.final_score, c.final_score); assert.equal(again.status, 'submitted');
+  assert.equal((await openResults(x.ct, x.u, x.id)).overall_pct, c.final_score, 'the student is told the same once the results are open');
 });
 
 test('refresh in the middle: the same tasks, what was answered is still with the teacher', async () => {

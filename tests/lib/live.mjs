@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { BACKEND } from './env.mjs';
 import { ok } from './client.mjs';
+import { db } from './users.mjs';
 
 const { io } = createRequire(path.join(BACKEND, 'package.json'))('socket.io-client');
 const open = new Set();
@@ -36,3 +37,9 @@ export const card = async (monitor, attemptId, pred = () => true, opts) =>
 /** A class test over SQL (4 tasks) and ER modelling (2 tasks); starts now unless told otherwise. */
 export const classTest = (a, over = {}) => ok('POST', '/admin/class-tests', { token: a.token, body: {
   title: 'Week 5 check', subject_id: 410, topic_ids: [42, 43], task_count: 4, duration_minutes: 10, starts_at: new Date().toISOString(), branch: 'ISE', semester: 4, ...over } });
+
+/** The window of a class test closes: its results are open. Returns what the student u is told about the attempt now. */
+export async function openResults(ct, u, attemptId) {
+  await db().execute('UPDATE class_tests SET starts_at = starts_at - INTERVAL 1 DAY WHERE id = ?', [ct.id]);
+  return ok('GET', `/assessments/${attemptId}`, { token: u.token });
+}

@@ -270,24 +270,40 @@ async function requireTopic(topicId) {
   if (!t) throw new ApiError(404, 'Topic not found');
 }
 
+const EVENT_ID = /^[A-Za-z0-9._-]{8,64}$/;
+/**
+ * A step with an id is there once, however often and in whatever order the page's tries arrive: the unique index (user_id, event_id)
+ * decides, not a look beforehand. Refused by it, the row that is there must be this very step; the id is compared too, because the
+ * index may take upper and lower case for the same.
+ */
+async function addOnce(step) {
+  try {
+    await withTransaction((conn) => conn.execute(
+      `INSERT INTO mission_events (user_id, topic_id, approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, Object.values(step)));
+  } catch (err) {
+    if (err?.code !== 'ER_DUP_ENTRY' || !/uq_me_user_event/.test(err.sqlMessage ?? err.message)) throw err;
+    const [[there]] = await pool.execute(
+      `SELECT user_id, topic_id, approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints, event_id FROM mission_events WHERE user_id = ? AND event_id = ?`, [step.user_id, step.event_id]);
+    if (!there) throw err;
+    if (Object.keys(step).some((k) => there[k] !== step[k])) throw new ApiError(409, 'This step was already saved with other values');
+  }
+}
+
 export async function recordMission(userId, topicId, e) {
   if (!APPROACHES.includes(e.approach)) throw new ApiError(400, 'unknown approach');
   if (!['completed', 'abandoned'].includes(e.outcome)) throw new ApiError(400, 'outcome must be completed or abandoned');
   await requireTopic(topicId);
   const str = (v, n = 64) => String(v ?? '').slice(0, n);
   const int = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
-  const step = [userId, topicId, e.approach, str(e.chapter_id), str(e.mission_id), e.outcome, int(e.duration_ms, MAX_MISSION_MS), int(e.wrong_moves, 999), int(e.hints, 999)];
-  const add = (db) => db.execute(
-    `INSERT INTO mission_events (user_id, topic_id, approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, step);
-  if (e.resend !== true) await add(pool);
-  // The page sends this step again because it got no answer (stepQueue.js): added only if it is not there yet, one at a time per student.
-  // The time and the misses are part of the comparison: the same step played again is another step, and counts.
-  else await withTransaction(async (conn) => {
-    await conn.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
-    const [[there]] = await conn.execute(
-      `SELECT id FROM mission_events WHERE user_id = ? AND topic_id = ? AND approach = ? AND chapter_id = ? AND mission_id = ? AND outcome = ? AND duration_ms = ? AND wrong_moves = ? AND hints = ? LIMIT 1`, step);
-    if (!there) await add(conn);
-  });
+  const step = { user_id: userId, topic_id: Number(topicId), approach: e.approach, chapter_id: str(e.chapter_id), mission_id: str(e.mission_id), outcome: e.outcome,
+    duration_ms: int(e.duration_ms, MAX_MISSION_MS), wrong_moves: int(e.wrong_moves, 999), hints: int(e.hints, 999) };
+  if (e.event_id === undefined) { // a page opened before the ids (migration 32): saved as it always was
+    await pool.execute(
+      `INSERT INTO mission_events (user_id, topic_id, approach, chapter_id, mission_id, outcome, duration_ms, wrong_moves, hints) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, Object.values(step));
+  } else {
+    if (typeof e.event_id !== 'string' || !EVENT_ID.test(e.event_id)) throw new ApiError(400, 'event_id must be 8 to 64 characters of A-Z, a-z, 0-9, ".", "_" and "-"');
+    await addOnce({ ...step, event_id: e.event_id });
+  }
   const { profile } = await computeProfile(userId, topicId);
   return { profile };
 }
