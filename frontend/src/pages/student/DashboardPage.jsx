@@ -8,6 +8,8 @@ import { UP_NEXT, useDashboardData } from '../../components/dashboard/useDashboa
 import { currentSubjects } from '../../components/dashboard/upNext';
 import { loadMyKnowledge } from '../../components/knowledge/useMyKnowledge';
 import LiveTestCard from '../../components/classTests/LiveTestCard';
+import { STORY_LESSONS } from '../../story/flag.js';
+import StoryShelf from '../../story/StoryShelf.jsx';
 
 // Phase 15 Part 2: the dashboard is direction A, the learning path (chosen 2026-12-08), decluttered
 // on dash-v2 (2026-12-09): stats, knowledge by topic and recent tests moved to the Progress report;
@@ -17,7 +19,7 @@ import LiveTestCard from '../../components/classTests/LiveTestCard';
 function Dashboard({ mastery, k, reco, greeting }) {
   const d = useDashboardData(mastery, k, reco);
   // class-tests: a "Live test" card (countdown, Join, result) under the greeting when there is one.
-  return <PathDashboard greeting={greeting} d={d} liveCard={<LiveTestCard />} />;
+  return <PathDashboard greeting={greeting} d={d} liveCard={STORY_LESSONS ? <><LiveTestCard /><StoryShelf /></> : <LiveTestCard />} />;
 }
 
 export default function DashboardPage() {

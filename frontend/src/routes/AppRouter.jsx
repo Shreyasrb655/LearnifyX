@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 
 // Layouts
@@ -31,6 +31,7 @@ import ProfilePage from '../pages/student/ProfilePage.jsx';
 import SettingsPage from '../pages/student/SettingsPage.jsx';
 import AssessmentPage from '../pages/student/AssessmentPage.jsx';
 import ClassTestPage from '../pages/student/ClassTestPage.jsx';
+import { STORY_LESSONS } from '../story/flag.js';
 import { RequireEvaluation } from '../components/evaluation/EvaluationGate.jsx';
 
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage.jsx';
@@ -51,6 +52,9 @@ import MonitorOverviewPage from '../pages/admin/monitor/OverviewPage.jsx';
 import MonitorStudentsPage from '../pages/admin/monitor/StudentsPage.jsx';
 import MonitorStudentDetailPage from '../pages/admin/monitor/StudentDetailPage.jsx';
 import MonitorModelsPage from '../pages/admin/monitor/ModelsPage.jsx';
+
+// Story lessons (demo of 4 January): loaded only when the switch is on and a lesson is opened.
+const StoryPage = STORY_LESSONS ? lazy(() => import('../story/StoryPage.jsx')) : null;
 
 const NotFound = () => (
   <div className="min-h-screen flex flex-col items-center justify-center p-4 text-center bg-slate-50 dark:bg-slate-900">
@@ -79,6 +83,7 @@ const AppRouter = () => {
         {/* Protected Student Routes */}
         <Route element={<ProtectedRoute />}>
           <Route element={<RoleRoute requiredRole="STUDENT" />}>
+            {StoryPage && <Route path="/story/:lessonId" element={<Suspense fallback={<p role="status">Loading the lesson…</p>}><StoryPage /></Suspense>} />}
             <Route element={<StudentLayout />}>
               {/* eval-gate: learning pages need the onboarding evaluation first */}
               <Route element={<RequireEvaluation />}>
