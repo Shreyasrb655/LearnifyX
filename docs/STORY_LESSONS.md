@@ -18,7 +18,7 @@ Backup without internet and without the app: `LearnifyX_Story_Lessons_Offline.ht
 
 | Review | Now |
 |---|---|
-| 01 Goal test | BFS checks a child when it is found, before it gets a ticket (notes, Figure 3.11). DFS checks a node when it is taken from the stack, because Figure 3.16 takes 12 steps to reach M. Goal C: BFS opens 1 house, DFS 9. Goal M: BFS opens 6, DFS 12. |
+| 01 Goal test | BFS checks a child when it is found, before it gets a ticket (notes, Figure 3.11). DFS checks a node when it is taken from the stack, because Figure 3.16 takes 12 steps to reach M. For the same goal M, BFS opens 6 houses and DFS 12. For the same goal C it is 1 and 9. |
 | 02 Answer cues | No matching door, no house and no "taller player" is shown before the answer. The beginner arrow points at the queue or the stack only. |
 | 03 Controls | The player owns the buttons, Steve owns only his bubble. Hint and other taps can not remove a button. All three reported cases are tested. |
 | 04 JOIN | An employee can match several departments. Strong level: 5 employees, 4 departments and NULL, INNER 4, LEFT 6. Shortened badges are explained. |
@@ -29,6 +29,16 @@ Backup without internet and without the app: `LearnifyX_Story_Lessons_Offline.ht
 | 10 Checks | 6, 6 and 4 new questions, built by the student, no multiple choice. The level is shown, nothing is saved. |
 | 11 Code | The line of the code lights up in the same moment as the step in the picture. |
 
+## Second review (SL-01 to SL-05)
+
+| Point | Now |
+|---|---|
+| SL-01 | If Steve has to make the decision (another pass or stop, in both directions), he explains it and the student gets different numbers. "Sorted alone" comes only after an own solution. |
+| SL-02 | A new window size does not restart anything. In the check the question, the answers and the picture are kept and drawn again for the new size. In the other steps the picture stays and the next picture has the new size. |
+| SL-03 | Every employee keeps a different number. Giving a number twice is refused, with the reason: an Ssn belongs to one employee only. |
+| SL-04 | Predict uses the same star for BFS and DFS. The demo text is corrected. |
+| SL-05 | Every check question has "I don't know yet". If nobody was moved in bubble sort, the lesson asks for a second press to confirm. |
+
 ## Not in this branch
 
 Saved marks, the new evaluation, Gemini voice, other topics, the new front-end design. Steve is the only Rive file. If Rive can not start, a plain drawing of Steve stays and the lesson works.
@@ -37,6 +47,6 @@ Saved marks, the new evaluation, Gemini voice, other topics, the new front-end d
 
 1. JOIN, "Doesn't know it yet": one guess, Watch (Next), then Predict.
 2. Change "Taught for" to Strong: the lesson starts at a harder Do it. Make one mistake on purpose.
-3. BFS and DFS, Predict with the star in M, then DFS with the star in C: 1 house against 9. Say why: BFS checks a child when it is found.
+3. BFS and DFS at the level Average, step Predict. The star is in M for both methods: BFS opens 6 houses, DFS 12. Say why: DFS searches everything under B first. Also, BFS checks a house when it is found, DFS when it is taken from the stack. Never compare BFS for M with DFS for C.
 4. Bubble sort: one pass, with the code.
 5. One knowledge check and the level it gives.
