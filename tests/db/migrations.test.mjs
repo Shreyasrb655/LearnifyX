@@ -39,7 +39,9 @@ test('every table the code names exists', async () => {
   const missing = new Set();
   for (const f of files) {
     const text = fs.readFileSync(path.join(BACKEND, 'src', f), 'utf8');
-    for (const m of text.matchAll(/\b(?:INSERT (?:IGNORE )?INTO|DELETE FROM|(?<!KEY )UPDATE|LEFT JOIN|JOIN|FROM)\s+`?([a-z]+_[a-z_]+)`?/g)) if (!tables.has(m[1]) && !text.includes(`${m[1]} AS (`)) missing.add(`${m[1]} (${f})`);
+    // A file that makes its table itself before it uses it (subjectEvaluationService.js, only with its switch on): that table counts as there, for that file.
+    const own = new Set([...text.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map((m) => m[1]));
+    for (const m of text.matchAll(/\b(?:INSERT (?:IGNORE )?INTO|DELETE FROM|(?<!KEY )UPDATE|LEFT JOIN|JOIN|FROM)\s+`?([a-z]+_[a-z_]+)`?/g)) if (!tables.has(m[1]) && !own.has(m[1]) && !text.includes(`${m[1]} AS (`)) missing.add(`${m[1]} (${f})`);
   }
   assert.deepEqual([...missing].filter((x) => !/^information_schema/.test(x)), []);
 });
