@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AlertCircle, ArrowLeft, BookOpen, Check, ClipboardCheck, RefreshCcw } from 'lucide-react';
+import { useNoScore } from '../../components/evaluation/evaluationGateContext';
 import { TopicIcon } from '../../components/dashboard/topicIcons';
 import { subjectService } from '../../services/subjectService';
 import { loadMyKnowledge, summarizeKnowledge, topicKnowledge } from '../../components/knowledge/useMyKnowledge';
@@ -17,6 +18,7 @@ const LEVEL_ORDER = { weak: 0, developing: 1, unassessed: 2, strong: 3 };
  * Phase 15 Part 2: game style, with the knowledge estimate as the topic's one number.
  */
 export default function SubjectDetailPage() {
+  const noScore = useNoScore();
   const { subjectId } = useParams();
   const [retries, setRetries] = useState(0);
   const [result, setResult] = useState({ key: null, status: 'loading', data: null });
@@ -87,14 +89,14 @@ export default function SubjectDetailPage() {
             <div className="mt-4 flex flex-wrap gap-2 text-xs font-extrabold">
               {['weak', 'developing', 'strong'].map((lvl) => (
                 <span key={lvl} className="rounded-full bg-black/25 px-2.5 py-1 text-white">
-                  {summary[lvl]} {LEVEL_STYLES.student[lvl].label.toLowerCase()}
+                  {summary[lvl]} {(lvl === 'unassessed' ? noScore() : LEVEL_STYLES.student[lvl].label).toLowerCase()}
                 </span>
               ))}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <Ring value={summary.avg ?? 0} size={92} stroke={9} className="rounded-full bg-black/20"
-              label={summary.avg == null ? 'Not assessed' : `Knowledge ${summary.avg} on average`}>
+              label={summary.avg == null ? noScore() : `Knowledge ${summary.avg} on average`}>
               <span className="text-2xl font-black text-white tabular-nums">{summary.avg ?? '–'}</span>
             </Ring>
             <p className="text-sm font-semibold text-white">
@@ -146,7 +148,7 @@ function TopicRow({ topic }) {
           </Ring>
           <div className="min-w-0">
             <h3 className="font-extrabold text-text-main break-words">{topic.name}</h3>
-            <p className="mt-1"><LevelPill level={topic.level} knowledge={topic.knowledge} /></p>
+            <p className="mt-1"><LevelPill level={topic.level} knowledge={topic.knowledge} topicId={topic.id} /></p>
           </div>
         </div>
         <div className="grid grid-cols-1 @xs:grid-cols-2 gap-2 shrink-0 @xl:flex @xl:flex-wrap">

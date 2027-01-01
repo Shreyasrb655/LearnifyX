@@ -7,7 +7,8 @@ const LESSONS = [
   ['sort', 'Bubble sort', 'Analysis and Design of Algorithms'],
 ];
 
-export default function StoryShelf() {
+/** levels: from the new evaluation test, { join: { level, name }, … }; empty without it. */
+export default function StoryShelf({ levels = {} }) {
   return (
     <section className="game-card p-5" aria-labelledby="story-shelf" data-testid="story-shelf">
       <h2 id="story-shelf" className="text-lg font-black text-text-main">Lessons you can play</h2>
@@ -15,9 +16,10 @@ export default function StoryShelf() {
       <ul className="mt-3 grid gap-3 sm:grid-cols-3">
         {LESSONS.map(([id, title, subject]) => (
           <li key={id}>
-            <Link to={`/story/${id}`} className="block h-full rounded-2xl border-2 border-card-border bg-app-bg/60 p-4 hover:border-accent-ink">
+            <Link to={`/story/${id}${levels[id] ? `?level=${levels[id].level}` : ''}`} className="block h-full rounded-2xl border-2 border-card-border bg-app-bg/60 p-4 hover:border-accent-ink">
               <span className="block font-black text-text-main">{title}</span>
               <span className="block text-sm text-text-muted">{subject}</span>
+              {levels[id] && <span className="mt-1 block text-sm font-bold text-text-main">Your level: {levels[id].name}</span>}
             </Link>
           </li>
         ))}

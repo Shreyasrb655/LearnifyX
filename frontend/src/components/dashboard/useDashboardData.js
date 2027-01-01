@@ -1,4 +1,4 @@
-import { useEvaluationGate } from '../evaluation/evaluationGateContext';
+import { useEvaluationGate, useNoScore } from '../evaluation/evaluationGateContext';
 import { useEffect, useState } from 'react';
 import { rewardService } from '../../services/rewardService';
 import { LEVEL_STYLES, fmtKnowledge } from '../knowledge/knowledgeUtils';
@@ -9,8 +9,8 @@ import { buildUpNext, currentSubjects, shownLessons } from './upNext';
 export const levelStyle = (level) => LEVEL_STYLES.student[level] ?? LEVEL_STYLES.student.unassessed;
 
 /** "Knowledge 54 · Weak", or "Not assessed" (no number) while there is no answer on the topic. */
-export const knowledgeLabel = (knowledge, level) =>
-  level === 'unassessed' || knowledge == null ? 'Not assessed' : `Knowledge ${fmtKnowledge(knowledge)} · ${levelStyle(level).label}`;
+export const knowledgeLabel = (knowledge, level, none = 'Not assessed') =>
+  level === 'unassessed' || knowledge == null ? none : `Knowledge ${fmtKnowledge(knowledge)} · ${levelStyle(level).label}`;
 
 export const STRONG_AT = 80;
 export const isStrong = (t) => t.level !== 'unassessed' && t.knowledge != null && t.knowledge >= STRONG_AT;
@@ -33,6 +33,7 @@ export { shortWhy };
 // lessons already on screen stay until the next load. mastery and k do not change while this is mounted.
 export function useDashboardData(mastery, k, reco) {
   const gate = useEvaluationGate().status;
+  const noScore = useNoScore();
   const [early] = useState(reco === undefined && Boolean(k?.stale)); // shown before the roadmap arrived
   const [rewards, setRewards] = useState(undefined);
 
@@ -46,7 +47,8 @@ export function useDashboardData(mastery, k, reco) {
 
   // eval-gate: students exempted for their history, and those whose branch/semester has no
   // evaluation yet, get their path as if they had taken it (the gate let them through).
-  const evalDone = (mastery?.tests_completed?.evaluation ?? 0) > 0 || gate?.reason === 'exempt' || gate?.reason === 'no_content';
+  const evalDone = (mastery?.tests_completed?.evaluation ?? 0) > 0 || gate?.reason === 'exempt' || gate?.reason === 'no_content'
+    || (Boolean(gate?.subject_tests) && gate?.reason === 'done'); // the new evaluation: one finished subject opens the lessons
   // Phase 1C: a beginner may learn without it. The evaluation stays open for them, so evalDone stays false.
   const beginner = !evalDone && gate?.reason === 'beginner';
   const canLearn = evalDone || beginner;
@@ -74,6 +76,8 @@ export function useDashboardData(mastery, k, reco) {
   });
   const upNext = loading || allStrong ? [] : rank(reco ?? null, early ? shownLessons(rank(null, [], null)) : []);
 
+  // The new evaluation: the reason says the level of the test where there is no learning score yet.
+  const withLevel = (t) => (gate?.subject_tests && t.knowledge == null ? { ...t, short: noScore(t.topic_id), reason: gate.topic_levels?.[t.topic_id] ? 'From your evaluation test. Steve teaches this topic for your level.' : 'There is no score for this topic yet.' } : t);
   return {
     allStrong,
     loading,
@@ -85,6 +89,7 @@ export function useDashboardData(mastery, k, reco) {
     subjects,
     topics: all,
     upNext,
+    withLevel,
     next: upNext[0] ?? null,
     neighbours: reco?.neighbours?.k ?? null,
     rewards,

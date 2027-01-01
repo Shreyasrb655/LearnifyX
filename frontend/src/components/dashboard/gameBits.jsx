@@ -5,16 +5,18 @@ import { topicVars } from '../scene/topicTheme';
 import SteveCharacter from '../steve/SteveCharacter';
 import { VideoModal, fmtDuration, useVideoPicks } from '../videos/videoBits';
 import { knowledgeLabel, levelStyle } from './useDashboardData';
+import { useNoScore } from '../evaluation/evaluationGateContext';
 import { KNOWLEDGE_TIP } from '../knowledge/knowledgeUtils';
 
 // Phase 15 Part 2: shared pieces of the two dashboard directions (A learning path, B today feed).
 
 /** The one number per topic: "Knowledge 54 · Weak" (or "Not started"). */
-export function LevelPill({ level, knowledge }) {
+export function LevelPill({ level, knowledge, topicId }) {
+  const none = useNoScore()(topicId);
   const s = levelStyle(knowledge == null ? 'unassessed' : level);
   return (
     <span title={knowledge == null || level === 'unassessed' ? undefined : KNOWLEDGE_TIP} className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${s.pill}`}>
-      {knowledgeLabel(knowledge, level)}
+      {knowledgeLabel(knowledge, level, none)}
     </span>
   );
 }
@@ -245,7 +247,7 @@ export function UpNextList({ items, start = 1, reasons = false }) {
             <span className="min-w-0 flex-1">
               <span className="block font-bold text-text-main">{t.name}</span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
-                {t.subject} <LevelPill level={t.level} knowledge={t.knowledge} />
+                {t.subject} <LevelPill level={t.level} knowledge={t.knowledge} topicId={t.topic_id} />
               </span>
               {reasons && t.reason && <span className="mt-1 block text-xs text-text-muted">{t.reason}</span>}
             </span>

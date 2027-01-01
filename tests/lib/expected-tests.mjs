@@ -7,7 +7,7 @@ import { ROOT } from './env.mjs';
 
 export const EXPECTED = {
   unit: {
-    total: 421, // plus 9 for the story lessons; 309, plus 17 Phase 3 rule tests, plus 5 Phase 2 tests (P2-03 to P2-07), plus 10 Phase 4 tests (chapter length, old records), plus 10 for BCNF, plus 3 for P4-03, plus 22 of Phase 6 (routing borders, lesson inventory, the queue of lesson steps), plus 22 of its last corrections (one id per step, scores topic by topic), plus 13 for the order of sign-ins
+    total: 429, // plus 8 for the new evaluation test, plus 9 for the story lessons; 309, plus 17 Phase 3 rule tests, plus 5 Phase 2 tests (P2-03 to P2-07), plus 10 Phase 4 tests (chapter length, old records), plus 10 for BCNF, plus 3 for P4-03, plus 22 of Phase 6 (routing borders, lesson inventory, the queue of lesson steps), plus 22 of its last corrections (one id per step, scores topic by topic), plus 13 for the order of sign-ins
     // Loaded through tests/unit/existing.test.mjs.
     files: {
       'backend/scripts/test_personalise.mjs': 19,

@@ -1,3 +1,4 @@
+import { useNoScore } from '../evaluation/evaluationGateContext';
 import { topicReason } from './topicReason';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
@@ -155,13 +156,14 @@ export default function SubjectPath({ active, single, nextTopicId }) {
 }
 
 function PathNode({ t, offset, current }) {
+  const noScore = useNoScore();
   const strong = t.level === 'strong';
   const fresh = t.knowledge == null;
   const size = current ? 84 : 72;
   return (
     <li className="flex flex-col items-center" style={{ transform: `translateX(calc(${offset} * min(18cqw, 5rem)))` }}>
       {current && <span className="path-tag mb-3 px-3 py-1 text-xs uppercase tracking-wider">Start</span>}
-      <Link to={`/topics/${t.topic_id}`} className="group flex flex-col items-center rounded-full" aria-label={`${t.name}: ${knowledgeLabel(t.knowledge, t.level)}${current ? ', start here' : ''}`}>
+      <Link to={`/topics/${t.topic_id}`} className="group flex flex-col items-center rounded-full" aria-label={`${t.name}: ${knowledgeLabel(t.knowledge, t.level, noScore(t.topic_id))}${current ? ', start here' : ''}`}>
         <Ring value={fresh ? 0 : t.knowledge} size={size + 16} stroke={6}>
           <span className={`path-node ${current ? 'game-glow' : ''} ${fresh ? 'bg-card-border' : 'game-grad'}`} style={{ width: size, height: size }}>
             {strong ? <Check className="h-9 w-9 text-white" strokeWidth={3} aria-hidden="true" />
@@ -171,7 +173,7 @@ function PathNode({ t, offset, current }) {
         </Ring>
       </Link>
       <p className="mt-2 max-w-[min(13rem,64cqw)] text-center text-sm font-bold leading-snug text-text-main">{t.name}</p>
-      <p className="mt-1"><LevelPill level={t.level} knowledge={t.knowledge} /></p>
+      <p className="mt-1"><LevelPill level={t.level} knowledge={t.knowledge} topicId={t.topic_id} /></p>
     </li>
   );
 }

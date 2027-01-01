@@ -19,6 +19,8 @@ import personaliseRoutes from './personaliseRoutes.js';
 import liveTestRoutes from './liveTestRoutes.js';
 import { adminClassTestRoutes, studentClassTestRoutes } from './classTestRoutes.js';
 import { announcementRoutes, notificationRoutes } from './notificationRoutes.js';
+import subjectEvaluationRoutes from './subjectEvaluationRoutes.js';
+import { SUBJECT_EVALUATION } from '../services/subjectEvaluationService.js';
 import { learningGate } from '../middleware/requireEvaluation.js';
 
 const router = Router();
@@ -54,6 +56,7 @@ router.use('/admin', adminRoutes);
 router.use('/steve', steveRoutes);
 // Old name, kept so existing clients keep working.
 router.use('/koji', steveRoutes);
+if (SUBJECT_EVALUATION) router.use('/subject-evaluation', subjectEvaluationRoutes);
 router.use('/assessments', assessmentRoutes);
 router.use('/rewards', rewardRoutes);
 router.use('/ml', mlRoutes);

@@ -172,7 +172,7 @@ export default function SteveProvider({ children }) {
       .then((res) => {
         const m = res.data;
         // Phase 1C: a beginner has done two evaluations; "your first step: the evaluation" is not for them.
-        isNew.current = !beginner && (m.tests_completed?.evaluation ?? 0) === 0 && (m.attempts ?? []).length === 0;
+        isNew.current = !beginner && !gate?.subject_tests && (m.tests_completed?.evaluation ?? 0) === 0 && (m.attempts ?? []).length === 0;
       })
       .catch(() => {}); // stay neutral
   }, [gated, gate?.required, beginner]);

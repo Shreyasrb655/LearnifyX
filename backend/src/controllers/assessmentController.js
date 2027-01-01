@@ -4,6 +4,7 @@ import { assessmentService } from '../services/assessmentService.js';
 import { currentApproach } from '../services/personalise/personaliseService.js';
 import { orderQuestions, testOrderFor } from '../services/personalise/profileRules.js';
 import { handIn, onStarted, onSubmitted } from '../services/liveTestService.js';
+import { SUBJECT_EVALUATION, hasSubjectEvaluation, levelsNow } from '../services/subjectEvaluationService.js';
 import { evaluationGateStatus } from '../services/evaluationGate.js';
 import { classTestResultsOpen, onClassTestSubmitted } from '../services/classTestService.js';
 import { wakeMl } from '../services/mlService.js';
@@ -11,6 +12,8 @@ import { wakeMl } from '../services/mlService.js';
 /** eval-gate: is this student through the evaluation gate? (admins always are) */
 export const getEvaluationStatus = catchAsync(async (req, res) => {
   const data = await evaluationGateStatus(req.user.id, req.user.role);
+  // The new evaluation (one test per subject) takes the place of this one when it is switched on and the student's semester has it.
+  if (SUBJECT_EVALUATION && req.user.role === 'STUDENT' && await hasSubjectEvaluation(req.user.id)) { data.subject_tests = true; data.topic_levels = await levelsNow(req.user.id); }
   ApiResponse.success(res, data, 'Evaluation status fetched successfully');
 });
 

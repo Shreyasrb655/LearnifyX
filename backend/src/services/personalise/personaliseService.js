@@ -5,6 +5,7 @@ import { evaluationStartsOf } from '../evaluationStarts.js';
 import { ktStateOrFallback } from '../ktStateStore.js';
 import { requireStudent } from '../userService.js';
 import { evaluationGateStatus } from '../evaluationGate.js';
+import { teachingLevel } from '../subjectEvaluationService.js';
 import { ApiError } from '../../utils/ApiError.js';
 import {
   APPROACHES, APPROACH_LABEL, STEVE_ROLE, REMEDIATE_AFTER, PACE_MIN_MISSIONS,
@@ -137,7 +138,10 @@ export async function gatherSignals(userId, topicId, opts = {}) {
     [userId],
   );
 
+  const taught = await teachingLevel(userId, topicId); // null unless the new evaluation is switched on and done
+
   return {
+    taught,
     topic, kt, mastery: mastery ?? null, evaluation, own, scope, cohort, mcEvents,
     lastActivity, today, now: new Date(act.now_at), activityDays: dayRows.map((r) => r.d), abandoned: Number(ab.n),
     missionStats, episodes: episodesFrom(choices, tests),
@@ -146,7 +150,10 @@ export async function gatherSignals(userId, topicId, opts = {}) {
 
 /** Pure assembly of the profile from gathered signals. */
 export function buildProfile(s) {
-  const knowledge = knowledgeFrom({ kt: s.kt, mastery: s.mastery, evaluation: s.evaluation ?? null, topicName: s.topic.name });
+  // The new evaluation gives a level and no score: the lesson is taught for it, and the knowledge numbers stay as they are.
+  const knowledge = s.taught
+    ? { band: s.taught.band, score: null, tier: s.taught.band === 'weak' ? 'basics' : null, source: 'level_test', reason: `Evaluation test in ${s.topic.name}: ${s.taught.name}` }
+    : knowledgeFrom({ kt: s.kt, mastery: s.mastery, evaluation: s.evaluation ?? null, topicName: s.topic.name });
   const pace = paceFrom({ own: s.own, cohort: s.cohort, scope: s.scope, topicName: s.topic.name });
   const misconceptions = misconceptionsFrom(s.mcEvents, s.topic.content?.misconceptions ?? {});
   const engagement = engagementFrom({ lastActivity: s.lastActivity, abandoned: s.abandoned, activityDays: s.activityDays, now: s.now, today: s.today });

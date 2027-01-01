@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, ArrowRight, RefreshCcw, Sparkles } from 'lucide-react';
+import { useNoScore } from '../../components/evaluation/evaluationGateContext';
 import { knowledgeService } from '../../services/knowledgeService';
 import { assessmentService } from '../../services/assessmentService';
 import TestScores from '../../components/knowledge/TestScores';
@@ -21,6 +22,7 @@ const card = 'game-card p-5 sm:p-6';
  * Topics to strengthen (weakest first), knowledge over time, and a strong/developing/weak summary.
  */
 export default function ProgressPage() {
+  const noScore = useNoScore();
   const load = useCallback(
     () => Promise.all([
       knowledgeService.myState(),
@@ -104,7 +106,7 @@ export default function ProgressPage() {
             <div className="min-w-0">
               <p className="text-sm text-text-muted">{overall !== null ? 'out of 100' : ''}</p>
               <span className={`mt-1 inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${LEVEL_STYLES.student[overallLevel].pill}`}>
-                {LEVEL_STYLES.student[overallLevel].label}
+                {overallLevel === 'unassessed' ? noScore() : LEVEL_STYLES.student[overallLevel].label}
               </span>
             </div>
           </div>

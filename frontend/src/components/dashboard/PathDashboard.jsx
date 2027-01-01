@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { ChevronDown, Crown, Flame, Info, Medal, Play, Target, Users } from 'lucide-react';
+import { useNoScore } from '../evaluation/evaluationGateContext';
 import { topicVars } from '../scene/topicTheme';
 import { useNextStep } from '../scene/approach/NextSteps';
 import { stepLink } from '../scene/approach/nextStep';
@@ -26,7 +27,8 @@ const UP_NEXT_SHOWN = 3;
 
 export default function PathDashboard({ greeting, d, liveCard = null }) {
   const { list, active, pick } = useActiveSubject(d.subjects, d.next?.topic_id);
-  const plan = subjectPlan(d.upNext, active);
+  const own = subjectPlan(d.upNext, active);
+  const plan = { next: own.next && d.withLevel(own.next), upNext: own.upNext.map(d.withLevel) };
   const view = { ...d, next: d.loading ? null : plan.next, loading: d.loading };
   return (
     <div className="game-surface" data-dashboard="path" data-active-subject={active?.id ?? ''}>
@@ -69,6 +71,7 @@ export default function PathDashboard({ greeting, d, liveCard = null }) {
 }
 
 function TodayLesson({ d, subject }) {
+  const noScore = useNoScore();
   const step = useNextStep(d.next?.topic_id); // arrives later, and the card does not wait for it
   if (d.loading) {
     return (
@@ -100,7 +103,7 @@ function TodayLesson({ d, subject }) {
           <h2 id="today-a" className="mt-1 text-2xl font-black leading-tight">{t.name}</h2>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
             {t.subject}
-            <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-extrabold text-white tabular-nums">{knowledgeLabel(t.knowledge, t.level)}</span>
+            <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-extrabold text-white tabular-nums">{knowledgeLabel(t.knowledge, t.level, noScore(t.topic_id))}</span>
             <KnowledgeTip light />
           </p>
         </div>
@@ -166,7 +169,7 @@ function UpNextRow({ t, n }) {
         </button>
         <div id={id} className={`${open ? 'block' : 'hidden group-hover:block'} mt-1.5 space-y-1.5`}>
           <p className="text-xs text-text-muted">{t.subject} · {t.reason}</p>
-          <LevelPill level={t.level} knowledge={t.knowledge} />
+          <LevelPill level={t.level} knowledge={t.knowledge} topicId={t.topic_id} />
         </div>
       </div>
     </li>

@@ -97,6 +97,7 @@ export function knowledgePhrase(k, topicName) {
   // decision #6: a test score is shown as a number only; level words describe knowledge.
   if (k.source === 'topic_test') return `your test score in ${topicName} is ${r1(k.score)}%`;
   if (k.source === 'evaluation') return `your starting knowledge estimate for ${topicName} is ${k0(k.score)} (${BAND_LABEL[k.band]}), from your evaluation test`;
+  if (k.source === 'level_test') return `your evaluation test says ${topicName} is ${{ weak: 'new for you', developing: 'average for you', strong: 'strong already' }[k.band]}`;
   return `${topicName} is not assessed yet`;
 }
 

@@ -1,3 +1,4 @@
+import { useNoScore } from '../evaluation/evaluationGateContext';
 import { LEVEL_STYLES, LEVELS, fmtKnowledge } from './knowledgeUtils';
 
 const TONE = {
@@ -12,11 +13,12 @@ const TONE = {
 export function KnowledgeSummary({ summary, tone = 'student' }) {
   const t = TONE[tone];
   const styles = LEVEL_STYLES[tone];
+  const noScore = useNoScore();
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,7rem),1fr))] sm:grid-cols-4 gap-3">
       {['strong', 'developing', 'weak', 'unassessed'].map((lvl) => (
         <div key={lvl} className={`rounded-xl border p-3 ${t.tile}`}>
-          <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${styles[lvl].pill}`}>{styles[lvl].label}</span>
+          <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${styles[lvl].pill}`}>{lvl === 'unassessed' ? noScore() : styles[lvl].label}</span>
           <p className={`mt-2 text-2xl font-bold tabular-nums ${t.value}`}>{summary?.[lvl] ?? 0}</p>
           <p className={`text-xs ${t.label}`}>topic{summary?.[lvl] === 1 ? '' : 's'}</p>
         </div>
@@ -27,6 +29,7 @@ export function KnowledgeSummary({ summary, tone = 'student' }) {
 
 /** Every topic with its knowledge level, grouped weak -> developing -> strong -> not assessed. */
 export function TopicLevels({ topics, tone = 'student', bars = true }) {
+  const noScore = useNoScore();
   const t = TONE[tone];
   const styles = LEVEL_STYLES[tone];
   const ordered = LEVELS.flatMap((lvl) => topics.filter((x) => x.level === lvl));
@@ -44,7 +47,7 @@ export function TopicLevels({ topics, tone = 'student', bars = true }) {
             </div>
           )}
           <span className={`shrink-0 min-w-[5.5rem] text-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${styles[topic.level].pill}`}>
-            {topic.level === 'unassessed' ? 'Not assessed' : `Knowledge ${fmtKnowledge(topic.knowledge)} · ${styles[topic.level].label}`}
+            {topic.level === 'unassessed' ? noScore(topic.topic_id ?? topic.id) : `Knowledge ${fmtKnowledge(topic.knowledge)} · ${styles[topic.level].label}`}
           </span>
         </li>
       ))}

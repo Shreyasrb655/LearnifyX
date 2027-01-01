@@ -33,6 +33,7 @@ import AssessmentPage from '../pages/student/AssessmentPage.jsx';
 import ClassTestPage from '../pages/student/ClassTestPage.jsx';
 import { STORY_LESSONS } from '../story/flag.js';
 import { RequireEvaluation } from '../components/evaluation/EvaluationGate.jsx';
+import { useEvaluationGate } from '../components/evaluation/evaluationGateContext';
 
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage.jsx';
 import AdminSubjectsPage from '../pages/admin/AdminSubjectsPage.jsx';
@@ -54,6 +55,7 @@ import MonitorStudentDetailPage from '../pages/admin/monitor/StudentDetailPage.j
 import MonitorModelsPage from '../pages/admin/monitor/ModelsPage.jsx';
 
 // Story lessons (demo of 4 January): loaded only when the switch is on and a lesson is opened.
+const SubjectEvaluationPage = lazy(() => import('../evaluation/SubjectEvaluationPage.jsx'));
 const StoryPage = STORY_LESSONS ? lazy(() => import('../story/StoryPage.jsx')) : null;
 
 const NotFound = () => (
@@ -63,6 +65,13 @@ const NotFound = () => (
     <Navigate to="/" replace />
   </div>
 );
+
+/** The new evaluation (one test per subject) when the server says it is on for this student, else the present one. */
+const EvaluationPage = () => {
+  const { status, loading } = useEvaluationGate();
+  if (loading) return <p role="status" className="py-16 text-center">Loading…</p>;
+  return status?.subject_tests ? <Suspense fallback={<p role="status" className="py-16 text-center">Loading…</p>}><SubjectEvaluationPage /></Suspense> : <AssessmentPage kind="evaluation" />;
+};
 
 const AppRouter = () => {
   return (
@@ -100,7 +109,7 @@ const AppRouter = () => {
                 <Route path="/class-tests/:id" element={<ClassTestPage />} />
               </Route>
               {/* Open before the evaluation: the evaluation itself, Profile, Settings */}
-              <Route path="/assessments/evaluation" element={<AssessmentPage kind="evaluation" />} />
+              <Route path="/assessments/evaluation" element={<EvaluationPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>

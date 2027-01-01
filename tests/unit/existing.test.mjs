@@ -10,3 +10,4 @@ import '../../frontend/src/components/evaluation/coachLines.test.mjs';
 import '../../frontend/src/components/scene/approach/assist.test.mjs';
 import '../../frontend/src/components/scene/approach/teach.test.mjs';
 import '../../frontend/src/story/story.test.mjs';
+import '../../backend/src/subjectEvaluation/subjectEvaluation.test.mjs';

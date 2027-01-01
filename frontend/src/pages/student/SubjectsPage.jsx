@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, ArrowRight, BookOpen, RefreshCcw } from 'lucide-react';
+import { useNoScore } from '../../components/evaluation/evaluationGateContext';
 import { subjectService } from '../../services/subjectService';
 import { loadMyKnowledge, summarizeKnowledge } from '../../components/knowledge/useMyKnowledge';
 import KnowledgeUpdating from '../../components/knowledge/KnowledgeUpdating';
@@ -96,6 +97,7 @@ export default function SubjectsPage() {
 }
 
 function SubjectCard({ subject }) {
+  const noScore = useNoScore();
   const { summary } = subject;
   const empty = summary.topicCount === 0;
   const head = subject.topics[0]?.id;
@@ -117,18 +119,18 @@ function SubjectCard({ subject }) {
       {!empty && (
         <div className="flex items-center gap-4 p-5">
           <Ring value={summary.avg ?? 0} size={76} stroke={8}
-            label={summary.avg == null ? 'Not assessed' : `Knowledge ${summary.avg} on average`}>
+            label={summary.avg == null ? noScore() : `Knowledge ${summary.avg} on average`}>
             <span className="text-xl font-black text-text-main tabular-nums">{summary.avg ?? '–'}</span>
           </Ring>
           <div className="min-w-0">
             <p className="text-sm font-bold text-text-main">
-              {summary.avg == null ? 'Not assessed' : `Knowledge ${summary.avg} avg`}
+              {summary.avg == null ? noScore() : `Knowledge ${summary.avg} avg`}
             </p>
             <p className="text-xs text-text-muted">{summary.started}/{summary.topicCount} topics started</p>
             <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-bold">
               {['weak', 'developing', 'strong'].map((lvl) => (
                 <span key={lvl} className={`px-2 py-0.5 rounded-full ${LEVEL_STYLES.student[lvl].pill}`}>
-                  {summary[lvl]} {LEVEL_STYLES.student[lvl].label.toLowerCase()}
+                  {summary[lvl]} {(lvl === 'unassessed' ? noScore() : LEVEL_STYLES.student[lvl].label).toLowerCase()}
                 </span>
               ))}
             </div>

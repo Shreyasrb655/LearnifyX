@@ -62,7 +62,7 @@ export function dbEnv(db, name = DB_NAME) {
 
 // Only what a process needs to run at all: the shell's own variables never reach the services.
 export function baseEnv() {
-  const keep = ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'windir', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'LANG', 'CI', 'PLAYWRIGHT_BROWSERS_PATH', 'NUMBER_OF_PROCESSORS', 'ProgramFiles', 'ProgramData', 'FORCE_COLOR', 'LD_LIBRARY_PATH', 'VITE_STORY_LESSONS'];
+  const keep = ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'windir', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'LANG', 'CI', 'PLAYWRIGHT_BROWSERS_PATH', 'NUMBER_OF_PROCESSORS', 'ProgramFiles', 'ProgramData', 'FORCE_COLOR', 'LD_LIBRARY_PATH', 'VITE_STORY_LESSONS', 'SUBJECT_EVALUATION'];
   return Object.fromEntries(keep.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
 }
 

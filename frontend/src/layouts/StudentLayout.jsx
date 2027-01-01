@@ -1,7 +1,7 @@
 import WakingBanner from '../components/ui/WakingBanner';
 import AccountChangedBar from '../components/ui/AccountChangedBar';
 import { useState } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { Menu } from 'lucide-react';
 import NotificationBell from '../components/notifications/NotificationBell';
 import { StudentSidebar } from '../components/StudentSidebar';
@@ -9,6 +9,14 @@ import SteveProvider from '../components/steve/SteveProvider';
 import SteveCompanion from '../components/steve/SteveCompanion';
 import SteveRevealModal from '../components/steve/SteveRevealModal';
 import { EvaluationGateProvider } from '../components/evaluation/EvaluationGate';
+import { useEvaluationGate } from '../components/evaluation/evaluationGateContext';
+import { EVALUATION_PATH } from '../components/evaluation/evaluationGatePaths';
+
+/** Steve's corner. Not on the page of the new evaluation test: there he asks the questions himself and gives no help. */
+function Companion() {
+  const { status } = useEvaluationGate();
+  return useLocation().pathname === EVALUATION_PATH && status?.subject_tests ? null : <SteveCompanion />;
+}
 
 export default function StudentLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -48,7 +56,7 @@ export default function StudentLayout() {
           </div>
         </main>
 
-        <SteveCompanion />
+        <Companion />
         <SteveRevealModal />
       </div>
     </SteveProvider>
