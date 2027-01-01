@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Sparkles, Target, TrendingUp, GraduationCap } from 'lucide-react';
+import { NEW_DESIGN } from '../../newdesign/flag.js';
 import Logo from './Logo.jsx';
 import SteveCharacter from '../steve/SteveCharacter.jsx';
 import { topicVars } from '../scene/topicTheme';
+
+const NewAuth = NEW_DESIGN ? lazy(() => import('../../newdesign/AuthShell.jsx')) : null; // the same forms in the new design
 
 // Phase 15 Part 2: the highlight icons are path-node coins in lesson topic colours.
 const HIGHLIGHT_TOPICS = [42, 49, 43, 47];
@@ -131,7 +134,11 @@ function BrandPanel() {
   );
 }
 
-export function AuthCard({ title, subtitle, children, footerText, footerLinkText, footerLinkTo }) {
+export function AuthCard(props) {
+  return NewAuth ? <Suspense fallback={<div className="min-h-screen" />}><NewAuth {...props} /></Suspense> : <OldAuthCard {...props} />;
+}
+
+function OldAuthCard({ title, subtitle, children, footerText, footerLinkText, footerLinkTo }) {
   return (
     <div className="flex-1 w-full grid grid-cols-[minmax(0,1fr)] lg:grid-cols-2 bg-app-bg">
       <BrandPanel />

@@ -32,6 +32,7 @@ import SettingsPage from '../pages/student/SettingsPage.jsx';
 import AssessmentPage from '../pages/student/AssessmentPage.jsx';
 import ClassTestPage from '../pages/student/ClassTestPage.jsx';
 import { STORY_LESSONS } from '../story/flag.js';
+import { NEW_DESIGN } from '../newdesign/flag.js';
 import { RequireEvaluation } from '../components/evaluation/EvaluationGate.jsx';
 import { useEvaluationGate } from '../components/evaluation/evaluationGateContext';
 
@@ -55,6 +56,7 @@ import MonitorStudentDetailPage from '../pages/admin/monitor/StudentDetailPage.j
 import MonitorModelsPage from '../pages/admin/monitor/ModelsPage.jsx';
 
 // Story lessons (demo of 4 January): loaded only when the switch is on and a lesson is opened.
+const NewHome = NEW_DESIGN ? lazy(() => import('../newdesign/Home.jsx')) : null;
 const SubjectEvaluationPage = lazy(() => import('../evaluation/SubjectEvaluationPage.jsx'));
 const StoryPage = STORY_LESSONS ? lazy(() => import('../story/StoryPage.jsx')) : null;
 
@@ -79,7 +81,7 @@ const AppRouter = () => {
       <Routes>
         {/* Public Routes */}
         <Route element={<PublicLayout />}>
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={NewHome ? <Suspense fallback={<div className="min-h-screen" />}><NewHome /></Suspense> : <LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

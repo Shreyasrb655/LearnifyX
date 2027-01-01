@@ -23,6 +23,7 @@ for (const width of [390, 1366]) {
     } else {
       const saved = []; page.on('request', (r) => { if (r.method() !== 'GET' && /\/api\//.test(r.url())) saved.push(`${r.method()} ${new URL(r.url()).pathname}`); });
       for (const [name, guess] of [['INNER and LEFT JOIN', 'John, badge'], ['BFS and DFS', 'House B'], ['Bubble sort', 'Player 50']]) {
+        if (process.env.VITE_NEW_DESIGN === 'on') await page.getByRole('button', { name: name === 'BFS and DFS' ? 'Intro to AI' : 'DBMS', exact: true }).click(); // there each subject shows its own lesson
         await page.getByTestId('story-shelf').getByRole('link', { name }).click();
         await expect(page.getByRole('heading', { name })).toBeVisible();
         await expect(page.locator('.steve canvas')).toBeVisible(); // the Rive file has started

@@ -8,6 +8,9 @@ import { StudentSidebar } from '../components/StudentSidebar';
 import SteveProvider from '../components/steve/SteveProvider';
 import SteveCompanion from '../components/steve/SteveCompanion';
 import SteveRevealModal from '../components/steve/SteveRevealModal';
+import TopNav from '../newdesign/TopNav.jsx';
+import { NEW_DESIGN } from '../newdesign/flag.js';
+import { useLightLook } from '../newdesign/useLightLook.js';
 import { EvaluationGateProvider } from '../components/evaluation/EvaluationGate';
 import { useEvaluationGate } from '../components/evaluation/evaluationGateContext';
 import { EVALUATION_PATH } from '../components/evaluation/evaluationGatePaths';
@@ -20,6 +23,26 @@ function Companion() {
 
 export default function StudentLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useLightLook();
+
+  if (NEW_DESIGN) return (
+    <EvaluationGateProvider>
+    <SteveProvider>
+      <div className="min-h-screen flex flex-col bg-app-bg text-text-main">
+        <WakingBanner />
+        <AccountChangedBar />
+        <TopNav />
+        {/* The same room for Steve as below */}
+        <main data-steve-page className="flex-1 min-w-0 px-4 pt-5 pb-[calc(var(--fixed-bottom,5.5rem)+1.5rem)] sm:px-6 lg:p-8 lg:pr-40 lg:pb-[calc(var(--fixed-bottom,0px)+3rem)] lg:has-[[data-testid=scene-lesson]]:pr-8">
+          <Outlet />
+        </main>
+        <Companion />
+        <SteveRevealModal />
+      </div>
+    </SteveProvider>
+    </EvaluationGateProvider>
+  );
 
   return (
     <EvaluationGateProvider>

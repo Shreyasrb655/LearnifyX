@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router';
 import PageTransition from '../components/design/PageTransition.jsx';
+import { NEW_DESIGN } from '../newdesign/flag.js';
 import Logo from '../components/design/Logo.jsx';
 
 // Auth pages are full-bleed split layouts with their own brand panel, so they skip the top nav.
@@ -10,6 +11,9 @@ const AUTH_ROUTES = ['/login', '/register'];
 const PublicLayout = () => {
   const { pathname } = useLocation();
   const isAuth = AUTH_ROUTES.includes(pathname);
+
+  // The new design's pages bring their own bar and footer.
+  if (NEW_DESIGN) return <div className="theme-public min-h-screen font-sans"><PageTransition /></div>;
 
   return (
     <div className="theme-public min-h-screen flex flex-col font-sans">

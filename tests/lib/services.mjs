@@ -86,7 +86,7 @@ export async function buildWeb() {
 
 function webSourceHash() {
   const h = crypto.createHash('sha256');
-  h.update(`story:${process.env.VITE_STORY_LESSONS ?? ''}`); // the switch is part of the build
+  h.update(`story:${process.env.VITE_STORY_LESSONS ?? ''}:${process.env.VITE_NEW_DESIGN ?? ''}`); // the switch is part of the build
   const add = (p) => {
     const st = fs.statSync(p);
     if (st.isDirectory()) { for (const n of fs.readdirSync(p).sort()) if (n !== 'node_modules') add(path.join(p, n)); return; }

@@ -131,7 +131,7 @@ function TodayLesson({ d, subject }) {
 }
 
 /** c) The next roadmap topics after today's lesson: 3 shown, the rest behind "See full roadmap". */
-function UpNext({ items }) {
+export function UpNext({ items }) {
   const [all, setAll] = useState(false);
   if (!items.length) return null;
   const shown = all ? items : items.slice(0, UP_NEXT_SHOWN);
@@ -177,7 +177,7 @@ function UpNextRow({ t, n }) {
 }
 
 /** d) One compact strip: XP ring, streak, the active quest, a badges link. */
-function ProgressStrip({ rewards }) {
+export function ProgressStrip({ rewards }) {
   const streak = rewards.current_streak;
   const quest = rewards.quests?.find((q) => !q.completed);
   const earned = rewards.badges.filter((b) => b.earned).length;

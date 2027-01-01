@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AlertCircle, RefreshCcw } from 'lucide-react';
 import { assessmentService } from '../../services/assessmentService';
 import { knowledgeService } from '../../services/knowledgeService';
@@ -10,6 +10,7 @@ import { loadMyKnowledge } from '../../components/knowledge/useMyKnowledge';
 import LiveTestCard from '../../components/classTests/LiveTestCard';
 import { STORY_LESSONS } from '../../story/flag.js';
 import StoryShelf from '../../story/StoryShelf.jsx';
+import { NEW_DESIGN } from '../../newdesign/flag.js';
 import EvaluationCard from '../../evaluation/EvaluationCard.jsx';
 import { storyLevels } from '../../evaluation/levels.js';
 import { useSubjectTests } from '../../evaluation/useSubjectTests.js';
@@ -19,10 +20,13 @@ import { useSubjectTests } from '../../evaluation/useSubjectTests.js';
 // "Recommended for you" removed (the roadmap's "Up next" covers it). Every per-topic number here is
 // the knowledge estimate ("Knowledge 54 · Weak").
 
+const NewDashboard = NEW_DESIGN ? lazy(() => import('../../newdesign/NewDashboard.jsx')) : null;
+
 function Dashboard({ mastery, k, reco, greeting }) {
   const d = useDashboardData(mastery, k, reco);
   // class-tests: a "Live test" card (countdown, Join, result) under the greeting when there is one.
   const tests = useSubjectTests(); // null unless the new evaluation is switched on
+  if (NewDashboard) return <Suspense fallback={<p role="status">Loading your dashboard…</p>}><NewDashboard greeting={greeting} d={d} liveCard={<LiveTestCard />} evaluationCard={<EvaluationCard overview={tests} />} levels={storyLevels(tests)} /></Suspense>;
   const liveCard = STORY_LESSONS || tests ? <><LiveTestCard /><EvaluationCard overview={tests} />{STORY_LESSONS && <StoryShelf levels={storyLevels(tests)} />}</> : <LiveTestCard />;
   return <PathDashboard greeting={greeting} d={d} liveCard={liveCard} />;
 }
