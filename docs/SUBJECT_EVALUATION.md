@@ -28,7 +28,16 @@ Restart the backend after changing its line. Without it the address does not exi
 | Average | discovery: the student tries, Steve helps | level 2 of 3 |
 | Strong | problem first | level 3 of 3 |
 
-Other rules of the app still come first where they apply (for example a student who chose another approach). The level counts until the student finishes a topic test in that topic. From then on the learning score decides, as it does today. JOIN uses the level of "SQL and Relational Algebra", BFS/DFS that of "Problem Solving and Search". Bubble sort has no level, because Algorithms has no evaluation test yet.
+What decides, in this order:
+
+1. The approach the student chose for the topic ("Change approach").
+2. A topic test that was finished **after** the evaluation: then the learning score decides, as it does without the new evaluation.
+3. The newest finished evaluation test.
+4. Nothing known: the lesson starts as it did before; a story lesson starts at level 1.
+
+Story lessons ask the server when they open (`GET /subject-evaluation/story`), and wait for the answer. JOIN belongs to "SQL and Relational Algebra", BFS/DFS to "Problem Solving and Search". Bubble sort has no evaluation test and starts at level 1. A story lesson has three levels, so an approach without a level of its own (story, recap) uses the student's band. The level of the evaluation itself stays visible as history on the page "Your evaluation tests".
+
+The profile of a student (`learner_profiles`) keeps only earned knowledge. The evaluation changes how a lesson is taught, never that row's score.
 
 ## Code
 

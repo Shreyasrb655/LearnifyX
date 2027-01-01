@@ -74,7 +74,7 @@ for (const width of [390, 1366]) {
     for (const [i, marks] of plan.entries()) if (i) for (const [no, m] of marks.entries()) {
       await expect(page.locator('.ev-top')).toContainText(`Topic ${i + 1} of 5`); await expect(page.locator('.ev-top')).toContainText(`question ${no + 1} of up to 3`);
       const row = await last(u); const topic = (await db().execute('SELECT name FROM topics WHERE id = ?', [fromJson(row.topic_ids)[i]]))[0][0].name;
-      if (m === 'unsure') { await page.getByRole('button', { name: "I don't know this" }).click(); await page.getByRole('button', { name: 'Yes, next topic' }).click(); } else { await give(page, topic, no, row.seed, m === 'right'); await fits(page); if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}-db-${i}${no}.png`, fullPage: true }); await page.getByRole('button', { name: 'Save and go on' }).click(); }
+      if (m === 'unsure') { await page.getByRole('button', { name: "I don't know this" }).click(); await page.getByRole('button', { name: i === 4 ? 'Yes, finish' : 'Yes, next topic' }).click(); } else { await give(page, topic, no, row.seed, m === 'right'); await fits(page); if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}-db-${i}${no}.png`, fullPage: true }); await page.getByRole('button', { name: 'Save and go on' }).click(); }
       asked += 1; await expect.poll(async () => fromJson((await last(u)).answers).length).toBe(asked);
     }
     const levels = page.getByTestId('evaluation-levels'); await expect(levels.locator('li')).toHaveCount(5); await fits(page);
@@ -111,10 +111,10 @@ test('the answers stay on the server, and nobody can send for somebody else', as
   const t = two[0].json.data; expect(JSON.stringify(t)).not.toMatch(/"answer"|seed|"mark"/);
   const row = await last(a); const right = { answered: 0, response: solve(t.question.topic, 0, row.seed) };
   const send = (who, body, path = 'answer') => api('POST', `/subject-evaluation/${t.id}/${path}`, { token: who.token, body });
-  expect((await send(b, right)).status).toBe(404); expect((await send(b, {}, 'finish')).status).toBe(404); expect((await send(a, { answered: 0, response: 'x' })).status).toBe(400); expect((await send(a, { answered: 0, response: [] })).status).toBe(400); expect((await send(a, {})).status).toBe(400);
+  expect((await send(b, right)).status).toBe(404); expect((await send(b, { answered: 0 }, 'finish')).status).toBe(404); expect((await send(a, { answered: 0, response: 'x' })).status).toBe(400); expect((await send(a, { answered: 0, response: [] })).status).toBe(400); expect((await send(a, {})).status).toBe(400);
   expect(fromJson((await last(a)).answers)).toEqual([]);
   const same = await Promise.all([1, 2, 3].map(() => send(a, right))); expect(same.every((r) => r.json.data.answered === 1)).toBe(true); expect(fromJson((await last(a)).answers)).toHaveLength(1); // sent three times, counted once
   expect(JSON.stringify(same[0].json.data)).not.toMatch(/"mark"|"right"|wrong/);
-  const end = (await send(a, {}, 'finish')).json.data; expect(end.result.topics.map((x) => x.level)).toEqual(Array(5).fill('dont_know')); // not reached is never "not assessed"
+  expect((await send(a, {}, 'finish')).status).toBe(400); expect((await send(a, { answered: 0 }, 'finish')).json.data.status).toBe('in_progress'); const end = (await send(a, { answered: 1 }, 'finish')).json.data; expect(end.result.topics.map((x) => x.level)).toEqual(Array(5).fill('dont_know')); // not reached is never "not assessed"
   expect((await send(a, { answered: 1, unsure: true })).json.data.status).toBe('completed'); expect((await api('POST', `/subject-evaluation/subject/${s.id + 100000}/start`, { token: a.token })).status).toBe(404);
 });
