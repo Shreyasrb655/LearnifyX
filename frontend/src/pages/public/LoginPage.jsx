@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { Mail, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { chosenSubject, withSubject } from '../../services/subjectChoice.js';
 import { useAuth } from '../../hooks/useAuth';
 import { AuthCard } from '../../components/design/AuthCard';
 import WakingBanner from '../../components/ui/WakingBanner';
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { search } = useLocation();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -20,7 +22,7 @@ export default function LoginPage() {
 
     try {
       const user = await login(formData.email, formData.password);
-      navigate(user.role === 'ADMIN' ? '/admin/monitor' : '/dashboard');
+      navigate(user.role === 'ADMIN' ? '/admin/monitor' : withSubject('/dashboard', chosenSubject(search)));
     } catch (err) {
       setError(err.overtaken ? err.message : err.response?.data?.message || (err.response ? 'Failed to sign in. Please try again.' : 'Could not reach the server. Check your connection and try again.'));
     } finally {

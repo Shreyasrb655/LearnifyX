@@ -171,6 +171,8 @@ const PACE_ADJ = { slow: 'step-by-step ', dense: 'fast-paced ', normal: '' };
 /** "You're still building Bayes (knowledge 30, Weak)" */
 export function bandPhrase(knowledge, topicShort) {
   const k = knowledge || {};
+  // The new evaluation test gives a level and no number (subjectEvaluationService.js).
+  if (k.source === 'level_test') return { weak: `${topicShort} is new for you (evaluation test)`, developing: `You know some of ${topicShort} (evaluation test)`, strong: `You're strong in ${topicShort} (evaluation test)` }[k.band];
   const r = Math.round(Number(k.score));
   // decision #6: a test score is a number only, no level word (level words describe knowledge).
   if (k.source === 'topic_test' && ['weak', 'developing', 'strong'].includes(k.band)) return `You scored ${r}% on your ${topicShort} test`;

@@ -97,3 +97,4 @@
 .lx .auth{align-items:start;padding:34px 0 60px}.lx .auth-crew{position:sticky;top:26px}.lx .auth h2{font-size:clamp(26px,3vw,40px)}
 @media(max-width:860px){.lx .auth-crew{position:static}.lx .auth-crew h2{display:none}.lx .auth .crew{gap:0;width:100%}.lx .auth-card{padding:24px 18px;border-radius:24px}.lx .storycard>canvas{width:220px;height:154px}.lx .tour p{min-height:0}.lx .campus{margin-inline:auto}.lx .links.open{z-index:5}.lx .crew b{font-size:12.5px;padding:2px 7px}}
 @media(max-width:540px){.lx .bar .controls a:not(.mint){padding:10px 8px}.lx .storycard>canvas{width:100%;height:190px}.lx .steps button{min-height:76px}}
+@media(max-width:360px){.nd-top>div{padding:0 6px;gap:2px}.nd-top .nd-brand{font-size:18px;padding:4px 2px}.nd-brand svg{width:30px!important;height:30px!important;margin-right:6px}.nd-me{gap:0}.nd-me>button>svg{display:none}}

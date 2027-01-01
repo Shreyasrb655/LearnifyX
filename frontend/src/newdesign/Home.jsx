@@ -5,6 +5,7 @@ import campus from './rive/campus.riv?url';
 import RivePic from './RivePic.jsx';
 import Crew from './Crew.jsx';
 import { AI, DBMS, lookOf } from './topics.js';
+import { withSubject } from '../services/subjectChoice.js';
 import { useAuth } from '../hooks/useAuth';
 
 const GUIDE = [
@@ -54,7 +55,7 @@ export default function Home() {
             <div className="nums"><button type="button" aria-pressed={!ai} onClick={() => { setAi(false); setN(0); }}>DBMS</button><button type="button" aria-pressed={ai} onClick={() => { setAi(true); setN(0); }}>Introduction to AI</button></div>
             <h2>{names[n]}</h2><p>{look.ask}</p>
             <div className="nums round" role="group" aria-label="Topics">{names.map((t, i) => <button key={t} type="button" aria-label={t} aria-pressed={i === n} onClick={() => setN(i)}>{i + 1}</button>)}</div>
-            <Link className="purple" to={home ?? '/register'}>{home ? 'Open my dashboard' : 'Start with this subject'} <ArrowRight aria-hidden="true" /></Link>
+            <Link className="purple" to={withSubject(home === '/admin/monitor' ? home : home ?? '/register', home === '/admin/monitor' ? null : ai ? 'ai' : 'dbms')}>{home ? 'Open my dashboard' : 'Start with this subject'} <ArrowRight aria-hidden="true" /></Link>
           </div>
         </section>
         <section className="wrap buddy" id="crew"><div><h2>A hint when you need it.</h2><p>Steve and his friends help you spot a missed step and try again. Move the pointer: they are watching.</p>{!home && <Link className="mint" to="/register">Get started <ArrowRight aria-hidden="true" /></Link>}</div><Crew /></section>

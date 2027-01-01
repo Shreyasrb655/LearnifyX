@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 
 // Layouts
@@ -68,11 +68,24 @@ const NotFound = () => (
   </div>
 );
 
-/** The new evaluation (one test per subject) when the server says it is on for this student, else the present one. */
+/**
+ * The new evaluation (one test per subject) when the server says it is on for this student, the present one when the server says it is
+ * not. No answer from the server is neither: then the student can try again.
+ */
 const EvaluationPage = () => {
-  const { status, loading } = useEvaluationGate();
+  const { status, loading, refresh } = useEvaluationGate();
+  const [trying, setTrying] = useState(false);
   if (loading) return <p role="status" className="py-16 text-center">Loading…</p>;
-  return status?.subject_tests ? <Suspense fallback={<p role="status" className="py-16 text-center">Loading…</p>}><SubjectEvaluationPage /></Suspense> : <AssessmentPage kind="evaluation" />;
+  if (!status) {
+    return (
+      <section className="mx-auto max-w-lg py-16 text-center" role="alert" data-testid="evaluation-unknown">
+        <h1 className="text-2xl font-black text-text-main">Your evaluation could not be loaded</h1>
+        <p className="mt-2 text-text-muted">The server did not answer. Nothing is lost. Check your connection and try again.</p>
+        <button type="button" disabled={trying} onClick={async () => { setTrying(true); await refresh(); setTrying(false); }} className="mt-5 min-h-11 rounded-xl bg-btn-primary px-6 font-bold text-btn-primary-text disabled:opacity-60">{trying ? 'Trying…' : 'Try again'}</button>
+      </section>
+    );
+  }
+  return status.subject_tests ? <Suspense fallback={<p role="status" className="py-16 text-center">Loading…</p>}><SubjectEvaluationPage /></Suspense> : <AssessmentPage kind="evaluation" />;
 };
 
 const AppRouter = () => {

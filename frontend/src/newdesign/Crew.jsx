@@ -7,19 +7,28 @@ import Nova from './stills/Nova-idle.svg';
 import Sage from './stills/Sage-idle.svg';
 import Ember from './stills/Ember-idle.svg';
 import Pip from './stills/Pip-idle.svg';
+import SteveHides from './stills/Steve-private.svg';
+import ByteHides from './stills/Byte-private.svg';
+import NovaHides from './stills/Nova-private.svg';
+import SageHides from './stills/Sage-private.svg';
+import EmberHides from './stills/Ember-private.svg';
+import PipHides from './stills/Pip-private.svg';
 
 // The study crew (after GPT's Gaze.jsx). They look at the pointer and at the field in use, hide their eyes while a password is
-// typed, and jump when they are tapped or when sign-in works. A tap is only for fun: it changes nothing in the account.
+// typed or shown, and jump when they are tapped. A tap is only for fun: it changes nothing in the account. Without motion, or when
+// Rive can not start, there are two still pictures of each: looking, and hiding the eyes.
 const STILL = { Steve, Byte, Nova, Sage, Ember, Pip };
-const NAMES = Object.keys(STILL);
+const HIDES = { Steve: SteveHides, Byte: ByteHides, Nova: NovaHides, Sage: SageHides, Ember: EmberHides, Pip: PipHides };
+const NAMES = Object.keys(STILL); const LESS = '(prefers-reduced-motion: reduce)';
 const HELLO = { Steve: 'Hi! I am Steve. I learn with you.', Byte: 'Beep. I like queries.', Nova: 'Shine on!', Sage: 'Ask why. Always.', Ember: 'Warmed up and ready.', Pip: 'I find the shortest path.' };
 const clamp = (x) => Math.min(1, Math.max(0, x)); const ease = (x) => x * x * (3 - 2 * x); const follow = (from, to, dt, rate) => from + (to - from) * -Math.expm1(-dt * rate);
 
 export default function Crew({ hide = false }) {
-  const root = useRef(null); const cover = useRef(hide); const hop = useRef({}); const [ready, setReady] = useState(false); const [said, setSaid] = useState('');
+  const root = useRef(null); const cover = useRef(hide); const hop = useRef({}); const [ready, setReady] = useState(false); const [said, setSaid] = useState(''); const [calm, setCalm] = useState(() => matchMedia(LESS).matches);
+  useEffect(() => { const m = matchMedia(LESS); const on = () => setCalm(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
   cover.current = hide;
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    setReady(false); if (calm) return undefined;
     let dead = false; let doc; let rt; let raf; let prev = 0; let time = 0; let point = null; let dirty = true; let seen = true; const rigs = [];
     const pointer = (e) => { if (e.pointerType !== 'touch' || e.type === 'pointerdown') point = [e.clientX, e.clientY]; };
     const focus = (e) => { if (e.target.matches?.('input,select')) { const b = e.target.getBoundingClientRect(); point = [b.left + b.width / 2, b.top + b.height / 2]; } };
@@ -53,12 +62,12 @@ export default function Crew({ hide = false }) {
       dead = true; if (raf) rt.cancelAnimationFrame(raf); io.disconnect(); events.forEach(([k, f]) => removeEventListener(k, f, true));
       for (const { clips, art, r } of rigs) { Object.values(clips).forEach((x) => x.delete()); art.delete(); r.delete(); } doc?.unref();
     };
-  }, []);
+  }, [calm]);
   return (
-    <div className="crew" ref={root} role="group" aria-label="The study crew">
+    <div className="crew" data-hiding={hide} data-moving={ready} ref={root} role="group" aria-label="The study crew">
       {NAMES.map((k) => (
         <button key={k} type="button" aria-label={`Say hello to ${k}`} onMouseDown={(e) => e.preventDefault()} onClick={() => { hop.current[k] = performance.now(); setSaid(k); }}>
-          <span className="character"><canvas width="350" height="370" style={{ visibility: ready ? 'visible' : 'hidden' }} />{!ready && <img src={STILL[k]} alt="" />}</span>
+          <span className="character"><canvas width="350" height="370" style={{ visibility: ready ? 'visible' : 'hidden' }} />{!ready && <img src={(hide ? HIDES : STILL)[k]} alt="" />}</span>
           <b>{k}</b>
         </button>
       ))}

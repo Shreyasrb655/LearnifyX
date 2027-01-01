@@ -94,13 +94,13 @@ async function locked(conn, userId, id) {
 
 /**
  * One answer. answered: how many answers the page knew of. If the server has more, this one was sent twice or comes from an
- * old tab: nothing is saved and the page gets the question that is really next.
+ * old tab: nothing is saved and the page gets the question that is really next (changed: true).
  */
 export async function answer(userId, id, { answered, response, unsure }) {
   await ensureTable();
   return withTransaction(async (conn) => {
     const { row, s } = await locked(conn, userId, id); const answers = json(row.answers);
-    if (row.status !== 'in_progress' || answered !== answers.length) return view(row, s);
+    if (row.status !== 'in_progress' || answered !== answers.length) return { ...view(row, s), changed: true };
     const ids = json(row.topic_ids); const next = nextQuestion(ids, answers); const name = s.topics.find((t) => t.id === next.topic).name; let mark = 'unsure';
     if (unsure !== true) { if (!isAnswer(questionFor(name, next.no, row.seed), response)) throw ApiError.badRequest('Give an answer first, or press "I don\'t know this"'); mark = isRight(name, next.no, row.seed, response) ? 'right' : 'wrong'; }
     answers.push({ topic: next.topic, mark, ...(mark === 'unsure' ? {} : { response }) });
@@ -110,10 +110,13 @@ export async function answer(userId, id, { answered, response, unsure }) {
   });
 }
 
-/** Ends the test early. Topics that were not reached count as "doesn't know it yet". */
-export async function finish(userId, id) {
+/**
+ * Ends the test early. Topics that were not reached count as "doesn't know it yet". answered: the number of answers the student saw when
+ * they confirmed it. If another tab has gone on since then, nothing ends: the page gets the newest state (changed: true) and asks again.
+ */
+export async function finish(userId, id, answered) {
   await ensureTable();
-  return withTransaction(async (conn) => { const { row, s } = await locked(conn, userId, id); if (row.status === 'in_progress') await complete(conn, row, json(row.answers), userId); const [[now]] = await conn.execute('SELECT * FROM subject_evaluations WHERE id = ?', [row.id]); return view(now, s); });
+  return withTransaction(async (conn) => { const { row, s } = await locked(conn, userId, id); const answers = json(row.answers); if (row.status === 'in_progress') { if (answered !== answers.length) return { ...view(row, s), changed: true }; await complete(conn, row, answers, userId); } const [[now]] = await conn.execute('SELECT * FROM subject_evaluations WHERE id = ?', [row.id]); return view(now, s); });
 }
 
 /** { topic id: "Average", … } from the newest finished tests. The pages show it where there is no learning score yet. */

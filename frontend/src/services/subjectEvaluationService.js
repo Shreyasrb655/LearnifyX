@@ -8,5 +8,8 @@ export const subjectEvaluationService = {
   // answered: how many answers this page knows of. An answer that is sent twice is counted once.
   answer: (id, answered, response) => data(api.post(`/subject-evaluation/${id}/answer`, { answered, response })),
   unsure: (id, answered) => data(api.post(`/subject-evaluation/${id}/answer`, { answered, unsure: true })),
-  finish: (id) => data(api.post(`/subject-evaluation/${id}/finish`)),
+  // answered: what the student saw when they confirmed it. If another tab has gone on since, the test does not end.
+  finish: (id, answered) => data(api.post(`/subject-evaluation/${id}/finish`, { answered })),
+  // { join: { level, name } | null, search: … }: where the story lessons start now.
+  story: () => data(api.get('/subject-evaluation/story')),
 };

@@ -150,10 +150,12 @@ export async function gatherSignals(userId, topicId, opts = {}) {
 
 /** Pure assembly of the profile from gathered signals. */
 export function buildProfile(s) {
+  // What the student has earned in tests and lessons: only this is ever saved as knowledge (saveProfile, slim).
+  const earned = knowledgeFrom({ kt: s.kt, mastery: s.mastery, evaluation: s.evaluation ?? null, topicName: s.topic.name });
   // The new evaluation gives a level and no score: the lesson is taught for it, and the knowledge numbers stay as they are.
   const knowledge = s.taught
     ? { band: s.taught.band, score: null, tier: s.taught.band === 'weak' ? 'basics' : null, source: 'level_test', reason: `Evaluation test in ${s.topic.name}: ${s.taught.name}` }
-    : knowledgeFrom({ kt: s.kt, mastery: s.mastery, evaluation: s.evaluation ?? null, topicName: s.topic.name });
+    : earned;
   const pace = paceFrom({ own: s.own, cohort: s.cohort, scope: s.scope, topicName: s.topic.name });
   const misconceptions = misconceptionsFrom(s.mcEvents, s.topic.content?.misconceptions ?? {});
   const engagement = engagementFrom({ lastActivity: s.lastActivity, abandoned: s.abandoned, activityDays: s.activityDays, now: s.now, today: s.today });
@@ -169,6 +171,7 @@ export function buildProfile(s) {
     topicId: s.topic.id,
     topicName: s.topic.name,
     knowledge,
+    earned,
     pace,
     misconceptions,
     engagement,
@@ -190,8 +193,8 @@ async function saveProfile(userId, p) {
      ON DUPLICATE KEY UPDATE knowledge = VALUES(knowledge), knowledge_score = VALUES(knowledge_score), knowledge_source = VALUES(knowledge_source),
        pace = VALUES(pace), pace_ratio = VALUES(pace_ratio), misconceptions = VALUES(misconceptions), engagement = VALUES(engagement),
        effectiveness = VALUES(effectiveness), reasons = VALUES(reasons), computed_at = CURRENT_TIMESTAMP`,
-    [userId, p.topicId, p.knowledge.band, p.knowledge.score, p.knowledge.source, p.pace.pace, p.pace.ratio,
-      JSON.stringify(p.misconceptions), JSON.stringify(p.engagement), JSON.stringify(p.effectiveness), JSON.stringify(p.reasons)],
+    [userId, p.topicId, p.earned.band, p.earned.score, p.earned.source, p.pace.pace, p.pace.ratio,
+      JSON.stringify(p.misconceptions), JSON.stringify(p.engagement), JSON.stringify(p.effectiveness), JSON.stringify({ ...p.reasons, knowledge: p.earned.reason })],
   );
 }
 
@@ -206,7 +209,8 @@ export async function computeProfile(userId, topicId, opts = {}) {
 export const onBeginnerAccess = async (userId, profile) => profile.knowledge.band === 'unknown' && (await evaluationGateStatus(userId)).reason === 'beginner';
 
 // JSON fields are read with JSON_UNQUOTE(JSON_EXTRACT(...)), not JSON_VALUE: TiDB has no JSON_VALUE.
-const slim = (p) => ({ knowledge: p.knowledge, pace: { pace: p.pace.pace, ratio: p.pace.ratio, wrongPerMission: p.pace.wrongPerMission }, engagement: p.engagement });
+// The score of a choice is the earned one: it is the "before" when the effect of an approach is measured.
+const slim = (p) => ({ knowledge: { ...p.knowledge, score: p.earned.score }, pace: { pace: p.pace.pace, ratio: p.pace.ratio, wrongPerMission: p.pace.wrongPerMission }, engagement: p.engagement });
 
 // The newest choice is read oldest first and the last row is used (here, in currentApproach and in videoService's
 // learnerFor). Read newest first, TiDB's test server fails with error 8133 when another choice is saved at that
@@ -260,6 +264,27 @@ export async function startLesson(userId, topicId, { revision = false, kt } = {}
     if (!last || last.approach !== rec.approach || last.rule !== rec.rule) await logChoice(userId, topicId, rec, profile, mastery);
   }
   return { profile, choice, recommended: rec, available: topic.available.map((a) => describe(a)) };
+}
+
+// A story lesson has three amounts of help. An approach that the student chose decides where it names one (a story or a recap does not);
+// otherwise the knowledge band of now, which is what the rules choose the approach from. Which approaches the other lesson has is no matter here.
+const STORY_TOPICS = { join: 'SQL and Relational Algebra', search: 'Problem Solving and Search' };
+const HELP = { worked_example: 0, discovery: 1, problem_first: 2 }; const HELP_OF_BAND = { weak: 0, developing: 1, strong: 2 };
+const HELP_NAME = ["Doesn't know it yet", 'Average', 'Strong'];
+/** { join: { level, name }, search: … } for the student's own topics, as it is now. Null while nothing is known about the topic. Only reads. */
+export async function storyLevels(userId) {
+  const [topics] = await pool.query(
+    'SELECT t.id, t.name FROM users u JOIN subjects s ON s.branch = u.branch AND s.semester = u.semester JOIN topics t ON t.subject_id = s.id WHERE u.id = ? AND t.name IN (?)', [userId, Object.values(STORY_TOPICS)]);
+  const out = {};
+  for (const [lesson, name] of Object.entries(STORY_TOPICS)) {
+    const t = topics.find((x) => x.name === name); out[lesson] = null;
+    if (!t) continue;
+    const signals = await gatherSignals(userId, t.id); const last = await lastChoice(userId, t.id);
+    const own = last?.source === 'student' && signals.topic.available.includes(last.approach) ? HELP[last.approach] : undefined;
+    const level = own ?? HELP_OF_BAND[buildProfile(signals).knowledge.band];
+    if (level !== undefined) out[lesson] = { level, name: HELP_NAME[level] };
+  }
+  return out;
 }
 
 export async function switchApproach(userId, topicId, approach) {

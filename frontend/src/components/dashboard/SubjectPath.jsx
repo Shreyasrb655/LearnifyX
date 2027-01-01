@@ -43,10 +43,10 @@ export function shortSubject(name) {
 
 export const subjectVars = (subject) => topicVars(subject.topics[0]?.topic_id);
 
-/** Subjects with content, the active one and a setter. Default = subject of the top recommendation. */
-export function useActiveSubject(subjects, topTopicId) {
+/** Subjects with content, the active one and a setter. Default = subject of the top recommendation. wanted: a subject's name from the address, until the student picks one here. */
+export function useActiveSubject(subjects, topTopicId, wanted = null) {
   const list = subjects.filter((s) => s.topics.length > 0);
-  const [picked, setPicked] = useState(readPickedSubject);
+  const [picked, setPicked] = useState(() => list.find((s) => s.name === wanted)?.id ?? readPickedSubject());
   const has = (id) => id != null && list.some((s) => String(s.id) === String(id));
   const topSubjectId = list.find((s) => s.topics.some((t) => t.topic_id === topTopicId))?.id;
   const activeId = has(picked) ? picked : has(topSubjectId) ? topSubjectId : list[0]?.id;

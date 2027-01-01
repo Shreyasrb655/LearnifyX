@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { ArrowRight, Info, MessageCircle, Play, Target } from 'lucide-react';
 import { BeginnerNotice, EvaluationHero, NextVideo } from '../components/dashboard/gameBits';
 import { ProgressStrip, UpNext } from '../components/dashboard/PathDashboard';
@@ -13,6 +13,7 @@ import { stepLink } from '../components/scene/approach/nextStep';
 import { useSteve } from '../components/steve/steveContext';
 import { STORY_OF } from '../evaluation/levels.js';
 import { STORY_LESSONS } from '../story/flag.js';
+import { chosenSubjectName } from '../services/subjectChoice.js';
 import RivePic from './RivePic.jsx';
 import { lookOf, varsOf } from './topics.js';
 
@@ -20,7 +21,7 @@ const WAVE = (n) => { const x = (i) => ((i + 0.5) / n) * 1000; const y = (i) => 
 
 /** The dashboard of the new design. Every number and level on it comes from the same data as the present dashboard (d). */
 export default function NewDashboard({ greeting, d, liveCard = null, evaluationCard = null, levels = {} }) {
-  const { list, active, pick } = useActiveSubject(d.subjects, d.next?.topic_id); const own = subjectPlan(d.upNext, active);
+  const { list, active, pick } = useActiveSubject(d.subjects, d.next?.topic_id, chosenSubjectName(useLocation().search)); const own = subjectPlan(d.upNext, active);
   const plan = { next: d.loading ? null : own.next && d.withLevel(own.next), upNext: own.upNext.map(d.withLevel) };
   const [seen, setSeen] = useState(null); const topics = active?.topics ?? []; const looking = topics.find((t) => t.topic_id === seen); const topic = looking ?? topics.find((t) => t.topic_id === plan.next?.topic_id) ?? null;
   const today = topic && topic.topic_id === plan.next?.topic_id; const look = lookOf(topic?.name); const noScore = useNoScore(); const steve = useSteve();
@@ -47,7 +48,7 @@ export default function NewDashboard({ greeting, d, liveCard = null, evaluationC
         </section>
         <section className="nd-think"><h2>Think first</h2><p>{look.ask}</p>{steve?.openPanel && <button type="button" onClick={steve.openPanel}><MessageCircle aria-hidden="true" /> Talk about it with Steve</button>}</section>
       </div>
-      {story && <section className="nd-bar" data-testid="story-shelf"><div><h2>Play: {story.title}</h2><p>{levels[story.id] ? `Your level: ${levels[story.id].name}. ` : ''}Practice only, not saved as marks.</p></div><div className="nd-do"><Link className="cta" to={`/story/${story.id}${levels[story.id] ? `?level=${levels[story.id].level}` : ''}`} aria-label={`Play the lesson: ${story.title}`}>Play the lesson <ArrowRight aria-hidden="true" /></Link><Link to="/story/sort">Extra: Bubble sort</Link></div></section>}
+      {story && <section className="nd-bar" data-testid="story-shelf"><div><h2>Play: {story.title}</h2><p>{levels[story.id] ? `Your level: ${levels[story.id].name}. ` : ''}Practice only, not saved as marks.</p></div><div className="nd-do"><Link className="cta" to={`/story/${story.id}`} aria-label={`Play the lesson: ${story.title}`}>Play the lesson <ArrowRight aria-hidden="true" /></Link><Link to="/story/sort">Extra: Bubble sort</Link></div></section>}
       {topics.length > 0 && <section className="nd-map" aria-labelledby="nd-path"><h2 id="nd-path">Your learning path</h2>
         <ol style={{ '--n': topics.length }}><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d={WAVE(topics.length)} /><path className="dash" d={WAVE(topics.length)} /></svg>
           {topics.map((t) => { const l = lookOf(t.name); const on = t.topic_id === topic?.topic_id; return <li key={t.topic_id} style={varsOf(l)}><button type="button" aria-pressed={on} aria-label={`${t.name}. ${knowledgeLabel(t.knowledge, t.level, noScore(t.topic_id))}`} onClick={() => { setSeen(t.topic_id); setDeep(false); }}><i><TopicIcon topicId={t.topic_id} aria-hidden="true" /></i><b>{l.short || t.name}</b><small>{knowledgeLabel(t.knowledge, t.level, noScore(t.topic_id)).replace('Your level: ', '')}</small>{t.topic_id === plan.next?.topic_id && <em>Next</em>}</button></li>; })}

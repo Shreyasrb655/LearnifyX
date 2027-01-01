@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { subjectService } from '../../services/subjectService';
+import { chosenSubject, withSubject } from '../../services/subjectChoice.js';
 import { AuthCard } from '../../components/design/AuthCard';
 import { StepIndicator } from '../../components/design/StepIndicator';
 
@@ -649,7 +650,7 @@ function StudentRegisterForm({ onChangeType }) {
           <div className="flex flex-col gap-3 pt-4 border-t border-card-border">
             <button
               type="button"
-              onClick={() => navigate('/assessments/evaluation')}
+              onClick={() => navigate(withSubject('/assessments/evaluation', chosenSubject(window.location.search)))}
               className="btn-gradient w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-transparent rounded-full shadow-sm text-sm font-semibold text-btn-primary-text bg-btn-primary hover:bg-btn-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sage-accent focus:ring-offset-app-bg transition-colors"
             >
               Start your evaluation <ArrowRight className="h-4 w-4" />

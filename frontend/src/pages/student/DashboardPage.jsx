@@ -12,8 +12,7 @@ import { STORY_LESSONS } from '../../story/flag.js';
 import StoryShelf from '../../story/StoryShelf.jsx';
 import { NEW_DESIGN } from '../../newdesign/flag.js';
 import EvaluationCard from '../../evaluation/EvaluationCard.jsx';
-import { storyLevels } from '../../evaluation/levels.js';
-import { useSubjectTests } from '../../evaluation/useSubjectTests.js';
+import { useStoryLevels, useSubjectTests } from '../../evaluation/useSubjectTests.js';
 
 // Phase 15 Part 2: the dashboard is direction A, the learning path (chosen 2026-12-08), decluttered
 // on dash-v2 (2026-12-09): stats, knowledge by topic and recent tests moved to the Progress report;
@@ -25,9 +24,10 @@ const NewDashboard = NEW_DESIGN ? lazy(() => import('../../newdesign/NewDashboar
 function Dashboard({ mastery, k, reco, greeting }) {
   const d = useDashboardData(mastery, k, reco);
   // class-tests: a "Live test" card (countdown, Join, result) under the greeting when there is one.
+  const levels = useStoryLevels();
   const tests = useSubjectTests(); // null unless the new evaluation is switched on
-  if (NewDashboard) return <Suspense fallback={<p role="status">Loading your dashboard…</p>}><NewDashboard greeting={greeting} d={d} liveCard={<LiveTestCard />} evaluationCard={<EvaluationCard overview={tests} />} levels={storyLevels(tests)} /></Suspense>;
-  const liveCard = STORY_LESSONS || tests ? <><LiveTestCard /><EvaluationCard overview={tests} />{STORY_LESSONS && <StoryShelf levels={storyLevels(tests)} />}</> : <LiveTestCard />;
+  if (NewDashboard) return <Suspense fallback={<p role="status">Loading your dashboard…</p>}><NewDashboard greeting={greeting} d={d} liveCard={<LiveTestCard />} evaluationCard={<EvaluationCard overview={tests} />} levels={levels} /></Suspense>;
+  const liveCard = STORY_LESSONS || tests ? <><LiveTestCard /><EvaluationCard overview={tests} />{STORY_LESSONS && <StoryShelf levels={levels} />}</> : <LiveTestCard />;
   return <PathDashboard greeting={greeting} d={d} liveCard={liveCard} />;
 }
 

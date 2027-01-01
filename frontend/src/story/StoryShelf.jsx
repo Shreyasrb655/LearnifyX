@@ -7,7 +7,7 @@ const LESSONS = [
   ['sort', 'Bubble sort', 'Analysis and Design of Algorithms'],
 ];
 
-/** levels: from the new evaluation test, { join: { level, name }, … }; empty without it. */
+/** levels: where a lesson starts now (useStoryLevels), { join: { level, name } | null, … }; empty without the new evaluation test. */
 export default function StoryShelf({ levels = {} }) {
   return (
     <section className="game-card p-5" aria-labelledby="story-shelf" data-testid="story-shelf">
@@ -16,7 +16,7 @@ export default function StoryShelf({ levels = {} }) {
       <ul className="mt-3 grid gap-3 sm:grid-cols-3">
         {LESSONS.map(([id, title, subject]) => (
           <li key={id}>
-            <Link to={`/story/${id}${levels[id] ? `?level=${levels[id].level}` : ''}`} className="block h-full rounded-2xl border-2 border-card-border bg-app-bg/60 p-4 hover:border-accent-ink">
+            <Link to={`/story/${id}`} className="block h-full rounded-2xl border-2 border-card-border bg-app-bg/60 p-4 hover:border-accent-ink">
               <span className="block font-black text-text-main">{title}</span>
               <span className="block text-sm text-text-muted">{subject}</span>
               {levels[id] && <span className="mt-1 block text-sm font-bold text-text-main">Your level: {levels[id].name}</span>}
