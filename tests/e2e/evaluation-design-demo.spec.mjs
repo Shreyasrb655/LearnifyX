@@ -21,10 +21,10 @@ async function take(page, id, marks) {
     await expect.poll(async () => fromJson((await last(id)).answers).length).toBe(done.length + 1); expect(fromJson((await last(id)).answers).at(-1).mark).toBe(m);
   }
 }
-const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/${page.viewportSize().width}-${name}.png`, fullPage: true }); } };
+const shot = async (page, name) => { await fits(page, name); if (SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${SHOTS}/${page.viewportSize().width}-${name}.png`, fullPage: true }); } };
 
-for (const width of [1366, 390]) test(`the whole demonstration, ${width} px`, async ({ browser }) => {
-  test.setTimeout(240000); const c = await browser.newContext({ viewport: { width, height: width > 500 ? 768 : 844 }, hasTouch: width < 500 }); await quiet(c); const page = await c.newPage(); const w = watch(page);
+for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [390, 844], [360, 800], [320, 568]]) test(`the whole demonstration, ${width} px`, async ({ browser }) => {
+  test.setTimeout(240000); const c = await browser.newContext({ viewport: { width, height }, hasTouch: width < 500 }); await quiet(c); const page = await c.newPage(); const w = watch(page);
   // A: a new student
   await page.goto('/'); await expect(page.locator('.campus canvas[data-ready]')).toBeVisible(); await shot(page, '01-home'); await page.getByRole('button', { name: 'Day sky' }).click(); await page.getByRole('button', { name: 'Night sky' }).click(); await page.getByRole('button', { name: 'Introduction to AI', exact: true }).click(); await expect(page.locator('.island canvas[data-ready]')).toBeVisible(); await page.getByRole('button', { name: 'DBMS', exact: true }).click(); await page.getByRole('link', { name: 'Start with this subject' }).click();
   await page.getByRole('button', { name: /Student/ }).first().click(); const id = unique('demo'); const mail = `${id}@test.local`; for (const [label, v] of [['First name', 'Asha'], ['Last name', 'Rao'], ['Email', mail], ['Age', '20'], ['USN', id.toUpperCase().slice(0, 20)]]) await page.getByLabel(label, { exact: true }).fill(v); await page.getByLabel('Branch').selectOption('ISE'); await page.getByLabel('Semester').selectOption('4');

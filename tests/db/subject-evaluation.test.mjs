@@ -2,6 +2,7 @@
 // GPT's review of 1 January 2027: EV-03, EV-04, EV-07 and the isolation of the learning score.
 import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { openServices, person } from '../lib/in-process.mjs';
 import { fromJson } from '../lib/users.mjs';
 import { selectable, solve } from '../../backend/src/subjectEvaluation/tasks.js';
@@ -140,4 +141,17 @@ describe('levels and lessons (EV-07)', () => {
   });
   test('the most questions: 15 and 18', async () => { const u = await person(db); assert.equal((await take(u, DBMS, Array(5).fill(R))).answered, 15); assert.equal((await take(u, AI, Array(6).fill(R))).answered, 18); });
   test('while the test runs, the page gets no answer, no mark and no seed', async () => { const u = await person(db); for (const subject of [DBMS, AI]) { let v = await ev.start(u.id, subject); while (v.status === 'in_progress') { const text = JSON.stringify(v); assert.doesNotMatch(text, /"(answer|seed|idea|marks|levels?|level_name|right|wrong|correct|result|known|learn)":/i); assert.deepEqual(Object.keys(v.question).filter((k) => !['topic', 'no', 'of', 'mode', 'ask', 'visual'].includes(k)), []); v = await ev.answer(u.id, v.id, { answered: v.answered, response: await reply(v) }); } } });
+});
+
+// docs/MONDAY_DEMO_GUIDE.md, "Reset a demo student". The statements come from the guide itself.
+test('the reset of the demo guide: that student gets the evaluation again, a real student and the other demo students keep everything', async () => {
+  const guide = fs.readFileSync(new URL('../../docs/MONDAY_DEMO_GUIDE.md', import.meta.url), 'utf8'); const sql = /```sql\n([\s\S]*?)```/.exec(guide.slice(guide.indexOf('## Reset a demo student')))[1].split(/;\s*\n/).map((x) => x.trim()).filter((x) => x && !/^USE /.test(x)); assert.ok(sql.length);
+  const mail = async (u, m) => { await db.query('UPDATE users SET email = ? WHERE id = ?', [m, u.id]); return u; };
+  const demo = await mail(await person(db), 'demo1@example.test'); const other = await mail(await person(db), 'demo2@example.test'); const real = await veteran();
+  for (const u of [demo, other, real]) { await take(u, DBMS, [R, R, R, R, R]); await ev.afterCommit(u.id); assert.equal((await gate.evaluationGateStatus(u.id)).required, false); }
+  const all = async (u) => [await everything(u.id), await rows('SELECT * FROM subject_evaluations WHERE user_id = ?', [u.id]), await one('SELECT * FROM users WHERE id = ?', [u.id])]; const was = await Promise.all([other, real].map(all));
+  const run = async (email) => { const c = await db.getConnection(); try { for (const x of sql) await c.query(x.replace('demo1@example.test', email)); } finally { c.release(); } gate.forgetEvaluationGate(); }; // a new start of the backend forgets too
+  await run('demo1@example.test'); assert.equal((await gate.evaluationGateStatus(demo.id)).required, true); assert.deepEqual((await ev.overview(demo.id)).subjects.map((x) => x.state), ['new', 'new']); assert.deepEqual(await Promise.all([other, real].map(all)), was);
+  const { email } = await one('SELECT email FROM users WHERE id = ?', [real.id]); await run(email); assert.deepEqual(await Promise.all([other, real].map(all)), was, 'an address that is no demo address resets nobody');
+  await take(demo, AI, [R, R, R, R, R, R]); await ev.afterCommit(demo.id); assert.equal((await gate.evaluationGateStatus(demo.id)).required, false);
 });
